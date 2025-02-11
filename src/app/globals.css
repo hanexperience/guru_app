@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #000000;
+  --foreground: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+/* ✅ Ensure the body takes full height */
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ✅ Ensure background covers everything */
+/* Ensure only a dark background, without a large gradient */
+body {
+  background-color: #000; /* Dark background */
+  overflow: hidden;
+}
+
+
+/* ✅ Glassmorphism Cards */
+.glass-card {
+  background: rgba(255, 255, 255, 0.1); /* Semi-transparent white */
+  backdrop-filter: blur(15px) saturate(80%); /* Stronger blur & color pop */
+  -webkit-backdrop-filter: blur(15px) saturate(150%);
+  border-radius: 16px; /* Soft rounded edges */
+  border: 1px solid rgba(255, 255, 255, 0.2); /* Subtle white border */
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); /* Soft shadow for depth */
+  padding: 20px;
+  transition: all 0.3s ease-in-out;
+}
+
+.glass-card:hover {
+  backdrop-filter: blur(20px) saturate(100%);
+  transform: translateY(-5px); /* Lift effect on hover */
+}
+
+.onboarding-text {
+  color: white;
+  font-size: 2rem; /* Increase text size */
+  font-weight: 700; /* Bold text */
+  text-align: center; /* Center the text */
+}
+
+.h1 {
+  color: white;
+  font-size: 2rem; /* Increase text size */
+  font-weight: 700; /* Bold text */
+  text-align: center; /* Center the text */
+}
+
+/* ✅ Fix Gradient Animation */
+
+
