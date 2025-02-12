@@ -19,14 +19,14 @@ html, body {
   height: 100%;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+
 }
 
 /* ✅ Ensure background covers everything */
 /* Ensure only a dark background, without a large gradient */
 body {
   background-color: #000; /* Dark background */
-  overflow: hidden;
+
 }
 
 
@@ -46,6 +46,17 @@ body {
   backdrop-filter: blur(20px) saturate(100%);
   transform: translateY(-5px); /* Lift effect on hover */
 }
+
+.centered-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); /* Dynamically adjusts */
+  justify-content: center; /* Ensures centering when there's less than 3 items */
+  align-items: center; /* Ensures items are aligned */
+  gap: 1rem; /* Keeps proper spacing */
+  max-width: 1000px; /* Ensures it doesn’t stretch too much */
+  margin: 0 auto; /* Centers the grid container */
+}
+
 
 .onboarding-text {
   color: white;

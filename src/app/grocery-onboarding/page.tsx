@@ -1,10 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 export default function GroceryOnboarding() {
   const router = useRouter();
+  const [userId, setUserId] = useState(null); // ✅ Store user ID dynamically
   const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState({
     diet: "",
     goals: "",
@@ -17,6 +19,103 @@ export default function GroceryOnboarding() {
     cooking_time: "",
     food_allergies: []
   });
+
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        console.log("[DEBUG] Checking session...");
+
+        const response = await fetch("http://localhost:5000/check_session", {
+          method: "GET",
+          credentials: "include", // ✅ Ensures session cookies are sent
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          console.log("[DEBUG] User Logged In:", data.user_id);
+          setUserId(data.user_id); // ✅ Set the user ID in state
+
+          if (data.has_invoice) {
+            router.push("/smart_groceries");
+          } else {
+            setLoading(false); // ✅ Allow onboarding to continue
+          }
+        } else {
+          console.warn("[WARNING] No active session, redirecting to login...");
+          router.push("/login");
+        }
+      } catch (error) {
+        console.error("[ERROR] Checking Session:", error);
+      }
+    }
+
+    checkSession();
+  }, []);
+
+  // ✅ Ensure user ID is loaded before submitting
+  const handleSubmit = async () => {
+    if (!userId) {
+      console.error("[ERROR] No user ID found. Cannot submit form.");
+      return;
+    }
+
+    const requestData = {
+      user_id: userId,
+      diet: formData.diet,
+      goals: formData.goals,
+      medical_conditions: formData.medical_conditions,
+      grocery_budget: formData.grocery_budget,
+      meal_preferences: formData.meal_preferences,
+      household_ages: JSON.stringify(formData.household_ages),
+      activity_level: formData.activity_level,
+      meal_structure: formData.meal_structure,
+      cooking_time: formData.cooking_time,
+      food_allergies: JSON.stringify(formData.food_allergies),
+    };
+
+    try {
+      const response = await fetch("http://localhost:5000/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestData),
+        credentials: "include", // ✅ Make sure session is included
+      });
+
+      if (response.ok) {
+        console.log("Onboarding data saved successfully");
+        router.push("/invoices");
+      } else {
+        console.error("Failed to save onboarding data");
+      }
+    } catch (error) {
+      console.error("[ERROR] Submitting Onboarding:", error);
+    }
+  };
+  
+
+      // ✅ Check if user already has preferences
+      async function checkUserPreferences(userId) {
+        try {
+          const response = await fetch(`http://127.0.0.1:5000/get_user_profile?user_id=${userId}`);
+
+          if (!response.ok) {
+            throw new Error("Failed to check user preferences.");
+          }
+
+      const data = await response.json();
+      console.log("[DEBUG] User Preferences Data:", data);
+
+      // ✅ Redirect to invoices page if user has preferences
+      if (data && Object.keys(data).length > 0) {
+        router.push("/invoices");
+      } else {
+        setLoading(false); // ✅ Continue onboarding if no data
+      }
+    } catch (error) {
+      console.error("[ERROR] Checking User Preferences:", error);
+      setLoading(false); // ✅ Allow onboarding to continue if API fails
+    }
+  }
 
   const nextStep = () => setStep((prev) => prev + 1);
   const prevStep = () => setStep((prev) => prev - 1);
@@ -50,36 +149,7 @@ export default function GroceryOnboarding() {
     });
   };
 
-  const handleSubmit = async () => {
-    const userId = "beets";
-    const requestData = {
-      user_id: userId,
-      diet: formData.diet,
-      goals: formData.goals,
-      medical_conditions: formData.medical_conditions,
-      grocery_budget: formData.grocery_budget,
-      meal_preferences: formData.meal_preferences,
-      household_ages: JSON.stringify(formData.household_ages),
-      activity_level: formData.activity_level,
-      meal_structure: formData.meal_structure,
-      cooking_time: formData.cooking_time,
-      food_allergies: JSON.stringify(formData.food_allergies)
-    };
-  
-    const response = await fetch("http://127.0.0.1:5000/onboarding", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestData),
-    });
-  
-    if (response.ok) {
-      console.log("Onboarding data saved successfully");
-      router.push("/invoices");
-    } else {
-      console.error("Failed to save onboarding data");
-    }
-  };
-  
+
   return (
     <div className="flex flex-col items-center justify-center min-h-screen text-white">
       <div className="glass-card p-8 w-full max-w-xl">

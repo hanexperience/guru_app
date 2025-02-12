@@ -2,82 +2,97 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-const API_URL = "http://172.18.112.95:5000"; // ✅ Ensure API URL is correct
-
-export default function Login() {
+export default function LoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
-  const [error, setError] = useState("");
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userId, setUserId] = useState(""); // ✅ Correct state variable
+  const [message, setMessage] = useState("");
 
-  // ✅ Check if user is already logged in
   useEffect(() => {
-    async function checkLogin() {
+    async function checkSession() {
       try {
-        const response = await fetch(`${API_URL}/check_login`, {
-          credentials: "include",
+        console.log("[DEBUG] Checking session...");
+  
+        const response = await fetch("http://127.0.0.1:5000/check_session", {
+          method: "GET",
+          credentials: "include",  // ✅ Ensures session cookies are sent
         });
-
-        if (!response.ok) {
-          throw new Error("Unauthorized");
-        }
-
-        const data = await response.json();
-        if (data.logged_in) {
-          setIsLoggedIn(true);
-          router.push("/grocery-onboarding"); // ✅ Redirect if logged in
+  
+        if (response.ok) {
+          const data = await response.json();
+          console.log("[DEBUG] User Logged In:", data.user_id);
+          setUserId(data.user_id);
+  
+          if (data.has_invoice) {
+            router.push("/smart_groceries");
+          }
+        } else {
+          console.warn("[WARNING] No active session, redirecting to login...");
+          router.push("/login");
         }
       } catch (error) {
-        console.error("User not logged in:", error);
+        console.error("[ERROR] Checking Session:", error);
       }
     }
-
-    checkLogin();
-  }, [router]);
-
-  // ✅ Handle login submission
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault(); // ✅ Prevent page refresh
-
+  
+    checkSession();
+  }, []);
+  
+  const handleLogin = async () => {
+    if (!userId.trim()) {
+      console.error("[ERROR] Username is required.");
+      return;
+    }
+  
     try {
-      const response = await fetch(`${API_URL}/login`, {
+      const response = await fetch("http://127.0.0.1:5000/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({ user_id: userId }),
+        credentials: "include",  // ✅ Ensures session cookies are sent
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        console.log("Login successful", data);
-        router.push("/grocery-onboarding");
-      } else {
-        setError(data.error || "Login failed. Try again.");
+  
+      if (!response.ok) {
+        throw new Error("Login failed");
       }
-    } catch (err) {
-      console.error("Login request failed:", err);
-      setError("Failed to connect to the server.");
+  
+      const data = await response.json();
+      console.log("[DEBUG] Login Successful:", data);
+  
+      router.push("/dashboard");
+    } catch (error) {
+      console.error("[ERROR] Login Failed:", error);
     }
   };
-
+  
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen text-white">
-      <h1 className="text-4xl font-bold mb-6">Join Personal Assistant</h1>
-      <form onSubmit={handleLogin} className="glass-card p-6">
-        <label className="block text-lg">Enter your username:</label>
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-purple-900 to-indigo-900 text-white p-6">
+      {/* Glassmorphic Login Container */}
+      <div className="glass-card p-8 rounded-2xl backdrop-blur-lg bg-white/10 border border-white/10 shadow-2xl w-full max-w-md">
+        <h1 className="text-4xl font-bold mb-8 text-center bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-orange-400">
+          Login
+        </h1>
+
+        {/* User ID Input */}
         <input
-          type="text"
-          className="w-full p-2 text-black rounded-lg mt-2"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
+          className="w-full p-3 mb-6 rounded-lg bg-white/10 border border-white/10 text-white placeholder-gray-300 focus:outline-none focus:border-white/20 transition-all duration-300"
+          placeholder="Enter User ID"
+          value={userId}
+          onChange={(e) => setUserId(e.target.value)}
         />
-        <button type="submit" className="mt-4 bg-primary text-white px-6 py-3 rounded-lg">
-          Log In
+
+        {/* Login Button */}
+        <button
+          className="w-full bg-gradient-to-r from-blue-500 to-purple-500 px-6 py-3 rounded-lg text-white font-semibold hover:from-blue-600 hover:to-purple-600 transition-all duration-300"
+          onClick={handleLogin}
+        >
+          Login
         </button>
-        {error && <p className="text-red-500 mt-2">{error}</p>}
-      </form>
+
+        {/* Error Message */}
+        {message && (
+          <p className="mt-4 text-center text-red-400 text-sm">{message}</p>
+        )}
+      </div>
     </div>
   );
 }

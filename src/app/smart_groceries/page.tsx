@@ -72,7 +72,8 @@ export default function SmartGroceries() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center justify-center p-6 relative">
+    // Removed 'justify-center' so that the container grows naturally with content.
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center p-6 relative">
       <motion.h1
         className="text-4xl font-extrabold text-center mb-8 bg-gradient-to-r from-blue-400 to-green-400 bg-clip-text text-transparent"
         initial={{ opacity: 0, y: -20 }}
