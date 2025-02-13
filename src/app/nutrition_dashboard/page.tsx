@@ -50,22 +50,22 @@ export default function HealthNutritionDashboard() {
 
   useEffect(() => {
     async function fetchMealPlan() {
-      if (!userId) return; // ✅ Ensure userId is set before fetching
-
+      if (!userId) return; // ✅ Prevents fetching before userId is set
+  
       try {
         setLoadingStep("Analyzing Grocery Needs...");
         await new Promise((resolve) => setTimeout(resolve, 1500));
-
+  
         setLoadingStep("Analyzing Grocery List...");
         await new Promise((resolve) => setTimeout(resolve, 1500));
-
+  
         setLoadingStep("Creating Meal Plan...");
         await new Promise((resolve) => setTimeout(resolve, 2000));
-
+  
         const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}`);
-
+  
         if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-
+  
         const data = await response.json();
         console.log("[DEBUG] Meal Plan Data:", data);
         setMealPlan(data.meals || {});
@@ -73,10 +73,10 @@ export default function HealthNutritionDashboard() {
         console.error("[ERROR] Fetching Meal Plan:", error);
       }
     }
-
+  
     fetchMealPlan();
-  }, [userId]); // ✅ Ensure this depends on userId
-
+  }, [userId]); // ✅ Ensure this runs when `userId` changes
+  
 
 
   const handleMealSwap = async (mealCategory: string, mealIndex: number) => {
@@ -118,16 +118,20 @@ export default function HealthNutritionDashboard() {
       console.log("[DEBUG] Swapped Meal Data:", data);
   
       // ✅ Update the meal plan with the swapped meal
-      setMealPlan((prevMealPlan) => ({
-        ...prevMealPlan,
-        [mealCategory]: prevMealPlan[mealCategory].map((meal, index) =>
-          index === mealIndex ? data.alternative_meal : meal
-        ),
-      }));
+      setMealPlan((prevMealPlan) => {
+        if (!prevMealPlan) return prevMealPlan; // ✅ Ensure mealPlan exists before modifying
+        return {
+          ...prevMealPlan,
+          [mealCategory]: prevMealPlan[mealCategory].map((meal, index) =>
+            index === mealIndex ? data.alternative_meal : meal
+          ),
+        };
+      });
     } catch (error) {
       console.error("[ERROR] Swapping Meal:", error);
     }
   };
+  
   
   
   
