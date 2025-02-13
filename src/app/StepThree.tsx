@@ -21,9 +21,11 @@ export default function StepThree({
     ];
 
     const togglePreference = (pref: string) => {
-        setPreferences((prev: string[]) =>
-            prev.includes(pref) ? prev.filter((p) => p !== pref) : [...prev, pref]
-        );
+        const updatedPreferences = preferences.includes(pref)
+            ? preferences.filter((p) => p !== pref)
+            : [...preferences, pref];
+    
+        setPreferences(updatedPreferences);
     };
     
     
