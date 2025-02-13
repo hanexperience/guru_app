@@ -6,6 +6,21 @@ import { motion } from "framer-motion";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
+type Meal = {
+  name: string;
+  ingredients: string[];
+  calories: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  image?: string;
+};
+
+type MealPlan = {
+  [category: string]: Meal[];
+};
+
+
 export default function HealthNutritionDashboard() {
   const router = useRouter();
   const [mealPlan, setMealPlan] = useState(null);
@@ -70,7 +85,7 @@ export default function HealthNutritionDashboard() {
 
   const handleMealSwap = async (mealCategory: string, mealIndex: number) => {
     try {
-      const selectedMeal = mealPlan?.[mealCategory]?.[mealIndex];
+      const selectedMeal: Meal | undefined = mealPlan?.[mealCategory]?.[mealIndex];
   
       if (!selectedMeal) {
         console.error("[ERROR] Selected meal is undefined. Cannot swap.");
@@ -90,7 +105,7 @@ export default function HealthNutritionDashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user_id: userId, // ✅ Ensure `userId` exists before making the request
+          user_id: userId, // ✅ Ensure `userId` is set
           meal_index: mealIndex,
           meal_category: mealCategory,
           ingredients,
@@ -117,6 +132,7 @@ export default function HealthNutritionDashboard() {
       console.error("[ERROR] Swapping Meal:", error);
     }
   };
+  
   
   
 
