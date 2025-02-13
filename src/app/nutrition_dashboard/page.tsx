@@ -35,8 +35,11 @@ export default function HealthNutritionDashboard() {
       }
     }
   
-    fetchMealPlan();
-  }, [userId]);
+    if (userId) {
+      fetchMealPlan(); // ✅ Only fetch when userId is available
+    }
+  }, []); // ✅ Remove 'userId' dependency
+  
   
 
   const handleMealSwap = async (mealCategory, mealIndex) => {
@@ -149,11 +152,13 @@ export default function HealthNutritionDashboard() {
     <div key={index} className="glass-card max-w-sm w-full">
       <h4 className="text-xl font-bold text-center mb-4">{meal.name}</h4>
       {meal.image && (
-        <img 
-          src={meal.image} 
-          alt={meal.name} 
-          className="w-[312px] h-[231px] object-cover rounded-lg mx-auto mb-4"
-        />
+        <Image
+        src={meal.image}
+        alt={meal.name}
+        width={312} // ✅ Add width & height props
+        height={231}
+        className="object-cover rounded-lg mx-auto mb-4"
+      />
       )}
       <p className="text-sm text-gray-300">
         <strong>Calories:</strong> {meal.calories} kcal | 

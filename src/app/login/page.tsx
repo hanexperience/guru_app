@@ -7,7 +7,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 export default function LoginPage() {
   const router = useRouter();
   const [userId, setUserId] = useState(""); // ✅ Correct state variable
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(""); // ✅ Use for error messages
 
   useEffect(() => {
     async function checkSession() {
@@ -37,11 +37,12 @@ export default function LoginPage() {
     }
   
     checkSession();
-  }, []);
+  }, [router]); // ✅ Add router dependency
   
   
   const handleLogin = async () => {
     if (!userId.trim()) {
+      setMessage("Username is required."); // ✅ Show error message
       console.error("[ERROR] Username is required.");
       return;
     }
@@ -55,6 +56,7 @@ export default function LoginPage() {
       });
   
       if (!res.ok) {
+        setMessage("Login failed. Please try again."); // ✅ Show error message
         throw new Error("Login failed");
       }
   
@@ -63,10 +65,10 @@ export default function LoginPage() {
   
       router.push("/dashboard");
     } catch (error) {
+      setMessage("An error occurred. Please try again.");
       console.error("[ERROR] Login Failed:", error);
     }
   };
-  
   
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-purple-900 to-indigo-900 text-white p-6">

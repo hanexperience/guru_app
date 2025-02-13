@@ -1,14 +1,16 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
+import Image from "next/image";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 export default function SmartGroceries() {
-  const [groceries, setGroceries] = useState<any>(null);
+  const [groceries, setGroceries] = useState<Record<string, { id: number; item_name: string; price: string; estimated_next_purchase: string; woolworths_product_id?: string; coles_product_id?: string }[]> | null>(null);
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set());
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
+  const selectedData: { vendor_product_code: string; quantity: number }[] = [];
 
   useEffect(() => {
     const fetchGroceries = async () => {
@@ -50,16 +52,17 @@ export default function SmartGroceries() {
   const sendToStore = (store: "woolworths" | "coles") => {
     let selectedData: any[] = [];
 
-    Object.entries(groceries || {}).forEach(([_, items]) => {
-      items.forEach((item: any) => {
+    Object.entries(groceries || {}).forEach(([, items]) => {
+      items.forEach((item) => {
         if (selectedItems.has(item.id)) {
-          let productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
+          const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
           if (productId) {
             selectedData.push({ vendor_product_code: productId, quantity: 1 });
           }
         }
       });
     });
+    
 
     if (selectedData.length === 0) {
       alert(`No valid items selected for ${store}!`);
@@ -143,18 +146,21 @@ export default function SmartGroceries() {
 
                       {/* Product Image */}
                       {item.woolworths_product_id && item.woolworths_product_id !== "N/A" ? (
-                        <img
-                          src={`https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`}
-                          alt={item.item_name}
-                          className="w-full aspect-square object-cover rounded-lg mt-1"
-                          onError={(e) => ((e.currentTarget.src = "/static/no-image.jpg"))}
-                        />
+                      <Image
+                      src={`https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`}
+                      alt={item.item_name}
+                      width={200} // ✅ Explicitly define width & height
+                      height={200}
+                      className="object-cover rounded-lg mt-1"
+                      />
                       ) : (
-                        <img
-                          src="/static/no-image.jpg"
-                          alt="No image available"
-                          className="w-full aspect-square object-cover rounded-lg mt-2"
-                        />
+                        <Image
+                        src="/static/no-image.jpg"
+                        alt="No image available"
+                        width={200}
+                        height={200}
+                        className="object-cover rounded-lg mt-2"
+                      />
                       )}
 
                       <h3 className="text-sm font-semibold mt-2">{item.item_name}</h3>
