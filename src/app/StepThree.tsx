@@ -21,11 +21,12 @@ export default function StepThree({
     ];
 
     const togglePreference = (pref: string) => {
-        setPreferences((prev) =>
+        setPreferences((prev: string[]) =>
             prev.includes(pref) ? prev.filter((p) => p !== pref) : [...prev, pref]
         );
     };
-
+    
+    
     return (
         <div className="relative flex flex-col items-center justify-center min-h-screen text-white">
             <motion.div
