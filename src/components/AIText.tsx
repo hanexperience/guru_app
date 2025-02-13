@@ -27,7 +27,7 @@ export default function AIText({
     } else {
       setTimeout(onComplete, 1500);
     }
-  }, [index, messages]);
+  }, [index, messages, onComplete]); // ✅ Added `onComplete` to dependency array
 
   return <h1 className="text-xl font-bold">{text}</h1>;
 }
