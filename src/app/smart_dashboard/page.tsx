@@ -43,6 +43,39 @@ export default function SmartGroceryDashboard() {
     fetchUserId();
   }, []);
 
+
+  const [shoppingTrends, setShoppingTrends] = useState({
+    frequent_purchases: [],
+    most_common_purchase_day: "N/A",
+    average_spent_per_trip: 0,
+  });
+  
+  useEffect(() => {
+    async function fetchShoppingTrends() {
+      try {
+        const response = await fetch(`${API_URL}/get_shopping_trends?user_id=${userId}`);
+        if (response.ok) {
+          const data = await response.json();
+          console.log("[DEBUG] Shopping Trends Data:", data);
+  
+          // ✅ Now using `setShoppingTrends`
+          setShoppingTrends({
+            frequent_purchases: data.frequent_purchases || [],
+            most_common_purchase_day: data.most_common_purchase_day || "N/A",
+            average_spent_per_trip: data.average_spent_per_trip || 0,
+          });
+        }
+      } catch (error) {
+        console.error("[ERROR] Fetching Shopping Trends:", error);
+      }
+    }
+  
+    if (userId) {
+      fetchShoppingTrends();
+    }
+  }, [userId]);
+  
+
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen text-white p-6 bg-black overflow-hidden">
       
