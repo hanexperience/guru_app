@@ -16,7 +16,6 @@ export default function SmartGroceryDashboard() {
   });
 
   // ✅ Fetch user ID from session on component mount
-
   useEffect(() => {
     async function fetchUserId() {
       try {
@@ -25,7 +24,7 @@ export default function SmartGroceryDashboard() {
           method: "GET",
           credentials: "include",
         });
-  
+
         if (response.ok) {
           const data = await response.json();
           console.log("[DEBUG] User Logged In:", data.user_id);
@@ -40,16 +39,12 @@ export default function SmartGroceryDashboard() {
     }
     fetchUserId();
   }, [router]);
-  
 
-  const [shoppingTrends, setShoppingTrends] = useState({
-    frequent_purchases: [],
-    most_common_purchase_day: "N/A",
-    average_spent_per_trip: 0,
-  });
-  
+  // ✅ Fetch shopping trends only after userId is available
   useEffect(() => {
     async function fetchShoppingTrends() {
+      if (!userId) return; // ✅ Prevent API call if userId is not set
+
       try {
         const response = await fetch(`${API_URL}/get_shopping_trends?user_id=${userId}`);
         if (response.ok) {
@@ -65,11 +60,9 @@ export default function SmartGroceryDashboard() {
         console.error("[ERROR] Fetching Shopping Trends:", error);
       }
     }
-    if (userId) {
-      fetchShoppingTrends();
-    }
-  }, [userId]);
-  
+
+    fetchShoppingTrends();
+  }, [userId]); // ✅ Runs only when `userId` is updated
 
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen text-white p-6 bg-black overflow-hidden">
@@ -88,25 +81,11 @@ export default function SmartGroceryDashboard() {
 
       {/* ✅ Top Right Icons */}
       <div className="absolute top-4 right-4 flex items-center space-x-4">
-        {/* Dashboard Icon */}
         <div className="cursor-pointer" onClick={() => router.push("/dashboard")}> 
-          <Image 
-            src="/dashboard-icon.png" 
-            alt="Dashboard" 
-            width={40} 
-            height={40} 
-            className="rounded-full border border-gray-300 shadow-md hover:shadow-lg transition"
-          />
+          <Image src="/dashboard-icon.png" alt="Dashboard" width={40} height={40} className="rounded-full border border-gray-300 shadow-md hover:shadow-lg transition" />
         </div>
-        {/* Profile Icon */}
         <div className="cursor-pointer" onClick={() => router.push("/profile")}> 
-          <Image 
-            src="/profile-icon.png" 
-            alt="Profile" 
-            width={40} 
-            height={40} 
-            className="rounded-full border border-gray-300 shadow-md hover:shadow-lg transition"
-          />
+          <Image src="/profile-icon.png" alt="Profile" width={40} height={40} className="rounded-full border border-gray-300 shadow-md hover:shadow-lg transition" />
         </div>
       </div>
 
@@ -124,11 +103,7 @@ export default function SmartGroceryDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 w-full max-w-7xl">
         
         {/* Upload Invoices Card */}
-        <motion.a 
-          href="/invoices"
-          className="glass-card p-8 rounded-4xl shadow-lg hover:shadow-2xl block col-span-1 md:col-span-1"
-          whileHover={{ scale: 1.03 }}
-        >
+        <motion.a href="/invoices" className="glass-card p-8 rounded-4xl shadow-lg hover:shadow-2xl block col-span-1 md:col-span-1" whileHover={{ scale: 1.03 }}>
           <h2 className="text-3xl font-bold text-center mb-4">📂 Upload Invoices</h2>
           <p className="mt-2 text-gray-300 text-center text-lg">
             For full customization, upload your invoices and let us analyze your grocery trends.
@@ -136,10 +111,7 @@ export default function SmartGroceryDashboard() {
         </motion.a>
 
         {/* Shopping Trends Card */}
-        <motion.div 
-          className="glass-card p-8 rounded-2xl shadow-lg hover:shadow-2xl col-span-1 md:col-span-1"
-          whileHover={{ scale: 1.03 }}
-        >
+        <motion.div className="glass-card p-8 rounded-2xl shadow-lg hover:shadow-2xl col-span-1 md:col-span-1" whileHover={{ scale: 1.03 }}>
           <h2 className="text-3xl font-bold text-center mb-4">📊 Shopping Trends</h2>
           <ul className="mt-4 space-y-3 text-center text-lg">
             <li>🛍️ <strong>Frequent Purchases:</strong> {shoppingTrends.frequent_purchases.length > 0 ? shoppingTrends.frequent_purchases.join(", ") : "No data"}</li>
@@ -149,11 +121,7 @@ export default function SmartGroceryDashboard() {
         </motion.div>
 
         {/* Smart Grocery Card */}
-        <motion.a 
-          href="/smart_groceries"
-          className="glass-card p-8 rounded-2xl shadow-lg hover:shadow-2xl block col-span-2"
-          whileHover={{ scale: 1.03 }}
-        >
+        <motion.a href="/smart_groceries" className="glass-card p-8 rounded-2xl shadow-lg hover:shadow-2xl block col-span-2" whileHover={{ scale: 1.03 }}>
           <h2 className="text-6xl font-bold text-center mb-4">🛒 Smart Grocery</h2>
           <p className="mt-2 text-gray-300 text-center text-lg">
             Get AI-powered grocery recommendations tailored to your habits.
@@ -161,10 +129,7 @@ export default function SmartGroceryDashboard() {
         </motion.a>
 
         {/* Alerts & Updates Card */}
-        <motion.div 
-          className="glass-card p-8 rounded-2xl shadow-lg hover:shadow-2xl col-span-1 md:col-span-4"
-          whileHover={{ scale: 1.02 }}
-        >
+        <motion.div className="glass-card p-8 rounded-2xl shadow-lg hover:shadow-2xl col-span-1 md:col-span-4" whileHover={{ scale: 1.02 }}>
           <h2 className="text-3xl font-bold text-center mb-4">🔔 Important Updates</h2>
           <ul className="mt-4 space-y-3 text-gray-300 text-lg">
             <li className="bg-gray-800 p-3 rounded-md">

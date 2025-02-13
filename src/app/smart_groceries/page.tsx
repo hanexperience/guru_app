@@ -52,24 +52,38 @@ export default function SmartGroceries() {
   const sendToStore = (store: "woolworths" | "coles") => {
     const selectedData: { vendor_product_code: string; quantity: number }[] = [];
   
-    Object.entries(groceries || {}).forEach(([_, items]) => {
-      items.forEach((item: { id: number; woolworths_product_id: string; coles_product_id: string }) => {
-        if (selectedItems.has(item.id)) {
-          const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
-          if (productId) {
-            selectedData.push({ vendor_product_code: productId, quantity: 1 });
-          }
-        }
-      });
-    });
+    Object.entries(groceries || {}).forEach(([category, items]) => {
+          (items as { 
+            id: number;
+            name: string;
+            price: number;
+            woolworths_product_id: string;
+            coles_product_id: string;
+          }[]).forEach((item) => {
+            if (selectedItems.has(item.id)) {
+              const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
+              if (productId) {
+                selectedData.push({ vendor_product_code: productId, quantity: 1 });
+              }
+            }
+          });
+        });
+    
   
     if (selectedData.length === 0) {
       alert(`No valid items selected for ${store}!`);
       return;
     }
   
-    window.postMessage({ action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData }, "*");
+    console.log(`[DEBUG] Sending to ${store}:`, selectedData); // ✅ Now actually using `selectedData`
+  
+    // ✅ Ensure selectedData is used before sending
+    window.postMessage(
+      { action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData },
+      "*"
+    );
   };
+  
   
   return (
     // Removed 'justify-center' so that the container grows naturally with content.
