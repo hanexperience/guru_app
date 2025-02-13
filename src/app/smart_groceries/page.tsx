@@ -5,18 +5,29 @@ import Image from "next/image";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
+type GroceryItem = {
+  id: number;
+  name: string;
+  price: string;
+  estimated_next_purchase: string;
+  woolworths_product_id?: string;
+  coles_product_id?: string;
+};
+
+type GroceriesData = Record<string, GroceryItem[]>; // Categories are keys, values are arrays of grocery items
+
 export default function SmartGroceries() {
-  const [groceries, setGroceries] = useState<Record<string, { id: number; name: string; price: number; category: string }[]> | null>(null);
+  const [groceries, setGroceries] = useState<GroceriesData | null>(null);
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set());
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const selectedData: { vendor_product_code: string; quantity: number }[] = [];
-
+  
   useEffect(() => {
     const fetchGroceries = async () => {
       try {
         const response = await fetch(`${API_URL}/predicted_groceries?user_id=123`);
-        const data = await response.json();
+        const data: { predicted_groceries: GroceriesData } = await response.json();
         setGroceries(data.predicted_groceries);
       } catch (error) {
         console.error("[ERROR] Failed to fetch groceries", error);
@@ -25,7 +36,8 @@ export default function SmartGroceries() {
   
     fetchGroceries();
   }, []);
-
+  
+  
   const toggleSelection = (id: number, price: number) => {
     setSelectedItems((prev) => {
       const newSet = new Set(prev);
@@ -50,34 +62,33 @@ export default function SmartGroceries() {
   };
 
 
-const sendToStore = (store: "woolworths" | "coles") => {
-  selectedData.length = 0; // ✅ Clear array before use
-
-  Object.entries(groceries || {}).forEach(([_, items]) => {
-    items.forEach((item) => {
-      if (selectedItems.has(item.id)) {
-        const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
-        if (productId) {
-          selectedData.push({ vendor_product_code: productId, quantity: 1 });
-        }
+    const sendToStore = (store: "woolworths" | "coles") => {
+      const selectedData: { vendor_product_code: string; quantity: number }[] = []; // ✅ Moved inside function
+    
+      Object.entries(groceries || {}).forEach(([_, items]) => {
+        items.forEach((item) => {
+          if (selectedItems.has(item.id)) {
+            const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
+            if (productId) {
+              selectedData.push({ vendor_product_code: productId, quantity: 1 });
+            }
+          }
+        });
+      });
+    
+      if (selectedData.length === 0) {
+        alert(`No valid items selected for ${store}!`);
+        return;
       }
-    });
-  });
-
-  if (selectedData.length === 0) {
-    alert(`No valid items selected for ${store}!`);
-    return;
-  }
-
-  console.log(`[DEBUG] Sending to ${store}:`, selectedData);
-
-  // ✅ Use `selectedData` properly
-  window.postMessage(
-    { action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData },
-    "*"
-  );
-};
-
+    
+      console.log(`[DEBUG] Sending to ${store}:`, selectedData);
+    
+      window.postMessage(
+        { action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData },
+        "*"
+      );
+    };
+    
   
   
   return (
@@ -120,66 +131,51 @@ const sendToStore = (store: "woolworths" | "coles") => {
           ))}
       </div>
 
-      {/* Grocery Items Grid */}
-      <div className="w-full max-w-7xl overflow-visible">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 w-full overflow-visible">
-          {groceries &&
-            Object.entries(groceries)
-              .filter(([category]) => filteredCategory === "all" || category === filteredCategory)
-              .map(([category, items]: [string, any]) =>
-                items.map((item: any) => {
-                  const urgent = isUrgent(item.estimated_next_purchase);
-                  return (
-                    <motion.div
-                      key={item.id}
-                      className={`relative p-4 rounded-lg cursor-pointer transition-all duration-300
-                        ${
-                          selectedItems.has(item.id)
-                            ? "border-4 border-green-400 bg-green-900/50 shadow-lg shadow-green-500/50"
-                            : urgent
-                            ? "border-4 border-red-500 bg-red-900/50 shadow-lg shadow-red-500/50"
-                            : "border border-transparent bg-gray-800"
-                        }`}
-                      onClick={() => toggleSelection(item.id, parseFloat(item.price) || 0)}
-                      whileHover={{ scale: 1.05, zIndex: 10 }}
-                    >
-                      <div className="absolute top-2 left-2 bg-green-400 text-white px-1 py-1 text-xs">
-                        {category}
-                      </div>
-
-                      {/* Product Image */}
-                      {item.woolworths_product_id && item.woolworths_product_id !== "N/A" ? (
-                      <Image
-                      src={`https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`}
-                      alt={item.item_name}
-                      width={200}
-                      height={200}
-                      className="object-cover rounded-lg mt-1"
-                    />
-
-                      ) : (
-                        <Image
-                        src="/static/no-image.jpg"
-                        alt="No image available"
-                        width={200}
-                        height={200}
-                        className="object-cover rounded-lg mt-2"
-                      />
-                      )}
-
-                      <h3 className="text-sm font-semibold mt-2">{item.item_name}</h3>
-                      <p className="text-xs text-gray-300">
-                        Price: ${item.price !== "N/A" ? item.price : "Unknown"}
-                      </p>
-                      <p className={`text-xs mt-1 font-semibold ${urgent ? "text-red-400" : "text-gray-400"}`}>
-                        Next Purchase: {item.estimated_next_purchase !== "N/A" ? item.estimated_next_purchase : "Unknown"}
-                      </p>
-                    </motion.div>
-                  );
-                })
-              )}
+        {/* Grocery Items Grid */}
+        <div className="w-full max-w-7xl overflow-visible">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 w-full overflow-visible">
+            {groceries &&
+              Object.entries(groceries)
+                .filter(([category]) => filteredCategory === "all" || category === filteredCategory)
+                .map(([category, items]: [string, GroceryItem[]]) => (
+                  <div key={category} className="w-full">
+                    <h2 className="text-xl font-bold text-white mt-6">{category}</h2>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 w-full">
+                      {items.map((item) => {
+                        const urgent = isUrgent(item.estimated_next_purchase);
+                        return (
+                          <motion.div
+                            key={item.id}
+                            className={`relative p-4 rounded-lg cursor-pointer transition-all duration-300
+                              ${selectedItems.has(item.id)
+                                ? "border-4 border-green-400 bg-green-900/50 shadow-lg shadow-green-500/50"
+                                : urgent
+                                ? "border-4 border-red-500 bg-red-900/50 shadow-lg shadow-red-500/50"
+                                : "border border-transparent bg-gray-800"
+                              }`}
+                            onClick={() => toggleSelection(item.id, parseFloat(item.price) || 0)}
+                            whileHover={{ scale: 1.05, zIndex: 10 }}
+                          >
+                            <div className="absolute top-2 left-2 bg-green-400 text-white px-1 py-1 text-xs">
+                              {category}
+                            </div>
+                            <h3 className="text-sm font-semibold mt-2">{item.name}</h3>
+                            <p className="text-xs text-gray-300">
+                              Price: ${item.price !== "N/A" ? item.price : "Unknown"}
+                            </p>
+                            <p className={`text-xs mt-1 font-semibold ${urgent ? "text-red-400" : "text-gray-400"}`}>
+                              Next Purchase: {item.estimated_next_purchase !== "N/A" ? item.estimated_next_purchase : "Unknown"}
+                            </p>
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+          </div>
         </div>
-      </div>
+
+
 
       {/* Action Buttons */}
       <div className="flex gap-6 mt-8">
