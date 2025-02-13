@@ -78,7 +78,6 @@ export default function HealthNutritionDashboard() {
   }, [userId]); // ✅ Ensure this runs when `userId` changes
   
 
-
   const handleMealSwap = async (mealCategory: string, mealIndex: number) => {
     try {
       const selectedMeal: Meal | undefined = mealPlan?.[mealCategory]?.[mealIndex];
@@ -131,8 +130,6 @@ export default function HealthNutritionDashboard() {
       console.error("[ERROR] Swapping Meal:", error);
     }
   };
-  
-  
   
   
 
