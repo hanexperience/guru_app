@@ -2,7 +2,6 @@
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { useState } from "react";
 
 const features = [
   { title: "Personalized AI Assistant", description: "Your AI manages your shopping, health, and finances like a celebrity manager.", link: "/ai-chat" },

@@ -48,11 +48,6 @@ export default function GroceryOnboarding() {
     checkSession();
   }, [router]); // ✅ Added 'router' to dependencies
 
-  useEffect(() => {
-    if (userId) {
-      checkUserPreferences(userId);
-    }
-  }, [userId]); // ✅ Ensure user preferences are checked
   
   // ✅ Ensure user ID is loaded before submitting
   const handleSubmit = async () => {
@@ -60,7 +55,7 @@ export default function GroceryOnboarding() {
       console.error("[ERROR] No user ID found. Cannot submit form.");
       return;
     }
-
+  
     const requestData = {
       user_id: userId,
       diet: formData.diet,
@@ -74,21 +69,23 @@ export default function GroceryOnboarding() {
       cooking_time: formData.cooking_time,
       food_allergies: JSON.stringify(formData.food_allergies),
     };
-
+  
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/onboarding`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify(requestData), // ✅ Fix: Use requestData correctly
         credentials: "include",
       });
-
-      if (response.ok) {
-        console.log("Onboarding data saved successfully");
-        router.push("/invoices");
-      } else {
-        console.error("Failed to save onboarding data");
+  
+      if (!res.ok) {
+        throw new Error("Failed to save onboarding data");
       }
+  
+      const data = await res.json();
+      console.log("Onboarding data saved successfully", data);
+      router.push("/invoices");
+  
     } catch (error) {
       console.error("[ERROR] Submitting Onboarding:", error);
     }
