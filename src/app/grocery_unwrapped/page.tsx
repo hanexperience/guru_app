@@ -79,30 +79,31 @@ export default function GroceryUnwrapped() {
 
       <div className="relative h-[350px] w-full max-w-md z-10">
         <AnimatePresence mode="wait">
-          {insights?.map((item: any, i: number) =>
-            i === index ? (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                transition={{ duration: 0.5, ease: "easeInOut" }}
-                className="absolute inset-0 flex flex-col items-center justify-center p-6 rounded-2xl shadow-lg backdrop-blur-lg bg-white/10 border border-white/10"
+        {insights?.map((item: Insight, i: number) =>
+          i === index ? (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ duration: 0.5, ease: "easeInOut" }}
+              className="absolute inset-0 flex flex-col items-center justify-center p-6 rounded-2xl shadow-lg backdrop-blur-lg bg-white/10 border border-white/10"
+            >
+              <motion.h2 className="text-lg font-bold text-center mb-3 text-white">
+                {item.title}
+              </motion.h2>
+              <motion.p
+                className="text-md text-center font-medium bg-white/10 px-4 py-2 rounded-full backdrop-blur-sm text-white"
+                initial={{ x: -50, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ delay: 0.3 }}
               >
-                <motion.h2 className="text-lg font-bold text-center mb-3 text-white">
-                  {item.title}
-                </motion.h2>
-                <motion.p
-                  className="text-md text-center font-medium bg-white/10 px-4 py-2 rounded-full backdrop-blur-sm text-white"
-                  initial={{ x: -50, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  transition={{ delay: 0.3 }}
-                >
-                  {item.value}
-                </motion.p>
-              </motion.div>
-            ) : null
-          )}
+                {item.value}
+              </motion.p>
+            </motion.div>
+          ) : null
+        )}
+
         </AnimatePresence>
       </div>
 
