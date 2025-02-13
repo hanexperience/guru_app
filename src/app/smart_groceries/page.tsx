@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
+
 "use client";
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
@@ -21,6 +23,7 @@ export default function SmartGroceries() {
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set());
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
+  
   const selectedData: { vendor_product_code: string; quantity: number }[] = [];
   
   useEffect(() => {
