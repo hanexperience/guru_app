@@ -99,11 +99,13 @@ export default function GroceryOnboarding() {
     setFormData((prev) => ({ ...prev, [key]: value }));
 };
 
-
   const handleHouseholdSelection = (count: number) => {
     setFormData((prev) => ({
         ...prev,
-        household_ages: { count, ages: new Array(count).fill("") },
+        household_ages: { 
+            count, 
+            ages: new Array(count).fill("") as string[] // ✅ Ensure TypeScript understands the type
+        },
     }));
   };
 
