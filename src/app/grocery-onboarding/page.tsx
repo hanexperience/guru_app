@@ -65,6 +65,34 @@ export default function GroceryOnboarding() {
   };
   
 
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        console.log("[DEBUG] Checking session...");
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/check_session`, {
+          method: "GET",
+          credentials: "include",
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          console.log("[DEBUG] User Logged In:", data.user_id);
+          setUserId(data.user_id);
+
+          if (data.has_invoice) {
+            router.push("/smart_groceries");
+          }
+        } else {
+          console.warn("[WARNING] No active session, redirecting to login...");
+          router.push("/login");
+        }
+      } catch (error) {
+        console.error("[ERROR] Checking Session:", error);
+      }
+    }
+    checkSession();
+  }, [router]); // ✅ Added 'router' to dependencies
+
   const nextStep = () => setStep((prev) => prev + 1);
   const prevStep = () => setStep((prev) => prev - 1);
 
