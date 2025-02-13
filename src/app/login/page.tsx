@@ -48,12 +48,12 @@ export default function LoginPage() {
     }
   
     try {
-      const res = await fetch(`${API_URL}/login`, {  // ✅ Ensure correct endpoint
+      const res = await fetch(`${API_URL}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId }),  // ✅ Send user_id instead of query
-        credentials: "include",
-      });
+        body: JSON.stringify({ user_id: userId }),
+        credentials: "include",  // Ensure cookies are sent
+    });
   
       if (!res.ok) {
         setMessage("Login failed. Please try again."); // ✅ Show error message

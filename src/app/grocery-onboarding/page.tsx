@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function GroceryOnboarding() {
   const router = useRouter();
   const [userId, setUserId] = useState(null); // ✅ Store user ID dynamically
@@ -63,16 +65,21 @@ export default function GroceryOnboarding() {
       console.error("[ERROR] Submitting Onboarding:", error);
     }
   };
-  
-
   useEffect(() => {
     async function checkSession() {
+      console.log("[DEBUG] Checking session...");
+      console.log("[DEBUG] API_URL:", process.env.NEXT_PUBLIC_API_URL); // ✅ Debugging log
+
+      if (!process.env.NEXT_PUBLIC_API_URL) {
+        console.error("[ERROR] API URL is not set.");
+        return;
+      }
+
       try {
-        console.log("[DEBUG] Checking session...");
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/check_session`, {
+        const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
-          credentials: "include",
-        });
+          credentials: "include",  // ✅ Ensures cookies are sent
+      });
 
         if (response.ok) {
           const data = await response.json();
@@ -90,8 +97,10 @@ export default function GroceryOnboarding() {
         console.error("[ERROR] Checking Session:", error);
       }
     }
+
     checkSession();
-  }, [router]); // ✅ Added 'router' to dependencies
+  }, [router]);
+
 
   const nextStep = () => setStep((prev) => prev + 1);
   const prevStep = () => setStep((prev) => prev - 1);
