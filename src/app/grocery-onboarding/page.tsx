@@ -110,25 +110,25 @@ export default function GroceryOnboarding() {
   };
 
 
-  const updateHouseholdAges = (index: number, age: string) => {
-    const updatedAges = [...formData.household_ages.ages];
-    updatedAges[index] = age;
+  const updateHouseholdAges = (index: number, age: string | number) => {
     setFormData((prev) => ({
-        ...prev,
-        household_ages: { ...prev.household_ages, ages: updatedAges },
+      ...prev,
+      household_ages: { 
+        ...prev.household_ages, 
+        ages: prev.household_ages.ages.map((a, i) => (i === index ? age : a)) as string[]
+      },
     }));
-};
-
-
-  const handleAllergyToggle = (allergy: string) => {
-    setFormData((prev) => {
-        const updatedAllergies = prev.food_allergies.includes(allergy)
-            ? prev.food_allergies.filter((a) => a !== allergy)
-            : [...prev.food_allergies, allergy];
-
-        return { ...prev, food_allergies: updatedAllergies };
-    });
   };
+  
+  const handleAllergyToggle = (allergy: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      food_allergies: prev.food_allergies.includes(allergy)
+        ? prev.food_allergies.filter((a) => a !== allergy)
+        : [...prev.food_allergies, allergy] as string[], // ✅ Ensure correct type
+    }));
+  };
+  
 
 
   return (
