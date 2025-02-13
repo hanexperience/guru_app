@@ -12,21 +12,48 @@ export default function HealthNutritionDashboard() {
   const [loadingStep, setLoadingStep] = useState("Analyzing Grocery Needs");
 
   useEffect(() => {
+    async function fetchUserId() {
+      try {
+        console.log("[DEBUG] Fetching user ID...");
+        const response = await fetch(`${API_URL}/check_session`, {
+          method: "GET",
+          credentials: "include",
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          console.log("[DEBUG] User Logged In:", data.user_id);
+          setUserId(data.user_id);
+        } else {
+          console.warn("[WARNING] No active session, redirecting to login...");
+          router.push("/login");
+        }
+      } catch (error) {
+        console.error("[ERROR] Fetching User ID:", error);
+      }
+    }
+
+    fetchUserId();
+  }, [router]); // ✅ Added 'router' to dependencies
+
+  useEffect(() => {
     async function fetchMealPlan() {
+      if (!userId) return; // ✅ Fix: Ensure userId exists before making API request
+
       try {
         setLoadingStep("Analyzing Grocery Needs...");
-        await new Promise(resolve => setTimeout(resolve, 1500));
-  
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
         setLoadingStep("Analyzing Grocery List...");
-        await new Promise(resolve => setTimeout(resolve, 1500));
-  
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
         setLoadingStep("Creating Meal Plan...");
-        await new Promise(resolve => setTimeout(resolve, 2000));
-  
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+
         const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}`);
-  
+
         if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-  
+
         const data = await response.json();
         console.log("[DEBUG] Meal Plan Data:", data);
         setMealPlan(data.meals || {});
@@ -34,13 +61,10 @@ export default function HealthNutritionDashboard() {
         console.error("[ERROR] Fetching Meal Plan:", error);
       }
     }
-  
-    if (userId) {
-      fetchMealPlan(); // ✅ Only fetch when userId is available
-    }
-  }, []); // ✅ Remove 'userId' dependency
-  
-  
+
+    fetchMealPlan();
+  }, [userId]); // ✅ Ensure `userId` is fetched before making API call
+
 
   const handleMealSwap = async (mealCategory, mealIndex) => {
     try {
