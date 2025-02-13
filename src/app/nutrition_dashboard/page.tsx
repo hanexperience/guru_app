@@ -16,10 +16,6 @@ type Meal = {
   image?: string;
 };
 
-type MealPlan = {
-  [category: string]: Meal[];
-};
-
 
 export default function HealthNutritionDashboard() {
   const router = useRouter();
