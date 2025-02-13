@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 // A small component to animate quotes
 function AnimatedQuotes({ quotes, interval = 3000 }: { quotes: string[]; interval?: number }) {
   const [currentQuoteIndex, setCurrentQuoteIndex] = useState(0);
@@ -38,18 +40,17 @@ export default function UploadInvoice() {
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // 🚀 Check if user has already submitted an invoice
   useEffect(() => {
     async function checkInvoiceStatus() {
       try {
-        const response = await fetch("http://127.0.0.1:5000/check_invoice_status", {
+        const response = await fetch(`${API_URL}/check_invoice_status`, {
           method: "GET",
           credentials: "include",
         });
-
+  
         const data = await response.json();
         console.log("[DEBUG] Invoice Status:", data);
-
+  
         if (data.has_invoice) {
           router.push("/smart_dashboard");
         } else {
@@ -60,7 +61,7 @@ export default function UploadInvoice() {
         setLoading(false);
       }
     }
-
+  
     checkInvoiceStatus();
   }, [router]);
 

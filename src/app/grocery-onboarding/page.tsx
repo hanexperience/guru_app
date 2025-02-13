@@ -25,9 +25,11 @@ export default function GroceryOnboarding() {
       try {
         console.log("[DEBUG] Checking session...");
 
-        const response = await fetch("http://localhost:5000/check_session", {
-          method: "GET",
-          credentials: "include", // ✅ Ensures session cookies are sent
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai_assistant`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+          credentials: "include",
         });
 
         if (response.ok) {

@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function Layout({ children }) {
   const router = useRouter();
 
-  // ✅ Automatically switch between local & production
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
   useEffect(() => {
     async function checkSession() {

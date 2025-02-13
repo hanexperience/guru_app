@@ -4,6 +4,8 @@ import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function SmartGroceryDashboard() {
   const router = useRouter();
   const [userId, setUserId] = useState(null); // ✅ Store dynamically fetched user ID
@@ -18,16 +20,17 @@ export default function SmartGroceryDashboard() {
   });
 
   // ✅ Fetch user ID from session on component mount
+
   useEffect(() => {
     async function fetchUserId() {
       try {
         console.log("[DEBUG] Fetching user ID...");
-
-        const response = await fetch("http://localhost:5000/check_session", {
+  
+        const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
-          credentials: "include", // ✅ Ensure session cookies are included
+          credentials: "include",
         });
-
+  
         if (response.ok) {
           const data = await response.json();
           console.log("[DEBUG] User Logged In:", data.user_id);
@@ -40,7 +43,7 @@ export default function SmartGroceryDashboard() {
         console.error("[ERROR] Fetching User ID:", error);
       }
     }
-
+  
     fetchUserId();
   }, []);
 

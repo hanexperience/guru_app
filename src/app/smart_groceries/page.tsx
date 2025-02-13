@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function SmartGroceries() {
   const [groceries, setGroceries] = useState<any>(null);
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set());
@@ -11,13 +13,14 @@ export default function SmartGroceries() {
   useEffect(() => {
     const fetchGroceries = async () => {
       try {
-        const response = await fetch("http://127.0.0.1:5000/get_predicted_groceries");
+        const response = await fetch(`${API_URL}/predicted_groceries?user_id=123`);
         const data = await response.json();
         setGroceries(data.predicted_groceries);
       } catch (error) {
         console.error("[ERROR] Failed to fetch groceries", error);
       }
     };
+  
     fetchGroceries();
   }, []);
 

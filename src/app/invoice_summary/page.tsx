@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function InvoiceSummary() {
   const router = useRouter();
   const [summary, setSummary] = useState<any>(null);
@@ -12,12 +14,11 @@ export default function InvoiceSummary() {
   useEffect(() => {
     const fetchSummary = async () => {
       try {
-        const response = await fetch("http://127.0.0.1:5000/invoice_summary");
-
-        // ✅ Handle cases where the response is not JSON
+        const response = await fetch(`${API_URL}/invoice_summary`);
         const text = await response.text();
+  
         try {
-          const data = JSON.parse(text); // Convert text to JSON
+          const data = JSON.parse(text);
           setSummary(data);
         } catch (jsonError) {
           console.error("[ERROR] Server returned an invalid JSON response.");
@@ -30,7 +31,7 @@ export default function InvoiceSummary() {
         setLoading(false);
       }
     };
-
+  
     fetchSummary();
   }, []);
 

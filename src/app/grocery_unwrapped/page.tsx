@@ -3,6 +3,9 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function GroceryUnwrapped() {
   const router = useRouter();
   const [insights, setInsights] = useState<any>(null);
@@ -11,7 +14,7 @@ export default function GroceryUnwrapped() {
   useEffect(() => {
     const fetchInsights = async () => {
       try {
-        const response = await fetch("http://127.0.0.1:5000/grocery_insights");
+        const response = await fetch(`${API_URL}/grocery_insights`);
         const data = await response.json();
         setInsights([
           { title: "🏆 Top Picks of the Year", value: data.frequent_orders || "Exploring new flavors..." },
@@ -20,10 +23,10 @@ export default function GroceryUnwrapped() {
           { title: "🎉 Unexpected Encore", value: data.fun_facts || "Every shop tells a story..." },
         ]);
       } catch (error) {
-        console.error("Failed to fetch insights", error);
+        console.error("[ERROR] Failed to fetch insights", error);
       }
     };
-
+  
     fetchInsights();
   }, []);
 

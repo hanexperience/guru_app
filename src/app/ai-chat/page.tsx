@@ -12,7 +12,7 @@ export default function AiChat() {
     setLoading(true);
 
     try {
-      const res = await fetch("http://127.0.0.1:5000/ai_assistant", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai_assistant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query }),

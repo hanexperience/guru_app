@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function LoginPage() {
   const router = useRouter();
   const [userId, setUserId] = useState(""); // ✅ Correct state variable
@@ -12,7 +14,7 @@ export default function LoginPage() {
       try {
         console.log("[DEBUG] Checking session...");
   
-        const response = await fetch("http://127.0.0.1:5000/check_session", {
+        const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
           credentials: "include",  // ✅ Ensures session cookies are sent
         });
@@ -37,6 +39,7 @@ export default function LoginPage() {
     checkSession();
   }, []);
   
+  
   const handleLogin = async () => {
     if (!userId.trim()) {
       console.error("[ERROR] Username is required.");
@@ -44,12 +47,13 @@ export default function LoginPage() {
     }
   
     try {
-      const response = await fetch("http://127.0.0.1:5000/login", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai_assistant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId }),
-        credentials: "include",  // ✅ Ensures session cookies are sent
+        body: JSON.stringify({ query }),
+        credentials: "include",
       });
+    
   
       if (!response.ok) {
         throw new Error("Login failed");

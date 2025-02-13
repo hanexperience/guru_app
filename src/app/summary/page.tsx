@@ -1,20 +1,30 @@
 "use client";
 import { useEffect, useState } from "react";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function InvoiceSummary() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchSummary = async () => {
-      const response = await fetch("http://127.0.0.1:5000/invoice_summary?user_id=123"); // Replace with actual user ID
-      const data = await response.json();
-      setSummary(data);
-      setLoading(false);
+      try {
+        const response = await fetch(`${API_URL}/invoice_summary?user_id=123`);
+        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+        
+        const data = await response.json();
+        setSummary(data);
+      } catch (error) {
+        console.error("[ERROR] Fetching Invoice Summary:", error);
+      } finally {
+        setLoading(false);
+      }
     };
-
+  
     fetchSummary();
   }, []);
+  
 
   if (loading) return <p className="text-white">Loading...</p>;
 

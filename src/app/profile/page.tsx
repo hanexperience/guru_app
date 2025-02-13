@@ -3,6 +3,9 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
+
 export default function Profile() {
   const router = useRouter();
   const [formData, setFormData] = useState({
@@ -20,16 +23,21 @@ export default function Profile() {
 
   useEffect(() => {
     async function fetchProfile() {
-      const response = await fetch("http://127.0.0.1:5000/get_user_profile?user_id=beets");
-      if (response.ok) {
+      try {
+        const response = await fetch(`${API_URL}/get_user_profile?user_id=beets`);
+        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+  
         const data = await response.json();
         setFormData({
           ...data,
           household_ages: data.household_ages || { count: 0, ages: [] },
           food_allergies: data.food_allergies || [],
         });
+      } catch (error) {
+        console.error("[ERROR] Fetching User Profile:", error);
       }
     }
+  
     fetchProfile();
   }, []);
   

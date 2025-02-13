@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function HealthNutritionDashboard() {
   const router = useRouter();
   const [mealPlan, setMealPlan] = useState(null);
@@ -14,79 +16,79 @@ export default function HealthNutritionDashboard() {
       try {
         setLoadingStep("Analyzing Grocery Needs...");
         await new Promise(resolve => setTimeout(resolve, 1500));
-
+  
         setLoadingStep("Analyzing Grocery List...");
         await new Promise(resolve => setTimeout(resolve, 1500));
-
+  
         setLoadingStep("Creating Meal Plan...");
         await new Promise(resolve => setTimeout(resolve, 2000));
-
-        const response = await fetch("http://127.0.0.1:5000/get_meal_plan?user_id=${userId}");
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
-        }
-
+  
+        const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}`);
+  
+        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+  
         const data = await response.json();
         console.log("[DEBUG] Meal Plan Data:", data);
-
         setMealPlan(data.meals || {});
       } catch (error) {
         console.error("[ERROR] Fetching Meal Plan:", error);
       }
     }
-
+  
     fetchMealPlan();
-  }, []);
+  }, [userId]);
+  
 
   const handleMealSwap = async (mealCategory, mealIndex) => {
     try {
       const selectedMeal = mealPlan?.[mealCategory]?.[mealIndex];
-
+  
       if (!selectedMeal) {
         console.error("[ERROR] Selected meal is undefined. Cannot swap.");
         return;
       }
-
+  
       const ingredients = selectedMeal.ingredients || [];
-
+  
       if (!ingredients.length) {
         console.error("[ERROR] No ingredients found for the meal swap.");
         return;
       }
-
+  
       console.log("[DEBUG] Sending ingredients for swap:", ingredients);
-
-      const response = await fetch("http://127.0.0.1:5000/swap_meal", {
+  
+      const response = await fetch(`${API_URL}/swap_meal`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user_id: {userId},
+          user_id: userId,  // ✅ No need to wrap in {}
           meal_index: mealIndex,
           meal_category: mealCategory,
-          ingredients
-        })
+          ingredients,
+        }),
       });
-
+  
       if (!response.ok) {
         const errorData = await response.json();
         console.error("[ERROR] Swapping Meal:", errorData);
         throw new Error("Failed to swap meal");
       }
-
+  
       const data = await response.json();
       console.log("[DEBUG] Swapped Meal Data:", data);
-
-      // Update the meal plan with the swapped meal
-      setMealPlan(prevMealPlan => {
-        const updatedMealPlan = { ...prevMealPlan };
-        updatedMealPlan[mealCategory][mealIndex] = data.alternative_meal;
-        return updatedMealPlan;
-      });
+  
+      // ✅ Update the meal plan with the swapped meal
+      setMealPlan(prevMealPlan => ({
+        ...prevMealPlan,
+        [mealCategory]: prevMealPlan[mealCategory].map((meal, index) =>
+          index === mealIndex ? data.alternative_meal : meal
+        ),
+      }));
     } catch (error) {
       console.error("[ERROR] Swapping Meal:", error);
     }
   };
+  
 
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen text-white">

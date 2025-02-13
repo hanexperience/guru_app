@@ -1,18 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 export default function SmartGroceryList() {
   const [groceries, setGroceries] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchGroceries = async () => {
-      const response = await fetch("http://127.0.0.1:5000/predicted_groceries?user_id=123"); // Replace with real user ID
-      const data = await response.json();
-      setGroceries(data.predicted_groceries);
-      setLoading(false);
+      try {
+        const response = await fetch(`${API_URL}/predicted_groceries?user_id=123`);
+        const data = await response.json();
+        setGroceries(data.predicted_groceries);
+      } catch (error) {
+        console.error("[ERROR] Failed to fetch groceries", error);
+      }
     };
-
+  
     fetchGroceries();
   }, []);
 
