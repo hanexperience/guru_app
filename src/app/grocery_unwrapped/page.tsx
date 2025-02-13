@@ -3,7 +3,6 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 
-
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 export default function GroceryUnwrapped() {
@@ -11,24 +10,24 @@ export default function GroceryUnwrapped() {
   const [insights, setInsights] = useState<{ title: string; value: string }[]>([]);
   const [index, setIndex] = useState(0);
 
-  const fetchInsights = async () => {
-    try {
-      const response = await fetch(`${API_URL}/grocery_insights`);
-      const data = await response.json();
-      setInsights([
-        { title: "🏆 Top Picks of the Year", value: data.frequent_orders || "Exploring new flavors..." },
-        { title: "💸 Spending Rhythm", value: data.spending_trends || "Mastering budget harmony..." },
-        { title: "🥗 Diet Sync Score", value: data.diet_match || "Perfect harmony achieved!" },
-        { title: "🎉 Unexpected Encore", value: data.fun_facts || "Every shop tells a story..." },
-      ]);
-    } catch (error) {
-      console.error("[ERROR] Failed to fetch insights", error);
-    }
-  };
-  
-  
-    fetchInsights();
-  }, []);
+  useEffect(() => {
+    const fetchInsights = async () => {
+      try {
+        const response = await fetch(`${API_URL}/grocery_insights`);
+        const data = await response.json();
+        setInsights([
+          { title: "🏆 Top Picks of the Year", value: data.frequent_orders || "Exploring new flavors..." },
+          { title: "💸 Spending Rhythm", value: data.spending_trends || "Mastering budget harmony..." },
+          { title: "🥗 Diet Sync Score", value: data.diet_match || "Perfect harmony achieved!" },
+          { title: "🎉 Unexpected Encore", value: data.fun_facts || "Every shop tells a story..." },
+        ]);
+      } catch (error) {
+        console.error("[ERROR] Failed to fetch insights", error);
+      }
+    };
+
+    fetchInsights(); // ✅ Call inside `useEffect`
+  }, []); // ✅ Ensures it runs only once on mount
 
   useEffect(() => {
     if (insights?.length > 1) {
