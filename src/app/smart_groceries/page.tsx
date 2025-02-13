@@ -53,7 +53,7 @@ export default function SmartGroceries() {
     const selectedData: { vendor_product_code: string; quantity: number }[] = [];
   
     Object.entries(groceries || {}).forEach(([_, items]) => {
-      items.forEach((item) => {
+      items.forEach((item: { id: number; woolworths_product_id: string; coles_product_id: string }) => {
         if (selectedItems.has(item.id)) {
           const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
           if (productId) {
@@ -70,7 +70,7 @@ export default function SmartGroceries() {
   
     window.postMessage({ action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData }, "*");
   };
-
+  
   return (
     // Removed 'justify-center' so that the container grows naturally with content.
     <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center p-6 relative">

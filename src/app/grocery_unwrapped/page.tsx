@@ -20,7 +20,7 @@ export default function GroceryUnwrapped() {
     const fetchInsights = async () => {
       try {
         const response = await fetch(`${API_URL}/grocery_insights`);
-        const data = await response.json();
+        const data: { frequent_orders: string; spending_trends: string; diet_match: string; fun_facts: string } = await response.json();
         setInsights([
           { title: "🏆 Top Picks of the Year", value: data.frequent_orders || "Exploring new flavors..." },
           { title: "💸 Spending Rhythm", value: data.spending_trends || "Mastering budget harmony..." },
@@ -31,6 +31,7 @@ export default function GroceryUnwrapped() {
         console.error("[ERROR] Failed to fetch insights", error);
       }
     };
+    
 
     fetchInsights();
   }, []);

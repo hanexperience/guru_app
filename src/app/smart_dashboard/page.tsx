@@ -21,7 +21,6 @@ export default function SmartGroceryDashboard() {
     async function fetchUserId() {
       try {
         console.log("[DEBUG] Fetching user ID...");
-  
         const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
           credentials: "include",
@@ -39,10 +38,9 @@ export default function SmartGroceryDashboard() {
         console.error("[ERROR] Fetching User ID:", error);
       }
     }
-  
     fetchUserId();
-  }, []);
-
+  }, [router]);
+  
 
   const [shoppingTrends, setShoppingTrends] = useState({
     frequent_purchases: [],
@@ -57,8 +55,6 @@ export default function SmartGroceryDashboard() {
         if (response.ok) {
           const data = await response.json();
           console.log("[DEBUG] Shopping Trends Data:", data);
-  
-          // ✅ Now using `setShoppingTrends`
           setShoppingTrends({
             frequent_purchases: data.frequent_purchases || [],
             most_common_purchase_day: data.most_common_purchase_day || "N/A",
@@ -69,7 +65,6 @@ export default function SmartGroceryDashboard() {
         console.error("[ERROR] Fetching Shopping Trends:", error);
       }
     }
-  
     if (userId) {
       fetchShoppingTrends();
     }
