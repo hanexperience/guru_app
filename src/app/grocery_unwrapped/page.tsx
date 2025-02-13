@@ -7,9 +7,15 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 export default function GroceryUnwrapped() {
   const router = useRouter();
-  const [insights, setInsights] = useState<{ title: string; value: string }[]>([]);
+  const [insights, setInsights] = useState<Insight[]>([]);
   const [index, setIndex] = useState(0);
 
+
+  interface Insight {
+    title: string;
+    value: string;
+  }
+  
   useEffect(() => {
     const fetchInsights = async () => {
       try {
@@ -26,8 +32,8 @@ export default function GroceryUnwrapped() {
       }
     };
 
-    fetchInsights(); // ✅ Call inside `useEffect`
-  }, []); // ✅ Ensures it runs only once on mount
+    fetchInsights();
+  }, []);
 
   useEffect(() => {
     if (insights?.length > 1) {

@@ -126,9 +126,9 @@ export default function HealthNutritionDashboard() {
         className="absolute w-24 h-24 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-xl"
       />
 
-    <h1 className="text-6xl font-bold text-center mb-8 bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-orange-400 mt-20">
-      Health & Nutrition
-    </h1>
+      <h1 className="text-6xl font-bold text-center mb-8 bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-orange-400 mt-20">
+        Health &amp; Nutrition
+      </h1>
 
       {mealPlan ? (
         <div className="w-full max-w-7xl p-8 rounded-2xl backdrop-blur-lg bg-white/10 border border-white/10 shadow-2xl">
