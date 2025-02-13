@@ -68,7 +68,7 @@ export default function HealthNutritionDashboard() {
 
 
 
-  const handleMealSwap = async (mealCategory, mealIndex) => {
+  const handleMealSwap = async (mealCategory: string, mealIndex: number) => {
     try {
       const selectedMeal = mealPlan?.[mealCategory]?.[mealIndex];
   
@@ -90,7 +90,7 @@ export default function HealthNutritionDashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user_id: userId,  // ✅ No need to wrap in {}
+          user_id: userId, // ✅ Ensure `userId` exists before making the request
           meal_index: mealIndex,
           meal_category: mealCategory,
           ingredients,
@@ -107,7 +107,7 @@ export default function HealthNutritionDashboard() {
       console.log("[DEBUG] Swapped Meal Data:", data);
   
       // ✅ Update the meal plan with the swapped meal
-      setMealPlan(prevMealPlan => ({
+      setMealPlan((prevMealPlan) => ({
         ...prevMealPlan,
         [mealCategory]: prevMealPlan[mealCategory].map((meal, index) =>
           index === mealIndex ? data.alternative_meal : meal
@@ -117,6 +117,7 @@ export default function HealthNutritionDashboard() {
       console.error("[ERROR] Swapping Meal:", error);
     }
   };
+  
   
 
   return (
