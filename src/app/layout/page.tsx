@@ -8,19 +8,23 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 export default function Layout({ children }) {
   const router = useRouter();
 
-
   useEffect(() => {
     async function checkSession() {
-      const res = await fetch(`${API_URL}/check_session`, {
-        credentials: "include",
-      });
+      try {
+        const res = await fetch(`${API_URL}/check_session`, {
+          credentials: "include",
+        });
 
-      if (res.ok) {
-        router.push("/dashboard");
+        if (res.ok) {
+          router.push("/dashboard");
+        }
+      } catch (error) {
+        console.error("[ERROR] Failed to check session:", error);
       }
     }
+
     checkSession();
-  }, [API_URL]); // ✅ Dependency array ensures it updates dynamically
+  }, [router]); // ✅ Only include `router`, NOT `API_URL`
 
   return <>{children}</>;
 }

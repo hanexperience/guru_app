@@ -6,7 +6,6 @@ export default function GroceryOnboarding() {
   const router = useRouter();
   const [userId, setUserId] = useState(null); // ✅ Store user ID dynamically
   const [step, setStep] = useState(1);
-  const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState({
     diet: "",
     goals: "",
@@ -20,27 +19,23 @@ export default function GroceryOnboarding() {
     food_allergies: []
   });
 
+
   useEffect(() => {
     async function checkSession() {
       try {
         console.log("[DEBUG] Checking session...");
-
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai_assistant`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query }),
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/check_session`, {
+          method: "GET",
           credentials: "include",
         });
 
         if (response.ok) {
           const data = await response.json();
           console.log("[DEBUG] User Logged In:", data.user_id);
-          setUserId(data.user_id); // ✅ Set the user ID in state
+          setUserId(data.user_id);
 
           if (data.has_invoice) {
             router.push("/smart_groceries");
-          } else {
-            setLoading(false); // ✅ Allow onboarding to continue
           }
         } else {
           console.warn("[WARNING] No active session, redirecting to login...");
@@ -50,10 +45,15 @@ export default function GroceryOnboarding() {
         console.error("[ERROR] Checking Session:", error);
       }
     }
-
     checkSession();
-  }, []);
+  }, [router]); // ✅ Added 'router' to dependencies
 
+  useEffect(() => {
+    if (userId) {
+      checkUserPreferences(userId);
+    }
+  }, [userId]); // ✅ Ensure user preferences are checked
+  
   // ✅ Ensure user ID is loaded before submitting
   const handleSubmit = async () => {
     if (!userId) {
@@ -76,11 +76,11 @@ export default function GroceryOnboarding() {
     };
 
     try {
-      const response = await fetch("http://localhost:5000/onboarding", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/onboarding`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestData),
-        credentials: "include", // ✅ Make sure session is included
+        body: JSON.stringify({ query }),
+        credentials: "include",
       });
 
       if (response.ok) {
@@ -94,30 +94,6 @@ export default function GroceryOnboarding() {
     }
   };
   
-
-      // ✅ Check if user already has preferences
-      async function checkUserPreferences(userId) {
-        try {
-          const response = await fetch(`http://127.0.0.1:5000/get_user_profile?user_id=${userId}`);
-
-          if (!response.ok) {
-            throw new Error("Failed to check user preferences.");
-          }
-
-      const data = await response.json();
-      console.log("[DEBUG] User Preferences Data:", data);
-
-      // ✅ Redirect to invoices page if user has preferences
-      if (data && Object.keys(data).length > 0) {
-        router.push("/invoices");
-      } else {
-        setLoading(false); // ✅ Continue onboarding if no data
-      }
-    } catch (error) {
-      console.error("[ERROR] Checking User Preferences:", error);
-      setLoading(false); // ✅ Allow onboarding to continue if API fails
-    }
-  }
 
   const nextStep = () => setStep((prev) => prev + 1);
   const prevStep = () => setStep((prev) => prev - 1);

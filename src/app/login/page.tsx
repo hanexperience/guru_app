@@ -47,19 +47,18 @@ export default function LoginPage() {
     }
   
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai_assistant`, {
+      const res = await fetch(`${API_URL}/login`, {  // ✅ Ensure correct endpoint
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ user_id: userId }),  // ✅ Send user_id instead of query
         credentials: "include",
       });
-    
   
-      if (!response.ok) {
+      if (!res.ok) {
         throw new Error("Login failed");
       }
   
-      const data = await response.json();
+      const data = await res.json();
       console.log("[DEBUG] Login Successful:", data);
   
       router.push("/dashboard");
@@ -67,6 +66,7 @@ export default function LoginPage() {
       console.error("[ERROR] Login Failed:", error);
     }
   };
+  
   
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-purple-900 to-indigo-900 text-white p-6">
