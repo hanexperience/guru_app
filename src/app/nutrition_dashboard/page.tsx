@@ -10,6 +10,7 @@ export default function HealthNutritionDashboard() {
   const router = useRouter();
   const [mealPlan, setMealPlan] = useState(null);
   const [loadingStep, setLoadingStep] = useState("Analyzing Grocery Needs");
+  const [userId, setUserId] = useState<string | null>(null); // ✅ Added userId state
 
   useEffect(() => {
     async function fetchUserId() {
@@ -34,11 +35,11 @@ export default function HealthNutritionDashboard() {
     }
 
     fetchUserId();
-  }, [router]); // ✅ Added 'router' to dependencies
+  }, [router]);
 
   useEffect(() => {
     async function fetchMealPlan() {
-      if (!userId) return; // ✅ Fix: Ensure userId exists before making API request
+      if (!userId) return; // ✅ Ensure userId is set before fetching
 
       try {
         setLoadingStep("Analyzing Grocery Needs...");
@@ -63,7 +64,8 @@ export default function HealthNutritionDashboard() {
     }
 
     fetchMealPlan();
-  }, [userId]); // ✅ Ensure `userId` is fetched before making API call
+  }, [userId]); // ✅ Ensure this depends on userId
+
 
 
   const handleMealSwap = async (mealCategory, mealIndex) => {
