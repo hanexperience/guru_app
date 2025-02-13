@@ -12,41 +12,14 @@ export default function GroceryOnboarding() {
     medical_conditions: "",
     grocery_budget: "",
     meal_preferences: "",
-    household_ages: { count: 0, ages: [] },
+    household_ages: { count: 0, ages: [] as string[] }, 
     activity_level: "",
     meal_structure: "",
     cooking_time: "",
-    food_allergies: []
+    food_allergies: [] as string[], 
   });
+  
 
-
-  useEffect(() => {
-    async function checkSession() {
-      try {
-        console.log("[DEBUG] Checking session...");
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          console.log("[DEBUG] User Logged In:", data.user_id);
-          setUserId(data.user_id);
-
-          if (data.has_invoice) {
-            router.push("/smart_groceries");
-          }
-        } else {
-          console.warn("[WARNING] No active session, redirecting to login...");
-          router.push("/login");
-        }
-      } catch (error) {
-        console.error("[ERROR] Checking Session:", error);
-      }
-    }
-    checkSession();
-  }, [router]); // ✅ Added 'router' to dependencies
 
   
   // ✅ Ensure user ID is loaded before submitting
@@ -101,24 +74,26 @@ export default function GroceryOnboarding() {
 
   const handleHouseholdSelection = (count: number) => {
     setFormData((prev) => ({
-        ...prev,
-        household_ages: { 
-            count, 
-            ages: new Array(count).fill("") as string[] // ✅ Ensure TypeScript understands the type
-        },
-    }));
-  };
-
-
-  const updateHouseholdAges = (index: number, age: string | number) => {
-    setFormData((prev) => ({
       ...prev,
-      household_ages: { 
-        ...prev.household_ages, 
-        ages: prev.household_ages.ages.map((a, i) => (i === index ? age : a)) as string[]
+      household_ages: {
+        count,
+        ages: new Array(count).fill("") as string[], // ✅ Explicitly define as string[]
       },
     }));
   };
+
+
+  const updateHouseholdAges = (index: number, age: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      household_ages: {
+        ...prev.household_ages,
+        ages: prev.household_ages.ages.map((a, i) => (i === index ? age : a)) as string[],
+      },
+    }));
+  };
+  
+  
   
   const handleAllergyToggle = (allergy: string) => {
     setFormData((prev) => ({
