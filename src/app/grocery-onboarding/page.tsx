@@ -95,9 +95,9 @@ export default function GroceryOnboarding() {
   const nextStep = () => setStep((prev) => prev + 1);
   const prevStep = () => setStep((prev) => prev - 1);
 
-  const handleChange = (key, value) => {
+  const handleChange = (key: keyof typeof formData, value: string | number | string[]) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
-  };
+};
 
   const handleHouseholdSelection = (count) => {
     setFormData((prev) => ({
