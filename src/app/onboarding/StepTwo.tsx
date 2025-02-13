@@ -1,5 +1,4 @@
 "use client";
-import { useState, useEffect } from "react";
 import AIText from "@/components/AIText";
 import { motion } from "framer-motion";
 

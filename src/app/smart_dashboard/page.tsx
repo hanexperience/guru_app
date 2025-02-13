@@ -9,10 +9,6 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 export default function SmartGroceryDashboard() {
   const router = useRouter();
   const [userId, setUserId] = useState(null); // ✅ Store dynamically fetched user ID
-  const [alerts, setAlerts] = useState([
-    "🚀 New feature: Predictive grocery recommendations now live!",
-    "📄 Update: Invoice scanning accuracy improved by 15%",
-  ]);
   const [shoppingTrends, setShoppingTrends] = useState({
     frequent_purchases: [],
     most_common_purchase_day: "N/A",
@@ -143,15 +139,9 @@ export default function SmartGroceryDashboard() {
         >
           <h2 className="text-3xl font-bold text-center mb-4">🔔 Important Updates</h2>
           <ul className="mt-4 space-y-3 text-gray-300 text-lg">
-            {alerts.length > 0 ? (
-              alerts.map((alert, index) => (
-                <li key={index} className="bg-gray-800 p-3 rounded-md">
-                  {alert}
-                </li>
-              ))
-            ) : (
-              <p className="text-center text-gray-400">No new updates.</p>
-            )}
+            <li className="bg-gray-800 p-3 rounded-md">
+              No new updates.
+            </li>
           </ul>
         </motion.div>
       </div>

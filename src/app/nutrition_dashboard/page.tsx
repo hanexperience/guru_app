@@ -132,9 +132,10 @@ export default function HealthNutritionDashboard() {
 
       {mealPlan ? (
         <div className="w-full max-w-7xl p-8 rounded-2xl backdrop-blur-lg bg-white/10 border border-white/10 shadow-2xl">
-          <h2 className="text-3xl font-bold mb-8 text-center bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-teal-400">
-            Here's some meal recommendations based on your current grocery list
-          </h2>
+        <h2 className="text-3xl font-bold mb-8 text-center bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-teal-400">
+          Here&apos;s some meal recommendations based on your current grocery list
+        </h2>
+
 
           {/* ✅ Fully Centered Grid */}
           <div className="flex flex-col items-center w-full">

@@ -8,24 +8,24 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 export default function GroceryUnwrapped() {
   const router = useRouter();
-  const [insights, setInsights] = useState<any>(null);
+  const [insights, setInsights] = useState<{ title: string; value: string }[]>([]);
   const [index, setIndex] = useState(0);
 
-  useEffect(() => {
-    const fetchInsights = async () => {
-      try {
-        const response = await fetch(`${API_URL}/grocery_insights`);
-        const data = await response.json();
-        setInsights([
-          { title: "🏆 Top Picks of the Year", value: data.frequent_orders || "Exploring new flavors..." },
-          { title: "💸 Spending Rhythm", value: data.spending_trends || "Mastering budget harmony..." },
-          { title: "🥗 Diet Sync Score", value: data.diet_match || "Perfect harmony achieved!" },
-          { title: "🎉 Unexpected Encore", value: data.fun_facts || "Every shop tells a story..." },
-        ]);
-      } catch (error) {
-        console.error("[ERROR] Failed to fetch insights", error);
-      }
-    };
+  const fetchInsights = async () => {
+    try {
+      const response = await fetch(`${API_URL}/grocery_insights`);
+      const data = await response.json();
+      setInsights([
+        { title: "🏆 Top Picks of the Year", value: data.frequent_orders || "Exploring new flavors..." },
+        { title: "💸 Spending Rhythm", value: data.spending_trends || "Mastering budget harmony..." },
+        { title: "🥗 Diet Sync Score", value: data.diet_match || "Perfect harmony achieved!" },
+        { title: "🎉 Unexpected Encore", value: data.fun_facts || "Every shop tells a story..." },
+      ]);
+    } catch (error) {
+      console.error("[ERROR] Failed to fetch insights", error);
+    }
+  };
+  
   
     fetchInsights();
   }, []);
