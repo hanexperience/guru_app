@@ -85,39 +85,52 @@ export default function UploadInvoice() {
       setMessage("Please add at least one invoice.");
       return;
     }
-
+  
     setUploading(true);
     console.log("[DEBUG] Uploading Invoices...", invoices);
-
+  
     try {
-      const response = await fetch("http://127.0.0.1:5000/upload_invoices", {
+      // ✅ Step 1: Upload invoices to the server
+      const uploadResponse = await fetch(`${API_URL}/upload_invoices`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ invoices }),
         credentials: "include",
       });
-
-      const text = await response.text();
-      console.log("[DEBUG] Server Response:", text);
-
-      try {
-        const data = JSON.parse(text);
-        if (response.ok) {
-          router.push("/smart_groceries");
-        } else {
-          setMessage("Upload failed: " + data.error);
-        }
-      } catch (error) {
-        console.error("[ERROR] Failed to parse JSON:", error);
-        setMessage("Server returned an invalid response.");
+  
+      if (!uploadResponse.ok) {
+        const errorText = await uploadResponse.text();
+        console.error("[ERROR] Invoice Upload Failed:", errorText);
+        setMessage("Upload failed: " + errorText);
+        return;
       }
+  
+      console.log("[DEBUG] Invoice Upload Successful. Now processing...");
+  
+      // ✅ Step 2: Call the API to process invoices after upload
+      const processResponse = await fetch(`${API_URL}/process_invoices`, {
+        method: "POST",
+        credentials: "include",
+      });
+  
+      const processData = await processResponse.json();
+      console.log("[DEBUG] Invoice Processing Response:", processData);
+  
+      if (processResponse.ok) {
+        console.log("[SUCCESS] Invoice Processing Complete. Redirecting...");
+        router.push("/smart_groceries");
+      } else {
+        setMessage("Processing failed: " + (processData.error || "Unknown error"));
+      }
+  
     } catch (error) {
-      console.error("[ERROR] Failed to connect to the server:", error);
-      setMessage("Failed to connect to the server.");
+      console.error("[ERROR] Invoice Submission Failed:", error);
+      setMessage("An error occurred. Please try again.");
     } finally {
       setUploading(false);
     }
   };
+  
 
   // Define the quotes to cycle through
   const quotes = [

@@ -7,6 +7,14 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true, // ✅ Ignores ESLint errors during build
   },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "assets.woolworths.com.au",
+      },
+    ],
+  },
 };
 
 export default nextConfig;
