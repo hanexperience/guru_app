@@ -24,7 +24,6 @@ export default function GroceryOnboarding() {
 
 
   
-  // ✅ Ensure user ID is loaded before submitting
   const handleSubmit = async () => {
     if (!userId) {
       console.error("[ERROR] No user ID found. Cannot submit form.");
@@ -32,7 +31,6 @@ export default function GroceryOnboarding() {
     }
   
     const requestData = {
-      user_id: userId,
       diet: formData.diet,
       goals: formData.goals,
       medical_conditions: formData.medical_conditions,
@@ -46,11 +44,11 @@ export default function GroceryOnboarding() {
     };
   
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/onboarding`, {
+      const res = await fetch(`${API_URL}/onboarding`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestData), // ✅ Fix: Use requestData correctly
-        credentials: "include",
+        body: JSON.stringify(requestData),
+        credentials: "include", // ✅ Ensure session-based request
       });
   
       if (!res.ok) {
@@ -65,27 +63,28 @@ export default function GroceryOnboarding() {
       console.error("[ERROR] Submitting Onboarding:", error);
     }
   };
+  
   useEffect(() => {
     async function checkSession() {
       console.log("[DEBUG] Checking session...");
-      console.log("[DEBUG] API_URL:", process.env.NEXT_PUBLIC_API_URL); // ✅ Debugging log
-
-      if (!process.env.NEXT_PUBLIC_API_URL) {
+      console.log("[DEBUG] API_URL:", API_URL);
+  
+      if (!API_URL) {
         console.error("[ERROR] API URL is not set.");
         return;
       }
-
+  
       try {
         const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
-          credentials: "include",  // ✅ Ensures cookies are sent
-      });
-
+          credentials: "include",  // ✅ Ensures cookies are sent for session authentication
+        });
+  
         if (response.ok) {
           const data = await response.json();
           console.log("[DEBUG] User Logged In:", data.user_id);
           setUserId(data.user_id);
-
+  
           if (data.has_invoice) {
             router.push("/smart_groceries");
           }
@@ -97,10 +96,10 @@ export default function GroceryOnboarding() {
         console.error("[ERROR] Checking Session:", error);
       }
     }
-
+  
     checkSession();
-  }, [router]);
-
+  }, [router]); // ✅ Ensure this runs on page load
+  
 
   const nextStep = () => setStep((prev) => prev + 1);
   const prevStep = () => setStep((prev) => prev - 1);
