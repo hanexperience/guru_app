@@ -52,8 +52,9 @@ export default function LoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId }),
-        credentials: "include",  // Ensure cookies are sent
-    });
+        credentials: "include", // ✅ Required for session to persist
+      });
+      
   
       if (!res.ok) {
         setMessage("Login failed. Please try again."); // ✅ Show error message
