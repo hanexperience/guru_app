@@ -95,6 +95,36 @@ export default function SmartGroceries() {
     setFilteredCategory(category);
   };
 
+
+  const sendToStore = (store: "woolworths" | "coles") => {
+    const selectedData: { vendor_product_code: string; quantity: number }[] = []; // ✅ Moved inside function
+  
+    Object.entries(groceries || {}).forEach(([_, items]) => {
+      items.forEach((item) => {
+        if (selectedItems.has(item.id)) {
+          const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
+          if (productId) {
+            selectedData.push({ vendor_product_code: productId, quantity: 1 });
+          }
+        }
+      });
+    });
+  
+    if (selectedData.length === 0) {
+      alert(`No valid items selected for ${store}!`);
+      return;
+    }
+  
+    console.log(`[DEBUG] Sending to ${store}:`, selectedData);
+  
+    window.postMessage(
+      { action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData },
+      "*"
+    );
+  };
+  
+
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center p-6 relative">
       <motion.h1
@@ -206,7 +236,7 @@ export default function SmartGroceries() {
 
 <div className="flex gap-6 mt-8">
       <motion.button
-        onClick={() => sendToStore("woolworths")}
+        onClick={() => sendToStore("sendToStore")}
         className="px-6 py-3 bg-green-500 hover:bg-green-600 text-white font-bold rounded-lg shadow-lg"
         whileHover={{ scale: 1.05 }}
       >
