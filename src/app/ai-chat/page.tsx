@@ -20,14 +20,11 @@ export default function AiChat() {
       });
   
       if (!res.ok) {
-        throw new Error("Failed to fetch AI response");
+        const errorData = await res.json();
+        throw new Error(errorData.error || "Failed to fetch AI response");
       }
   
       const data = await res.json();
-      if (data.error) {
-        throw new Error(data.error); // ✅ Handle backend errors
-      }
-  
       setResponse(data.reply);
     } catch (error) {
       console.error("[ERROR] AI Chat failed:", error);
@@ -36,6 +33,7 @@ export default function AiChat() {
       setLoading(false);
     }
   };
+  
   
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen text-white">
