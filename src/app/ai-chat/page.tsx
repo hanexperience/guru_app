@@ -10,16 +10,24 @@ export default function AiChat() {
   const handleAskAI = async () => {
     if (!query) return;
     setLoading(true);
-
+  
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai_assistant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include", // ✅ Ensure cookies are included
         body: JSON.stringify({ query }),
-        credentials: "include",
       });
-
+  
+      if (!res.ok) {
+        throw new Error("Failed to fetch AI response");
+      }
+  
       const data = await res.json();
+      if (data.error) {
+        throw new Error(data.error); // ✅ Handle backend errors
+      }
+  
       setResponse(data.reply);
     } catch (error) {
       console.error("[ERROR] AI Chat failed:", error);
@@ -28,6 +36,7 @@ export default function AiChat() {
       setLoading(false);
     }
   };
+  
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen text-white">
       <motion.div

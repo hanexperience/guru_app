@@ -95,33 +95,6 @@ export default function SmartGroceries() {
     setFilteredCategory(category);
   };
 
-  const sendToStore = (store: "woolworths" | "coles") => {
-    const selectedData: { vendor_product_code: string; quantity: number }[] = [];
-
-    Object.entries(groceries || {}).forEach(([_, items]) => {
-      items.forEach((item) => {
-        if (selectedItems.has(item.id)) {
-          const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
-          if (productId) {
-            selectedData.push({ vendor_product_code: productId, quantity: 1 });
-          }
-        }
-      });
-    });
-
-    if (selectedData.length === 0) {
-      alert(`No valid items selected for ${store}!`);
-      return;
-    }
-
-    console.log(`[DEBUG] Sending to ${store}:`, selectedData);
-
-    window.postMessage(
-      { action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData },
-      "*"
-    );
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center p-6 relative">
       <motion.h1
@@ -167,7 +140,7 @@ export default function SmartGroceries() {
 
           {/* Grocery Items Grid */}
           <div className="w-full max-w-7xl">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
               {Object.entries(groceries)
                 .filter(([category]) => filteredCategory === "all" || category === filteredCategory)
                 .map(([category, items]) =>
@@ -175,31 +148,54 @@ export default function SmartGroceries() {
                     const urgent = isUrgent(item.estimated_next_purchase);
                     return (
                       <motion.div
-                        key={item.id}
-                        className={`relative p-4 rounded-lg cursor-pointer transition-all duration-300
-                          ${
-                            selectedItems.has(item.id)
-                              ? "border-4 border-green-400 bg-green-900/50 shadow-lg shadow-green-500/50"
-                              : urgent
-                              ? "border-4 border-red-500 bg-red-900/50 shadow-lg shadow-red-500/50"
-                              : "border border-transparent bg-gray-800"
-                          }`}
-                        onClick={() => toggleSelection(item.id, parseFloat(item.price) || 0)}
-                        whileHover={{ scale: 1.05, zIndex: 10 }}
+                      key={item.id}
+                      className={`relative p-4 rounded-lg cursor-pointer transition-all duration-300 shadow-md hover:shadow-xl flex flex-col items-center justify-center text-center
+                        ${
+                          selectedItems.has(item.id)
+                            ? "border-4 border-green-400 bg-green-900/50"
+                            : urgent
+                            ? "border-4 border-red-500 bg-red-900/50"
+                            : "border border-gray-700 bg-gray-800"
+                        }`}
+                      onClick={() => toggleSelection(item.id, parseFloat(item.price) || 0)}
+                      whileHover={{ scale: 1.05, zIndex: 10 }}
+                      style={{ width: "200px", height: "280px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}
                       >
-                        <Image
+                      {/* ✅ Centered Image Inside a Square Container */}
+                      <div className="w-32 h-32 flex justify-center items-center overflow-hidden rounded-lg bg-gray-900">
+                      <Image
                           src={
                             item.woolworths_product_id
                               ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
                               : "/static/no-image.jpg"
                           }
                           alt={item.item_name}
-                          width={200}
-                          height={200}
-                          className="object-cover rounded-lg mt-1"
+                          width={128} // ✅ Square image dimensions
+                          height={128}
+                          className="object-cover rounded-lg"
                         />
-                        <h3 className="text-sm font-semibold mt-2">{item.item_name}</h3>
-                      </motion.div>
+                      </div>
+                    
+                      {/* ✅ Centered Item Details */}
+                      <div className="mt-2 flex flex-col items-center text-center w-full">
+                      <h3 className="text-sm font-semibold text-white">{item.item_name}</h3>
+                      <p className="text-sm text-gray-300">
+                      Price:{" "}
+                          <span className="font-bold text-green-400">
+                            ${item.price !== "N/A" ? item.price : "Unknown"}
+                          </span>
+                        </p>
+                        <p
+                          className={`text-xs mt-1 font-semibold ${
+                            urgent ? "text-red-400" : "text-gray-400"
+                          }`}
+                        >
+                          Next Purchase: {item.estimated_next_purchase !== "N/A" ? item.estimated_next_purchase : "Unknown"}
+                        </p>
+                      </div>
+                    </motion.div>
+                    
+
                     );
                   })
                 )}

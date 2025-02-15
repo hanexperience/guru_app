@@ -32,29 +32,33 @@ body {
 
 /* ✅ Glassmorphism Cards */
 .glass-card {
-  background: rgba(255, 255, 255, 0.1); /* Semi-transparent white */
-  backdrop-filter: blur(15px) saturate(80%); /* Stronger blur & color pop */
-  -webkit-backdrop-filter: blur(15px) saturate(150%);
-  border-radius: 16px; /* Soft rounded edges */
-  border: 1px solid rgba(255, 255, 255, 0.2); /* Subtle white border */
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); /* Soft shadow for depth */
-  padding: 20px;
-  transition: all 0.3s ease-in-out;
+  background: rgba(255, 255, 255, 0.08); /* ✅ Slightly more contrast */
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  border-radius: 12px; /* ✅ Softer corners */
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); /* ✅ Refined shadow */
+  padding: 15px;
+  transition: transform 0.2s ease-in-out;
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* ✅ Force center alignment */
+  justify-content: center;
 }
 
 .glass-card:hover {
-  backdrop-filter: blur(20px) saturate(100%);
-  transform: translateY(-5px); /* Lift effect on hover */
+  transform: translateY(-3px);
 }
 
 .centered-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); /* Dynamically adjusts */
-  justify-content: center; /* Ensures centering when there's less than 3 items */
-  align-items: center; /* Ensures items are aligned */
-  gap: 1rem; /* Keeps proper spacing */
-  max-width: 1000px; /* Ensures it doesn’t stretch too much */
-  margin: 0 auto; /* Centers the grid container */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); /* ✅ Adjust width for uniform sizing */
+  justify-content: center;
+  align-items: center;
+  gap: 1.5rem; /* ✅ Increased spacing for a better look */
+  max-width: 1200px; /* ✅ Ensures items stay in a neat container */
+  margin: 0 auto;
+  padding: 1rem;
 }
 
 
