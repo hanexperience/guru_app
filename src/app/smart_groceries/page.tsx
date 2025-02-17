@@ -35,55 +35,61 @@ export default function SmartGroceries() {
   const [totalPrice, setTotalPrice] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
 
+  // Fetch groceries and initialize each item with quantity=1
   useEffect(() => {
-    async function checkSession() {
+    async function checkSessionAndFetchGroceries() {
       console.log("[DEBUG] Checking session...");
-      console.log("[DEBUG] API_URL:", API_URL);
-  
       if (!API_URL) {
         console.error("[ERROR] API URL is not set.");
         return;
       }
-  
+
       try {
+        // 1) Check session
         const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
-          credentials: "include", // Ensures cookies are sent for session authentication
+          credentials: "include",
         });
-  
-        if (response.ok) {
-          const data = await response.json();
-          console.log("[DEBUG] User Logged In:", data.user_id);
-          setUserId(data.user_id);
-  
-          // Check if any profile field (besides user_id) is non-empty.
-          const profileComplete =
-            (data.diet_type && data.diet_type.trim() !== "") ||
-            (data.goals && data.goals.trim() !== "") ||
-            (data.household &&
-              (
-                (typeof data.household === "string" && data.household.trim() !== "") ||
-                (typeof data.household === "object" && Object.keys(data.household).length > 0)
-              )) ||
-            (data.medical_conditions && data.medical_conditions.trim() !== "") ||
-            (data.grocery_budget && data.grocery_budget.trim() !== "") ||
-            (data.meal_preferences && data.meal_preferences.trim() !== "");
-  
-          if (profileComplete) {
-            router.push("/smart_groceries");
-          }
-        } else {
+        if (!response.ok) {
           console.warn("[WARNING] No active session, redirecting to login...");
           router.push("/login");
+          return;
         }
+
+        const data = await response.json();
+        console.log("[DEBUG] User Logged In:", data.user_id);
+        setUserId(data.user_id);
+
+        // 2) Fetch groceries
+        console.log("[DEBUG] Fetching groceries for user:", data.user_id);
+        const groceriesResponse = await fetch(`${API_URL}/get_predicted_groceries`, {
+          method: "GET",
+          credentials: "include",
+        });
+        if (!groceriesResponse.ok) {
+          throw new Error("Failed to fetch groceries");
+        }
+        const groceriesData = await groceriesResponse.json();
+        console.log("[DEBUG] Groceries Data:", groceriesData);
+
+        setGroceries(groceriesData.predicted_groceries);
+
+        // 3) Initialize each item with quantity=1
+        const initialSelectedItems: { [key: number]: SelectedItem } = {};
+        Object.values(groceriesData.predicted_groceries).forEach((items) => {
+          items.forEach((item) => {
+            const parsedPrice = parseFloat(item.price) || 0;
+            initialSelectedItems[item.id] = { quantity: 1, price: parsedPrice };
+          });
+        });
+        setSelectedItems(initialSelectedItems);
+
       } catch (error) {
-        console.error("[ERROR] Checking Session:", error);
+        console.error("[ERROR] Session or Data Fetching Failed:", error);
       }
     }
-  
-    checkSession();
+    checkSessionAndFetchGroceries();
   }, [router]);
-  
 
   // Recalculate total price when selectedItems change
   useEffect(() => {
@@ -269,7 +275,8 @@ export default function SmartGroceries() {
                       <motion.div
                         key={item.id}
                         className={`backdrop-blur-md rounded-xl overflow-hidden transition-all duration-300
-                          ${quantity > 0 ? "bg-green-400/10 ring-2 ring-green-400/50" : 
+                          ${quantity > 0 ? "bg-green-400/10 ring-2 ring-green-400/50" : "bg-red-400/10 ring-2 ring-red-400/50"}
+
                             urgent ? "bg-red-400/10 ring-2 ring-red-400/50" : "bg-white/10"}`}
                         whileHover={{ scale: 1.02, translateY: -5 }}
                       >
