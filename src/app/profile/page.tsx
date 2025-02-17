@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { motion } from "framer-motion";
+
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -78,18 +80,31 @@ export default function Profile() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen text-white">
-      <div className="absolute top-4 right-4 flex items-center space-x-4">
-        <div className="cursor-pointer" onClick={() => router.push("/dashboard")}>
-          <Image
-            src="/dashboard-icon.png"
-            alt="Dashboard"
-            width={40}
-            height={40}
-            className="rounded-full border border-gray-300 shadow-md hover:shadow-lg transition"
-          />
+
+    <>
+    {/* Navigation Icons fixed at the top of the viewport */}
+    <div className="fixed top-0 left-0 w-full z-50">
+      <div className="relative w-full max-w-7xl mx-auto p-4">
+        <div className="flex items-center justify-end space-x-4">
+          <motion.div 
+            whileHover={{ scale: 1.1 }}
+            className="backdrop-blur-md bg-white/10 p-2 rounded-xl cursor-pointer"
+            onClick={() => router.push("/dashboard")}
+          >
+            <Image 
+              src="/dashboard-icon.png" 
+              alt="Dashboard" 
+              width={40} 
+              height={40} 
+              className="rounded-lg"
+            />
+          </motion.div>
+
         </div>
       </div>
+    </div>
+    <div className="flex flex-col items-center justify-center min-h-screen text-white">
+
 
       <div className="glass-card p-8 w-full max-w-xl shadow-lg rounded-lg bg-opacity-30 backdrop-blur-md">
         <h1 className="text-3xl font-bold text-center mb-6">Your Profile</h1>
@@ -159,5 +174,5 @@ export default function Profile() {
         </button>
       </div>
     </div>
+    </>
   );
-}

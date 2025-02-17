@@ -40,30 +40,7 @@ export default function UploadInvoice() {
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function checkInvoiceStatus() {
-      try {
-        const response = await fetch(`${API_URL}/check_invoice_status`, {
-          method: "GET",
-          credentials: "include",
-        });
-  
-        const data = await response.json();
-        console.log("[DEBUG] Invoice Status:", data);
-  
-        if (data.has_invoice) {
-          router.push("/smart_dashboard");
-        } else {
-          setLoading(false);
-        }
-      } catch (error) {
-        console.error("[ERROR] Checking Invoice Status:", error);
-        setLoading(false);
-      }
-    }
-  
-    checkInvoiceStatus();
-  }, [router]);
+
 
   const addInvoice = () => {
     if (!newInvoiceText || !newPurchaseDate) {
@@ -148,9 +125,7 @@ export default function UploadInvoice() {
         className="absolute w-24 h-24 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-xl"
       />
 
-      {loading ? (
-        <p className="text-xl font-bold text-gray-300">Checking Invoice Status...</p>
-      ) : (
+    
         <>
           <h1 className="text-3xl font-bold">Upload Your Invoices</h1>
 
@@ -203,7 +178,7 @@ export default function UploadInvoice() {
             </div>
           )}
         </>
-      )}
+
     </div>
   );
 }

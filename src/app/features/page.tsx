@@ -12,9 +12,9 @@ export default function Features() {
       transition={{ duration: 0.5 }}
       className="flex flex-col items-center justify-center min-h-screen bg-black text-white"
     >
-      <h1 className="text-4xl font-bold">🔍 AI Features Breakdown</h1>
+      <h1 className="text-4xl font-bold">🔥 COMING SOON🔥</h1>
       <p className="text-lg text-gray-300 mt-4">
-        Learn how AI can enhance your daily life.
+        We are working on getting budget Optimization ready!
       </p>
 
       <button

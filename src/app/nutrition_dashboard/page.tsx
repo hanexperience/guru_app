@@ -134,32 +134,44 @@ export default function HealthNutritionDashboard() {
   
 
   return (
-    <div className="relative flex flex-col items-center justify-center min-h-screen text-white">
-      
-      {/* ✅ Top Right Icons (Dashboard & Profile) */}
-      <div className="absolute top-4 right-4 flex items-center space-x-4">
-        {/* Dashboard Icon */}
-        <div className="cursor-pointer" onClick={() => router.push("/dashboard")}> 
-          <Image 
-            src="/dashboard-icon.png" 
-            alt="Dashboard" 
-            width={40} 
-            height={40} 
-            className="rounded-full border border-gray-300 shadow-md hover:shadow-lg transition"
-          />
+        <>
+        {/* Navigation Icons fixed at the top of the viewport */}
+        <div className="fixed top-0 left-0 w-full z-50">
+          <div className="relative w-full max-w-7xl mx-auto p-4">
+            <div className="flex items-center justify-end space-x-4">
+              <motion.div 
+                whileHover={{ scale: 1.1 }}
+                className="backdrop-blur-md bg-white/10 p-2 rounded-xl cursor-pointer"
+                onClick={() => router.push("/dashboard")}
+              >
+                <Image 
+                  src="/dashboard-icon.png" 
+                  alt="Dashboard" 
+                  width={40} 
+                  height={40} 
+                  className="rounded-lg"
+                />
+              </motion.div>
+              <motion.div 
+                whileHover={{ scale: 1.1 }}
+                className="backdrop-blur-md bg-white/10 p-2 rounded-xl cursor-pointer"
+                onClick={() => router.push("/profile")}
+              >
+                <Image 
+                  src="/profile-icon.png" 
+                  alt="Profile" 
+                  width={40} 
+                  height={40} 
+                  className="rounded-lg"
+                />
+              </motion.div>
+            </div>
+          </div>
         </div>
-        {/* Profile Icon */}
-        <div className="cursor-pointer" onClick={() => router.push("/profile")}> 
-          <Image 
-            src="/profile-icon.png" 
-            alt="Profile" 
-            width={40} 
-            height={40} 
-            className="rounded-full border border-gray-300 shadow-md hover:shadow-lg transition"
-          />
-        </div>
-      </div>
 
+
+    <div className="relative flex flex-col items-center justify-center min-h-screen text-white">
+  
       <motion.div
         animate={{ opacity: [0.2, 1, 0.2] }}
         transition={{ duration: 2, repeat: Infinity }}
@@ -232,5 +244,6 @@ export default function HealthNutritionDashboard() {
         </div>
       )}
     </div>
+    </>
   );
 }

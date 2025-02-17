@@ -1,9 +1,10 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 "use client";
+
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { ShoppingCart, Package, AlertCircle } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -18,74 +19,83 @@ type GroceryItem = {
 
 type GroceriesData = Record<string, GroceryItem[]>;
 
+type SelectedItem = {
+  quantity: number;
+  price: number;
+};
+
 export default function SmartGroceries() {
   const router = useRouter();
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
-  const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set());
+
+  // Store selected items: item ID -> { quantity, price }
+  const [selectedItems, setSelectedItems] = useState<{ [key: number]: SelectedItem }>({});
+
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    async function checkSessionAndFetchGroceries() {
+    async function checkSession() {
       console.log("[DEBUG] Checking session...");
+      console.log("[DEBUG] API_URL:", API_URL);
+  
       if (!API_URL) {
         console.error("[ERROR] API URL is not set.");
         return;
       }
-
+  
       try {
         const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
-          credentials: "include",
+          credentials: "include", // Ensures cookies are sent for session authentication
         });
-
-        if (!response.ok) {
+  
+        if (response.ok) {
+          const data = await response.json();
+          console.log("[DEBUG] User Logged In:", data.user_id);
+          setUserId(data.user_id);
+  
+          // Check if any profile field (besides user_id) is non-empty.
+          const profileComplete =
+            (data.diet_type && data.diet_type.trim() !== "") ||
+            (data.goals && data.goals.trim() !== "") ||
+            (data.household &&
+              (
+                (typeof data.household === "string" && data.household.trim() !== "") ||
+                (typeof data.household === "object" && Object.keys(data.household).length > 0)
+              )) ||
+            (data.medical_conditions && data.medical_conditions.trim() !== "") ||
+            (data.grocery_budget && data.grocery_budget.trim() !== "") ||
+            (data.meal_preferences && data.meal_preferences.trim() !== "");
+  
+          if (profileComplete) {
+            router.push("/smart_groceries");
+          }
+        } else {
           console.warn("[WARNING] No active session, redirecting to login...");
           router.push("/login");
-          return;
         }
-
-        const data = await response.json();
-        console.log("[DEBUG] User Logged In:", data.user_id);
-        setUserId(data.user_id);
-
-        console.log("[DEBUG] Fetching groceries for user:", data.user_id);
-        const groceriesResponse = await fetch(`${API_URL}/get_predicted_groceries`, {
-          method: "GET",
-          credentials: "include",
-        });
-
-        if (!groceriesResponse.ok) {
-          throw new Error("Failed to fetch groceries");
-        }
-
-        const groceriesData = await groceriesResponse.json();
-        console.log("[DEBUG] Groceries Data:", groceriesData);
-
-        setGroceries(groceriesData.predicted_groceries);
       } catch (error) {
-        console.error("[ERROR] Session or Data Fetching Failed:", error);
+        console.error("[ERROR] Checking Session:", error);
       }
     }
-
-    checkSessionAndFetchGroceries();
+  
+    checkSession();
   }, [router]);
+  
 
-  const toggleSelection = (id: number, price: number) => {
-    setSelectedItems((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-        setTotalPrice((prevPrice) => prevPrice - price);
-      } else {
-        newSet.add(id);
-        setTotalPrice((prevPrice) => prevPrice + price);
-      }
-      return newSet;
-    });
-  };
+  // Recalculate total price when selectedItems change
+  useEffect(() => {
+    let total = 0;
+    for (const id in selectedItems) {
+      const { quantity, price } = selectedItems[id];
+      total += price * quantity;
+    }
+    setTotalPrice(total);
+  }, [selectedItems]);
 
+  // Helpers
   const isUrgent = (date: string) => {
     const diff = (new Date(date).getTime() - new Date().getTime()) / (1000 * 3600 * 24);
     return diff <= 3;
@@ -95,161 +105,247 @@ export default function SmartGroceries() {
     setFilteredCategory(category);
   };
 
+  // Increment or decrement the quantity
+  const handleIncrement = (id: number) => {
+    setSelectedItems((prev) => {
+      const existing = prev[id];
+      return {
+        ...prev,
+        [id]: {
+          ...existing,
+          quantity: existing.quantity + 1,
+        },
+      };
+    });
+  };
 
+  const handleDecrement = (id: number) => {
+    setSelectedItems((prev) => {
+      const existing = prev[id];
+      // if quantity is already 0, do nothing
+      const newQty = existing.quantity > 0 ? existing.quantity - 1 : 0;
+      return {
+        ...prev,
+        [id]: {
+          ...existing,
+          quantity: newQty,
+        },
+      };
+    });
+  };
+
+  // Send selected items to store
   const sendToStore = (store: "woolworths" | "coles") => {
-    const selectedData: { vendor_product_code: string; quantity: number }[] = []; // ✅ Moved inside function
-  
-    Object.entries(groceries || {}).forEach(([_, items]) => {
+    if (!groceries) return;
+
+    const selectedData: { vendor_product_code: string; quantity: number }[] = [];
+    Object.entries(groceries).forEach(([_, items]) => {
       items.forEach((item) => {
-        if (selectedItems.has(item.id)) {
+        const itemState = selectedItems[item.id];
+        if (itemState && itemState.quantity > 0) {
           const productId = store === "woolworths" ? item.woolworths_product_id : item.coles_product_id;
           if (productId) {
-            selectedData.push({ vendor_product_code: productId, quantity: 1 });
+            selectedData.push({ vendor_product_code: productId, quantity: itemState.quantity });
           }
         }
       });
     });
-  
+
     if (selectedData.length === 0) {
       alert(`No valid items selected for ${store}!`);
       return;
     }
-  
     console.log(`[DEBUG] Sending to ${store}:`, selectedData);
-  
+
     window.postMessage(
       { action: store === "woolworths" ? "sendToWoolworths" : "sendToColes", items: selectedData },
       "*"
     );
   };
+
+
   
 
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center p-6 relative">
-      <motion.h1
-        className="text-4xl font-extrabold text-center mb-8 bg-gradient-to-r from-blue-400 to-green-400 bg-clip-text text-transparent"
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        🛍️ Smart Groceries
-      </motion.h1>
-
-      <div className="mb-6 text-2xl font-semibold text-white">
-        Total Selected: <span className="text-green-400">${totalPrice.toFixed(2)}</span>
-      </div>
-
-      {/* Empty State Check */}
-      {!groceries || Object.keys(groceries).length === 0 ? (
-        <p className="text-gray-300">No groceries available. Try uploading an invoice.</p>
-      ) : (
-        <>
-          {/* Category Filter Buttons */}
-          <div className="flex flex-wrap gap-4 justify-center mb-6">
-            <button
-              className={`px-4 py-2 rounded-lg transition ${
-                filteredCategory === "all" ? "bg-blue-500 text-white" : "bg-gray-700 text-gray-300"
-              }`}
-              onClick={() => filterByCategory("all")}
+    <>
+      {/* Navigation Icons fixed at the top of the viewport */}
+      <div className="fixed top-0 left-0 w-full z-50">
+        <div className="relative w-full max-w-7xl mx-auto p-4">
+          <div className="flex items-center justify-end space-x-4">
+            <motion.div 
+              whileHover={{ scale: 1.1 }}
+              className="backdrop-blur-md bg-white/10 p-2 rounded-xl cursor-pointer"
+              onClick={() => router.push("/dashboard")}
             >
-              All
-            </button>
-            {Object.keys(groceries).map((category) => (
-              <button
-                key={category}
-                className={`px-4 py-2 rounded-lg transition ${
-                  filteredCategory === category ? "bg-blue-500 text-white" : "bg-gray-700 text-gray-300"
-                }`}
-                onClick={() => filterByCategory(category)}
-              >
-                {category}
-              </button>
-            ))}
+              <Image 
+                src="/dashboard-icon.png" 
+                alt="Dashboard" 
+                width={40} 
+                height={40} 
+                className="rounded-lg"
+              />
+            </motion.div>
+            <motion.div 
+              whileHover={{ scale: 1.1 }}
+              className="backdrop-blur-md bg-white/10 p-2 rounded-xl cursor-pointer"
+              onClick={() => router.push("/profile")}
+            >
+              <Image 
+                src="/profile-icon.png" 
+                alt="Profile" 
+                width={40} 
+                height={40} 
+                className="rounded-lg"
+              />
+            </motion.div>
           </div>
+        </div>
+      </div>
+  
+      {/* Main content container, with top padding to avoid overlap */}
+      <div className="min-h-screen pt-20 bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex flex-col items-center p-6 relative">
 
-          {/* Grocery Items Grid */}
-          <div className="w-full max-w-7xl">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-              {Object.entries(groceries)
+      {/* Decorative background elements */}
+      <div className="absolute inset-0 bg-[url('/static/noise.png')] opacity-5" />
+      <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-b from-black/10 to-black/30" />
+
+      {/* Main content container with glass effect */}
+{/* Main content container with glass effect */}
+<div className="relative w-full max-w-7xl backdrop-blur-xl bg-white/10 rounded-2xl p-8 shadow-2xl">
+  <motion.div
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    className="text-center mb-12"
+  >
+    <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-300 to-purple-300 bg-clip-text text-transparent mb-4">
+      Smart Groceries
+    </h1>
+    <div className="inline-block backdrop-blur-md bg-white/20 px-6 py-3 rounded-full">
+      <span className="text-2xl font-medium text-white">
+        Total: <span className="text-green-300">${totalPrice.toFixed(2)}</span>
+      </span>
+    </div>
+  </motion.div>
+
+  {/* Invoice Banner */}
+  <div className="mb-6 w-full">
+    {(!groceries || Object.keys(groceries).length === 0) ? (
+      <div className="p-6 border border-gray-500 rounded-lg text-center">
+        <p className="text-gray-300 mb-4">
+          We need your invoices to generate your personalized grocery list. Please upload your invoices.
+        </p>
+        <button
+          onClick={() => router.push("/invoices")}
+          className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-lg"
+        >
+          Upload Invoices
+        </button>
+      </div>
+    ) : (
+      <div className="flex justify-between items-center bg-gray-800/50 p-4 rounded-lg">
+        <p className="text-gray-300">
+          Want to update your grocery data? Upload more invoices to refresh your insights.
+        </p>
+        <button
+          onClick={() => router.push("/invoices")}
+          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
+        >
+          Upload More Invoices
+        </button>
+      </div>
+    )}
+  </div>
+
+            {/* Grid of grocery items */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {groceries && Object.entries(groceries)
                 .filter(([category]) => filteredCategory === "all" || category === filteredCategory)
                 .map(([category, items]) =>
                   items.map((item) => {
                     const urgent = isUrgent(item.estimated_next_purchase);
+                    const { quantity } = selectedItems[item.id] || { quantity: 0 };
+
                     return (
                       <motion.div
-                      key={item.id}
-                      className={`relative p-4 rounded-lg cursor-pointer transition-all duration-300 shadow-md hover:shadow-xl flex flex-col items-center justify-center text-center
-                        ${
-                          selectedItems.has(item.id)
-                            ? "border-4 border-green-400 bg-green-900/50"
-                            : urgent
-                            ? "border-4 border-red-500 bg-red-900/50"
-                            : "border border-gray-700 bg-gray-800"
-                        }`}
-                      onClick={() => toggleSelection(item.id, parseFloat(item.price) || 0)}
-                      whileHover={{ scale: 1.05, zIndex: 10 }}
-                      style={{ width: "200px", height: "280px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}
+                        key={item.id}
+                        className={`backdrop-blur-md rounded-xl overflow-hidden transition-all duration-300
+                          ${quantity > 0 ? "bg-green-400/10 ring-2 ring-green-400/50" : 
+                            urgent ? "bg-red-400/10 ring-2 ring-red-400/50" : "bg-white/10"}`}
+                        whileHover={{ scale: 1.02, translateY: -5 }}
                       >
-                      {/* ✅ Centered Image Inside a Square Container */}
-                      <div className="w-32 h-32 flex justify-center items-center overflow-hidden rounded-lg bg-gray-900">
-                      <Image
-                          src={
-                            item.woolworths_product_id
-                              ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
-                              : "/static/no-image.jpg"
-                          }
-                          alt={item.item_name}
-                          width={128} // ✅ Square image dimensions
-                          height={128}
-                          className="object-cover rounded-lg"
-                        />
-                      </div>
-                    
-                      {/* ✅ Centered Item Details */}
-                      <div className="mt-2 flex flex-col items-center text-center w-full">
-                      <h3 className="text-sm font-semibold text-white">{item.item_name}</h3>
-                      <p className="text-sm text-gray-300">
-                      Price:{" "}
-                          <span className="font-bold text-green-400">
-                            ${item.price !== "N/A" ? item.price : "Unknown"}
-                          </span>
-                        </p>
-                        <p
-                          className={`text-xs mt-1 font-semibold ${
-                            urgent ? "text-red-400" : "text-gray-400"
-                          }`}
-                        >
-                          Next Purchase: {item.estimated_next_purchase !== "N/A" ? item.estimated_next_purchase : "Unknown"}
-                        </p>
-                      </div>
-                    </motion.div>
-                    
+                        <div className="p-4">
+                          <div className="relative w-full pt-[100%] rounded-lg overflow-hidden mb-4">
+                            <Image
+                              src={
+                                item.woolworths_product_id
+                                  ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
+                                  : "/static/no-image.jpg"
+                              }
+                              alt={item.item_name}
+                              fill
+                              className="object-cover"
+                            />
+                          </div>
 
+                          <h3 className="text-lg font-semibold text-white mb-2">{item.item_name}</h3>
+                          
+                          <div className="flex justify-between items-center mb-4">
+                            <span className="text-green-300 font-medium">
+                              ${item.price !== "N/A" ? item.price : "Unknown"}
+                            </span>
+                            {urgent && (
+                              <div className="flex items-center text-red-300">
+                                <AlertCircle size={16} className="mr-1" />
+                                <span className="text-sm">Running Low</span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between bg-black/20 rounded-lg p-2">
+                            <button
+                              onClick={() => handleDecrement(item.id)}
+                              className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 transition-colors"
+                            >
+                              -
+                            </button>
+                            <span className="text-lg font-medium text-white">{quantity}</span>
+                            <button
+                              onClick={() => handleIncrement(item.id)}
+                              className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 transition-colors"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </motion.div>
                     );
                   })
                 )}
             </div>
-          </div>
-        </>
-      )}
 
-<div className="flex gap-6 mt-8">
-      <motion.button
-        onClick={() => sendToStore("sendToStore")}
-        className="px-6 py-3 bg-green-500 hover:bg-green-600 text-white font-bold rounded-lg shadow-lg"
-        whileHover={{ scale: 1.05 }}
-      >
-        Send to Woolworths 🛒
-      </motion.button>
-      <motion.button
-        onClick={() => sendToStore("coles")}
-        className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-lg shadow-lg"
-        whileHover={{ scale: 1.05 }}
-      >
-        Send to Coles 🛍️
-      </motion.button>
+        {/* Store action buttons */}
+        <div className="flex flex-col sm:flex-row gap-4 justify-center mt-12">
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => sendToStore("woolworths")}
+            className="px-8 py-4 rounded-xl backdrop-blur-md bg-gradient-to-r from-green-500/80 to-green-600/80 text-white font-semibold shadow-lg flex items-center justify-center gap-2 hover:from-green-500/90 hover:to-green-600/90 transition-colors"
+          >
+            <ShoppingCart size={20} />
+            Send to Woolworths
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => sendToStore("coles")}
+            className="px-8 py-4 rounded-xl backdrop-blur-md bg-gradient-to-r from-red-500/80 to-red-600/80 text-white font-semibold shadow-lg flex items-center justify-center gap-2 hover:from-red-500/90 hover:to-red-600/90 transition-colors"
+          >
+            <ShoppingCart size={20} />
+            Send to Coles
+          </motion.button>
+        </div>
+      </div>
     </div>
-    </div>
+    </>
   );
 }
