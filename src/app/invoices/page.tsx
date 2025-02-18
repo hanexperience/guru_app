@@ -51,7 +51,7 @@ export default function UploadInvoice() {
     if (pendingRequests === 0) {
       console.log("[DEBUG] All API calls complete, navigating to Smart Groceries...");
       setTimeout(() => {
-        router.push("/smart_groceries");
+        router.push("/grocery_unwrapped");
       }, 1000); // ✅ Add delay for smoother transition
     }
   };
