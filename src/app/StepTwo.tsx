@@ -15,35 +15,42 @@ export default function StepTwoWithLogin() {
   const [showLogin, setShowLogin] = useState(false);
 
   const messages = [
-    "Analyzing your habits...",
-    "Understanding your preferences...",
-    "Customizing your experience...",
+    "📊 Analyzing your habits to make smarter shopping choices...",
+    "🌱 Making shopping easier, healthier, and more efficient...",
+    "✨ Your grocery shopping, but smarter, faster, and effortless...",
+    "🎉 Turning every trip into a perfectly curated experience..."
   ];
-
-  // Handle the text animation sequence
-  useEffect(() => {
-    const messageTimer = setTimeout(() => {
-      const intervalId = setInterval(() => {
-        setVisible(false);
+// Handle the text animation sequence
+useEffect(() => {
+    let currentIndex = 0; // Track the current message index
+    let intervalId: NodeJS.Timeout;
+  
+    // ✅ Function to change messages in sequence
+    const startMessageCycle = () => {
+      intervalId = setInterval(() => {
+        setVisible(false); // Fade out message
         setTimeout(() => {
-          setCurrentMessage((prev) => {
-            if (prev === messages.length - 1) {
-              clearInterval(intervalId);
-              setShowLogin(true); // Show login after the last message
-              return prev;
-            }
-            return prev + 1;
-          });
-          setVisible(true);
-        }, 500);
-      }, 3000);
-
-      return () => clearInterval(intervalId);
-    }, 0);
-
-    return () => clearTimeout(messageTimer);
-  }, [messages]);
-
+          if (currentIndex === messages.length - 1) {
+            clearInterval(intervalId); // ✅ Stop cycling after the last message
+            setShowLogin(true); // ✅ Trigger login screen
+          } else {
+            currentIndex += 1; // Move to the next message
+            setCurrentMessage(currentIndex);
+            setVisible(true); // Fade in new message
+          }
+        }, 300); // ✅ Delay before showing the next message
+      }, 3000); // ✅ Keep each message visible for 6 seconds
+    };
+  
+    // ✅ Start the cycle when the component mounts
+    const messageTimer = setTimeout(startMessageCycle, 1000); // ✅ Initial delay before first message
+  
+    return () => {
+      clearTimeout(messageTimer);
+      clearInterval(intervalId);
+    };
+  }, []);
+  
   // Check session on mount
   useEffect(() => {
     async function checkSession() {
@@ -121,7 +128,7 @@ export default function StepTwoWithLogin() {
           rotate: 360,
         }}
         transition={{
-          duration: 4,
+          duration: 8,
           repeat: Infinity,
           ease: "easeInOut",
           rotate: {
@@ -175,7 +182,7 @@ export default function StepTwoWithLogin() {
                 opacity: [0.7, 1, 0.7],
               }}
               transition={{
-                duration: 2,
+                duration: 5,
                 repeat: Infinity,
                 ease: "easeInOut",
               }}
