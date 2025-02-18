@@ -56,49 +56,63 @@ export default function UploadInvoice() {
     }
   };
 
-  // ✅ Updated Invoice Fetching Logic to Handle Errors Gracefully
+  
+
   const handleWoolworthsSync = async () => {
     setUploading(true);
     console.log("[Invoice Page] Sending getFirstInvoice request...");
-    
+  
     window.postMessage({ action: "getFirstInvoice" }, "*");
-
-    window.addEventListener("message", async (event) => {
+  
+    const handleMessage = async (event: MessageEvent) => {
       if (event.data.action === "invoiceFetched") {
-        console.log("[DEBUG] Invoice Fetched:", event.data.invoiceURL, event.data.cookies);
-
-        if (!event.data.invoiceURL || !event.data.cookies) {
-          console.error("[ERROR] Missing invoice URL or cookies.");
+        console.log("[DEBUG] Multiple invoices fetched:", event.data.invoices);
+  
+        if (!event.data.invoices || event.data.invoices.length === 0) {
+          console.error("[ERROR] No invoices received.");
           return;
         }
-
-        try {
-          setPendingRequests((prev) => prev + 1); // ✅ Increment pending requests
-
-          const response = await fetch(`${API_URL}/fetch_invoice_data`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              invoice_url: event.data.invoiceURL,
-              cookies: event.data.cookies
-            }),
-            credentials: "include",
-          });
-
-          if (!response.ok) {
-            const errorText = await response.text();
-            console.error("[Invoice Page] Failed to fetch invoice. Response:", errorText);
+  
+        for (const invoice of event.data.invoices) {
+          try {
+            setPendingRequests((prev) => prev + 1);
+  
+            // ✅ Ensure proper JSON format
+            const requestBody = JSON.stringify({
+              invoice_url: invoice.invoiceURL,
+              cookies: invoice.cookies,
+            });
+  
+            console.log("[DEBUG] Sending invoice to backend:", requestBody);
+  
+            const response = await fetch(`${API_URL}/fetch_invoice_data`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: requestBody,
+              credentials: "include",
+            });
+  
+            if (!response.ok) {
+              const errorText = await response.text();
+              console.error("[ERROR] Failed to send invoice:", invoice.invoiceURL, errorText);
+            }
+          } catch (error) {
+            console.error("[ERROR] Invoice fetch failed:", error);
+          } finally {
+            setPendingRequests((prev) => prev - 1);
+            checkAllRequestsComplete();
           }
-
-        } catch (error) {
-          console.error("[Invoice Page] Invoice fetch failed:", error);
-        } finally {
-          setPendingRequests((prev) => prev - 1); // ✅ Decrement pending requests
-          checkAllRequestsComplete(); // ✅ Check if all requests are done
         }
       }
-    });
+    };
+  
+    window.addEventListener("message", handleMessage);
+  
+    return () => {
+      window.removeEventListener("message", handleMessage);
+    };
   };
+  
 
   // ✅ Updated Manual Upload Process
   const handleUpload = async () => {
@@ -144,6 +158,8 @@ export default function UploadInvoice() {
       console.warn("[WARNING] Some invoices failed, but process will continue.");
     }
   };
+
+  const MAX_INVOICES = 3;
 
   const addInvoice = () => {
     if (!newInvoiceText || !newPurchaseDate) {
