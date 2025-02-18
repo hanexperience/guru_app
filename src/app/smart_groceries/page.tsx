@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ShoppingCart, Package, AlertCircle } from "lucide-react";
 
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 type GroceryItem = {
@@ -367,4 +368,5 @@ export default function SmartGroceries() {
 
     </>
   );
+  export default SmartGroceries;
 }
