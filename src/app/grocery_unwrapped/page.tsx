@@ -67,7 +67,7 @@ export default function GroceryUnwrapped() {
         const data = JSON.parse(responseText); // ✅ Convert JSON after debugging
         setInsights([
           { 
-            title: "Top Picks of the Year", 
+            title: "Frequent Picks", 
             value: data.frequent_orders || "Exploring new flavors...",
             icon: "🏆",
             color: "from-amber-400 to-yellow-500"
@@ -263,7 +263,7 @@ export default function GroceryUnwrapped() {
                     transition={{ delay: 0.5, duration: 0.7 }}
                   >
                     <motion.p
-                      className="text-3xl sm:text-5xl text-center font-bold px-4 py-6 block bg-gradient-to-r from-amber-300 to-rose-500 bg-clip-text text-transparent"
+                      className="text-3xl sm:text-4xl text-center font-bold px-4 py-6 block bg-gradient-to-r from-amber-300 to-rose-500 bg-clip-text text-transparent"
                       initial={{ scale: 0.9 }}
                       animate={{ scale: 1 }}
                       transition={{ delay: 0.6, duration: 0.5 }}
