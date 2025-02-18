@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ShoppingCart, Package, AlertCircle } from "lucide-react";
+import { ShoppingCart, AlertCircle } from "lucide-react";
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -28,13 +28,13 @@ type SelectedItem = {
 export default function SmartGroceries() {
   const router = useRouter();
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
-  const [categories, setCategories] = useState<string[]>(["all"]);
+  const [categories, setCategories] = useState<string[]>([]);
 
   const [selectedItems, setSelectedItems] = useState<{ [key: number]: SelectedItem }>({});
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [selectedTab, setSelectedTab] = useState<"predicted" | "ordered">("predicted");
+  // const [userId, setUserId] = useState<string | null>(null);
+  // const [selectedTab, setSelectedTab] = useState<"predicted" | "ordered">("predicted");
   const [activeTab, setActiveTab] = useState<"predicted" | "ordered">("predicted");
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
   
