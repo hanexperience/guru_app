@@ -19,7 +19,7 @@ export default function Home() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white">
-      {step === 1 && <StepTwo onNext={() => setTimeout(nextStep, 0)} />}
+      {step === 1 && <StepTwo onNext={nextStep} />}
     </div>
   );
 }
