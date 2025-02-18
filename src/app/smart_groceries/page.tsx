@@ -368,5 +368,4 @@ export default function SmartGroceries() {
 
     </>
   );
-  export default SmartGroceries;
 }
