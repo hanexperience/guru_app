@@ -57,6 +57,8 @@ export default function UploadInvoice() {
   };
 
   const handleWoolworthsSync = async () => {
+    const INVOICE_LIMIT = 1;  // Set the desired limit for invoices to process
+
     setUploading(true);
     console.log("[Invoice Page] Sending getFirstInvoice request...");
   
@@ -72,10 +74,14 @@ export default function UploadInvoice() {
           setUploading(false);
           return;
         }
-  
-        // Build a payload with all invoices in one batch.
+
+        // ✅ Limit the number of invoices processed
+        const limitedInvoices = event.data.invoices.slice(0, INVOICE_LIMIT);
+        console.log(`[DEBUG] Processing ${limitedInvoices.length} out of ${event.data.invoices.length} invoices.`);
+
+        // Build a payload with the limited invoices.
         const payload = {
-          invoices: event.data.invoices.map((invoice) => ({
+          invoices: limitedInvoices.map((invoice) => ({
             invoice_url: invoice.invoiceURL,
             cookies: invoice.cookies,
           })),
@@ -84,33 +90,37 @@ export default function UploadInvoice() {
         console.log("[DEBUG] Sending batch invoice payload to backend:", JSON.stringify(payload));
   
         try {
-          // Send the batch payload to save all invoices.
+          // ✅ Send the batch payload to save all invoices.
           const saveResponse = await fetch(`${API_URL}/fetch_invoice_data`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
             credentials: "include",
           });
+
           if (!saveResponse.ok) {
             const errorText = await saveResponse.text();
             console.error("[ERROR] Failed to save invoices:", errorText);
             setUploading(false);
             return;
           }
+
           console.log("[DEBUG] Invoices saved successfully. Now processing all invoices...");
   
-          // Now trigger the consolidation endpoint.
+          // ✅ Now trigger the consolidation endpoint.
           const processResponse = await fetch(`${API_URL}/process_all_invoices`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
           });
+
           if (!processResponse.ok) {
             const errorText = await processResponse.text();
             console.error("[ERROR] Failed to process invoices:", errorText);
             setUploading(false);
             return;
           }
+
           const result = await processResponse.json();
           console.log("[DEBUG] Consolidated invoice processing result:", result);
         } catch (error) {
@@ -126,7 +136,8 @@ export default function UploadInvoice() {
     return () => {
       window.removeEventListener("message", handleMessage);
     };
-  };
+};
+
   
 
   // ✅ Updated Manual Upload Process
@@ -192,11 +203,26 @@ export default function UploadInvoice() {
   };
 
   const quotes = [
-    "Processing your invoice...",
-    "Analyzing your purchases...",
-    "Calculating your insights...",
-    "Almost there..."
-  ];
+
+    "Processing your invoice... 📝",
+    "Matching your purchases with your goals... 🎯",
+    "Analyzing your purchases... 📊",
+    "Finding patterns in your pantry... 🔍",
+    "Calculating your insights... 🔮",
+    "Patience is the secret ingredient to smarter shopping... ✨",
+    "Matching your purchases with your goals... 🎯",
+    "Good things take time. We're curating your grocery insights... 🛒",
+    "Good things are on the way. Just a little longer... 🤲",
+    "Transforming receipts into recommendations... 💡",
+    "Your groceries tell a story. We're just writing the next chapter... 📖",
+    "Brewing the perfect shopping strategy... ☕",
+    "This might take a moment, but the insights will be worth it... ⏰",
+    "Cracking the code of your shopping habits... 🧩",
+    "Still working... Your next shopping trip is about to get smarter! 🚀",
+    "Turning numbers into nourishment... One moment please! 🥑",
+    "Almost there... ⏳"
+];
+
 
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-black">
