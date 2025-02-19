@@ -2,28 +2,21 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
+import { Bell, Settings, User } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 export default function GroceryUnwrapped() {
   const router = useRouter();
-  const [insights, setInsights] = useState<Insight[]>([]);
+  const [insights, setInsights] = useState([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [userId, setUserId] = useState(null);
 
-  interface Insight {
-    title: string;
-    value: string;
-    icon: string;
-    color: string;
-  }
-
-  // ✅ Step 1: Fetch User ID Before Making API Calls
+  // Fetch User ID
   useEffect(() => {
     async function fetchUserId() {
       try {
-        console.log("[DEBUG] Fetching user ID...");
         const response = await fetch(`${API_URL}/check_session`, {
           method: "GET",
           credentials: "include",
@@ -31,10 +24,8 @@ export default function GroceryUnwrapped() {
 
         if (response.ok) {
           const data = await response.json();
-          console.log("[DEBUG] User Logged In:", data.user_id);
           setUserId(data.user_id);
         } else {
-          console.warn("[WARNING] No active session, redirecting to login...");
           router.push("/login");
         }
       } catch (error) {
@@ -45,26 +36,18 @@ export default function GroceryUnwrapped() {
     fetchUserId();
   }, [router]);
 
-  // ✅ Step 2: Fetch Grocery Insights When User ID Is Available
+  // Fetch Insights
   useEffect(() => {
-    if (!userId) return; // ✅ Wait until userId is available
+    if (!userId) return;
 
     const fetchInsights = async () => {
       try {
-        console.log("[DEBUG] Fetching insights for user...");
         const response = await fetch(`${API_URL}/grocery_insights`, {
           method: "GET",
           credentials: "include",
         });
     
-        const responseText = await response.text(); // ✅ Read response as text to debug
-        console.log("[DEBUG] Raw API Response:", responseText);
-    
-        if (!response.ok) {
-          throw new Error(`API Error: ${response.status} - ${responseText}`);
-        }
-    
-        const data = JSON.parse(responseText); // ✅ Convert JSON after debugging
+        const data = await response.json();
         setInsights([
           { 
             title: "Frequent Picks", 
@@ -99,11 +82,11 @@ export default function GroceryUnwrapped() {
     };
     
     fetchInsights();
-  }, [userId]); // ✅ Ensure it only runs when userId is available
+  }, [userId]);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center justify-center">
+      <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center">
         <motion.div
           animate={{
             scale: [1, 1.2, 1],
@@ -136,216 +119,201 @@ export default function GroceryUnwrapped() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex flex-col items-center justify-center p-6 relative overflow-hidden">
-      {/* Animated Glassmorphic Bubbles */}
-      <div className="absolute inset-0 overflow-hidden">
-        {[...Array(12)].map((_, i) => (
-          <motion.div
-            key={i}
-            initial={{ 
-              x: Math.random() * window.innerWidth,
-              y: Math.random() * window.innerHeight,
-              scale: Math.random() * 0.5 + 0.5 
-            }}
-            animate={{ 
-              x: [
-                Math.random() * window.innerWidth,
-                Math.random() * window.innerWidth
-              ],
-              y: [
-                Math.random() * window.innerHeight,
-                Math.random() * window.innerHeight
-              ],
-              scale: [
-                Math.random() * 0.5 + 0.5,
-                Math.random() * 0.8 + 0.8
-              ]
-            }}
-            transition={{
-              duration: 20 + (i * 5),
-              repeat: Infinity,
-              repeatType: "reverse",
-              ease: "easeInOut"
-            }}
-            className="absolute rounded-full blur-xl backdrop-blur-sm bg-white/5"
-            style={{
-              width: `${Math.random() * 200 + 100}px`,
-              height: `${Math.random() * 200 + 100}px`,
-              border: '1px solid rgba(255,255,255,0.1)'
-            }}
-          />
-        ))}
-      </div>
+    <div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
+      {/* Animated Background Gradients */}
+      <motion.div
+        animate={{ 
+          opacity: [0.3, 0.6, 0.3],
+          scale: [1, 1.2, 1],
+          rotate: [0, 45, 0]
+        }}
+        transition={{ duration: 10, repeat: Infinity }}
+        className="absolute top-20 left-1/4 w-96 h-96 bg-gradient-to-r from-amber-600 to-rose-600 rounded-full blur-3xl"
+      />
+      <motion.div
+        animate={{ 
+          opacity: [0.2, 0.5, 0.2],
+          scale: [1.2, 1, 1.2],
+          rotate: [0, -45, 0]
+        }}
+        transition={{ duration: 8, repeat: Infinity }}
+        className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-emerald-400 to-amber-600 rounded-full blur-3xl"
+      />
 
-      {/* Warm Gradients Overlay */}
-      <div className="absolute inset-0 bg-gradient-to-t from-amber-900/20 to-transparent mix-blend-overlay"></div>
+      {/* Top Navigation Bar */}
+      <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
+        <div className="max-w-7xl mx-auto px-4 py-3">
+          <div className="flex items-center justify-between">
+            <motion.div 
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="text-xl font-bold bg-gradient-to-r from-amber-400 to-rose-400 bg-clip-text text-transparent"
+            >
+              Grocery Unwrapped
+            </motion.div>
+            <div className="flex items-center space-x-4">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/10 transition-colors"
+                onClick={() => router.push("/dashboard")}
+              >
+                <Bell size={20} />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/10 transition-colors"
+                onClick={() => router.push("/profile")}
+              >
+                <User size={20} />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/10 transition-colors"
+                onClick={() => router.push("/settings")}
+              >
+                <Settings size={20} />
+              </motion.button>
+            </div>
+          </div>
+        </div>
+      </nav>
 
       {/* Main Content */}
-      <motion.div
-        className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1 }}
-      >
-        <motion.h1
-          className="text-6xl sm:text-7xl font-black mb-12 text-center relative"
-          initial={{ y: -50, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
+      <main className="relative pt-24 px-4 pb-12">
+        <motion.div
+          className="max-w-4xl mx-auto"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1 }}
         >
-          <span className="block bg-gradient-to-r from-amber-300 to-rose-500 bg-clip-text text-transparent">
-            Grocery Unwrapped
-          </span>
-          <motion.span 
-            className="absolute -right-10 -top-8 text-6xl transform rotate-12"
-            animate={{ 
-              rotate: [12, 20, 12],
-              scale: [1, 1.2, 1]
-            }}
-            transition={{
-              duration: 3,
-              repeat: Infinity,
-              repeatType: "reverse"
-            }}
+          <motion.h1
+            className="text-6xl sm:text-7xl font-black mb-12 text-center"
+            initial={{ y: -50, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
           >
-            🛒
-          </motion.span>
-        </motion.h1>
-
-        {/* Dynamic Insights Display */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={index}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.6 }}
-            className="w-full relative"
-          >
-            {insights[index] && (
-              <div className="relative overflow-hidden rounded-3xl backdrop-blur-xl bg-white/10 border border-white/20 shadow-2xl">
-                <div className={`absolute inset-0 bg-gradient-to-br ${insights[index].color} opacity-20`}></div>
-                <div className="p-12 relative z-10">
-                  {/* Icon with Glow */}
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ delay: 0.2, duration: 0.5, type: "spring" }}
-                    className="text-8xl mb-6 mx-auto"
-                  >
-                    <span className="relative inline-block">
-                      {insights[index].icon}
-                      <span className={`absolute inset-0 rounded-full blur-xl bg-gradient-to-r ${insights[index].color} opacity-30 transform scale-150`}></span>
-                    </span>
-                  </motion.div>
-                  
-                  {/* Title with Animated Underline */}
-                  <motion.h2
-                    className="text-3xl sm:text-4xl font-extrabold text-center mb-6 text-white relative"
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: 0.3, duration: 0.6 }}
-                  >
-                    {insights[index].title}
-                    <motion.span
-                      className={`block h-1 mx-auto mt-2 bg-gradient-to-r ${insights[index].color} rounded-full`}
-                      initial={{ width: 0 }}
-                      animate={{ width: "40%" }}
-                      transition={{ delay: 0.7, duration: 0.8 }}
-                    />
-                  </motion.h2>
-                  
-                  {/* Value with Dynamic Animation */}
-                  <motion.div
-                    className="relative"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.5, duration: 0.7 }}
-                  >
-                    <motion.p
-                      className="text-3xl sm:text-4xl text-center font-bold px-4 py-6 block bg-gradient-to-r from-amber-300 to-rose-500 bg-clip-text text-transparent"
-                      initial={{ scale: 0.9 }}
-                      animate={{ scale: 1 }}
-                      transition={{ delay: 0.6, duration: 0.5 }}
-                    >
-                      {insights[index].value}
-                    </motion.p>
-                    <motion.div 
-                      className={`absolute -inset-1 rounded-full blur-xl bg-gradient-to-r ${insights[index].color} opacity-10 -z-10`}
-                      animate={{ 
-                        scale: [1, 1.05, 1],
-                        opacity: [0.1, 0.2, 0.1],
-                      }}
-                      transition={{
-                        duration: 3,
-                        repeat: Infinity,
-                        repeatType: "reverse"
-                      }}
-                    />
-                  </motion.div>
-                </div>
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Interactive Navigation */}
-        <div className="mt-10 flex justify-center items-center gap-2 sm:gap-4 z-10">
-          {insights.map((_, i) => (
-            <motion.button
-              key={i}
-              onClick={() => setIndex(i)}
-              className={`relative h-3 sm:h-4 rounded-full cursor-pointer transition-all duration-300 ${
-                i === index ? "w-12 sm:w-16 bg-white" : "w-6 sm:w-8 bg-white/30"
-              }`}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              {i === index && (
-                <motion.div
-                  className="absolute inset-0 rounded-full bg-white/80 blur-sm -z-10"
-                  layoutId="activeBubble"
-                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                />
-              )}
-            </motion.button>
-          ))}
-        </div>
-
-        {/* Animated Button */}
-        {index === insights.length - 1 && (
-          <motion.button
-            onClick={() => router.push("/smart_groceries")}
-            className="mt-12 relative overflow-hidden"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.6 }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.98 }}
-          >
-            <span className="relative z-10 px-8 py-4 text-xl font-bold text-white rounded-full bg-gradient-to-r from-green-500 to-emerald-600 flex items-center gap-2 shadow-lg">
-              Discover Smart Groceries
-              <motion.span
-                animate={{ x: [0, 5, 0] }}
-                transition={{ duration: 1, repeat: Infinity }}
-              >
-                →
-              </motion.span>
+            <span className="block bg-gradient-to-r from-amber-300 to-rose-500 bg-clip-text text-transparent">
+              Your Shopping Story
             </span>
-            <motion.div
-              className="absolute inset-0 rounded-full blur-md bg-green-400 opacity-30"
+            <motion.span 
+              className="absolute -right-10 -top-8 text-6xl transform rotate-12"
               animate={{ 
-                scale: [1, 1.2, 1],
+                rotate: [12, 20, 12],
+                scale: [1, 1.2, 1]
               }}
               transition={{
-                duration: 2,
+                duration: 3,
                 repeat: Infinity,
                 repeatType: "reverse"
               }}
-            />
-          </motion.button>
-        )}
-      </motion.div>
+            >
+              🛒
+            </motion.span>
+          </motion.h1>
+
+          {/* Dynamic Insights Display */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={index}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              transition={{ duration: 0.6 }}
+              className="w-full"
+            >
+              {insights[index] && (
+                <div className="relative rounded-2xl bg-black/30 border border-white/10 backdrop-blur-xl overflow-hidden">
+                  <motion.div 
+                    className={`absolute inset-0 bg-gradient-to-r ${insights[index].color} opacity-10`}
+                    animate={{ 
+                      opacity: [0.1, 0.2, 0.1],
+                    }}
+                    transition={{
+                      duration: 3,
+                      repeat: Infinity,
+                      repeatType: "reverse"
+                    }}
+                  />
+                  <div className="p-12 relative">
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ delay: 0.2, duration: 0.5, type: "spring" }}
+                      className="text-8xl mb-6 text-center"
+                    >
+                      {insights[index].icon}
+                    </motion.div>
+                    
+                    <motion.h2
+                      className="text-3xl sm:text-4xl font-bold text-center mb-6"
+                      initial={{ y: 20, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      transition={{ delay: 0.3, duration: 0.6 }}
+                    >
+                      {insights[index].title}
+                    </motion.h2>
+                    
+                    <motion.p
+                      className="text-3xl sm:text-4xl text-center font-bold bg-gradient-to-r from-amber-300 to-rose-500 bg-clip-text text-transparent"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.5, duration: 0.7 }}
+                    >
+                      {insights[index].value}
+                    </motion.p>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Navigation Dots */}
+          <div className="mt-10 flex justify-center items-center gap-4">
+            {insights.map((_, i) => (
+              <motion.button
+                key={i}
+                onClick={() => setIndex(i)}
+                className={`relative h-4 rounded-full cursor-pointer transition-all duration-300 ${
+                  i === index ? "w-16 bg-white" : "w-8 bg-white/30"
+                }`}
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                {i === index && (
+                  <motion.div
+                    className="absolute inset-0 rounded-full bg-white/80 blur-sm -z-10"
+                    layoutId="activeBubble"
+                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                  />
+                )}
+              </motion.button>
+            ))}
+          </div>
+
+          {/* Action Button */}
+          {index === insights.length - 1 && (
+            <motion.button
+              onClick={() => router.push("/smart_groceries")}
+              className="mt-12 mx-auto block"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 0.6 }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <span className="relative z-10 px-8 py-4 text-xl font-bold text-white rounded-full bg-gradient-to-r from-green-500 to-emerald-600 flex items-center gap-2">
+                Discover Smart Groceries
+                <motion.span
+                  animate={{ x: [0, 5, 0] }}
+                  transition={{ duration: 1, repeat: Infinity }}
+                >
+                  →
+                </motion.span>
+              </span>
+            </motion.button>
+          )}
+        </motion.div>
+      </main>
     </div>
   );
 }
