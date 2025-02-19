@@ -363,7 +363,8 @@ export default function SmartGroceries() {
               Send to Coles
             </motion.button>
           </div>
-        </div>
+          </div>
       </main>
     </div>
   );
+}
