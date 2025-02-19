@@ -56,12 +56,11 @@ export default function UploadInvoice() {
     }
   };
 
-  
-
   const handleWoolworthsSync = async () => {
     setUploading(true);
     console.log("[Invoice Page] Sending getFirstInvoice request...");
   
+    // Ask the page to extract invoice details.
     window.postMessage({ action: "getFirstInvoice" }, "*");
   
     const handleMessage = async (event: MessageEvent) => {
@@ -70,38 +69,54 @@ export default function UploadInvoice() {
   
         if (!event.data.invoices || event.data.invoices.length === 0) {
           console.error("[ERROR] No invoices received.");
+          setUploading(false);
           return;
         }
   
-        for (const invoice of event.data.invoices) {
-          try {
-            setPendingRequests((prev) => prev + 1);
+        // Build a payload with all invoices in one batch.
+        const payload = {
+          invoices: event.data.invoices.map((invoice) => ({
+            invoice_url: invoice.invoiceURL,
+            cookies: invoice.cookies,
+          })),
+        };
   
-            // ✅ Ensure proper JSON format
-            const requestBody = JSON.stringify({
-              invoice_url: invoice.invoiceURL,
-              cookies: invoice.cookies,
-            });
+        console.log("[DEBUG] Sending batch invoice payload to backend:", JSON.stringify(payload));
   
-            console.log("[DEBUG] Sending invoice to backend:", requestBody);
-  
-            const response = await fetch(`${API_URL}/fetch_invoice_data`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: requestBody,
-              credentials: "include",
-            });
-  
-            if (!response.ok) {
-              const errorText = await response.text();
-              console.error("[ERROR] Failed to send invoice:", invoice.invoiceURL, errorText);
-            }
-          } catch (error) {
-            console.error("[ERROR] Invoice fetch failed:", error);
-          } finally {
-            setPendingRequests((prev) => prev - 1);
-            checkAllRequestsComplete();
+        try {
+          // Send the batch payload to save all invoices.
+          const saveResponse = await fetch(`${API_URL}/fetch_invoice_data`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            credentials: "include",
+          });
+          if (!saveResponse.ok) {
+            const errorText = await saveResponse.text();
+            console.error("[ERROR] Failed to save invoices:", errorText);
+            setUploading(false);
+            return;
           }
+          console.log("[DEBUG] Invoices saved successfully. Now processing all invoices...");
+  
+          // Now trigger the consolidation endpoint.
+          const processResponse = await fetch(`${API_URL}/process_all_invoices`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+          });
+          if (!processResponse.ok) {
+            const errorText = await processResponse.text();
+            console.error("[ERROR] Failed to process invoices:", errorText);
+            setUploading(false);
+            return;
+          }
+          const result = await processResponse.json();
+          console.log("[DEBUG] Consolidated invoice processing result:", result);
+        } catch (error) {
+          console.error("[ERROR] Invoice processing failed:", error);
+        } finally {
+          setUploading(false);
         }
       }
     };
