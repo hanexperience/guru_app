@@ -8,41 +8,12 @@ import { Bell, Settings, ChevronRight, Home, User } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
-const features = [
-  {
-    title: "AI Assistant",
-    description: "Your personal AI manager for shopping, health, and finances",
-    icon: "✨",
-    link: "/ai-chat",
-    color: "from-violet-500 to-fuchsia-500"
-  },
-  {
-    title: "Smart Grocery",
-    description: "AI-powered meal planning and grocery lists",
-    icon: "🥗",
-    link: "/grocery-onboarding",
-    color: "from-emerald-500 to-teal-500"
-  },
-  {
-    title: "Budget Master",
-    description: "Track spending and discover the best deals",
-    icon: "💰",
-    link: "/features",
-    color: "from-blue-500 to-cyan-500"
-  },
-  {
-    title: "Health Hub",
-    description: "Personalized meals for your fitness goals",
-    icon: "🏃‍♂️",
-    link: "/nutrition_dashboard",
-    color: "from-rose-500 to-orange-500"
-  }
-];
 
 export default function Dashboard() {
-  const router = useRouter();
+  const router = useRouter();  // ✅ Define router inside the component
   const [userName, setUserName] = useState("");
   const [hoveredFeature, setHoveredFeature] = useState(null);
+
 
   useEffect(() => {
     async function fetchSession() {
@@ -62,6 +33,71 @@ export default function Dashboard() {
     fetchSession();
   }, []);
 
+const features = [
+  {
+    title: "AI Assistant",
+    description: "Your personal AI manager for shopping, health, and finances",
+    icon: "✨",
+    link: "/ai-chat",
+    color: "from-violet-500 to-fuchsia-500"
+  },
+  {
+    title: "Smart Grocery",
+    description: "AI-powered meal planning and grocery lists",
+    icon: "🥗",
+    link: "#",
+    color: "from-emerald-500 to-teal-500",
+    action: async function () {
+      try {
+        const response = await fetch(`${API_URL}/check_session`, {
+          method: "GET",
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          console.warn("[WARNING] No active session, redirecting to login...");
+          router.push("/login");  // ✅ Now router works correctly
+          return;
+        }
+
+        const data = await response.json();
+        console.log("[DEBUG] User Profile Data:", data);
+
+        const profileComplete =
+          (data.diet_type?.trim()) ||
+          (data.goals?.trim()) ||
+          (data.household?.trim()) ||
+          (data.grocery_budget?.trim()) ||
+          (data.meal_preferences?.trim());
+
+        if (profileComplete) {
+          console.log("[DEBUG] Onboarding complete, navigating to Smart Groceries...");
+          router.push("/smart_groceries");
+        } else {
+          console.log("[DEBUG] User hasn't completed onboarding, redirecting...");
+          router.push("/grocery-onboarding");
+        }
+      } catch (error) {
+        console.error("[ERROR] Checking user session:", error);
+      }
+    }
+  },
+  
+  {
+    title: "Budget Master",
+    description: "Track spending and discover the best deals",
+    icon: "💰",
+    link: "/features",
+    color: "from-blue-500 to-cyan-500"
+  },
+  {
+    title: "Health Hub",
+    description: "Personalized meals for your fitness goals",
+    icon: "🏃‍♂️",
+    link: "/nutrition_dashboard",
+    color: "from-rose-500 to-orange-500"
+  }
+];
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -171,7 +207,7 @@ export default function Dashboard() {
                 variants={itemVariants}
                 onHoverStart={() => setHoveredFeature(index)}
                 onHoverEnd={() => setHoveredFeature(null)}
-                onClick={() => router.push(feature.link)}
+                onClick={() => feature.action ? feature.action() : router.push(feature.link)}
                 className="relative group cursor-pointer"
               >
                 <div className="relative overflow-hidden rounded-2xl bg-black/30 border border-white/10 backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-white/20">

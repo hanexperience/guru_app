@@ -77,7 +77,7 @@ export default function UploadInvoice() {
  
   
   const handleWoolworthsSync = async () => {
-    const INVOICE_LIMIT = 2; // Set the desired limit for invoices to process
+    const INVOICE_LIMIT = 1; // Set the desired limit for invoices to process
   
     setUploading(true);
     console.log("[Invoice Page] Sending getFirstInvoice request...");
