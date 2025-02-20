@@ -65,8 +65,7 @@ const features = [
 
         const profileComplete =
           (data.diet_type?.trim()) ||
-          (data.goals?.trim()) ||
-          (data.household?.trim()) ||
+          (data.goals?.trim()) |
           (data.grocery_budget?.trim()) ||
           (data.meal_preferences?.trim());
 
