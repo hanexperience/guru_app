@@ -3,9 +3,9 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { Bell, Settings, Home, User, ChevronRight, ArrowRight, RefreshCw } from "lucide-react";
+import { Bell, MessageCircle, Settings, Home, User, ChevronRight, ArrowRight, RefreshCw } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-
+import ChatWindow from "@/components/ChatWindow";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -28,6 +28,10 @@ export default function HealthNutritionDashboard() {
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatResponse, setChatResponse] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
 
   useEffect(() => {
     async function fetchUserId() {
@@ -256,6 +260,34 @@ export default function HealthNutritionDashboard() {
     </motion.div>
   );
 
+     // Chat submission
+     const handleChatSubmit = async () => {
+      if (!chatInput.trim()) return;
+      setChatLoading(true);
+  
+      try {
+          const response = await fetch(`${API_URL}/ai_assistant`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ query: chatInput }),
+              credentials: "include",
+          });
+  
+          const data = await response.json();
+          if (response.ok) {
+              setChatResponse(data.reply);
+          } else {
+              setChatResponse("⚠️ Failed to get a response. Please try again.");
+          }
+      } catch (error) {
+          setChatResponse("⚠️ Network error. Please try again.");
+      } finally {
+          setChatLoading(false);
+          setChatInput("");
+      }
+  };
+  
+
   return (
     <div className="min-h-screen bg-gray-900 text-white relative overflow-hidden">
       {/* Animated Background Gradients */}
@@ -373,6 +405,26 @@ export default function HealthNutritionDashboard() {
           <LoadingSpinner />
         )}
       </main>
+                        {/* Chat Button */}
+                        <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => setIsChatOpen(true)}
+                className="fixed bottom-4 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
+            >
+                <MessageCircle size={24} />
+            </motion.button>
+
+            {/* Chat Window */}
+            <ChatWindow
+                isOpen={isChatOpen}
+                onClose={() => setIsChatOpen(false)}
+                chatInput={chatInput}
+                setChatInput={setChatInput}
+                chatResponse={chatResponse}
+                chatLoading={chatLoading}
+                handleChatSubmit={handleChatSubmit}
+            />
     </div>
   );
 }
