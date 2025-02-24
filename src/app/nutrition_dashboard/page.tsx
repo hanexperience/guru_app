@@ -3,6 +3,9 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { Bell, Settings, Home, User, ChevronRight, ArrowRight, RefreshCw } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -22,6 +25,9 @@ export default function HealthNutritionDashboard() {
   const [mealPlan, setMealPlan] = useState(null);
   const [loadingStep, setLoadingStep] = useState("Analyzing Grocery Needs");
   const [userId, setUserId] = useState<string | null>(null); // ✅ Added userId state
+  const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
+  const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
+  const [notificationCount, setNotificationCount] = useState(0);
 
   useEffect(() => {
     async function fetchUserId() {
@@ -47,6 +53,43 @@ export default function HealthNutritionDashboard() {
 
     fetchUserId();
   }, [router]);
+
+  useEffect(() => {
+    async function checkProfileAndInvoices() {
+        try {
+            const response = await fetch(`${API_URL}/check_session`, {
+                method: "GET",
+                credentials: "include",
+            });
+
+            if (response.ok) {
+                const userData = await response.json();
+                console.log("[DEBUG] Session Data:", userData);
+
+                // ✅ Check for onboarding and invoices from session data
+                const onboardingComplete = userData.onboarding_complete;
+                const hasInvoices = userData.has_invoices;
+
+                // ✅ Update state based on the fetched data
+                setShowOnboardingReminder(!onboardingComplete);
+                setShowInvoiceReminder(!hasInvoices);
+
+                // ✅ Set notification count
+                setNotificationCount(
+                    (!onboardingComplete ? 1 : 0) + (!hasInvoices ? 1 : 0)
+                );
+            } else {
+                console.error("[ERROR] Failed to fetch session");
+            }
+        } catch (error) {
+            console.error("[ERROR] Failed to check profile or invoices:", error);
+        }
+    }
+
+    checkProfileAndInvoices();
+}, []);
+
+
 
   useEffect(() => {
     async function fetchMealPlan() {
@@ -131,119 +174,205 @@ export default function HealthNutritionDashboard() {
     }
   };
   
-  
+  const LoadingSpinner = () => (
+    <div className="flex flex-col items-center justify-center min-h-[60vh]">
+      <motion.div
+        animate={{ 
+          opacity: [0.3, 0.6, 0.3],
+          scale: [1, 1.2, 1],
+          rotate: [0, 360, 0]
+        }}
+        transition={{ duration: 3, repeat: Infinity }}
+        className="w-32 h-32 rounded-full border-4 border-t-transparent border-blue-500"
+      />
+      <motion.p
+        animate={{ opacity: [0.5, 1, 0.5] }}
+        transition={{ duration: 1.5, repeat: Infinity }}
+        className="mt-6 text-xl text-gray-300 font-medium"
+      >
+        {loadingStep}
+      </motion.p>
+    </div>
+  );
+
+  const MealCard = ({ meal, onSwap, mealType }) => (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ scale: 1.02 }}
+      className="bg-black/30 backdrop-blur-xl border border-white/10 rounded-2xl p-6 relative overflow-hidden"
+    >
+      <motion.div 
+        className="absolute inset-0 bg-gradient-to-r from-purple-500/10 to-blue-500/10 opacity-0 hover:opacity-100 transition-opacity duration-300"
+      />
+      
+      {meal.image && (
+        <div className="relative h-48 mb-4 rounded-xl overflow-hidden">
+          <img
+            src={meal.image}
+            alt={meal.name}
+            className="object-cover w-full h-full"
+          />
+        </div>
+      )}
+      
+      <h3 className="text-xl font-semibold mb-3 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+        {meal.name}
+      </h3>
+      
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        <div className="bg-white/5 p-3 rounded-lg">
+          <p className="text-sm text-gray-400">Calories</p>
+          <p className="text-lg font-semibold">{meal.calories} kcal</p>
+        </div>
+        <div className="bg-white/5 p-3 rounded-lg">
+          <p className="text-sm text-gray-400">Protein</p>
+          <p className="text-lg font-semibold">{meal.protein}g</p>
+        </div>
+        <div className="bg-white/5 p-3 rounded-lg">
+          <p className="text-sm text-gray-400">Carbs</p>
+          <p className="text-lg font-semibold">{meal.carbs}g</p>
+        </div>
+        <div className="bg-white/5 p-3 rounded-lg">
+          <p className="text-sm text-gray-400">Fats</p>
+          <p className="text-lg font-semibold">{meal.fats}g</p>
+        </div>
+      </div>
+      
+      <div className="space-y-2">
+        <p className="text-sm text-gray-400">Ingredients:</p>
+        <p className="text-sm text-gray-300">{meal.ingredients.join(", ")}</p>
+      </div>
+      
+      <motion.button
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+        onClick={onSwap}
+        className="w-full mt-4 bg-gradient-to-r from-blue-500 to-purple-500 text-white px-6 py-3 rounded-xl flex items-center justify-center space-x-2 hover:from-blue-600 hover:to-purple-600 transition-all duration-300"
+      >
+        <RefreshCw size={18} />
+        <span>Swap Meal</span>
+      </motion.button>
+    </motion.div>
+  );
 
   return (
-        <>
-        {/* Navigation Icons fixed at the top of the viewport */}
-        <div className="fixed top-0 left-0 w-full z-50">
-          <div className="relative w-full max-w-7xl mx-auto p-4">
-            <div className="flex items-center justify-end space-x-4">
-              <motion.div 
-                whileHover={{ scale: 1.1 }}
-                className="backdrop-blur-md bg-white/10 p-2 rounded-xl cursor-pointer"
+    <div className="min-h-screen bg-gray-900 text-white relative overflow-hidden">
+      {/* Animated Background Gradients */}
+      <motion.div
+        animate={{ 
+          opacity: [0.3, 0.6, 0.3],
+          scale: [1, 1.2, 1],
+          rotate: [0, 45, 0]
+        }}
+        transition={{ duration: 10, repeat: Infinity }}
+        className="absolute top-20 left-1/4 w-96 h-96 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full blur-3xl"
+      />
+      <motion.div
+        animate={{ 
+          opacity: [0.2, 0.5, 0.2],
+          scale: [1.2, 1, 1.2],
+          rotate: [0, -45, 0]
+        }}
+        transition={{ duration: 8, repeat: Infinity }}
+        className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
+      />
+
+      {/* Top Navigation Bar */}
+      <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
+        <div className="max-w-7xl mx-auto px-4 py-3">
+          <div className="flex items-center justify-between">
+            <motion.div 
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent"
+            >
+              Profile
+            </motion.div>
+            <div className="flex items-center space-x-4">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/10 transition-colors"
                 onClick={() => router.push("/dashboard")}
               >
-                <Image 
-                  src="/dashboard-icon.png" 
-                  alt="Dashboard" 
-                  width={40} 
-                  height={40} 
-                  className="rounded-lg"
-                />
-              </motion.div>
-              <motion.div 
-                whileHover={{ scale: 1.1 }}
-                className="backdrop-blur-md bg-white/10 p-2 rounded-xl cursor-pointer"
+                <Home size={20} />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/10 transition-colors"
+                onClick={() => router.push("")}
+              >
+                <Bell size={20} />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/10 transition-colors"
                 onClick={() => router.push("/profile")}
               >
-                <Image 
-                  src="/profile-icon.png" 
-                  alt="Profile" 
-                  width={40} 
-                  height={40} 
-                  className="rounded-lg"
-                />
-              </motion.div>
+                <User size={20} />
+              </motion.button>
             </div>
           </div>
         </div>
+      </nav>
+
+      
+      {showOnboardingReminder && (
+    <div className="mb-4 p-4 bg-yellow-500/80 text-white rounded-lg z-10">
+        🌟 Complete your onboarding to unlock personalized insights!
+        <button
+            className="ml-4 underline"
+            onClick={() => router.push("/grocery-onboarding")}
+        >
+            Complete Now →
+        </button>
+    </div>
+)}
+
+{showInvoiceReminder && (
+    <div className="mb-4 p-4 bg-blue-500/80 text-white rounded-lg z-10">
+        🛒 You haven't uploaded any invoices yet!
+        <button
+            className="ml-4 underline"
+            onClick={() => router.push("/upload_invoice")}
+        >
+            Upload Now →
+        </button>
+    </div>
+)}
 
 
-    <div className="relative flex flex-col items-center justify-center min-h-screen text-white">
-  
-      <motion.div
-        animate={{ opacity: [0.2, 1, 0.2] }}
-        transition={{ duration: 2, repeat: Infinity }}
-        className="absolute w-24 h-24 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-xl"
-      />
-
-      <h1 className="text-6xl font-bold text-center mb-8 bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-orange-400 mt-20">
-        Health &amp; Nutrition
-      </h1>
-
-      {mealPlan ? (
-        <div className="w-full max-w-7xl p-8 rounded-2xl backdrop-blur-lg bg-white/10 border border-white/10 shadow-2xl">
-        <h2 className="text-3xl font-bold mb-8 text-center bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-teal-400">
-          Here&apos;s some meal recommendations based on your current grocery list
-        </h2>
-
-
-          {/* ✅ Fully Centered Grid */}
-          <div className="flex flex-col items-center w-full">
+      <main className="pt-24 px-4 pb-12 max-w-7xl mx-auto">
+        {mealPlan ? (
+          <div className="space-y-12">
             {Object.entries(mealPlan).map(([mealType, meals]) => (
-              <div key={mealType} className="w-full mb-12">
-                <h3 className="text-2xl font-semibold mb-6 capitalize flex items-center gap-2">
-                  <span className="bg-gradient-to-r from-pink-500 to-purple-500 p-2 rounded-full">
+              <section key={mealType} className="space-y-6">
+                <div className="flex items-center space-x-3">
+                  <span className="text-2xl">
                     {mealType === "breakfast" ? "🍳" : mealType === "lunch" ? "🍱" : "🍲"}
                   </span>
-                  {mealType}
-                </h3>
-
-                <div className="centered-grid">
-  {meals.map((meal, index) => (
-    <div key={index} className="glass-card max-w-sm w-full">
-      <h4 className="text-xl font-bold text-center mb-4">{meal.name}</h4>
-      {meal.image && (
-        <Image
-        src={meal.image}
-        alt={meal.name}
-        width={312} // ✅ Add width & height props
-        height={231}
-        className="object-cover rounded-lg mx-auto mb-4"
-      />
-      )}
-      <p className="text-sm text-gray-300">
-        <strong>Calories:</strong> {meal.calories} kcal | 
-        <strong> Protein:</strong> {meal.protein}g | 
-        <strong> Carbs:</strong> {meal.carbs}g | 
-        <strong> Fats:</strong> {meal.fats}g
-      </p>
-      <p className="text-sm text-gray-400 mt-2">
-        <strong>Ingredients:</strong> {meal.ingredients.join(", ")}
-      </p>
-      <button 
-        onClick={() => handleMealSwap(mealType, index)}
-        className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-lg hover:from-blue-600 hover:to-purple-600 transition-all duration-300 mt-4"
-      >
-        Swap Meal
-      </button>
-    </div>
-  ))}
-</div>
-
-           </div>
+                  <h2 className="text-2xl font-semibold capitalize">
+                    {mealType}
+                  </h2>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {meals.map((meal, index) => (
+                    <MealCard
+                      key={index}
+                      meal={meal}
+                      mealType={mealType}
+                      onSwap={() => handleMealSwap(mealType, index)}
+                    />
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
-        </div>
-      ) : (
-        // Loading Steps UI
-        <div className="flex flex-col items-center">
-          <p className="text-lg text-gray-300 animate-pulse">{loadingStep}</p>
-          <div className="mt-6 w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      )}
+        ) : (
+          <LoadingSpinner />
+        )}
+      </main>
     </div>
-    </>
   );
 }

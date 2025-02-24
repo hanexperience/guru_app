@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Bell, Settings, ChevronRight, Home, User } from "lucide-react";
 
@@ -10,28 +11,52 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 
 export default function Dashboard() {
-  const router = useRouter();  // ✅ Define router inside the component
+  const router = useRouter();
   const [userName, setUserName] = useState("");
+  const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
+  const [showInvoicePrompt, setShowInvoicePrompt] = useState(false);
+  const [notificationCount, setNotificationCount] = useState(0);
   const [hoveredFeature, setHoveredFeature] = useState(null);
-
+  const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
+  const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
 
   useEffect(() => {
     async function fetchSession() {
-      try {
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setUserName(data.user_id);
+        try {
+            const response = await fetch(`${API_URL}/check_session`, {
+                method: "GET",
+                credentials: "include",
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                setUserName(data.user_id);
+
+                console.log("[DEBUG] Session Data:", data);  // ✅ Check what's being returned
+
+                // ✅ Check onboarding and invoices
+                const onboardingIncomplete = !data.onboarding_complete;
+                const invoicesMissing = !data.has_invoices;
+
+                // ✅ Set prompts
+                setShowOnboardingPrompt(onboardingIncomplete);
+                setShowInvoiceReminder(invoicesMissing);
+
+                setNotificationCount(
+                    (onboardingIncomplete ? 1 : 0) + (invoicesMissing ? 1 : 0)
+                );
+            } else {
+                console.error("[ERROR] Failed to fetch session");
+            }
+        } catch (error) {
+            console.error("[ERROR] Fetching session:", error);
         }
-      } catch (error) {
-        console.error("[ERROR] Fetching session:", error);
-      }
     }
+
     fetchSession();
-  }, []);
+}, []);
+
+
 
 const features = [
   {
@@ -48,39 +73,35 @@ const features = [
     link: "#",
     color: "from-emerald-500 to-teal-500",
     action: async function () {
-      try {
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
+        try {
+            const response = await fetch(`${API_URL}/check_session`, {
+                method: "GET",
+                credentials: "include",
+            });
 
-        if (!response.ok) {
-          console.warn("[WARNING] No active session, redirecting to login...");
-          router.push("/login");  // ✅ Now router works correctly
-          return;
+            if (!response.ok) {
+                console.warn("[WARNING] No active session, redirecting to login...");
+                router.push("/login");
+                return;
+            }
+
+            const data = await response.json();
+            console.log("[DEBUG] Session Data:", data);
+
+            if (data.onboarding_complete) {
+                console.log("[DEBUG] Onboarding complete, navigating to Smart Groceries...");
+                router.push("/smart_groceries");
+            } else {
+                console.log("[DEBUG] User hasn't completed onboarding, redirecting...");
+                router.push("/grocery-onboarding");
+            }
+        } catch (error) {
+            console.error("[ERROR] Checking user session:", error);
         }
-
-        const data = await response.json();
-        console.log("[DEBUG] User Profile Data:", data);
-
-        const profileComplete =
-          (data.diet_type?.trim()) ||
-          (data.goals?.trim()) |
-          (data.grocery_budget?.trim()) ||
-          (data.meal_preferences?.trim());
-
-        if (profileComplete) {
-          console.log("[DEBUG] Onboarding complete, navigating to Smart Groceries...");
-          router.push("/smart_groceries");
-        } else {
-          console.log("[DEBUG] User hasn't completed onboarding, redirecting...");
-          router.push("/grocery-onboarding");
-        }
-      } catch (error) {
-        console.error("[ERROR] Checking user session:", error);
-      }
     }
-  },
+},
+
+
   
   {
     title: "Budget Master",
@@ -138,60 +159,76 @@ const features = [
       />
 
       {/* Top Navigation Bar */}
-      <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
-        <div className="max-w-7xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between">
-            <motion.div 
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent"
+{/* Navigation Bar */}
+<nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">
+            Dashboard
+          </div>
+          <div className="flex items-center space-x-4">
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              className="relative p-2 rounded-full hover:bg-white/10 transition-colors"
+              onClick={() => router.push("")}
             >
-              Dashboard
-            </motion.div>
-            <div className="flex items-center space-x-4">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/dashboard")}
-              >
-                <Bell size={20} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/profile")}
-              >
-                <User size={20} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/profile")}
-                
-              >
-                <Settings size={20} />
-              </motion.button>
-            </div>
+              <Bell size={20} />
+              {notificationCount > 0 && (
+                <span className="absolute top-0 right-0 bg-red-500 text-xs text-white rounded-full px-1.5">
+                  {notificationCount}
+                </span>
+              )}
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              className="p-2 rounded-full hover:bg-white/10 transition-colors"
+              onClick={() => router.push("/profile")}
+            >
+              <User size={20} />
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              className="p-2 rounded-full hover:bg-white/10 transition-colors"
+              onClick={() => router.push("/settings")}
+            >
+              <Settings size={20} />
+            </motion.button>
           </div>
         </div>
       </nav>
 
-      {/* Main Content */}
-      <main className="relative pt-24 px-4 pb-12">
+
+      <main className="pt-24 px-4 pb-12">
         <div className="max-w-7xl mx-auto">
-          {/* Welcome Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center mb-12"
-          >
-            <h1 className="text-4xl md:text-6xl font-bold mb-4 bg-gradient-to-r from-blue-300 to-purple-300 bg-clip-text text-transparent">
-              Welcome{userName ? `, ${userName}` : ""}
-            </h1>
-            <p className="text-gray-300 text-lg">
-              Your personal command center for a smarter lifestyle
-            </p>
-          </motion.div>
+          <h1 className="text-4xl font-bold text-center mb-8">Welcome, {userName}</h1>
+
+{/* Onboarding Prompt */}
+{showOnboardingPrompt && (
+    <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-yellow-500/80 text-white p-4 rounded-lg mb-6 relative"
+    >
+        🌟 Help us personalize your experience!{" "}
+        <Link href="/grocery-onboarding" className="underline ml-2 relative z-10">
+            Complete your profile →
+        </Link>
+    </motion.div>
+)}
+
+{/* Invoice Reminder Prompt */}
+{showInvoiceReminder && (
+    <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-blue-500/80 text-white p-4 rounded-lg mb-6 relative"
+    >
+        🛒 You haven't uploaded any invoices yet!{" "}
+        <Link href="/invoices" className="underline ml-2 relative z-10">
+            Upload Now →
+        </Link>
+    </motion.div>
+)}
+
 
           {/* Features Grid */}
           <motion.div

@@ -10,6 +10,7 @@ export default function GroceryOnboarding() {
   const router = useRouter();
   const [userId, setUserId] = useState(null);
   const [step, setStep] = useState(1);
+  
   const [formData, setFormData] = useState({
     diet: "",
     goals: "",

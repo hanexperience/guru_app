@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bell, Settings, User } from "lucide-react";
+import { Bell, User, Home } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -49,8 +49,11 @@ export default function UploadInvoice() {
   const [uploading, setUploading] = useState(false);
   const [pendingRequests, setPendingRequests] = useState(0);
   const [userName, setUserName] = useState("");
-
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
+  const [showInvoicePrompt, setShowInvoicePrompt] = useState(false);
   
+
   useEffect(() => {
     async function fetchSession() {
       try {
@@ -58,14 +61,29 @@ export default function UploadInvoice() {
           method: "GET",
           credentials: "include",
         });
+
         if (response.ok) {
           const data = await response.json();
+          console.log("[DEBUG] Session Data:", data);
+
           setUserName(data.user_id);
+          const onboardingComplete = data.onboarding_complete;
+          const invoicesUploaded = data.has_invoices;
+
+          // Set prompts based on user status
+          setShowOnboardingPrompt(!onboardingComplete);
+          setShowInvoicePrompt(!invoicesUploaded);
+          setNotificationCount(
+            (!onboardingComplete ? 1 : 0) + (!invoicesUploaded ? 1 : 0)
+          );
+        } else {
+          console.warn("[WARNING] Failed to fetch session.");
         }
       } catch (error) {
         console.error("[ERROR] Fetching session:", error);
       }
     }
+
     fetchSession();
   }, []);
 
@@ -150,11 +168,81 @@ export default function UploadInvoice() {
     
 
     const handleWoolworthsSync = async () => {
-      setUploading(true);
-      console.log("[Invoice Page] Sending getFirstInvoice request...");
+      setUploading(true);  // ✅ Show quotes immediately
+      console.log("[DEBUG] Sending getFirstInvoice request...");
       window.postMessage({ action: "getFirstInvoice" }, "*");
-    };
-    
+  
+      const handleMessage = async (event: MessageEvent) => {
+          if (event.data.action === "invoiceFetched") {
+              console.log("[DEBUG] Received invoiceFetched message:", event.data.invoices);
+              if (!event.data.invoices || event.data.invoices.length === 0) {
+                  console.error("[ERROR] No invoices received.");
+                  setUploading(false);
+                  return;
+              }
+  
+              const payload = {
+                  invoices: event.data.invoices.map((invoice) => ({
+                      invoice_url: invoice.invoiceURL,
+                      cookies: invoice.cookies,
+                  })),
+              };
+  
+              console.log("[DEBUG] Sending invoice payload to backend:", JSON.stringify(payload));
+  
+              try {
+                  // Save invoices
+                  const saveResponse = await fetch(`${API_URL}/fetch_invoice_data`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(payload),
+                      credentials: "include",
+                  });
+  
+                  if (!saveResponse.ok) {
+                      const errorText = await saveResponse.text();
+                      console.error("[ERROR] Failed to save invoices:", errorText);
+                      setUploading(false);
+                      return;
+                  }
+  
+                  console.log("[DEBUG] Invoices saved successfully. Processing them now...");
+  
+                  // Process invoices
+                  const processResponse = await fetch(`${API_URL}/process_all_invoices`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      credentials: "include",
+                  });
+  
+                  if (!processResponse.ok) {
+                      const errorText = await processResponse.text();
+                      console.error("[ERROR] Failed to process invoices:", errorText);
+                      setUploading(false);
+                      return;
+                  }
+  
+                  const result = await processResponse.json();
+                  console.log("[DEBUG] Invoice processing result:", result);
+  
+                  // ✅ Navigate to Smart Groceries after processing
+                  router.push("/grocery_unwrapped");
+              } catch (error) {
+                  console.error("[ERROR] Invoice processing failed:", error);
+              } finally {
+                  setUploading(false);  // ✅ Ensure quotes stop after completion
+              }
+          }
+      };
+  
+      window.addEventListener("message", handleMessage);
+  
+      // Cleanup event listener
+      return () => {
+          window.removeEventListener("message", handleMessage);
+      };
+  };
+  
   
     // ✅ Updated Manual Upload Process
     const handleUpload = async () => {
@@ -252,6 +340,7 @@ export default function UploadInvoice() {
             transition={{ duration: 8, repeat: Infinity }}
             className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
         />
+        
 
         {/* Top Navigation Bar */}
         <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
@@ -282,9 +371,9 @@ export default function UploadInvoice() {
                         <motion.button
                             whileHover={{ scale: 1.05 }}
                             className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                            onClick={() => router.push("/settings")}
+                            onClick={() => router.push("/dashboard")}
                         >
-                            <Settings size={20} />
+                            <Home size={20} />
                         </motion.button>
                     </div>
                 </div>
@@ -298,13 +387,18 @@ export default function UploadInvoice() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="fixed inset-0 bg-black/70 backdrop-blur-lg flex flex-col items-center justify-center z-50"
+                    className="fixed inset-0 bg-black/80 backdrop-blur-lg flex flex-col items-center justify-center z-50"
                 >
-                    <h2 className="text-4xl font-bold text-white mb-4">Let's start understanding you better</h2>
-                    <p className="text-lg text-gray-300">Once click, and a lil wait will help us go along way</p>
+                    <h2 className="text-4xl font-bold text-white mb-4">
+                        Let's start understanding you better
+                    </h2>
+                    <p className="text-lg text-gray-300">
+                        One click, and a little wait will go a long way.
+                    </p>
                 </motion.div>
             )}
         </AnimatePresence>
+
 
         {/* Main Content */}
         <main className={`relative pt-24 px-4 pb-12 ${showMessage ? "blur-lg" : ""}`}>
@@ -322,7 +416,26 @@ export default function UploadInvoice() {
                         Let's analyze your shopping habits and help you save
                     </p>
                 </motion.div>
+                {showOnboardingPrompt && (
+      <div className="mb-4 p-4 bg-yellow-500 text-black rounded-lg">
+        🚀 Complete your onboarding to unlock smart features!
+        <button onClick={() => router.push("/grocery-onboarding")} className="ml-4 underline">
+          Start Onboarding
+        </button>
+      </div>
+    )}
 
+    {showInvoicePrompt && (
+      <div className="mb-4 p-4 bg-blue-500 text-white rounded-lg">
+        📝 Upload at least one invoice to personalize your grocery insights!
+      </div>
+    )}
+
+    {notificationCount > 0 && (
+      <div className="fixed top-4 right-4 bg-red-500 text-white px-3 py-2 rounded-full">
+        🔔 {notificationCount} pending tasks!
+      </div>
+    )}
                 {/* Upload Cards */}
                 <div className="flex gap-8 p-8 max-w-6xl mx-auto">
                     {/* Manual Upload Card */}

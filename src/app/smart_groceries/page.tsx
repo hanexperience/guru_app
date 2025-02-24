@@ -31,6 +31,42 @@ export default function SmartGroceries() {
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "ordered">("predicted");
+  const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
+  const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
+
+  useEffect(() => {
+    async function checkProfileAndInvoices() {
+        try {
+            const sessionResponse = await fetch(`${API_URL}/check_session`, {
+                method: "GET",
+                credentials: "include",
+            });
+
+            if (sessionResponse.ok) {
+                const userData = await sessionResponse.json();
+                setShowOnboardingReminder(!userData.onboarding_complete);
+
+                const invoiceResponse = await fetch(`${API_URL}/get_user_invoices`, {
+                    method: "GET",
+                    credentials: "include",
+                });
+
+                if (invoiceResponse.ok) {
+                    const invoiceData = await invoiceResponse.json();
+                    setShowInvoiceReminder(invoiceData.invoices?.length === 0);
+                } else {
+                    setShowInvoiceReminder(true);
+                }
+            }
+        } catch (error) {
+            console.error("[ERROR] Failed to check profile or invoices:", error);
+        }
+    }
+
+    checkProfileAndInvoices();
+}, []);
+
+
 
   useEffect(() => {
     async function fetchGroceries() {
@@ -113,7 +149,34 @@ export default function SmartGroceries() {
   };
 
   return (
-    <div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
+    
+<div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
+  {/* ✅ Onboarding Notification */}
+  {showOnboardingReminder && (
+    <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 bg-yellow-500 text-black p-4 rounded-lg shadow-lg">
+      🌟 Complete your profile to get personalized recommendations!
+      <button
+        className="ml-4 underline font-bold"
+        onClick={() => router.push("/grocery-onboarding")}
+      >
+        Complete Now →
+      </button>
+    </div>
+  )}
+
+  {/* ✅ Invoice Notification */}
+  {showInvoiceReminder && (
+    <div className="fixed top-16 left-1/2 transform -translate-x-1/2 z-50 bg-red-600 text-white p-4 rounded-lg shadow-lg">
+      🚨 No invoices found. Upload invoices to generate grocery insights.
+      <button
+        className="ml-4 underline font-bold"
+        onClick={() => router.push("/invoices")}
+      >
+        Upload Now →
+      </button>
+    </div>
+  )}
+
       {/* Animated Background Gradients */}
       <motion.div
         animate={{ 
@@ -133,6 +196,7 @@ export default function SmartGroceries() {
         transition={{ duration: 8, repeat: Infinity }}
         className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
       />
+      
   
       {/* Navigation Bar */}
       <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
@@ -170,7 +234,31 @@ export default function SmartGroceries() {
           </div>
         </div>
       </nav>
-  
+
+            {showOnboardingReminder && (
+          <div className="mb-4 p-4 bg-yellow-600 text-white rounded-lg">
+              ⚠️ Your profile is incomplete. Complete onboarding for full access.
+              <button
+                  className="ml-4 underline"
+                  onClick={() => router.push("/grocery-onboarding")}
+              >
+                  Complete Now
+              </button>
+          </div>
+      )}
+
+      {showInvoiceReminder && (
+          <div className="mb-4 p-4 bg-red-600 text-white rounded-lg">
+              🚨 No invoices found. Upload invoices to generate grocery insights.
+              <button
+                  className="ml-4 underline"
+                  onClick={() => router.push("/upload_invoice")}
+              >
+                  Upload Now
+              </button>
+          </div>
+      )}
+
       {/* Main Content */}
       <main className="relative pt-24 px-4 pb-12">
         <div className="max-w-7xl mx-auto">
