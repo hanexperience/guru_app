@@ -3,14 +3,12 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Bell, Settings, Home, User, Save, MessageCircle } from "lucide-react";
-import ChatWindow from "@/components/ChatWindow";
+import ChatWindow from "@/components/ChatWindow";  // Ensure this path is correct.
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 export default function ProfilePage() {
     const router = useRouter();
-
-    // Profile state
     const [formData, setFormData] = useState({
         diet: "",
         goals: "",
@@ -177,26 +175,21 @@ export default function ProfilePage() {
                                         {key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}:
                                     </label>
                                     <input
-                                        type="text"
-                                        value={
+                                    type="text"
+                                    value={value ?? ""}
+                                    onChange={(e) =>
+                                        handleChange(
+                                            key,
                                             key === "household_ages"
-                                                ? value.ages.join(", ")
+                                                ? { count: e.target.value.split(",").length, ages: e.target.value.split(",") }
                                                 : key === "food_allergies"
-                                                ? value.join(", ")
-                                                : value
-                                        }
-                                        onChange={(e) =>
-                                            handleChange(
-                                                key,
-                                                key === "household_ages"
-                                                    ? { count: e.target.value.split(",").length, ages: e.target.value.split(",") }
-                                                    : key === "food_allergies"
-                                                    ? e.target.value.split(",").map((a) => a.trim())
-                                                    : e.target.value
-                                            )
-                                        }
-                                        className="w-full p-3 rounded-lg bg-black/50 border border-white/10 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all duration-200"
-                                    />
+                                                ? e.target.value.split(",").map((a) => a.trim())
+                                                : e.target.value
+                                        )
+                                    }
+                                    className="w-full p-3 rounded-lg bg-black/50 border border-white/10 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all duration-200"
+                                />
+
                                 </motion.div>
                             ))}
                         </div>

@@ -388,7 +388,7 @@ export default function SmartGroceries() {
           </div>
   
           {/* Grocery Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6">
             {(activeTab === "predicted" ? groceries : orderedGroceries) &&
               Object.entries(activeTab === "predicted" ? groceries! : orderedGroceries!)
                 .filter(([category]) => filteredCategory === "all" || category === filteredCategory)
@@ -427,7 +427,7 @@ export default function SmartGroceries() {
                             />
                           </div>
   
-                          <h3 className="text-lg font-semibold text-white mb-3">{item.item_name}</h3>
+                          <h3 className="text-s font-semibold text-white mb-3">{item.item_name}</h3>
   
                           <div className="flex justify-between items-center mb-4">
                             <span className="text-green-400 font-medium">
