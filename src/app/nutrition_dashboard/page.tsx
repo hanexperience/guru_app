@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import EnhancedMealCard from "./EnhancedMealCard";
 import {
   Home,
   Bell,
@@ -17,7 +18,9 @@ import {
   RefreshCw,
   Heart,
   Flame,
-  Utensils
+  AlertCircle,
+  Utensils, 
+  Info
 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -196,7 +199,7 @@ export default function HealthNutritionDashboard() {
   const router = useRouter();
   const [mealPlan, setMealPlan] = useState(null);
   const [loadingStep, setLoadingStep] = useState("Analyzing Your Data");
-  const [userId, setUserId] = useState<string | null>(null);
+  const [userId, setUserId] = useState(null);
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
@@ -210,6 +213,10 @@ export default function HealthNutritionDashboard() {
     totalCarbs: 0,
     totalFat: 0
   });
+
+    // NEW STATE: For tracking unused ingredients
+    const [unusedIngredients, setUnusedIngredients] = useState([]);
+    const [isUnusedPanelOpen, setIsUnusedPanelOpen] = useState(false);
 
   // Fetch user session
   useEffect(() => {
@@ -273,10 +280,10 @@ export default function HealthNutritionDashboard() {
     checkProfileAndInvoices();
   }, []);
 
-  // Fetch meal plan from API
-  useEffect(() => {
+   // Fetch meal plan from API
+   useEffect(() => {
     async function fetchMealPlan() {
-      if (!userId) return; // Prevents fetching before userId is set
+      if (!userId) return;
   
       try {
         setLoadingStep("Analyzing Grocery Needs...");
@@ -296,34 +303,61 @@ export default function HealthNutritionDashboard() {
         setMealPlan(data.meals || {});
         
         // Calculate nutrition totals from the received meal plan
-        if (data.meals) {
-          let calories = 0, protein = 0, carbs = 0, fats = 0;
-          
-          Object.values(data.meals).forEach((mealGroup: any[]) => {
-            mealGroup.forEach(meal => {
-              calories += meal.calories || 0;
-              protein += meal.protein || 0;
-              carbs += meal.carbs || 0;
-              fats += meal.fats || 0;
-            });
-          });
-          
-          setNutritionStats({
-            totalCalories: calories,
-            totalProtein: protein,
-            totalCarbs: carbs,
-            totalFat: fats
-          });
-        }
+        calculateNutritionTotals(data.meals);
+        
+        // NEW: Initialize the list of all available ingredients
+        collectAllIngredients(data.meals);
       } catch (error) {
         console.error("[ERROR] Fetching Meal Plan:", error);
       }
     }
   
     fetchMealPlan();
-  }, [userId]); // Ensure this runs when `userId` changes
+  }, [userId]);
 
-  // Handle meal swap functionality
+  // NEW: Function to collect all ingredients from all meals
+  const collectAllIngredients = (mealPlanData) => {
+    if (!mealPlanData) return;
+    
+    const allIngredients = new Set();
+    
+    // Collect all ingredients from all meals
+    Object.values(mealPlanData).forEach((mealGroup) => {
+      mealGroup.forEach((meal) => {
+        if (meal.ingredients && Array.isArray(meal.ingredients)) {
+          meal.ingredients.forEach(ingredient => {
+            allIngredients.add(ingredient.trim());
+          });
+        }
+      });
+    });
+    
+    // Convert Set to Array and set as unused ingredients
+    setUnusedIngredients(Array.from(allIngredients));
+  };
+  const calculateNutritionTotals = (meals) => {
+    if (!meals) return;
+    
+    let calories = 0, protein = 0, carbs = 0, fats = 0;
+    
+    Object.values(meals).forEach((mealGroup) => {
+      mealGroup.forEach(meal => {
+        calories += meal.calories || 0;
+        protein += meal.protein || 0;
+        carbs += meal.carbs || 0;
+        fats += meal.fats || 0;
+      });
+    });
+    
+    setNutritionStats({
+      totalCalories: calories,
+      totalProtein: protein,
+      totalCarbs: carbs,
+      totalFat: fats
+    });
+  };
+
+  // Handle meal swap functionality (modified)
   const handleMealSwap = async (mealCategory, mealIndex) => {
     try {
       const selectedMeal = mealPlan?.[mealCategory]?.[mealIndex];
@@ -383,34 +417,116 @@ export default function HealthNutritionDashboard() {
       });
       
       // Update nutrition stats with the new meal plan
-      fetchUpdatedNutritionStats();
+      setTimeout(() => {
+        calculateNutritionTotals(updatedMealPlan);
+      }, 100);
     } catch (error) {
       console.error("[ERROR] Swapping Meal:", error);
     }
   };
-  
-  // Helper function to update nutrition stats after meal swaps
-  const fetchUpdatedNutritionStats = () => {
-    if (!mealPlan) return;
+
+  // NEW: Handle removing an ingredient from a meal
+  const handleRemoveIngredient = (mealCategory, meal, ingredientToRemove) => {
+    // Update meal plan to remove the ingredient
+    const updatedMealPlan = { ...mealPlan };
+    const mealIndex = updatedMealPlan[mealCategory].findIndex(m => 
+      m.name === meal.name && 
+      JSON.stringify(m.ingredients) === JSON.stringify(meal.ingredients)
+    );
     
-    let calories = 0, protein = 0, carbs = 0, fats = 0;
+    if (mealIndex === -1) {
+      console.error("[ERROR] Meal not found for ingredient removal");
+      return;
+    }
     
-    Object.values(mealPlan).forEach((mealGroup: any[]) => {
-      mealGroup.forEach(meal => {
-        calories += meal.calories || 0;
-        protein += meal.protein || 0;
-        carbs += meal.carbs || 0;
-        fats += meal.fats || 0;
-      });
+    // Remove the ingredient from the meal
+    updatedMealPlan[mealCategory][mealIndex] = {
+      ...updatedMealPlan[mealCategory][mealIndex],
+      ingredients: updatedMealPlan[mealCategory][mealIndex].ingredients.filter(
+        ing => ing !== ingredientToRemove
+      )
+    };
+    
+    // Update meal plan
+    setMealPlan(updatedMealPlan);
+    
+    // Add the removed ingredient to unused ingredients if not already there
+    setUnusedIngredients(prev => {
+      if (!prev.includes(ingredientToRemove)) {
+        return [...prev, ingredientToRemove];
+      }
+      return prev;
     });
     
-    setNutritionStats({
-      totalCalories: calories,
-      totalProtein: protein,
-      totalCarbs: carbs,
-      totalFat: fats
-    });
+    // Open the unused ingredients panel if first ingredient is removed
+    if (!isUnusedPanelOpen) {
+      setIsUnusedPanelOpen(true);
+    }
+    
+    // Recalculate nutrition (simplified version - in a real app, you would recalculate based on ingredient data)
+    calculateNutritionTotals(updatedMealPlan);
   };
+
+// Handle regenerating a meal with unused ingredients
+const handleRegenerateWithUnused = async (mealCategory, mealId) => {
+    let userId = localStorage.getItem("user_id");
+
+    // Fallback: Fetch user ID from the session API if not found in localStorage
+    if (!userId) {
+        try {
+            const sessionResponse = await fetch(`/check_session`, {
+                method: "GET",
+                credentials: "include"
+            });
+            if (sessionResponse.ok) {
+                const sessionData = await sessionResponse.json();
+                userId = sessionData.user_id;  // Ensure this matches your API response structure
+                localStorage.setItem("user_id", userId);  // Cache it for future use
+            } else {
+                console.error("[ERROR] Failed to fetch user session.");
+                alert("Unable to determine user ID. Please log in again.");
+                return;
+            }
+        } catch (error) {
+            console.error("[ERROR] Failed to fetch user ID:", error);
+            alert("Failed to retrieve user ID.");
+            return;
+        }
+    }
+
+    console.log("[DEBUG] Using User ID for regeneration:", userId);
+
+    if (unusedIngredients.length === 0) {
+        console.warn("[WARNING] No unused ingredients available for regeneration.");
+        return;
+    }
+
+    try {
+        const response = await fetch(`/revise_meal_plan`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                user_id: userId,
+                unused_ingredients: unusedIngredients.map(ing => ing.name)
+            }),
+            credentials: "include"
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to regenerate meal. Status: ${response.status}`);
+        }
+
+        const newMeal = await response.json();
+        console.log("[DEBUG] New meal generated:", newMeal);
+        onRegenerateWithUnused(mealCategory, newMeal);
+    } catch (error) {
+        console.error("[ERROR] Failed to regenerate meal:", error);
+        alert("Failed to regenerate meal. Please try again.");
+    } finally {
+        setIsRegenerating(false);
+    }
+};
+
 
   // Chat submission handler
   const handleChatSubmit = async () => {
@@ -441,7 +557,7 @@ export default function HealthNutritionDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-900 text-white relative overflow-hidden">
-      {/* Animated Background Gradients */}
+      {/* Animated Background Gradients (remains unchanged) */}
       <motion.div
         animate={{ 
           opacity: [0.3, 0.6, 0.3],
@@ -571,7 +687,55 @@ export default function HealthNutritionDashboard() {
           </motion.div>
         )}
 
-        {/* Meal Plan */}
+           {/* NEW: Unused Ingredients Panel */}
+           <AnimatePresence>
+          {isUnusedPanelOpen && unusedIngredients.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="bg-gradient-to-r from-blue-900/30 to-purple-900/30 border border-blue-500/20 rounded-lg p-4 mb-8"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center space-x-2">
+                  <AlertCircle size={18} className="text-blue-400" />
+                  <h3 className="text-lg font-medium text-blue-300">
+                    Unused Ingredients ({unusedIngredients.length})
+                  </h3>
+                </div>
+                <button 
+                  onClick={() => setIsUnusedPanelOpen(false)}
+                  className="text-gray-400 hover:text-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              
+              <div className="flex flex-wrap gap-2">
+                {unusedIngredients.map((ingredient, idx) => (
+                  <motion.div
+                    key={idx}
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    className="px-3 py-1.5 bg-blue-800/30 text-blue-300 rounded-full text-sm"
+                  >
+                    {ingredient}
+                  </motion.div>
+                ))}
+              </div>
+              
+              <div className="mt-4 text-sm text-blue-300">
+                <p>
+                  <Info size={14} className="inline mr-1" />
+                  Use these ingredients by clicking "Regenerate with unused ingredients" on any meal.
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Meal Plan (updated to use new EnhancedMealCard) */}
         {mealPlan ? (
           <div className="space-y-12">
             {Object.entries(mealPlan).map(([mealType, meals]) => (
@@ -592,11 +756,13 @@ export default function HealthNutritionDashboard() {
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {meals.map((meal, index) => (
-                    <MealCard
-                      key={index}
-                      meal={meal}
-                      mealType={mealType}
-                      onSwap={() => handleMealSwap(mealType, index)}
+                    <EnhancedMealCard
+                        meal={meal}
+                        mealType={mealType}
+                        userId={userId} 
+                        onSwap={handleMealSwap}
+                        onRemoveIngredient={handleRemoveIngredient}
+                        onRegenerateWithUnused={handleRegenerateWithUnused}
                     />
                   ))}
                 </div>
@@ -607,6 +773,7 @@ export default function HealthNutritionDashboard() {
           <LoadingSpinner loadingStep={loadingStep} />
         )}
       </main>
+
 
       {/* Chat Button */}
       <motion.button
