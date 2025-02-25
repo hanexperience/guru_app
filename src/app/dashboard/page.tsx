@@ -532,16 +532,18 @@ export default function Dashboard() {
         </main>
       </div>
   
-      {/* Floating chat button */}
+
+      {/* Chat Button */}
       <motion.button
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         onClick={() => setIsChatOpen(true)}
-        className="fixed bottom-4 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
+        className="fixed bottom-20 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
       >
         <MessageCircle size={24} />
       </motion.button>
   
+      {/* Chat Window */}
       <ChatWindow
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
@@ -551,5 +553,6 @@ export default function Dashboard() {
         chatLoading={chatLoading}
         handleChatSubmit={handleChatSubmit}
       />
-    </div>
-  );
+      </div>
+    );
+  }

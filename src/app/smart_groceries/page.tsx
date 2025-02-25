@@ -581,5 +581,6 @@ const handleQuantityChange = (id: number, change: number, price: number) => {
         chatLoading={chatLoading}
         handleChatSubmit={handleChatSubmit}
       />
-    </div>
-  );
+      </div>
+    );
+  }
