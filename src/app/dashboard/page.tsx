@@ -3,10 +3,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Bell, Settings, ChevronRight, Home, User, X, Send, MessageCircle, Loader } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { Bell, User, Settings, LayoutDashboard, ShoppingCart, Receipt, BarChart2, Calendar, Plus, FileText, DollarSign, ShoppingBag, Gift, MoreHorizontal, ChevronRight, MessageCircle, Clock } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -214,9 +214,9 @@ export default function Dashboard() {
       opacity: 1
     }
   };
-
   return (
     <div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
+      {/* Background effects */}
       <motion.div
         animate={{ 
           opacity: [0.3, 0.6, 0.3],
@@ -235,7 +235,8 @@ export default function Dashboard() {
         transition={{ duration: 8, repeat: Infinity }}
         className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
       />
-
+  
+      {/* Navigation */}
       <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">
@@ -270,92 +271,285 @@ export default function Dashboard() {
           </div>
         </div>
       </nav>
-
-      <main className="pt-24 px-4 pb-12">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-4xl font-bold text-center mb-8">Welcome, {userName}</h1>
-
-          {showOnboardingPrompt && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-yellow-500/80 text-white p-4 rounded-lg mb-6 relative"
-            >
-              🌟 Help us personalize your experience!{" "}
-              <Link href="/grocery-onboarding" className="underline ml-2 relative z-10">
-                Complete your profile →
-              </Link>
-            </motion.div>
-          )}
-
-          {showInvoiceReminder && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-blue-500/80 text-white p-4 rounded-lg mb-6 relative"
-            >
-              🛒 You haven't uploaded any invoices yet!{" "}
-              <Link href="/invoices" className="underline ml-2 relative z-10">
-                Upload Now →
-              </Link>
-            </motion.div>
-          )}
-
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-            className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12"
-          >
-            {features.map((feature, index) => (
-              <motion.div
-                key={index}
-                variants={itemVariants}
-                onHoverStart={() => setHoveredFeature(index)}
-                onHoverEnd={() => setHoveredFeature(null)}
-                onClick={() => feature.action ? feature.action(router) : router.push(feature.link)}
-                className="relative group cursor-pointer"
-              >
-                <div className="relative overflow-hidden rounded-2xl bg-black/30 border border-white/10 backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-white/20">
-                  <motion.div 
-                    className={`absolute inset-0 bg-gradient-to-r ${feature.color} opacity-0 group-hover:opacity-10 transition-opacity duration-300`}
-                  />
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <span className="text-2xl mb-2">{feature.icon}</span>
-                      <h3 className="text-xl font-semibold mt-2 mb-2">{feature.title}</h3>
-                      <p className="text-gray-300">{feature.description}</p>
-                    </div>
-                    <ChevronRight 
-                      className="opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                      size={20}
+  
+      {/* Main layout with sidebar */}
+      <div className="flex h-screen pt-16">
+        {/* Sidebar */}
+        <motion.div 
+          initial={{ x: -100, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          className="hidden lg:block w-64 h-full bg-black/20 backdrop-blur-md border-r border-white/10"
+        >
+          <div className="p-4">
+            <div className="flex items-center space-x-3 mb-8 p-2">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center">
+                <User size={24} />
+              </div>
+              <div>
+                <p className="font-medium">{userName}</p>
+                <p className="text-xs text-gray-400">Premium Member</p>
+              </div>
+            </div>
+            
+            <nav className="space-y-1">
+              {[
+                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: true },
+                { icon: <ShoppingCart size={18} />, label: "Groceries" },
+                { icon: <Receipt size={18} />, label: "Invoices" },
+                { icon: <BarChart2 size={18} />, label: "Analytics" },
+                { icon: <Calendar size={18} />, label: "Calendar" },
+              ].map((item, index) => (
+                <motion.a
+                  key={index}
+                  whileHover={{ x: 5 }}
+                  className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                    item.active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5"
+                  }`}
+                  href="#"
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.active && (
+                    <motion.div 
+                      layoutId="activeTab"
+                      className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto" 
                     />
+                  )}
+                </motion.a>
+              ))}
+            </nav>
+          </div>
+        </motion.div>
+  
+        {/* Main content */}
+        <main className="flex-1 overflow-y-auto">
+          <div className="max-w-5xl mx-auto px-4 py-6">
+            <div className="flex items-center justify-between mb-8">
+              <h1 className="text-3xl font-bold">We got you COVERED, {userName}</h1>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2"
+              >
+                <Plus size={18} />
+                <span>New Report</span>
+              </motion.button>
+            </div>
+  
+            {/* Notification banners */}
+            <div className="space-y-4 mb-8">
+              {showOnboardingPrompt && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-yellow-500/80 text-white p-4 rounded-lg relative"
+                >
+                  🌟 Help us personalize your experience!{" "}
+                  <Link href="/grocery-onboarding" className="underline ml-2 relative z-10">
+                    Complete your profile →
+                  </Link>
+                </motion.div>
+              )}
+  
+              {showInvoiceReminder && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-blue-500/80 text-white p-4 rounded-lg relative"
+                >
+                  🛒 You haven't uploaded any invoices yet!{" "}
+                  <Link href="/invoices" className="underline ml-2 relative z-10">
+                    Upload Now →
+                  </Link>
+                </motion.div>
+              )}
+            </div>
+  
+            {/* Stats section */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+              {[
+                { label: "Total Invoices", value: "128", icon: <FileText size={18} />, color: "from-blue-500 to-cyan-400" },
+                { label: "Monthly Savings", value: "$127.84", icon: <DollarSign size={18} />, color: "from-green-500 to-emerald-400" },
+                { label: "Grocery Items", value: "354", icon: <ShoppingBag size={18} />, color: "from-amber-500 to-yellow-400" },
+                { label: "Reward Points", value: "1,240", icon: <Gift size={18} />, color: "from-rose-500 to-pink-400" },
+              ].map((stat, index) => (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
+                      {stat.icon}
+                    </div>
+                    <motion.div 
+                      whileHover={{ rotate: 15 }}
+                      className="text-gray-400 cursor-pointer"
+                    >
+                      <MoreHorizontal size={16} />
+                    </motion.div>
+                  </div>
+                  <p className="text-gray-400 text-sm">{stat.label}</p>
+                  <p className="text-2xl font-bold">{stat.value}</p>
+                </motion.div>
+              ))}
+            </div>
+  
+            {/* Main feature cards */}
+            <h2 className="text-xl font-semibold mb-4">Quick Actions</h2>
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+              className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8"
+            >
+              {features.map((feature, index) => (
+                <motion.div
+                  key={index}
+                  variants={itemVariants}
+                  onHoverStart={() => setHoveredFeature(index)}
+                  onHoverEnd={() => setHoveredFeature(null)}
+                  onClick={() => feature.action ? feature.action(router) : router.push(feature.link)}
+                  className="relative group cursor-pointer"
+                >
+                  <div className="relative overflow-hidden rounded-2xl bg-black/30 border border-white/10 backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-white/20">
+                    <motion.div 
+                      className={`absolute inset-0 bg-gradient-to-r ${feature.color} opacity-0 group-hover:opacity-10 transition-opacity duration-300`}
+                    />
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <span className="text-2xl mb-2">{feature.icon}</span>
+                        <h3 className="text-xl font-semibold mt-2 mb-2">{feature.title}</h3>
+                        <p className="text-gray-300">{feature.description}</p>
+                      </div>
+                      <ChevronRight 
+                        className="opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        size={20}
+                      />
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+  
+            {/* Recent activity section */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold">Recent Activity</h2>
+                <button className="text-blue-400 text-sm hover:underline">View All</button>
+              </div>
+              <div className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl overflow-hidden">
+                {[
+                  { icon: <Receipt size={16} />, title: "Invoice uploaded", time: "2 hours ago", amount: "$34.52", store: "Whole Foods" },
+                  { icon: <DollarSign size={16} />, title: "Savings calculated", time: "Yesterday", amount: "$12.88", store: "Trader Joe's" },
+                  { icon: <ShoppingCart size={16} />, title: "Grocery list updated", time: "2 days ago", items: "12 items" },
+                  { icon: <Clock size={16} />, title: "Monthly report", time: "Last week", status: "Generated" }
+                ].map((activity, index) => (
+                  <motion.div 
+                    key={index}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: index * 0.1 }}
+                    className={`flex items-center p-4 hover:bg-white/5 transition-colors ${
+                      index < 3 ? "border-b border-white/10" : ""
+                    }`}
+                  >
+                    <div className="bg-white/10 w-8 h-8 rounded-full flex items-center justify-center mr-4">
+                      {activity.icon}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium">{activity.title}</p>
+                        <p className="text-xs text-gray-400">{activity.time}</p>
+                      </div>
+                      <div className="text-sm text-gray-400">
+                        {activity.store && <span>{activity.store} • </span>}
+                        {activity.amount && <span className="text-green-400">{activity.amount}</span>}
+                        {activity.items && <span>{activity.items}</span>}
+                        {activity.status && <span>{activity.status}</span>}
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+  
+            {/* Upcoming section */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4">
+                <h3 className="text-lg font-medium mb-4">Upcoming Shopping Trip</h3>
+                <div className="flex items-center mb-4">
+                  <div className="bg-white/10 w-10 h-10 rounded-lg flex items-center justify-center mr-4">
+                    <Calendar size={20} />
+                  </div>
+                  <div>
+                    <p className="font-medium">Saturday, Feb 28</p>
+                    <p className="text-sm text-gray-400">Costco • 16 items in list</p>
+                  </div>
+                  <button className="ml-auto bg-blue-500/20 text-blue-400 px-3 py-1 rounded-lg text-sm">
+                    View List
+                  </button>
+                </div>
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {["Milk", "Eggs", "Bread", "Chicken", "Rice", "Apples"].map((item, i) => (
+                    <div key={i} className="bg-white/5 rounded-lg px-3 py-2 text-sm flex items-center">
+                      <span className="w-2 h-2 bg-blue-400 rounded-full mr-2"></span>
+                      {item}
+                    </div>
+                  ))}
+                  <div className="bg-white/5 rounded-lg px-3 py-2 text-sm flex items-center">
+                    <span className="text-gray-400">+10 more</span>
                   </div>
                 </div>
-              </motion.div>
-            ))}
-          </motion.div>
-
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setIsChatOpen(true)}
-            className="fixed bottom-4 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
-          >
-            <MessageCircle size={24} />
-          </motion.button>
-
-          <ChatWindow
-            isOpen={isChatOpen}
-            onClose={() => setIsChatOpen(false)}
-            chatInput={chatInput}
-            setChatInput={setChatInput}
-            chatResponse={chatResponse}
-            chatLoading={chatLoading}
-            handleChatSubmit={handleChatSubmit}
-          />
-        </div>
-      </main>
+              </div>
+              <div className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4">
+                <h3 className="text-lg font-medium mb-4">Price Alerts</h3>
+                <div className="space-y-3">
+                  {[
+                    { product: "Organic Eggs", store: "Whole Foods", currentPrice: "$4.99", targetPrice: "$3.99" },
+                    { product: "Chicken Breast", store: "Trader Joe's", currentPrice: "$8.99", targetPrice: "$6.99" },
+                    { product: "Coffee Beans", store: "Costco", currentPrice: "$14.99", targetPrice: "$12.99" },
+                  ].map((alert, i) => (
+                    <div key={i} className="bg-white/5 rounded-lg p-3">
+                      <div className="flex justify-between items-center">
+                        <p className="font-medium">{alert.product}</p>
+                        <div className="flex items-center">
+                          <span className="line-through text-gray-400 text-xs mr-2">{alert.currentPrice}</span>
+                          <span className="text-green-400 text-sm">{alert.targetPrice}</span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-gray-400">{alert.store}</p>
+                    </div>
+                  ))}
+                </div>
+                <button className="w-full mt-4 bg-white/10 hover:bg-white/15 text-sm py-2 rounded-lg transition-colors">
+                  Add New Alert
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+  
+      {/* Floating chat button */}
+      <motion.button
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.9 }}
+        onClick={() => setIsChatOpen(true)}
+        className="fixed bottom-4 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
+      >
+        <MessageCircle size={24} />
+      </motion.button>
+  
+      <ChatWindow
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        chatInput={chatInput}
+        setChatInput={setChatInput}
+        chatResponse={chatResponse}
+        chatLoading={chatLoading}
+        handleChatSubmit={handleChatSubmit}
+      />
     </div>
   );
-}

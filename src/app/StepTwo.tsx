@@ -17,8 +17,9 @@ export default function StepTwoWithLogin() {
   const messages = [
     "📊 Analyzing your habits to make smarter shopping choices...",
     "🌱 Making shopping easier, healthier, and more efficient...",
-    "✨ Your grocery shopping, but smarter, faster, and effortless...",
-    "🎉 Turning every trip into a perfectly curated experience..."
+    "🎉 Turning every trip into a perfectly curated experience...",
+    "✨ WE GOT YOU",
+    "✨ COVERED"
   ];
 // Handle the text animation sequence
 useEffect(() => {
