@@ -110,7 +110,7 @@ export default function SmartGroceries() {
         const initialPredicted = Object.values(groceries)
             .flatMap((items) =>
                 items.map((item) => ({
-                    [item.id]: { quantity: 1, price: parseFloat(item.price) || 0 }
+                    [item.id]: { quantity: 0, price: parseFloat(item.price) || 0 }
                 }))
             )
             .reduce((acc, curr) => ({ ...acc, ...curr }), {});

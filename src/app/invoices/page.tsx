@@ -134,7 +134,7 @@ export default function UploadInvoice() {
           return;
         }
         // Limit to only one invoice
-        const INVOICE_LIMIT = 2;
+        const INVOICE_LIMIT = 4;
         const limitedInvoices = event.data.invoices.slice(0, INVOICE_LIMIT);
         console.log(`[DEBUG] Processing ${limitedInvoices.length} out of ${event.data.invoices.length} invoices.`);
     
