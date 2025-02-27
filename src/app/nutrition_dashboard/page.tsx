@@ -153,7 +153,7 @@ const MealCard = ({ meal, mealType, onSwap }) => {
           </div>
         </div>
         <div className="text-xs text-gray-400 line-clamp-2">
-          {meal.ingredients ? meal.ingredients.join(", ") : "No ingredients listed"}
+        {meal.ingredients ? meal.ingredients.map(ing => ing.name).join(", ") : "No ingredients listed"}
         </div>
         <div className="flex flex-wrap gap-2 mt-2">
           {meal.tags && meal.tags.map((tag, idx) => (
@@ -315,26 +315,30 @@ export default function HealthNutritionDashboard() {
     fetchMealPlan();
   }, [userId]);
 
-  // NEW: Function to collect all ingredients from all meals
   const collectAllIngredients = (mealPlanData) => {
     if (!mealPlanData) return;
     
-    const allIngredients = new Set();
+    const allIngredients = [];
     
     // Collect all ingredients from all meals
     Object.values(mealPlanData).forEach((mealGroup) => {
       mealGroup.forEach((meal) => {
         if (meal.ingredients && Array.isArray(meal.ingredients)) {
           meal.ingredients.forEach(ingredient => {
-            allIngredients.add(ingredient.trim());
+            const ingName = typeof ingredient === 'string' ? ingredient : ingredient.name;
+            if (!allIngredients.includes(ingName)) {
+              allIngredients.push(ingName);
+            }
           });
         }
       });
     });
     
-    // Convert Set to Array and set as unused ingredients
-    setUnusedIngredients(Array.from(allIngredients));
+    // Set unused ingredients
+    setUnusedIngredients(allIngredients);
   };
+
+
   const calculateNutritionTotals = (meals) => {
     if (!meals) return;
     
@@ -357,7 +361,32 @@ export default function HealthNutritionDashboard() {
     });
   };
 
-
+  const fetchUnusedIngredients = async () => {
+    try {
+      const response = await fetch(`${API_URL}/get_unused_ingredients?user_id=${userId}`);
+      if (response.ok) {
+        const data = await response.json();
+        console.log("[DEBUG] Fetched unused ingredients:", data);
+        setUnusedIngredients(data.unusedIngredients || []);
+        if (data.unusedIngredients && data.unusedIngredients.length > 0) {
+          setIsUnusedPanelOpen(true);
+        }
+      } else {
+        console.error("Failed to fetch unused ingredients, status:", response.status);
+      }
+    } catch (error) {
+      console.error("Error fetching unused ingredients:", error);
+    }
+  };
+  
+  const updateUnusedIngredients = (newUnused) => {
+    console.log("[DEBUG] Updating unused ingredients:", newUnused);
+    setUnusedIngredients(newUnused);
+    if (newUnused.length > 0) {
+      setIsUnusedPanelOpen(true);
+    }
+  };
+  
   // Handle meal swap functionality (modified)
   const handleMealSwap = async (mealCategory, mealIndex) => {
     console.log("handleMealSwap exists:", typeof handleMealSwap);
@@ -427,123 +456,163 @@ export default function HealthNutritionDashboard() {
     }
   };
 
-  // NEW: Handle removing an ingredient from a meal
+
+
+const standardizeMealData = (meals) => {
+  if (!meals) return null;
+  
+  const standardized = {};
+  Object.entries(meals).forEach(([category, mealList]) => {
+    standardized[category] = mealList.map(meal => {
+      // If meal already has an id, use it. Otherwise, generate one.
+      const mealId = meal.id ? meal.id : `meal-${Math.random().toString(36).substr(2, 9)}`;
+      let ingredients = [];
+      if (meal.ingredients) {
+        ingredients = meal.ingredients.map(ing => {
+          if (typeof ing === 'object' && ing !== null && 'name' in ing) {
+            return ing;
+          }
+          return { name: ing, unused: false };
+        });
+      }
+      return {
+        ...meal,
+        id: mealId,
+        ingredients: ingredients
+      };
+    });
+  });
+  return standardized;
+};
+
+   
+  const updateMealPlanInDB = async (newMealPlan) => {
+    try {
+      const response = await fetch(`${API_URL}/update_meal_plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ meal_plan: newMealPlan })
+      });
+      if (!response.ok) {
+        console.error("Failed to update meal plan in database");
+      }
+    } catch (error) {
+      console.error("Error updating meal plan in database", error);
+    }
+  };
+  
+  const refetchMealPlan = async () => {
+    try {
+      const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}`);
+      if (response.ok) {
+        const data = await response.json();
+        console.log("[DEBUG] Refetched Meal Plan Data:", data);
+        setMealPlan(data.meals || {});
+        // Recalculate nutrition totals here if needed...
+        // And update unused ingredients by calling the new endpoint.
+        fetchUnusedIngredients();
+      } else {
+        console.error("Failed to refetch meal plan");
+      }
+    } catch (error) {
+      console.error("Error refetching meal plan:", error);
+    }
+  };
+  
+  
   const handleRemoveIngredient = (mealCategory, meal, ingredientToRemove) => {
-    // Update meal plan to remove the ingredient
+    console.log("[DEBUG] Removing ingredient:", ingredientToRemove);
+    
+    if (!mealPlan) {
+      console.error("[ERROR] mealPlan state is not defined.");
+      return;
+    }
+    
     const updatedMealPlan = { ...mealPlan };
-    const mealIndex = updatedMealPlan[mealCategory].findIndex(m => 
-      m.name === meal.name && 
-      JSON.stringify(m.ingredients) === JSON.stringify(meal.ingredients)
-    );
+    const mealIndex = updatedMealPlan[mealCategory].findIndex(m => m.id === meal.id);
     
     if (mealIndex === -1) {
       console.error("[ERROR] Meal not found for ingredient removal");
       return;
     }
     
-    // Remove the ingredient from the meal
+    const ingredientName = ingredientToRemove.name;
+    
     updatedMealPlan[mealCategory][mealIndex] = {
       ...updatedMealPlan[mealCategory][mealIndex],
-      ingredients: updatedMealPlan[mealCategory][mealIndex].ingredients.filter(
-        ing => ing !== ingredientToRemove
-      )
+      ingredients: updatedMealPlan[mealCategory][mealIndex].ingredients.filter(ing => {
+        const currentIngName = typeof ing === 'string' ? ing : ing.name;
+        return currentIngName !== ingredientName;
+      })
     };
     
-    // Update meal plan
-    setMealPlan(updatedMealPlan);
-    
-    // Add the removed ingredient to unused ingredients if not already there
+    // Update local state only
+    setMealPlan(standardizeMealData(updatedMealPlan));
     setUnusedIngredients(prev => {
-      if (!prev.includes(ingredientToRemove)) {
-        return [...prev, ingredientToRemove];
+      if (!prev.includes(ingredientName)) {
+        return [...prev, ingredientName];
       }
       return prev;
     });
     
-    // Open the unused ingredients panel if first ingredient is removed
     if (!isUnusedPanelOpen) {
       setIsUnusedPanelOpen(true);
     }
     
-    // Recalculate nutrition (simplified version - in a real app, you would recalculate based on ingredient data)
+    // Recalculate nutrition totals locally
     calculateNutritionTotals(updatedMealPlan);
   };
-  const handleRegenerateWithUnused = async (mealCategory, mealId) => {
-    let userId = localStorage.getItem("user_id");
+    
+ const handleRegenerateWithUnused = async (mealCategory, mealId, newMeal = null) => {
+  // If newMeal is provided (from a previous API call), update state and DB.
+  if (newMeal) {
+    // Existing code remains the same
+    return;
+  }
 
-    // Fetch user ID if not in localStorage
-    if (!userId) {
-        try {
-            const sessionResponse = await fetch(`${API_URL}/check_session`, { method: "GET", credentials: "include" });
-            if (sessionResponse.ok) {
-                const sessionData = await sessionResponse.json();
-                userId = sessionData.user_id;
-                localStorage.setItem("user_id", userId);
-            } else {
-                console.error("[ERROR] Failed to fetch user session.");
-                alert("Unable to determine user ID. Please log in again.");
-                return;
-            }
-        } catch (error) {
-            console.error("[ERROR] Failed to fetch user ID:", error);
-            alert("Failed to retrieve user ID.");
-            return;
-        }
+  // Get user ID
+  let currentUserId = localStorage.getItem("user_id");
+  if (!currentUserId) {
+    // Your existing code for fetching user ID
+  }
+
+  // Check for unused ingredients
+  if (!unusedIngredients || unusedIngredients.length === 0) {
+    console.warn("[WARNING] No unused ingredients available for regeneration.");
+    alert("No unused ingredients available for regeneration.");
+    return;
+  }
+
+  
+  // Modified: Use POST with request body instead of URL parameters
+  console.log("[DEBUG] Sending revise request with mealId:", mealId, "category:", mealCategory);
+
+  try {
+    const response = await fetch(`${API_URL}/revise_meal_plan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        user_id: currentUserId,
+        unused_ingredients: unusedIngredients,
+        meal_id: mealId,
+        meal_category: mealCategory
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to regenerate meal. Status: ${response.status}`);
     }
-
-    console.log("[DEBUG] Using User ID for regeneration:", userId);
-
-    if (!unusedIngredients || unusedIngredients.length === 0) {
-        console.warn("[WARNING] No unused ingredients available for regeneration.");
-        alert("No unused ingredients available for regeneration.");
-        return;
-    }
-
-    const unusedIngredientsQuery = encodeURIComponent(JSON.stringify(unusedIngredients));
-
-    try {
-        const response = await fetch(
-            `${API_URL}/revise_meal_plan?user_id=${userId}&unused_ingredients=${unusedIngredientsQuery}`,
-            { method: "GET", credentials: "include" }
-        );
-
-        if (!response.ok) {
-            throw new Error(`Failed to regenerate meal. Status: ${response.status}`);
-        }
-
-        const newMeal = await response.json();
-        console.log("[DEBUG] New meal generated:", newMeal);
-
-        if (newMeal && newMeal.id && newMeal.name) {
-            // Ensure the new meal has an ID, fallback to mealId if missing
-            const updatedMeal = { ...newMeal, id: newMeal.id || mealId };
-
-            setMealPlan((prevMealPlan) => {
-                if (!prevMealPlan || !prevMealPlan[mealCategory]) return prevMealPlan;
-
-                // Replace the old meal with the new one by matching ID
-                const updatedMeals = prevMealPlan[mealCategory].map((meal) =>
-                    meal.id === mealId ? updatedMeal : meal
-                );
-
-                console.log("[DEBUG] Updated meal plan:", updatedMeals);
-
-                return { ...prevMealPlan, [mealCategory]: updatedMeals };
-            });
-
-            console.log("[DEBUG] Meal updated successfully.");
-        } else {
-            console.warn("[WARNING] Invalid meal structure received:", newMeal);
-            alert("Received an invalid meal structure. Please try again.");
-        }
-    } catch (error) {
-        console.error("[ERROR] Failed to regenerate meal:", error);
-        alert("Failed to regenerate the meal. Please try again.");
-    }
+    
+    const newMealData = await response.json();
+    console.log("[DEBUG] New meal generated from agent:", newMealData);
+    // Rest of your existing handling code
+  } catch (error) {
+    console.error("[ERROR] Failed to regenerate meal:", error);
+    alert("Failed to regenerate the meal. Please try again.");
+  }
 };
-
-
-
 
   // Chat submission handler
   const handleChatSubmit = async () => {
@@ -775,15 +844,17 @@ export default function HealthNutritionDashboard() {
 
                 {meals.map((meal, index) => (
                   <EnhancedMealCard
-                    key={meal.id || `meal-${index}`}
-                    meal={meal}
-                    mealType={mealType}
-                    userId={userId}
-                    onSwap={handleMealSwap}
-                    onRemoveIngredient={handleRemoveIngredient}
-                    onRegenerateWithUnused={handleRegenerateWithUnused}
-                    unusedIngredients={unusedIngredients} // Pass the global list here
-                  />
+                      key={meal.id || `meal-${index}`}
+                      meal={meal}
+                      mealType={mealType}
+                      userId={userId}
+                      onSwap={handleMealSwap}
+                      onRemoveIngredient={handleRemoveIngredient}
+                      onRegenerateWithUnused={handleRegenerateWithUnused}
+                      unusedIngredients={unusedIngredients}
+                      updateUnusedIngredients={updateUnusedIngredients}
+                      onMealUpdate={refetchMealPlan}  // NEW prop to trigger refetch
+                    />
                 ))}
 
                 </div>

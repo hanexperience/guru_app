@@ -473,6 +473,7 @@ const handleQuantityChange = (id: number, change: number, price: number) => {
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                           </div>
+                          
   
                           {/* Content */}
                           <div className="p-4">
