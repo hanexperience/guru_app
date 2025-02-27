@@ -215,7 +215,8 @@ export default function HealthNutritionDashboard() {
   });
 
     // NEW STATE: For tracking unused ingredients
-    const [unusedIngredients, setUnusedIngredients] = useState([]);
+    const [unusedIngredients, setUnusedIngredients] = useState<{name: string, category: string}[]>([]);
+
     const [isUnusedPanelOpen, setIsUnusedPanelOpen] = useState(false);
 
   // Fetch user session
