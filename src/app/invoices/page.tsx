@@ -1,10 +1,25 @@
 "use client";
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bell, User, Home, MessageCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Bell,
+  User,
+  Home,
+  Heart,
+  Settings,
+  LayoutDashboard,
+  ShoppingCart,
+  Receipt,
+  BarChart2,
+  Calendar as CalendarIcon,
+  ChevronDown,
+  AlertCircle,
+  ShoppingBag,
+  MessageCircle,
+  // Other icons as needed
+} from "lucide-react";
 import ChatWindow from "@/components/ChatWindow";
-
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -187,6 +202,7 @@ export default function UploadInvoice() {
       window.removeEventListener("message", handleMessage);
     };
   }, [router]);
+  
 
   const handleWoolworthsSync = async () => {
     setUploading(true);
@@ -274,78 +290,115 @@ export default function UploadInvoice() {
 };
 
 
-  return (
-    <div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
-      {/* Background Animated Gradients */}
-      <motion.div
-        animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-        transition={{ duration: 10, repeat: Infinity }}
-        className="absolute top-20 left-1/4 w-96 h-96 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full blur-3xl"
-      />
-      <motion.div
-        animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-        transition={{ duration: 8, repeat: Infinity }}
-        className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
-      />
-      {/* Overlay for Processing: Blurred background with animated quotes */}
-      {uploading && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">
-          <AnimatedQuotes quotes={quotes} interval={3000} />
+return (
+  <div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
+    {/* Background Animated Gradients */}
+    <motion.div
+      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+      transition={{ duration: 10, repeat: Infinity }}
+      className="absolute top-20 left-1/4 w-96 h-96 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full blur-3xl"
+    />
+    <motion.div
+      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+      transition={{ duration: 8, repeat: Infinity }}
+      className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
+    />
+
+        {/* While uploading, show the AnimatedQuotes overlay */}
+        {uploading && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <AnimatedQuotes quotes={quotes} interval={3000} />
+      </div>
+    )}
+    
+    {/* Top Navigation (not blurred) */}
+    <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
+      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">
+          Dashboard
         </div>
-      )}
-      {/* Initial Load Message Overlay */}
-      {showInitialMessage && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center backdrop-blur-sm bg-black/50">
-          <motion.h2
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className="text-3xl font-bold text-white mb-4"
+        <div className="flex items-center space-x-4">
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            className="relative p-2 rounded-full hover:bg-white/10 transition-colors"
+            onClick={() => router.push("/profile")}
           >
-            Let's analyze your past – you'll only need to do this once.
-          </motion.h2>
+            <User size={20} />
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            className="p-2 rounded-full hover:bg-white/10 transition-colors"
+            onClick={() => router.push("/settings")}
+          >
+            <Settings size={20} />
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            className="relative p-2 rounded-full hover:bg-white/10 transition-colors"
+            onClick={() => router.push("/dashboard")}
+          >
+            <Bell size={20} />
+            {notificationCount > 0 && (
+              <span className="absolute top-0 right-0 bg-red-500 text-xs text-white rounded-full px-1.5">
+                {notificationCount}
+              </span>
+            )}
+          </motion.button>
         </div>
-      )}
-      {/* Top Navigation Bar */}
-      <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-40">
-        <div className="max-w-7xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent"
-            >
-              Upload Invoice
-            </motion.div>
-            <div className="flex items-center space-x-4">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/dashboard")}
-              >
-                <Bell size={20} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/profile")}
-              >
-                <User size={20} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/dashboard")}
-              >
-                <Home size={20} />
-              </motion.button>
+      </div>
+    </nav>
+
+    {/* Main Layout with Sidebar */}
+    <div className="flex h-screen pt-16">
+      {/* Sidebar (not blurred) */}
+        <motion.div
+        initial={{ x: -100, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        className="hidden lg:block w-64 h-full bg-black/20 backdrop-blur-md border-r border-white/10 z-60"
+      >
+        <div className="p-4">
+          <div className="flex items-center space-x-3 mb-8 p-2">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center">
+              <User size={24} />
+            </div>
+            <div>
+              <p className="font-medium">{userName}</p>
+              <p className="text-xs text-gray-400">Premium Member</p>
             </div>
           </div>
+          <nav className="space-y-1">
+            {[
+              { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
+              { icon: <ShoppingCart size={18} />, label: "Groceries", active: false, href: "/smart_groceries" },
+              { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" },  // Added Health item
+              { icon: <Receipt size={18} />, label: "Invoices", active: true, href: "/upload_invoice" },
+              //{ icon: <BarChart2 size={18} />, label: "Analytics", active: false, href: "/analytics" },
+              { icon: <CalendarIcon size={18} />, label: "Calendar", active: false, href: "/calendar" },
+            ].map((item, index) => (
+              <motion.a
+                key={index}
+                whileHover={{ x: 5 }}
+                className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                  item.active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5"
+                }`}
+                href={item.href}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+                {item.active && (
+                  <motion.div
+                    layoutId="activeTab"
+                    className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto"
+                  />
+                )}
+              </motion.a>
+            ))}
+          </nav>
         </div>
-      </nav>
-      {/* Main Content – Blurred when processing */}
-      <main className={`relative pt-24 px-4 pb-12 ${uploading ? "blur-sm" : ""}`}>
+      </motion.div>
+
+      {/* Main Content – Only this part gets blurred when processing */}
+      <main className={`relative pt-24 px-4 pb-12 flex-1 ${uploading ? "blur-sm" : ""}`}>
         <div className="max-w-7xl mx-auto">
           {/* Welcome Section */}
           <motion.div
@@ -361,60 +414,7 @@ export default function UploadInvoice() {
             </p>
           </motion.div>
           {/* Upload Cards */}
-          <div className="flex gap-8 p-8 max-w-6xl mx-auto">
-            {/* Manual Upload Card */}
-            <div className="flex-1 p-6 rounded-2xl overflow-hidden relative">
-              <div className="absolute inset-0 bg-black/30 backdrop-blur-xl rounded-2xl border border-white/10" />
-              <div className="relative z-10">
-                <h2 className="text-2xl font-bold text-white mb-6">Manual Upload</h2>
-                <textarea
-                  className="w-full h-32 p-3 mb-4 rounded-lg bg-black/30 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:border-white/40"
-                  placeholder="Paste your invoice details..."
-                  value={newInvoiceText}
-                  onChange={(e) => setNewInvoiceText(e.target.value)}
-                />
-                <input
-                  type="date"
-                  className="w-full p-3 mb-4 rounded-lg bg-black/30 border border-white/20 text-white focus:outline-none focus:border-white/40"
-                  value={newPurchaseDate}
-                  onChange={(e) => setNewPurchaseDate(e.target.value)}
-                />
-                <button
-                  onClick={addInvoice}
-                  className="w-full p-3 rounded-lg bg-gradient-to-r from-blue-500 to-violet-500 text-white font-semibold"
-                >
-                  Add Invoice
-                </button>
-                {invoices.length > 0 && (
-                  <div className="mt-6">
-                    <h3 className="text-white font-semibold mb-2">Added Invoices:</h3>
-                    {invoices.map((invoice, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center justify-between p-2 mb-2 rounded-lg bg-black/30 border border-white/10"
-                      >
-                        <span className="text-white/80 text-sm truncate mr-2">
-                          {invoice.purchaseDate} - {invoice.invoiceText.substring(0, 30)}...
-                        </span>
-                        <button
-                          onClick={() => removeInvoice(index)}
-                          className="text-red-400 hover:text-red-300"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      onClick={handleUpload}
-                      className="w-full p-3 mt-4 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold"
-                    >
-                      Submit All Invoices
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-            {/* Woolworths Sync Card */}
+          <div className="flex flex-col md:flex-row gap-8 p-8 max-w-6xl mx-auto">
             <div
               className="flex-1 p-6 rounded-2xl overflow-hidden relative cursor-pointer"
               onClick={handleWoolworthsSync}
@@ -427,29 +427,46 @@ export default function UploadInvoice() {
                 </p>
               </div>
             </div>
+            <div
+              className="flex-1 p-6 rounded-2xl overflow-hidden relative cursor-pointer"
+              onClick={() => {
+                setUploading(true);
+                window.postMessage({ action: "getColesInvoice" }, "*");
+              }}
+            >
+              <div className="absolute inset-0 bg-black/30 backdrop-blur-xl rounded-2xl border border-white/10" />
+              <div className="relative z-10 h-full flex flex-col items-center justify-center text-center">
+                <h2 className="text-2xl font-bold text-white mb-4">Sync with Coles</h2>
+                <p className="text-white/80">
+                  Automatically sync your recent Coles orders.
+                </p>
+              </div>
+            </div>
+
           </div>
         </div>
       </main>
-                  {/* Chat Button */}
-                  <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={() => setIsChatOpen(true)}
-                className="fixed bottom-4 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
-            >
-                <MessageCircle size={24} />
-            </motion.button>
-
-            {/* Chat Window */}
-            <ChatWindow
-                isOpen={isChatOpen}
-                onClose={() => setIsChatOpen(false)}
-                chatInput={chatInput}
-                setChatInput={setChatInput}
-                chatResponse={chatResponse}
-                chatLoading={chatLoading}
-                handleChatSubmit={handleChatSubmit}
-            />
     </div>
-  );
-}
+
+    {/* Chat Button */}
+    <motion.button
+      whileHover={{ scale: 1.1 }}
+      whileTap={{ scale: 0.9 }}
+      onClick={() => setIsChatOpen(true)}
+      className="fixed bottom-20 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
+    >
+      <MessageCircle size={24} />
+    </motion.button>
+
+    {/* Chat Window */}
+    <ChatWindow
+      isOpen={isChatOpen}
+      onClose={() => setIsChatOpen(false)}
+      chatInput={chatInput}
+      setChatInput={setChatInput}
+      chatResponse={chatResponse}
+      chatLoading={chatLoading}
+      handleChatSubmit={handleChatSubmit}
+    />
+  </div>
+);

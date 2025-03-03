@@ -8,6 +8,10 @@ import Image from "next/image";
 import EnhancedMealCard from "./EnhancedMealCard";
 import {
   Home,
+  LayoutDashboard,
+  ShoppingCart,
+  Receipt,
+  Calendar,
   Bell,
   User,
   MessageCircle,
@@ -642,6 +646,7 @@ const standardizeMealData = (meals) => {
     }
   };
 
+  
   return (
     <div className="min-h-screen bg-gray-900 text-white relative overflow-hidden">
       {/* Animated Background Gradients (remains unchanged) */}
@@ -663,7 +668,7 @@ const standardizeMealData = (meals) => {
         transition={{ duration: 8, repeat: Infinity }}
         className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
       />
-
+  
       {/* Top Navigation Bar */}
       <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
         <div className="max-w-7xl mx-auto px-4 py-3">
@@ -701,174 +706,225 @@ const standardizeMealData = (meals) => {
           </div>
         </div>
       </nav>
-
-      <main className="pt-24 px-4 pb-12 max-w-7xl mx-auto">
-        {/* Notification Banners */}
-        {showOnboardingReminder && (
-          <motion.div 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-4 p-4 bg-yellow-500/80 text-white rounded-lg z-10"
-          >
-            🌟 Complete your nutrition profile to unlock personalized meal plans!
-            <button
-              className="ml-4 underline"
-              onClick={() => router.push("/grocery-onboarding")}
-            >
-              Complete Now →
-            </button>
-          </motion.div>
-        )}
-
-        {showInvoiceReminder && (
-          <motion.div 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-4 p-4 bg-blue-500/80 text-white rounded-lg z-10"
-          >
-            🛒 You haven't uploaded any food receipts yet!
-            <button
-              className="ml-4 underline"
-              onClick={() => router.push("/upload_invoice")}
-            >
-              Upload Now →
-            </button>
-          </motion.div>
-        )}
-
-        {/* Nutrition Stats Cards */}
-        {mealPlan && (
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
-          >
-            {[
-              { label: "Total Calories", value: nutritionStats.totalCalories, unit: "cal", icon: <Flame size={18} />, color: "from-orange-500 to-red-400" },
-              { label: "Protein", value: nutritionStats.totalProtein, unit: "g", icon: <Utensils size={18} />, color: "from-blue-500 to-cyan-400" },
-              { label: "Carbohydrates", value: nutritionStats.totalCarbs, unit: "g", icon: <Utensils size={18} />, color: "from-green-500 to-emerald-400" },
-              { label: "Fat", value: nutritionStats.totalFat, unit: "g", icon: <Utensils size={18} />, color: "from-amber-500 to-yellow-400" },
-            ].map((stat, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
-                    {stat.icon}
-                  </div>
-                  <motion.div 
-                    whileHover={{ rotate: 15 }}
-                    className="text-gray-400 cursor-pointer"
-                  >
-                    <MoreHorizontal size={16} />
-                  </motion.div>
-                </div>
-                <p className="text-gray-400 text-sm">{stat.label}</p>
-                <p className="text-2xl font-bold">{stat.value}<span className="text-sm text-gray-400 ml-1">{stat.unit}</span></p>
-              </motion.div>
-            ))}
-          </motion.div>
-        )}
-
-           {/* NEW: Unused Ingredients Panel */}
-           <AnimatePresence>
-          {isUnusedPanelOpen && unusedIngredients.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="bg-gradient-to-r from-blue-900/30 to-purple-900/30 border border-blue-500/20 rounded-lg p-4 mb-8"
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center space-x-2">
-                  <AlertCircle size={18} className="text-blue-400" />
-                  <h3 className="text-lg font-medium text-blue-300">
-                    Unused Ingredients ({unusedIngredients.length})
-                  </h3>
-                </div>
-                <button 
-                  onClick={() => setIsUnusedPanelOpen(false)}
-                  className="text-gray-400 hover:text-white"
+  
+      {/* Main Layout: Sidebar + Main Content */}
+      <div className="flex h-screen pt-16">
+        {/* Sidebar */}
+        <motion.div 
+          initial={{ x: -100, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          className="hidden lg:block w-64 h-full bg-black/20 backdrop-blur-md border-r border-white/10"
+        >
+          <div className="p-4">
+            <div className="flex items-center space-x-3 mb-8 p-2">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center">
+                <User size={24} />
+              </div>
+              <div>
+                <p className="font-medium">{userId}</p>
+                <p className="text-xs text-gray-400">Premium Member</p>
+              </div>
+            </div>
+            
+            <nav className="space-y-1">
+              {[
+                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: true, href: "/dashboard" },
+                { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
+                { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" },
+                { icon: <Receipt size={18} />, label: "Invoices", href: "/invoices" },
+                // { icon: <BarChart2 size={18} />, label: "Analytics", href: "/analytics" },
+                { icon: <Calendar size={18} />, label: "Calendar", href: "/calendar" },
+              ].map((item, index) => (
+                <motion.a
+                  key={index}
+                  whileHover={{ x: 5 }}
+                  className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+                    item.active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5"
+                  }`}
+                  href={item.href}
                 >
-                  <X size={18} />
-                </button>
-              </div>
-              
-              <div className="flex flex-wrap gap-2">
-                {unusedIngredients.map((ingredient, idx) => (
-                  <motion.div
-                    key={idx}
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    className="px-3 py-1.5 bg-blue-800/30 text-blue-300 rounded-full text-sm"
-                  >
-                    {ingredient}
-                  </motion.div>
-                ))}
-              </div>
-              
-              <div className="mt-4 text-sm text-blue-300">
-                <p>
-                  <Info size={14} className="inline mr-1" />
-                  Use these ingredients by clicking "Regenerate with unused ingredients" on any meal.
-                </p>
-              </div>
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.active && (
+                    <motion.div 
+                      layoutId="activeTab"
+                      className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto" 
+                    />
+                  )}
+                </motion.a>
+              ))}
+            </nav>
+          </div>
+        </motion.div>
+  
+        {/* Main Content */}
+        <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
+          {/* Notification Banners */}
+          {showOnboardingReminder && (
+            <motion.div 
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 p-4 bg-yellow-500/80 text-white rounded-lg z-10"
+            >
+              🌟 Complete your nutrition profile to unlock personalized meal plans!
+              <button
+                className="ml-4 underline"
+                onClick={() => router.push("/grocery-onboarding")}
+              >
+                Complete Now →
+              </button>
             </motion.div>
           )}
-        </AnimatePresence>
-
-        {/* Meal Plan (updated to use new EnhancedMealCard) */}
-        {mealPlan ? (
-          <div className="space-y-12">
-            {Object.entries(mealPlan).map(([mealType, meals]) => (
-              <motion.section 
-                key={mealType}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="space-y-6"
+  
+          {showInvoiceReminder && (
+            <motion.div 
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 p-4 bg-blue-500/80 text-white rounded-lg z-10"
+            >
+              🛒 You haven't uploaded any food receipts yet!
+              <button
+                className="ml-4 underline"
+                onClick={() => router.push("/upload_invoice")}
               >
-                <div className="flex items-center space-x-3">
-                  <span className="text-2xl">
-                    {mealType === "breakfast" ? "🍳" : mealType === "lunch" ? "🍱" : "🍲"}
-                  </span>
-                  <h2 className="text-2xl font-semibold capitalize">
-                    {mealType}
-                  </h2>
+                Upload Now →
+              </button>
+            </motion.div>
+          )}
+  
+          {/* Nutrition Stats Cards */}
+          {mealPlan && (
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
+            >
+              {[
+                { label: "Total Calories", value: nutritionStats.totalCalories, unit: "cal", icon: <Flame size={18} />, color: "from-orange-500 to-red-400" },
+                { label: "Protein", value: nutritionStats.totalProtein, unit: "g", icon: <Utensils size={18} />, color: "from-blue-500 to-cyan-400" },
+                { label: "Carbohydrates", value: nutritionStats.totalCarbs, unit: "g", icon: <Utensils size={18} />, color: "from-green-500 to-emerald-400" },
+                { label: "Fat", value: nutritionStats.totalFat, unit: "g", icon: <Utensils size={18} />, color: "from-amber-500 to-yellow-400" },
+              ].map((stat, index) => (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
+                      {stat.icon}
+                    </div>
+                    <motion.div 
+                      whileHover={{ rotate: 15 }}
+                      className="text-gray-400 cursor-pointer"
+                    >
+                      <MoreHorizontal size={16} />
+                    </motion.div>
+                  </div>
+                  <p className="text-gray-400 text-sm">{stat.label}</p>
+                  <p className="text-2xl font-bold">
+                    {stat.value}
+                    <span className="text-sm text-gray-400 ml-1">{stat.unit}</span>
+                  </p>
+                </motion.div>
+              ))}
+            </motion.div>
+          )}
+  
+          {/* NEW: Unused Ingredients Panel */}
+          <AnimatePresence>
+            {isUnusedPanelOpen && unusedIngredients.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="bg-gradient-to-r from-blue-900/30 to-purple-900/30 border border-blue-500/20 rounded-lg p-4 mb-8"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <AlertCircle size={18} className="text-blue-400" />
+                    <h3 className="text-lg font-medium text-blue-300">
+                      Unused Ingredients ({unusedIngredients.length})
+                    </h3>
+                  </div>
+                  <button 
+                    onClick={() => setIsUnusedPanelOpen(false)}
+                    className="text-gray-400 hover:text-white"
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-
-                {meals.map((meal, index) => (
-                  <EnhancedMealCard
-                      key={meal.id || `meal-${index}`}
-                      meal={meal}
-                      mealType={mealType}
-                      userId={userId}
-                      onSwap={handleMealSwap}
-                      onRemoveIngredient={handleRemoveIngredient}
-                      onRegenerateWithUnused={handleRegenerateWithUnused}
-                      unusedIngredients={unusedIngredients}
-                      updateUnusedIngredients={updateUnusedIngredients}
-                      onMealUpdate={refetchMealPlan}  // NEW prop to trigger refetch
-                    />
-                ))}
-
+                <div className="flex flex-wrap gap-2">
+                  {unusedIngredients.map((ingredient, idx) => (
+                    <motion.div
+                      key={idx}
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.8 }}
+                      className="px-3 py-1.5 bg-blue-800/30 text-blue-300 rounded-full text-sm"
+                    >
+                      {ingredient}
+                    </motion.div>
+                  ))}
                 </div>
-
-              </motion.section>
-            ))}
-          </div>
-        ) : (
-          <LoadingSpinner loadingStep={loadingStep} />
-        )}
-      </main>
-
-
+                
+                <div className="mt-4 text-sm text-blue-300">
+                  <p>
+                    <Info size={14} className="inline mr-1" />
+                    Use these ingredients by clicking "Regenerate with unused ingredients" on any meal.
+                  </p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+  
+          {/* Meal Plan (updated to use new EnhancedMealCard) */}
+          {mealPlan ? (
+            <div className="space-y-12">
+              {Object.entries(mealPlan).map(([mealType, meals]) => (
+                <motion.section 
+                  key={mealType}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="space-y-6"
+                >
+                  <div className="flex items-center space-x-3">
+                    <span className="text-2xl">
+                      {mealType === "breakfast" ? "🍳" : mealType === "lunch" ? "🍱" : "🍲"}
+                    </span>
+                    <h2 className="text-2xl font-semibold capitalize">
+                      {mealType}
+                    </h2>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {meals.map((meal, index) => (
+                      <EnhancedMealCard
+                        key={meal.id || `meal-${index}`}
+                        meal={meal}
+                        mealType={mealType}
+                        userId={userId}
+                        onSwap={handleMealSwap}
+                        onRemoveIngredient={handleRemoveIngredient}
+                        onRegenerateWithUnused={handleRegenerateWithUnused}
+                        unusedIngredients={unusedIngredients}
+                        updateUnusedIngredients={updateUnusedIngredients}
+                        onMealUpdate={refetchMealPlan}
+                      />
+                    ))}
+                  </div>
+                </motion.section>
+              ))}
+            </div>
+          ) : (
+            <LoadingSpinner loadingStep={loadingStep} />
+          )}
+        </main>
+      </div>
+  
       {/* Chat Button */}
       <motion.button
         whileHover={{ scale: 1.1 }}
@@ -878,7 +934,7 @@ const standardizeMealData = (meals) => {
       >
         <MessageCircle size={24} />
       </motion.button>
-
+  
       {/* Chat Window */}
       <ChatWindow
         isOpen={isChatOpen}
@@ -891,4 +947,4 @@ const standardizeMealData = (meals) => {
       />
     </div>
   );
-}
+  

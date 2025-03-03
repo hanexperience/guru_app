@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Bell, User, Settings, LayoutDashboard, ShoppingCart, Receipt, BarChart2, Calendar, Plus, FileText, DollarSign, ShoppingBag, Gift, MoreHorizontal, ChevronRight, MessageCircle, Clock } from "lucide-react";
+import { Bell, User, Heart, Settings, LayoutDashboard, ShoppingCart, Receipt, BarChart2, Calendar, Plus, FileText, DollarSign, ShoppingBag, Gift, MoreHorizontal, ChevronRight, MessageCircle, Clock } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -293,11 +293,12 @@ export default function Dashboard() {
             
             <nav className="space-y-1">
               {[
-                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: true },
-                { icon: <ShoppingCart size={18} />, label: "Groceries" },
-                { icon: <Receipt size={18} />, label: "Invoices" },
-                { icon: <BarChart2 size={18} />, label: "Analytics" },
-                { icon: <Calendar size={18} />, label: "Calendar" },
+                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: true, href: "/dashboard" },
+                { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
+                { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" },  // Added Health item
+                { icon: <Receipt size={18} />, label: "Invoices", href: "/invoices" },
+                // { icon: <BarChart2 size={18} />, label: "Analytics", href: "/analytics" },
+                { icon: <Calendar size={18} />, label: "Calendar", href: "/calendar" },
               ].map((item, index) => (
                 <motion.a
                   key={index}
@@ -305,7 +306,7 @@ export default function Dashboard() {
                   className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
                     item.active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5"
                   }`}
-                  href="#"
+                  href={item.href}
                 >
                   {item.icon}
                   <span>{item.label}</span>
@@ -432,48 +433,7 @@ export default function Dashboard() {
                 </motion.div>
               ))}
             </motion.div>
-  
-            {/* Recent activity section */}
-            <div className="mb-8">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-semibold">Recent Activity</h2>
-                <button className="text-blue-400 text-sm hover:underline">View All</button>
-              </div>
-              <div className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl overflow-hidden">
-                {[
-                  { icon: <Receipt size={16} />, title: "Invoice uploaded", time: "2 hours ago", amount: "$34.52", store: "Whole Foods" },
-                  { icon: <DollarSign size={16} />, title: "Savings calculated", time: "Yesterday", amount: "$12.88", store: "Trader Joe's" },
-                  { icon: <ShoppingCart size={16} />, title: "Grocery list updated", time: "2 days ago", items: "12 items" },
-                  { icon: <Clock size={16} />, title: "Monthly report", time: "Last week", status: "Generated" }
-                ].map((activity, index) => (
-                  <motion.div 
-                    key={index}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: index * 0.1 }}
-                    className={`flex items-center p-4 hover:bg-white/5 transition-colors ${
-                      index < 3 ? "border-b border-white/10" : ""
-                    }`}
-                  >
-                    <div className="bg-white/10 w-8 h-8 rounded-full flex items-center justify-center mr-4">
-                      {activity.icon}
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium">{activity.title}</p>
-                        <p className="text-xs text-gray-400">{activity.time}</p>
-                      </div>
-                      <div className="text-sm text-gray-400">
-                        {activity.store && <span>{activity.store} • </span>}
-                        {activity.amount && <span className="text-green-400">{activity.amount}</span>}
-                        {activity.items && <span>{activity.items}</span>}
-                        {activity.status && <span>{activity.status}</span>}
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
+
   
             {/* Upcoming section */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -526,6 +486,48 @@ export default function Dashboard() {
                 <button className="w-full mt-4 bg-white/10 hover:bg-white/15 text-sm py-2 rounded-lg transition-colors">
                   Add New Alert
                 </button>
+              </div>
+            </div>
+
+            {/* Recent activity section */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold">Recent Activity</h2>
+                <button className="text-blue-400 text-sm hover:underline">View All</button>
+              </div>
+              <div className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl overflow-hidden">
+                {[
+                  { icon: <Receipt size={16} />, title: "Invoice uploaded", time: "2 hours ago", amount: "$34.52", store: "Whole Foods" },
+                  { icon: <DollarSign size={16} />, title: "Savings calculated", time: "Yesterday", amount: "$12.88", store: "Trader Joe's" },
+                  { icon: <ShoppingCart size={16} />, title: "Grocery list updated", time: "2 days ago", items: "12 items" },
+                  { icon: <Clock size={16} />, title: "Monthly report", time: "Last week", status: "Generated" }
+                ].map((activity, index) => (
+                  <motion.div 
+                    key={index}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: index * 0.1 }}
+                    className={`flex items-center p-4 hover:bg-white/5 transition-colors ${
+                      index < 3 ? "border-b border-white/10" : ""
+                    }`}
+                  >
+                    <div className="bg-white/10 w-8 h-8 rounded-full flex items-center justify-center mr-4">
+                      {activity.icon}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium">{activity.title}</p>
+                        <p className="text-xs text-gray-400">{activity.time}</p>
+                      </div>
+                      <div className="text-sm text-gray-400">
+                        {activity.store && <span>{activity.store} • </span>}
+                        {activity.amount && <span className="text-green-400">{activity.amount}</span>}
+                        {activity.items && <span>{activity.items}</span>}
+                        {activity.status && <span>{activity.status}</span>}
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
               </div>
             </div>
           </div>

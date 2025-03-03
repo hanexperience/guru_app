@@ -1,0 +1,45 @@
+.react-calendar {
+  background: rgba(0, 0, 0, 0.3) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0.75rem !important;
+  color: #f1f5f9 !important; /* Slightly off-white for better contrast */
+  width: 100%;
+  padding: 1rem 0; /* Some extra space if desired */
+}
+
+.react-calendar__navigation {
+  margin-bottom: 0.5rem !important;
+}
+
+.react-calendar__navigation button {
+  border-radius: 0.25rem !important;
+  color: #fff !important; /* Ensure nav buttons are white */
+}
+
+.react-calendar__navigation button:enabled:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.react-calendar__tile {
+  border-radius: 0.25rem !important;
+  transition: all 0.2s;
+  color: #f1f5f9 !important; /* Force tile text to be off-white */
+}
+
+.react-calendar__tile--active {
+  background: rgba(59, 130, 246, 0.5) !important; /* Blue-ish highlight */
+  color: #fff !important;
+}
+
+.react-calendar__tile:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.react-calendar__month-view__days__day--weekend {
+  color: rgba(239, 68, 68, 0.8) !important; /* Reddish for weekends */
+}
+
+.react-calendar__navigation button:disabled {
+  background-color: transparent !important;
+  color: #666 !important;
+}

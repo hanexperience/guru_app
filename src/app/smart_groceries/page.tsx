@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, User, Settings, Receipt, FileText, Minus, Plus, ChevronDown, AlertCircle, ShoppingCart, MessageCircle } from "lucide-react";import ChatWindow from "@/components/ChatWindow";
+import { LayoutDashboard, User, BarChart2, CalendarIcon, Heart, Settings, Receipt, FileText, Minus, Plus, ChevronDown, AlertCircle, ShoppingCart, MessageCircle } from "lucide-react";import ChatWindow from "@/components/ChatWindow";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -260,59 +260,97 @@ const handleQuantityChange = (id: number, change: number, price: number) => {
           </div>
         </div>
       </nav>
+
+
+      
   
       {/* Main Content */}
       <div className="flex min-h-screen pt-16">
         {/* Sidebar with categories - new addition */}
-        <motion.div 
-          initial={{ x: -100, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          className="hidden lg:block w-64 h-full bg-black/20 backdrop-blur-md border-r border-white/10"
-        >
-          <div className="p-4">
-            <h3 className="text-lg font-semibold mb-6 px-3">Categories</h3>
-            <nav className="space-y-1">
-              {categories.map((category) => (
-                <motion.button
-                  key={category}
-                  whileHover={{ x: 5 }}
-                  onClick={() => setFilteredCategory(category)}
-                  className={`flex items-center w-full text-left space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                    filteredCategory === category 
-                      ? "bg-white/10 text-white" 
-                      : "text-gray-300 hover:bg-white/5"
-                  }`}
-                >
-                  <span>{category.charAt(0).toUpperCase() + category.slice(1)}</span>
-                  {filteredCategory === category && (
-                    <motion.div 
-                      layoutId="activeCategory"
-                      className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto" 
-                    />
-                  )}
-                </motion.button>
-              ))}
-            </nav>
-  
-            <div className="mt-8 p-3">
-              <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
-              <div className="space-y-3">
-                <div className="bg-black/30 rounded-lg p-3">
-                  <p className="text-sm text-gray-400">Total Items</p>
-                  <p className="text-xl font-bold">{Object.values(selectedItems).reduce((acc, item) => acc + (item.quantity || 0), 0)}</p>
-                </div>
-                <div className="bg-black/30 rounded-lg p-3">
-                  <p className="text-sm text-gray-400">Estimated Cost</p>
-                  <p className="text-xl font-bold text-green-400">${totalPrice.toFixed(2)}</p>
-                </div>
-                <div className="bg-black/30 rounded-lg p-3">
-                  <p className="text-sm text-gray-400">Predicted Savings</p>
-                  <p className="text-xl font-bold text-blue-400">$12.45</p>
-                </div>
-              </div>
-            </div>
+        <motion.div
+  initial={{ x: -100, opacity: 0 }}
+  animate={{ x: 0, opacity: 1 }}
+  className="hidden lg:block w-64 h-full bg-black/20 backdrop-blur-md border-r border-white/10"
+>
+  <div className="p-4">
+    {/* Dashboard Navigation */}
+    <div className="mb-6">
+      <nav className="space-y-1">
+        {[
+          { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
+          { icon: <ShoppingCart size={18} />, label: "Groceries", active: false, href: "/smart_groceries" },
+          { icon: <Receipt size={18} />, label: "Invoices", active: true, href: "/upload_invoice" },
+          //{ icon: <BarChart2 size={18} />, label: "Analytics", active: false, href: "/analytics" },
+          { icon: <CalendarIcon size={18} />, label: "Calendar", active: false, href: "/calendar" },
+          { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" }  // Added Health item
+        ].map((item, index) => (
+          <motion.a
+            key={index}
+            whileHover={{ x: 5 }}
+            className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
+              item.active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5"
+            }`}
+            href={item.href}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+            {item.active && (
+              <motion.div
+                layoutId="activeTab"
+                className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto"
+              />
+            )}
+          </motion.a>
+        ))}
+      </nav>
+    </div>
+
+    {/* Categories and Shop Stats */}
+    <div>
+      <h3 className="text-lg font-semibold mb-6 px-3">Categories</h3>
+      <nav className="space-y-1">
+        {categories.map((category) => (
+          <motion.button
+            key={category}
+            whileHover={{ x: 5 }}
+            onClick={() => setFilteredCategory(category)}
+            className={`flex items-center w-full text-left space-x-3 px-3 py-2 rounded-lg transition-colors ${
+              filteredCategory === category 
+                ? "bg-white/10 text-white" 
+                : "text-gray-300 hover:bg-white/5"
+            }`}
+          >
+            <span>{category.charAt(0).toUpperCase() + category.slice(1)}</span>
+            {filteredCategory === category && (
+              <motion.div 
+                layoutId="activeCategory"
+                className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto" 
+              />
+            )}
+          </motion.button>
+        ))}
+      </nav>
+      <div className="mt-8 p-3">
+        <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
+        <div className="space-y-3">
+          <div className="bg-black/30 rounded-lg p-3">
+            <p className="text-sm text-gray-400">Total Items</p>
+            <p className="text-xl font-bold">{Object.values(selectedItems).reduce((acc, item) => acc + (item.quantity || 0), 0)}</p>
           </div>
-        </motion.div>
+          <div className="bg-black/30 rounded-lg p-3">
+            <p className="text-sm text-gray-400">Estimated Cost</p>
+            <p className="text-xl font-bold text-green-400">${totalPrice.toFixed(2)}</p>
+          </div>
+          <div className="bg-black/30 rounded-lg p-3">
+            <p className="text-sm text-gray-400">Predicted Savings</p>
+            <p className="text-xl font-bold text-blue-400">$12.45</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</motion.div>
+
   
         {/* Main content area */}
         <main className="flex-1 overflow-y-auto px-4 py-6">
