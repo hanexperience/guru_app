@@ -469,4 +469,5 @@ return (
       handleChatSubmit={handleChatSubmit}
     />
   </div>
-);
+  );
+}
