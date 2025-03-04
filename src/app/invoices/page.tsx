@@ -370,7 +370,7 @@ return (
             {[
               { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
               { icon: <ShoppingCart size={18} />, label: "Groceries", active: false, href: "/smart_groceries" },
-              { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" },  // Added Health item
+              { icon: <Heart size={18} />, label: "Meals", active: false, href: "/nutrition_dashboard" },  // Added Health item
               { icon: <Receipt size={18} />, label: "Invoices", active: true, href: "/upload_invoice" },
               //{ icon: <BarChart2 size={18} />, label: "Analytics", active: false, href: "/analytics" },
               { icon: <CalendarIcon size={18} />, label: "Calendar", active: false, href: "/calendar" },

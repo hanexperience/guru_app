@@ -124,7 +124,7 @@ const features = [
     }
   },
   {
-    title: "Health Hub",
+    title: "Meal Hub",
     description: "Personalized meals for your fitness goals",
     icon: "🏃‍♂️",
     link: "/nutrition_dashboard",
@@ -295,7 +295,7 @@ export default function Dashboard() {
               {[
                 { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: true, href: "/dashboard" },
                 { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
-                { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" },  // Added Health item
+                { icon: <Heart size={18} />, label: "Meals", active: false, href: "/nutrition_dashboard" },  // Added Health item
                 { icon: <Receipt size={18} />, label: "Invoices", href: "/invoices" },
                 // { icon: <BarChart2 size={18} />, label: "Analytics", href: "/analytics" },
                 { icon: <Calendar size={18} />, label: "Calendar", href: "/calendar" },

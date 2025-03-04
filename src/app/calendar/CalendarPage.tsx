@@ -32,9 +32,9 @@ import { useRouter } from "next/navigation";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
-// Dummy values for now (replace with your session data)
-const dummyUserName = "John Doe";
-const dummyNotificationCount = 2;
+// Remove dummy constant
+// const dummyUserName = "John Doe";
+// const dummyNotificationCount = 2;
 
 // Define urgency colors as Tailwind classes
 const urgencyColors = {
@@ -318,9 +318,30 @@ function CalendarContent() {
 
 export default function CalendarPage() {
   const router = useRouter();
-  // Dummy state values; replace with your real session values
-  const [userName] = useState(dummyUserName);
-  const [notificationCount] = useState(dummyNotificationCount);
+  // Fetch actual user session data instead of using dummy values
+  const [userName, setUserName] = useState("");
+  const [notificationCount, setNotificationCount] = useState(0);
+
+  useEffect(() => {
+    async function fetchSession() {
+      try {
+        const response = await fetch(`${API_URL}/check_session`, {
+          method: "GET",
+          credentials: "include",
+        });
+        if (response.ok) {
+          const data = await response.json();
+          // Update these properties as per your API's response
+          setUserName(data.username || data.user_id || "User");
+          setNotificationCount(data.notificationCount || 0);
+        }
+      } catch (error) {
+        console.error("[CalendarPage] Failed to fetch session data:", error);
+      }
+    }
+    fetchSession();
+  }, []);
+
   const [categories, setCategories] = useState(["all", "dairy", "bakery", "produce"]);
   const [filteredCategory, setFilteredCategory] = useState("all");
 
@@ -405,7 +426,6 @@ export default function CalendarPage() {
                 { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
                 { icon: <ShoppingCart size={18} />, label: "Groceries", active: false, href: "/smart_groceries" },
                 { icon: <Receipt size={18} />, label: "Invoices", active: false, href: "/invoices" },
-                { icon: <BarChart2 size={18} />, label: "Analytics", active: false, href: "/analytics" },
                 { icon: <CalendarIcon size={18} />, label: "Calendar", active: true, href: "/calendar" },
               ].map((item, index) => (
                 <motion.a
@@ -427,7 +447,6 @@ export default function CalendarPage() {
                 </motion.a>
               ))}
             </nav>
-            {/* Optionally, add additional sidebar content here */}
           </div>
         </motion.div>
 
