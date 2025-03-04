@@ -155,29 +155,34 @@ const handleQuantityChange = (id: number, change: number, price: number) => {
 };
 
 
-  const sendToStore = (store: "woolworths" | "coles") => {
-    if (!groceries) return;
+const sendToStore = (store: "woolworths" | "coles") => {
+  if (!groceries) return;
 
-    const selectedData = Object.entries(groceries).flatMap(([_, items]) =>
-      items
-        .filter((item) => selectedItems[item.id]?.quantity > 0)
-        .map((item) => ({
-          vendor_product_code: store === "woolworths" ? item.woolworths_product_id : item.coles_product_id,
-          quantity: selectedItems[item.id].quantity
-        }))
-        .filter((item) => item.vendor_product_code)
-    );
+  const selectedData = Object.entries(groceries).flatMap(([_, items]) =>
+    items
+      .filter((item) => selectedItems[item.id]?.quantity > 0)
+      .map((item) => ({
+        vendor_product_code:
+          store === "woolworths"
+            ? item.woolworths_product_id
+            : item.coles_product_id,
+        quantity: selectedItems[item.id].quantity,
+      }))
+      .filter((item) => item.vendor_product_code)
+  );
 
-    if (selectedData.length === 0) {
-      alert(`No valid items selected for ${store}!`);
-      return;
-    }
+  if (selectedData.length === 0) {
+    alert(`No valid items selected for ${store}!`);
+    return;
+  }
 
-    window.postMessage(
-      { action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`, items: selectedData },
-      "*"
-    );
-  };
+  // Post a message to the window so that the content script can pick it up.
+  window.postMessage(
+    { action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`, items: selectedData },
+    "*"
+  );
+};
+
 
     // Chat submission
     const handleChatSubmit = async () => {
@@ -463,95 +468,64 @@ const handleQuantityChange = (id: number, change: number, price: number) => {
             {/* Grocery Grid - Improved layout and card design */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
               {(activeTab === "predicted" ? groceries : orderedGroceries) &&
-                Object.entries(activeTab === "predicted" ? groceries! : orderedGroceries!)
-                  .filter(([category]) => filteredCategory === "all" || category === filteredCategory)
-                  .map(([category, items]) =>
-                    items.map((item, index) => {
-                      const urgent = isUrgent(item.estimated_next_purchase);
-                      const { quantity = 0 } = selectedItems[item.id] || {};
-    
-                      return (
-                        <motion.div
-                          key={`${category}-${item.id || index}`}
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: index * 0.05, duration: 0.3 }}
-                          whileHover={{ scale: 1.02, translateY: -5 }}
-                          className={`
-                            relative rounded-xl backdrop-blur-md
-                            ${quantity > 0 ? "bg-green-500/10" : "bg-black/30"}
-                            ${urgent ? "ring-2 ring-red-500/50" : "border border-white/10"}
-                            overflow-hidden
-                          `}
-                        >
-                          {/* Category Tag */}
-                          <span className="absolute top-3 left-3 z-10 px-3 py-1 rounded-full text-xs font-medium bg-black/50 backdrop-blur-sm text-gray-300">
-                            {category}
-                          </span>
-                          
-                          {/* Urgency Indicator */}
-                          {urgent && (
-                            <span className="absolute top-3 right-3 z-10 bg-red-500/80 text-white text-xs px-2 py-1 rounded-full flex items-center">
-                              <AlertCircle size={12} className="mr-1" />
-                              Low
-                            </span>
-                          )}
-  
-                          {/* Image */}
-                          <div className="relative w-full pt-[70%] overflow-hidden">
-                            <Image
-                              src={
-                                item.woolworths_product_id
-                                  ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
-                                  : "/api/placeholder/200/200"
-                              }
-                              alt={item.item_name}
-                              fill
-                              className="object-cover"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                          </div>
-                          
-  
-                          {/* Content */}
-                          <div className="p-4">
-                            <h3 className="text-sm font-semibold text-white mb-2 line-clamp-2">{item.item_name}</h3>
-    
-                            <div className="flex justify-between items-center mb-4">
-                              <span className="text-lg text-green-400 font-medium">
-                                ${item.price !== "N/A" ? item.price : "?"}
-                              </span>
-                            </div>
-    
-                            {/* Quantity Controls */}
-                            <div className="flex items-center justify-between bg-black/40 backdrop-blur-sm rounded-lg p-2">
-                              <motion.button
-                                whileHover={{ scale: 1.1 }}
-                                whileTap={{ scale: 0.9 }}
-                                onClick={() => handleQuantityChange(item.id, -1, parseFloat(item.price))}
-                                className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
-                              >
-                                <Minus size={16} />
-                              </motion.button>
-  
-                              <span className="text-lg font-medium text-white">
-                                {selectedItems[item.id]?.quantity || 0}
-                              </span>
-  
-                              <motion.button
-                                whileHover={{ scale: 1.1 }}
-                                whileTap={{ scale: 0.9 }}
-                                onClick={() => handleQuantityChange(item.id, 1, parseFloat(item.price))}
-                                className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
-                              >
-                                <Plus size={16} />
-                              </motion.button>
-                            </div>
-                          </div>
-                        </motion.div>
-                      );
-                    })
+              Object.entries(activeTab === "predicted" ? groceries! : orderedGroceries!)
+                .filter(([category]) => filteredCategory === "all" || category === filteredCategory)
+                .flatMap(([_, items]) => items.map((item) => {
+                // For Coles, extract the first digit from the coles_product_id.
+                // Ensure that coles_product_id exists and is a string.
+                const colesImageUrl = item.coles_product_id
+                  ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
+                  : null; // fallback or handle woolworths case
+                
+                return (
+                  <motion.div key={item.id} className="bg-gray-800 rounded-lg overflow-hidden shadow-lg">
+                  {colesImageUrl && (
+                    <img
+                    src={colesImageUrl}
+                    alt={item.item_name}
+                    className="object-cover w-full h-48"
+                    />
                   )}
+                  {/* Content */}
+                  <div className="p-4">
+                    <h3 className="text-sm font-semibold text-white mb-2 line-clamp-2">
+                    {item.item_name}
+                    </h3>
+                    <div className="flex justify-between items-center mb-4">
+                    <span className="text-lg text-green-400 font-medium">
+                      ${item.price !== "N/A" ? item.price : "?"}
+                    </span>
+                    </div>
+                    {/* Quantity Controls */}
+                    <div className="flex items-center justify-between bg-black/40 backdrop-blur-sm rounded-lg p-2">
+                    <motion.button
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() =>
+                      handleQuantityChange(item.id, -1, parseFloat(item.price))
+                      }
+                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+                    >
+                      <Minus size={16} />
+                    </motion.button>
+                    <span className="text-lg font-medium text-white">
+                      {selectedItems[item.id]?.quantity || 0}
+                    </span>
+                    <motion.button
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() =>
+                      handleQuantityChange(item.id, 1, parseFloat(item.price))
+                      }
+                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+                    >
+                      <Plus size={16} />
+                    </motion.button>
+                    </div>
+                  </div>
+                  </motion.div>
+                );
+                }))}
             </div>
     
             {/* Store action buttons - Improved style and layout */}
