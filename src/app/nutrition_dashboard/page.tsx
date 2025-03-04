@@ -947,4 +947,4 @@ const standardizeMealData = (meals) => {
       />
     </div>
   );
-  
+}
