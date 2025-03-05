@@ -18,6 +18,9 @@ const ChatWindow = ({ isOpen, onClose, chatInput, setChatInput, chatResponse, ch
     handleChatSubmit();
   };
 
+
+  
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -143,6 +146,8 @@ export default function Dashboard() {
   const [chatInput, setChatInput] = useState("");
   const [chatResponse, setChatResponse] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [groceries, setGroceries] = useState<GroceriesData | null>(null);
+
 
   useEffect(() => {
     async function fetchSession() {
@@ -214,6 +219,9 @@ export default function Dashboard() {
       opacity: 1
     }
   };
+
+
+
   return (
     <div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
       {/* Background effects */}
@@ -434,60 +442,94 @@ export default function Dashboard() {
               ))}
             </motion.div>
 
-  
-            {/* Upcoming section */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4">
-                <h3 className="text-lg font-medium mb-4">Upcoming Shopping Trip</h3>
-                <div className="flex items-center mb-4">
-                  <div className="bg-white/10 w-10 h-10 rounded-lg flex items-center justify-center mr-4">
-                    <Calendar size={20} />
-                  </div>
-                  <div>
-                    <p className="font-medium">Saturday, Feb 28</p>
-                    <p className="text-sm text-gray-400">Costco • 16 items in list</p>
-                  </div>
-                  <button className="ml-auto bg-blue-500/20 text-blue-400 px-3 py-1 rounded-lg text-sm">
-                    View List
-                  </button>
-                </div>
-                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {["Milk", "Eggs", "Bread", "Chicken", "Rice", "Apples"].map((item, i) => (
-                    <div key={i} className="bg-white/5 rounded-lg px-3 py-2 text-sm flex items-center">
-                      <span className="w-2 h-2 bg-blue-400 rounded-full mr-2"></span>
-                      {item}
-                    </div>
-                  ))}
-                  <div className="bg-white/5 rounded-lg px-3 py-2 text-sm flex items-center">
-                    <span className="text-gray-400">+10 more</span>
-                  </div>
-                </div>
-              </div>
-              <div className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4">
-                <h3 className="text-lg font-medium mb-4">Price Alerts</h3>
-                <div className="space-y-3">
-                  {[
-                    { product: "Organic Eggs", store: "Whole Foods", currentPrice: "$4.99", targetPrice: "$3.99" },
-                    { product: "Chicken Breast", store: "Trader Joe's", currentPrice: "$8.99", targetPrice: "$6.99" },
-                    { product: "Coffee Beans", store: "Costco", currentPrice: "$14.99", targetPrice: "$12.99" },
-                  ].map((alert, i) => (
-                    <div key={i} className="bg-white/5 rounded-lg p-3">
-                      <div className="flex justify-between items-center">
-                        <p className="font-medium">{alert.product}</p>
-                        <div className="flex items-center">
-                          <span className="line-through text-gray-400 text-xs mr-2">{alert.currentPrice}</span>
-                          <span className="text-green-400 text-sm">{alert.targetPrice}</span>
-                        </div>
-                      </div>
-                      <p className="text-xs text-gray-400">{alert.store}</p>
-                    </div>
-                  ))}
-                </div>
-                <button className="w-full mt-4 bg-white/10 hover:bg-white/15 text-sm py-2 rounded-lg transition-colors">
-                  Add New Alert
-                </button>
-              </div>
+  {/* Upcoming Shopping Trip Section */}
+<div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+  <div className="lg:col-span-2 bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4">
+    <h3 className="text-lg font-medium mb-4">Upcoming Shopping Trip</h3>
+    {groceries ? (() => {
+      // Flatten predicted groceries into a single array
+      const predictedGroceriesList = Object.values(groceries).flat();
+      const today = new Date();
+      // Filter items with an estimated next purchase date on or after today
+      const upcomingItems = predictedGroceriesList.filter(item => {
+        const d = new Date(item.estimated_next_purchase);
+        return d >= today;
+      });
+      if (upcomingItems.length === 0) {
+        return <p className="text-sm text-gray-400">No upcoming shopping trip scheduled.</p>;
+      }
+      // Sort ascending by estimated_next_purchase
+      upcomingItems.sort((a, b) => new Date(a.estimated_next_purchase).getTime() - new Date(b.estimated_next_purchase).getTime());
+      const upcomingDate = upcomingItems[0].estimated_next_purchase;
+      // Take up to 6 items to display
+      const itemsForTrip = upcomingItems.slice(0, 6);
+      return (
+        <>
+          <div className="flex items-center mb-4">
+            <div className="bg-white/10 w-10 h-10 rounded-lg flex items-center justify-center mr-4">
+              <CalendarIcon size={20} />
             </div>
+            <div>
+              <p className="font-medium">
+                {new Date(upcomingDate).toLocaleDateString(undefined, {
+                  weekday: "long",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </p>
+              <p className="text-sm text-gray-400">
+                Upcoming Trip • {upcomingItems.length} items
+              </p>
+            </div>
+            <button className="ml-auto bg-blue-500/20 text-blue-400 px-3 py-1 rounded-lg text-sm">
+              View List
+            </button>
+          </div>
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {itemsForTrip.map((item, i) => (
+              <div key={i} className="bg-white/5 rounded-lg px-3 py-2 text-sm flex items-center">
+                <span className="w-2 h-2 bg-blue-400 rounded-full mr-2"></span>
+                {item.item_name}
+              </div>
+            ))}
+            {upcomingItems.length > 6 && (
+              <div className="bg-white/5 rounded-lg px-3 py-2 text-sm flex items-center">
+                <span className="text-gray-400">+{upcomingItems.length - 6} more</span>
+              </div>
+            )}
+          </div>
+        </>
+      );
+    })() : (
+      <p className="text-sm text-gray-400">No upcoming shopping trip data available.</p>
+    )}
+  </div>
+  <div className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4">
+    <h3 className="text-lg font-medium mb-4">Price Alerts</h3>
+    {/* You can replace this hard-coded section with dynamic data later */}
+    <div className="space-y-3">
+      {[
+        { product: "Organic Eggs", store: "Whole Foods", currentPrice: "$4.99", targetPrice: "$3.99" },
+        { product: "Chicken Breast", store: "Trader Joe's", currentPrice: "$8.99", targetPrice: "$6.99" },
+        { product: "Coffee Beans", store: "Costco", currentPrice: "$14.99", targetPrice: "$12.99" },
+      ].map((alert, i) => (
+        <div key={i} className="bg-white/5 rounded-lg p-3">
+          <div className="flex justify-between items-center">
+            <p className="font-medium">{alert.product}</p>
+            <div className="flex items-center">
+              <span className="line-through text-gray-400 text-xs mr-2">{alert.currentPrice}</span>
+              <span className="text-green-400 text-sm">{alert.targetPrice}</span>
+            </div>
+          </div>
+          <p className="text-xs text-gray-400">{alert.store}</p>
+        </div>
+      ))}
+    </div>
+    <button className="w-full mt-4 bg-white/10 hover:bg-white/15 text-sm py-2 rounded-lg transition-colors">
+      Add New Alert
+    </button>
+  </div>
+</div>
 
             {/* Recent activity section */}
             <div className="mb-8">
