@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   User,
-  Check,
   CalendarIcon,
   Heart,
   Settings,
@@ -16,13 +15,13 @@ import {
   ShoppingCart,
   MessageCircle,
   Bell,
+  Check,
 } from "lucide-react";
 import ChatWindow from "@/components/ChatWindow";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
-
-type GroceryItem = {
+export type GroceryItem = {
   id: number;
   item_name: string;
   price: string;
@@ -30,41 +29,35 @@ type GroceryItem = {
   coles_product_id?: string;
 };
 
-type PriceComparison = {
-  woolworths?: { price: number; availability: boolean };
-  coles?: { price: number; availability: boolean };
+export type GroceriesData = Record<string, GroceryItem[]>;
+
+export type SelectedItem = {
+  quantity: number;
+  price: number;
 };
 
+// ------------------ GlobalPriceComparisonView Component ------------------
 type GlobalPriceComparisonViewProps = {
   items: GroceryItem[];
   onBack: () => void;
+  selectedItems: { [id: number]: { woolworths: boolean; coles: boolean } };
+  toggleItemSelection: (itemId: number, store: "woolworths" | "coles") => void;
 };
 
-function GlobalPriceComparisonView({ items, onBack }: GlobalPriceComparisonViewProps) {
-  const [comparisons, setComparisons] = useState<{ [id: number]: PriceComparison }>({});
+function GlobalPriceComparisonView({ items, onBack, selectedItems, toggleItemSelection }: GlobalPriceComparisonViewProps) {
+  const [comparisons, setComparisons] = useState<{ [id: number]: { 
+    woolworths?: { price: number; availability: boolean }; 
+    coles?: { price: number; availability: boolean } 
+  } }>({});
   const [loading, setLoading] = useState(true);
-  const [selectedItems, setSelectedItems] = useState<{
-    [id: number]: { woolworths: boolean; coles: boolean }
-  }>({});
-
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
   useEffect(() => {
     async function fetchComparisons() {
       try {
         const ids = items.map((item) => item.id).join(",");
-        const response = await fetch(`${API_URL}/compare_prices?ids=${ids}`, {
-          credentials: "include"
-        });
-        const data = await response.json();
+        const res = await fetch(`${API_URL}/compare_prices?ids=${ids}`, { credentials: "include" });
+        const data = await res.json();
         setComparisons(data);
-
-        // Initialize selection state
-        const initialSelection = items.reduce((acc, item) => ({
-          ...acc,
-          [item.id]: { woolworths: false, coles: false }
-        }), {});
-        setSelectedItems(initialSelection);
       } catch (error) {
         console.error("Failed to fetch price comparisons", error);
       } finally {
@@ -74,55 +67,10 @@ function GlobalPriceComparisonView({ items, onBack }: GlobalPriceComparisonViewP
     fetchComparisons();
   }, [items]);
 
-  const toggleItemSelection = (itemId: number, store: 'woolworths' | 'coles') => {
-    setSelectedItems(prev => ({
-      ...prev,
-      [itemId]: {
-        ...prev[itemId],
-        [store]: !prev[itemId][store]
-      }
-    }));
-  };
-
-  const handleSend = (store: 'woolworths' | 'coles') => {
-    const selectedData = items
-      .filter(item => selectedItems[item.id][store])
-      .map(item => ({
-        vendor_product_code: store === 'woolworths' 
-          ? item.woolworths_product_id 
-          : item.coles_product_id,
-        quantity: 1
-      }))
-      .filter(item => item.vendor_product_code);
-
-    if (selectedData.length === 0) {
-      alert(`No items selected for ${store}`);
-      return;
-    }
-
-    window.postMessage(
-      { 
-        action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`, 
-        items: selectedData 
-      }, 
-      "*"
-    );
-  };
-
-  const getProductImage = (item: GroceryItem) => {
-    const woolworthsImageUrl = item.woolworths_product_id
-      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
-      : null;
-    const colesImageUrl = item.coles_product_id
-      ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
-      : null;
-    return woolworthsImageUrl || colesImageUrl || "/api/placeholder/200/200";
-  };
-
   if (loading) return <p>Loading price comparisons...</p>;
 
   return (
-<div className="bg-gray-900 rounded-xl p-6">
+    <div className="bg-gray-900 rounded-xl p-6">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold text-white">Price Comparison</h2>
         <button 
@@ -132,14 +80,11 @@ function GlobalPriceComparisonView({ items, onBack }: GlobalPriceComparisonViewP
           Back to List
         </button>
       </div>
-
-
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {items.map((item) => {
-          const comparison = comparisons[item.id] || {};
-          const woolworthsPrice = comparison.woolworths?.price;
-          const colesPrice = comparison.coles?.price;
-
+          const comp = comparisons[item.id] || {};
+          const woolworthsPrice = comp.woolworths?.price;
+          const colesPrice = comp.coles?.price;
           return (
             <motion.div 
               key={item.id}
@@ -151,61 +96,63 @@ function GlobalPriceComparisonView({ items, onBack }: GlobalPriceComparisonViewP
               {/* Product Image */}
               <div className="relative w-full h-48 overflow-hidden">
                 <Image 
-                  src={getProductImage(item)} 
+                  src={
+                    item.woolworths_product_id
+                      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
+                      : item.coles_product_id
+                        ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
+                        : "/api/placeholder/200/200"
+                  }
                   alt={item.item_name}
                   fill
-                  className="object-contain"
+                  className="object-contain mx-auto"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
               </div>
-
               {/* Product Details */}
               <div className="p-4">
                 <h3 className="text-lg font-semibold text-white mb-2 line-clamp-2">
                   {item.item_name}
                 </h3>
-
-                {/* Price Comparison */}
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   <div className="bg-gray-700 rounded-lg p-3 text-center">
                     <p className="text-sm text-gray-400 mb-1">Woolworths</p>
                     <p className="text-lg font-bold text-green-400">
-                      {woolworthsPrice ? `$${woolworthsPrice.toFixed(2)}` : 'N/A'}
+                      {woolworthsPrice ? `$${woolworthsPrice.toFixed(2)}` : "N/A"}
                     </p>
                   </div>
                   <div className="bg-gray-700 rounded-lg p-3 text-center">
                     <p className="text-sm text-gray-400 mb-1">Coles</p>
                     <p className="text-lg font-bold text-red-400">
-                      {colesPrice ? `$${colesPrice.toFixed(2)}` : 'N/A'}
+                      {colesPrice ? `$${colesPrice.toFixed(2)}` : "N/A"}
                     </p>
                   </div>
                 </div>
-
                 {/* Selection Buttons */}
                 <div className="grid grid-cols-2 gap-4">
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => toggleItemSelection(item.id, 'woolworths')}
+                    onClick={() => toggleItemSelection(item.id, "woolworths")}
                     className={`flex items-center justify-center py-2 rounded-lg transition-all ${
                       selectedItems[item.id]?.woolworths 
-                        ? 'bg-green-600 text-white' 
-                        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                        ? "bg-green-600 text-white" 
+                        : "bg-gray-700 text-gray-300 hover:bg-gray-600"
                     }`}
                   >
-                    {selectedItems[item.id]?.woolworths ? <Check size={20} /> : 'Woolworths'}
+                    {selectedItems[item.id]?.woolworths ? <Check size={20} /> : "Woolworths"}
                   </motion.button>
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => toggleItemSelection(item.id, 'coles')}
+                    onClick={() => toggleItemSelection(item.id, "coles")}
                     className={`flex items-center justify-center py-2 rounded-lg transition-all ${
                       selectedItems[item.id]?.coles 
-                        ? 'bg-red-600 text-white' 
-                        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                        ? "bg-red-600 text-white" 
+                        : "bg-gray-700 text-gray-300 hover:bg-gray-600"
                     }`}
                   >
-                    {selectedItems[item.id]?.coles ? <Check size={20} /> : 'Coles'}
+                    {selectedItems[item.id]?.coles ? <Check size={20} /> : "Coles"}
                   </motion.button>
                 </div>
               </div>
@@ -213,29 +160,11 @@ function GlobalPriceComparisonView({ items, onBack }: GlobalPriceComparisonViewP
           );
         })}
       </div>
-
-      {/* Send to Store Buttons */}
-      <div className="mt-6 flex justify-end space-x-4">
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => sendToStore('woolworths')}
-          className="px-6 py-3 bg-green-600 text-white rounded-lg flex items-center gap-2 hover:bg-green-700 transition"
-        >
-          Send to Woolworths
-        </motion.button>
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => sendToStore('coles')}
-          className="px-6 py-3 bg-red-600 text-white rounded-lg flex items-center gap-2 hover:bg-red-700 transition"
-        >
-          Send to Coles
-        </motion.button>
-      </div>
     </div>
   );
-};
+}
+
+// ------------------ Main SmartGroceries Component ------------------
 export default function SmartGroceries() {
   const router = useRouter();
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
@@ -252,6 +181,9 @@ export default function SmartGroceries() {
   const [chatResponse, setChatResponse] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [showGlobalComparison, setShowGlobalComparison] = useState(false);
+
+  // Lift the global selection state here for both grid and comparison views.
+  const [globalSelection, setGlobalSelection] = useState<{ [id: number]: { woolworths: boolean; coles: boolean } }>({});
 
   useEffect(() => {
     async function checkProfileAndInvoices() {
@@ -307,6 +239,20 @@ export default function SmartGroceries() {
     fetchGroceries();
   }, []);
 
+  // NEW: Build globalSelection from both predicted and ordered groceries
+  useEffect(() => {
+    if (groceries && orderedGroceries) {
+      const allPredicted = Object.values(groceries).flat();
+      const allOrdered = Object.values(orderedGroceries).flat();
+      const combined = [...allPredicted, ...allOrdered];
+      const initialSelection = combined.reduce((acc, item) => {
+        acc[item.id] = { woolworths: false, coles: false };
+        return acc;
+      }, {} as { [id: number]: { woolworths: boolean; coles: boolean } });
+      setGlobalSelection(initialSelection);
+    }
+  }, [groceries, orderedGroceries]);
+
   useEffect(() => {
     if (groceries && orderedGroceries) {
       const initialPredicted = Object.values(groceries)
@@ -343,18 +289,37 @@ export default function SmartGroceries() {
     });
   };
 
+  // New function for toggling global selection from the price comparison view.
+  const toggleGlobalSelection = (itemId: number, store: "woolworths" | "coles") => {
+    setGlobalSelection((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...prev[itemId],
+        [store]: !prev[itemId][store],
+      },
+    }));
+  };
+
+  // Updated sendToStore function to use the active tab's items
   const sendToStore = (store: "woolworths" | "coles") => {
-    if (!groceries) return;
-    const selectedData = Object.entries(groceries)
-      .flatMap(([_, items]) =>
-        items
-          .filter((item) => selectedItems[item.id]?.quantity > 0)
-          .map((item) => ({
-            vendor_product_code: store === "woolworths" ? item.woolworths_product_id : item.coles_product_id,
-            quantity: selectedItems[item.id].quantity,
-          }))
-          .filter((item) => item.vendor_product_code)
-      );
+    const sourceGroceries = activeTab === "predicted" ? groceries : orderedGroceries;
+    if (!sourceGroceries) return;
+    const selectedData = Object.entries(globalSelection)
+      .filter(([id, selection]) => selection[store])
+      .map(([id]) => {
+        let foundItem: GroceryItem | undefined;
+        Object.values(sourceGroceries).forEach((group) => {
+          const item = group.find((itm) => itm.id === Number(id));
+          if (item) foundItem = item;
+        });
+        return foundItem;
+      })
+      .filter((item): item is GroceryItem => !!item)
+      .map((item) => ({
+        vendor_product_code: store === "woolworths" ? item.woolworths_product_id : item.coles_product_id,
+        quantity: 1,
+      }))
+      .filter((item) => item.vendor_product_code);
     if (selectedData.length === 0) {
       alert(`No valid items selected for ${store}!`);
       return;
@@ -387,6 +352,17 @@ export default function SmartGroceries() {
       setChatLoading(false);
       setChatInput("");
     }
+  };
+
+  // Helper function to get the product image
+  const getProductImage = (item: GroceryItem) => {
+    const woolworthsImageUrl = item.woolworths_product_id
+      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
+      : null;
+    const colesImageUrl = item.coles_product_id
+      ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
+      : null;
+    return woolworthsImageUrl || colesImageUrl || "/api/placeholder/200/200";
   };
 
   return (
@@ -555,11 +531,13 @@ export default function SmartGroceries() {
               </div>
             </div>
 
-            {/* Conditionally render Global Price Comparison View */}
+            {/* Conditionally render Global Price Comparison View or Grocery Grid */}
             {showGlobalComparison ? (
               <GlobalPriceComparisonView
                 items={Object.values(activeTab === "predicted" ? groceries! : orderedGroceries!).flat()}
                 onBack={() => setShowGlobalComparison(false)}
+                selectedItems={globalSelection}
+                toggleItemSelection={toggleGlobalSelection}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
@@ -579,15 +557,14 @@ export default function SmartGroceries() {
                           <motion.div key={item.id} className="bg-gray-800 rounded-lg overflow-hidden shadow-lg">
                             {/* Product Image */}
                             <div className="relative w-full pt-[70%] overflow-hidden">
-                                <Image
-                                  src={productImage}
-                                  alt={item.item_name}
-                                  fill
-                                  className="object-contain mx-auto" // added mx-auto for centering
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
-                              </div>
-
+                              <Image
+                                src={productImage}
+                                alt={item.item_name}
+                                fill
+                                className="object-contain mx-auto"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
+                            </div>
                             {/* Product Details */}
                             <div className="p-4">
                               <h3 className="text-sm font-semibold text-white mb-2 line-clamp-2">
@@ -630,7 +607,7 @@ export default function SmartGroceries() {
         </main>
       </div>
 
-      {/* Fixed Bottom Action Bar */}
+      {/* Fixed Bottom Action Bar (Only one set of "Send" buttons here) */}
       <div className="fixed bottom-0 left-0 right-0 bg-black/50 backdrop-blur-md border-t border-white/10 py-4 z-40">
         <div className="max-w-6xl mx-auto px-4">
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-center">
