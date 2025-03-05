@@ -728,10 +728,10 @@ const standardizeMealData = (meals) => {
             
             <nav className="space-y-1">
               {[
-                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: true, href: "/dashboard" },
+                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
                 { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
                 { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" },
-                { icon: <Receipt size={18} />, label: "Invoices", href: "/invoices" },
+                { icon: <Receipt size={18} />, label: "Invoices", active: true,  href: "/invoices" },
                 // { icon: <BarChart2 size={18} />, label: "Analytics", href: "/analytics" },
                 { icon: <Calendar size={18} />, label: "Calendar", href: "/calendar" },
               ].map((item, index) => (
