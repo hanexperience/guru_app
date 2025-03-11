@@ -98,7 +98,7 @@ const FrontCoverPage = () => {
               animate={{ opacity: 1 }}
               transition={{ delay: 1.5, duration: 0.8 }}
             >
-              <span className="text-teal-600 font-bold">2,547</span> users saving money this week!
+              <span className="text-teal-600 font-bold">2,547</span> people saving money this week!
             </motion.p>
           </motion.div>
 
@@ -288,21 +288,21 @@ const FrontCoverPage = () => {
               {
                 quote:
                   "Since using Covered, I've cut my monthly grocery bill by 30%! The predictions are scary accurate.",
-                author: "Alex, NYC",
+                author: "Alex, Sydney",
                 rating: 5,
                 image: "👩‍🦰"
               },
               {
                 quote:
                   "I was wasting so much food before. Now the app tells me exactly what I need and when I'll need it.",
-                author: "Jamie, LA",
+                author: "Jamie, Melbourne",
                 rating: 5,
                 image: "👨‍🦱"
               },
               {
                 quote:
                   "The personalized meal recommendations have completely changed how I plan my week. So much time saved!",
-                author: "Morgan, Chicago",
+                author: "Morgan, Adelaide",
                 rating: 5,
                 image: "👩"
               },
