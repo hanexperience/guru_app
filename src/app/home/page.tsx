@@ -287,7 +287,7 @@ const FrontCoverPage = () => {
             {[
               {
                 quote:
-                  "Since using Grocery Guru, I've cut my monthly grocery bill by 30%! The predictions are scary accurate.",
+                  "Since using Covered, I've cut my monthly grocery bill by 30%! The predictions are scary accurate.",
                 author: "Alex, NYC",
                 rating: 5,
                 image: "👩‍🦰"
