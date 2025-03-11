@@ -230,10 +230,10 @@ const FrontCoverPage = () => {
             <h2 className="text-2xl font-bold text-gray-800 mb-4">Live Activity</h2>
             <div className="space-y-3">
               {[
-                { name: "Jessica from Boston", action: "just saved $42 on groceries" },
-                { name: "Mark from Seattle", action: "predicted their weekly shopping list with 94% accuracy" },
-                { name: "Aisha from Miami", action: "found 6 new recipes matching her diet preferences" },
-                { name: "David from Austin", action: "got a personalized discount code for 15% off" },
+                { name: "Jessica from Wagga Wagga", action: "just saved $42 on groceries" },
+                { name: "Mark from Newcastle", action: "predicted their weekly shopping list with 94% accuracy" },
+                { name: "Aisha from Melbourne", action: "found 6 new recipes matching her diet preferences" },
+                { name: "David from Perth", action: "got a personalized discount code for 15% off" },
               ].map((activity, index) => (
                 <motion.div 
                   key={index}
