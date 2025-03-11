@@ -21,6 +21,7 @@ import ChatWindow from "@/components/ChatWindow";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
+
 export type GroceryItem = {
   id: number;
   item_name: string;
@@ -177,7 +178,55 @@ export default function SmartGroceries() {
   const [chatResponse, setChatResponse] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [showGlobalComparison, setShowGlobalComparison] = useState(false);
-
+  const [selectAllToggle, setSelectAllToggle] = useState(false);
+  const [priceComparisonToggle, setPriceComparisonToggle] = useState<"woolworths" | "none" | "coles">("none");
+ 
+  useEffect(() => {
+    if (selectAllToggle) {
+      // When "All" is active, set every item's quantity to 1.
+      const sourceData = activeTab === "predicted" ? groceries : orderedGroceries;
+      if (!sourceData) return;
+      const newSelectedItems = { ...selectedItems };
+      Object.values(sourceData).flat().forEach((item) => {
+        newSelectedItems[item.id] = {
+          quantity: 1,
+          price: parseFloat(item.price) || 0,
+        };
+      });
+      setSelectedItems(newSelectedItems);
+    } else {
+      // When "None" is active, reinitialize with predicted quantities (for predicted items)
+      // and zero for ordered items.
+      const initialPredicted = groceries
+        ? Object.values(groceries)
+            .flatMap((items) =>
+              items.map((item) => ({
+                [item.id]: {
+                  quantity: item.predicted_quantity ? Math.ceil(parseFloat(item.predicted_quantity)) : 0,
+                  price: parseFloat(item.price) || 0,
+                },
+              }))
+            )
+            .reduce((acc, curr) => ({ ...acc, ...curr }), {})
+        : {};
+  
+      const initialOrdered = orderedGroceries
+        ? Object.values(orderedGroceries)
+            .flatMap((items) =>
+              items.map((item) => ({
+                [item.id]: {
+                  quantity: 0,
+                  price: parseFloat(item.price) || 0,
+                },
+              }))
+            )
+            .reduce((acc, curr) => ({ ...acc, ...curr }), {})
+        : {};
+  
+      setSelectedItems({ ...initialPredicted, ...initialOrdered });
+    }
+  }, [selectAllToggle, groceries, orderedGroceries, activeTab]);
+  
   // Lifted state for price comparisons, global selection (for comparison view) and predicted savings.
   const [priceComparisons, setPriceComparisons] = useState<{
     [id: number]: {
@@ -219,7 +268,6 @@ export default function SmartGroceries() {
     checkProfileAndInvoices();
   }, []);
 
-  // Fetch groceries from API
   useEffect(() => {
     async function fetchGroceries() {
       try {
@@ -230,43 +278,58 @@ export default function SmartGroceries() {
         if (!predictedRes.ok || !orderedRes.ok) throw new Error("Failed to fetch groceries");
         const predictedData = await predictedRes.json();
         const orderedData = await orderedRes.json();
+        console.log("Fetched Predicted Groceries:", predictedData.predicted_groceries);
         setGroceries(predictedData.predicted_groceries);
         setOrderedGroceries(orderedData.ordered_groceries);
-        const allCategories = [
-          ...new Set([
-            ...Object.keys(predictedData.predicted_groceries),
-            ...Object.keys(orderedData.ordered_groceries),
-          ]),
-        ];
-        setCategories(["all", ...allCategories]);
+        // setCategories, etc.
       } catch (error) {
         console.error("[ERROR] Fetching groceries failed:", error);
       }
     }
     fetchGroceries();
   }, []);
+  
 
-  // Initialize selectedItems state based on groceries and orderedGroceries
   useEffect(() => {
-    if (groceries && orderedGroceries) {
-      const initialPredicted = Object.values(groceries)
+    const initialPredicted = groceries
+    ? Object.values(groceries)
         .flatMap((items) =>
-          items.map((item) => ({
-            [item.id]: { quantity: 0, price: parseFloat(item.price) || 0 },
-          }))
+          items.map((item) => {
+            // Use Math.ceil to round up, or Math.round for standard rounding.
+            const quantity = item.predicted_quantity
+              ? Math.ceil(parseFloat(item.predicted_quantity))
+              : 0;
+            return {
+              [item.id]: {
+                quantity,
+                price: parseFloat(item.price) || 0,
+              },
+            };
+          })
         )
-        .reduce((acc, curr) => ({ ...acc, ...curr }), {});
-      const initialOrdered = Object.values(orderedGroceries)
-        .flatMap((items) =>
-          items.map((item) => ({
-            [item.id]: { quantity: 0, price: parseFloat(item.price) || 0 },
-          }))
-        )
-        .reduce((acc, curr) => ({ ...acc, ...curr }), {});
-      setSelectedItems({ ...initialPredicted, ...initialOrdered });
-    }
+        .reduce((acc, curr) => ({ ...acc, ...curr }), {})
+    : {};
+  
+    // Only merge ordered groceries if they exist
+    const initialOrdered = orderedGroceries
+      ? Object.values(orderedGroceries)
+          .flatMap((items) =>
+            items.map((item) => ({
+              [item.id]: {
+                quantity: 0,
+                price: parseFloat(item.price) || 0,
+              },
+            }))
+          )
+          .reduce((acc, curr) => ({ ...acc, ...curr }), {})
+      : {};
+  
+    console.log("Initial Predicted:", initialPredicted);
+    setSelectedItems({ ...initialOrdered, ...initialPredicted });
   }, [groceries, orderedGroceries]);
-
+  
+  
+  
   // Compute total price from selectedItems
   useEffect(() => {
     const total = Object.values(selectedItems).reduce(
@@ -409,6 +472,32 @@ export default function SmartGroceries() {
     }
   };
 
+  const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
+    setPriceComparisonToggle(value);
+    setGlobalSelection(prev => {
+      const newSelection = { ...prev };
+      Object.keys(newSelection).forEach(id => {
+        newSelection[Number(id)] = {
+          woolworths: value === "woolworths",
+          coles: value === "coles"
+        };
+      });
+      return newSelection;
+    });
+  };
+  
+  const handleSelectAll = () => {
+    const sourceData = activeTab === "predicted" ? groceries : orderedGroceries;
+    if (!sourceData) return;
+    const newSelectedItems = { ...selectedItems };
+    // Flatten the grocery groups into one list:
+    Object.values(sourceData).flat().forEach((item) => {
+      newSelectedItems[item.id] = { quantity: 1, price: parseFloat(item.price) || 0 };
+    });
+    setSelectedItems(newSelectedItems);
+  };
+  
+
   // Helper function to get product image URL
   const getProductImage = (item: GroceryItem) => {
     const woolworthsImageUrl = item.woolworths_product_id
@@ -532,6 +621,9 @@ export default function SmartGroceries() {
           </div>
         </motion.div>
 
+
+
+
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-6xl mx-auto">
@@ -541,6 +633,7 @@ export default function SmartGroceries() {
                   <h1 className="text-3xl font-bold mb-2">Your Grocery List</h1>
                   <p className="text-gray-400">Plan your shopping with AI-powered recommendations</p>
                 </div>
+                
                 <div className="flex gap-3 mt-4 md:mt-0">
                   {(["predicted", "Past"] as const).map((tab) => (
                     <motion.button
@@ -566,7 +659,64 @@ export default function SmartGroceries() {
                     {showGlobalComparison ? "Hide" : "Compare Prices"}
                   </motion.button>
                 </div>
+                
               </div>
+              <div className="flex gap-3 mt-4 md:mt-0">
+  {showGlobalComparison ? (
+    // Price Comparison mode: render a three‑state slider
+    <div className="relative w-64 h-10 bg-gray-700 rounded-full cursor-pointer">
+      <div
+        className="absolute top-0 left-0 h-10 w-1/3 bg-blue-500 rounded-full transition-transform duration-300"
+        style={{
+          transform:
+            priceComparisonToggle === "woolworths"
+              ? "translateX(0%)"
+              : priceComparisonToggle === "none"
+              ? "translateX(100%)"
+              : "translateX(200%)"
+        }}
+      ></div>
+      <div className="flex justify-between items-center h-full relative z-10">
+        <div
+          onClick={() => handlePriceComparisonToggleChange("woolworths")}
+          className="w-1/3 text-center text-white"
+        >
+          Woolworths
+        </div>
+        <div
+          onClick={() => handlePriceComparisonToggleChange("none")}
+          className="w-1/3 text-center text-white"
+        >
+          None
+        </div>
+        <div
+          onClick={() => handlePriceComparisonToggleChange("coles")}
+          className="w-1/3 text-center text-white"
+        >
+          Coles
+        </div>
+      </div>
+    </div>
+  ) : (
+    // Normal mode: render a two‑state toggle for "Select All"
+    <div
+      onClick={() => setSelectAllToggle(!selectAllToggle)}
+      className="relative w-20 h-10 bg-gray-700 rounded-full cursor-pointer"
+    >
+      <div
+        className={`absolute top-0 left-0 h-10 w-1/2 bg-blue-500 rounded-full transition-transform duration-300 ${
+          selectAllToggle ? "translate-x-full" : "translate-x-0"
+        }`}
+      ></div>
+      <div className="flex justify-between items-center h-full relative z-10">
+        <div className="w-1/2 text-center text-xs font-semibold text-white">None</div>
+        <div className="w-1/2 text-center text-xs font-semibold text-white">All</div>
+      </div>
+    </div>
+  )}
+</div>
+
+
               <div className="mb-8">
                 <label htmlFor="categorySelect" className="block text-sm font-medium text-gray-400 mb-2">
                   Filter by Category:
@@ -585,6 +735,7 @@ export default function SmartGroceries() {
                 </select>
               </div>
             </div>
+            
 
             {/* Conditionally render Global Price Comparison View or Grocery Grid */}
             {showGlobalComparison ? (
@@ -597,8 +748,10 @@ export default function SmartGroceries() {
                 toggleItemSelection={toggleGlobalSelection}
                 priceComparisons={priceComparisons}
               />
+              
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
+                
                 {(activeTab === "predicted" ? groceries : orderedGroceries) &&
                   Object.entries(activeTab === "predicted" ? groceries! : orderedGroceries!)
                     .filter(
@@ -618,6 +771,7 @@ export default function SmartGroceries() {
                         const productImage =
                           woolworthsImageUrl || colesImageUrl || "/api/placeholder/200/200";
                         return (
+                          
                           <motion.div
                             key={item.id}
                             className="bg-gray-800 rounded-lg overflow-hidden shadow-lg"

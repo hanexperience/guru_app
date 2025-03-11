@@ -133,6 +133,23 @@ export default function UploadInvoice() {
     }
   };
 
+  const handleFileUpload = (e) => {
+    const file = e.target.files[0];
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target.result;
+      // Send the base64 string to your backend
+      const res = await fetch(`${API_URL}/fetch_invoice_data`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoice_text: base64, purchase_date: "2025-03-10" }),
+        credentials: "include",
+      });
+      // Process response...
+    };
+    reader.readAsDataURL(file);
+  };
+  
   // Hide the initial inspirational overlay after 5 seconds
   useEffect(() => {
     const timer = setTimeout(() => setShowMessage(false), 5000);
@@ -148,60 +165,51 @@ export default function UploadInvoice() {
           setUploading(false);
           return;
         }
-        // Limit to only one invoice
-        const INVOICE_LIMIT = 4;
+        
+        // Limit processing to a set number of invoices.
+        const INVOICE_LIMIT = 5;
         const limitedInvoices = event.data.invoices.slice(0, INVOICE_LIMIT);
         console.log(`[DEBUG] Processing ${limitedInvoices.length} out of ${event.data.invoices.length} invoices.`);
-    
+        
+        // Create a single payload with an "invoices" array.
         const payload = {
           invoices: limitedInvoices.map((invoice) => ({
             invoice_url: invoice.invoiceURL,
             cookies: invoice.cookies,
-          })),
+          }))
         };
-    
-        console.log("[DEBUG] Sending batch invoice payload to backend:", JSON.stringify(payload));
-    
+        console.log("[DEBUG] Sending batch payload to sync endpoint:", JSON.stringify(payload));
+        
         try {
-          const saveResponse = await fetch(`${API_URL}/fetch_invoice_data`, {
+          const response = await fetch(`${API_URL}/sync_woolworths_invoices`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
             credentials: "include",
           });
-          if (!saveResponse.ok) {
-            const errorText = await saveResponse.text();
-            console.error("[ERROR] Failed to save invoices:", errorText);
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error("[ERROR] Failed to sync invoice:", errorText);
             setUploading(false);
             return;
           }
-          console.log("[DEBUG] Invoices saved successfully. Now processing all invoices...");
-          const processResponse = await fetch(`${API_URL}/process_all_invoices`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-          });
-          if (!processResponse.ok) {
-            const errorText = await processResponse.text();
-            console.error("[ERROR] Failed to process invoices:", errorText);
-            setUploading(false);
-            return;
-          }
-          const result = await processResponse.json();
-          console.log("[DEBUG] Consolidated invoice processing result:", result);
+          const result = await response.json();
+          console.log("[DEBUG] Invoice sync result:", result);
           router.push("/grocery_unwrapped");
         } catch (error) {
-          console.error("[ERROR] Invoice processing failed:", error);
+          console.error("[ERROR] Invoice syncing failed:", error);
         } finally {
           setUploading(false);
         }
       }
     };
+  
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
     };
   }, [router]);
+  
   
 
   const handleWoolworthsSync = async () => {
@@ -220,7 +228,7 @@ export default function UploadInvoice() {
     for (const invoice of invoices) {
       try {
         setPendingRequests((prev) => prev + 1);
-        const response = await fetch(`${API_URL}/fetch_invoice_data`, {
+        const response = await fetch(`${API_URL}/sync_woolworths_invoices`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
