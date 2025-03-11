@@ -79,7 +79,7 @@ const FrontCoverPage = () => {
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 1.2 }}
           >
-            Grocery Guru
+            Covered
           </motion.h1>
           <motion.p
             className="mt-6 text-xl md:text-2xl text-gray-700 font-medium"
@@ -87,7 +87,7 @@ const FrontCoverPage = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8, duration: 1 }}
           >
-            Transforming receipts into intelligent grocery insights
+            Transforming your grocery experience
             <span className="font-bold text-teal-500"> while others fall behind.</span>
           </motion.p>
           
