@@ -1,7 +1,8 @@
 "use client";
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import AnimatedLogo from "@/components/AnimatedLogo";
 
 const containerVariants = {
   hidden: {},
@@ -19,24 +20,46 @@ const itemVariants = {
 
 const pulseVariants = {
   initial: { scale: 1 },
-  animate: { 
+  animate: {
     scale: [1, 1.05, 1],
-    transition: { 
-      repeat: Infinity, 
-      repeatType: "reverse", 
-      duration: 2
-    }
-  }
+    transition: {
+      repeat: Infinity,
+      repeatType: "reverse",
+      duration: 2,
+    },
+  },
 };
 
 const FrontCoverPage = () => {
   const router = useRouter();
+  const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    // Display the logo for 5 seconds
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Preloader with the AnimatedLogo centered in a small container
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center min-h-screen bg-gradient-to-b from-[#E0F2F1] to-[#E8F5E9]">
+        <div className="w-80 h-80">
+          <AnimatedLogo />
+        </div>
+      </div>
+    );
+  }
+
+  // Once loading is complete, render the full landing page with updated minty colours
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-green-50 overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-b from-[#E0F2F1] to-[#E8F5E9] overflow-hidden">
       {/* Hero Section */}
-      <section className="relative flex flex-col items-center justify-center min-h-screen text-center bg-gradient-to-br from-mint-100 to-seafoam-200 overflow-hidden"
-        style={{ backgroundColor: "#e0f2f1" }} // Fallback for custom colors
+      <section
+        className="relative flex flex-col items-center justify-center min-h-screen text-center bg-gradient-to-br from-[#D0F8E8] to-[#ECFFD8] overflow-hidden"
+        style={{ backgroundColor: "#D0F8E8" }} // Fallback for custom colours
       >
         {/* Animated background elements */}
         <div className="absolute inset-0 overflow-hidden">
@@ -51,8 +74,8 @@ const FrontCoverPage = () => {
                 top: `${Math.random() * 100}%`,
               }}
               initial={{ opacity: 0, scale: 0 }}
-              animate={{ 
-                opacity: [0.2, 0.4, 0.2], 
+              animate={{
+                opacity: [0.2, 0.4, 0.2],
                 scale: [1, 1.2, 1],
                 x: [0, Math.random() * 50 - 25, 0],
                 y: [0, Math.random() * 50 - 25, 0],
@@ -65,7 +88,7 @@ const FrontCoverPage = () => {
             />
           ))}
         </div>
-        
+
         <motion.div
           className="relative z-10 max-w-3xl mx-auto"
           initial={{ opacity: 0 }}
@@ -73,8 +96,12 @@ const FrontCoverPage = () => {
           transition={{ duration: 1 }}
         >
           <motion.h1
-            className="text-6xl md:text-8xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-teal-400 via-emerald-300 to-seafoam-400 drop-shadow-sm"
-            style={{ color: "#4db6ac" }} // Fallback for custom gradient
+            className="text-6xl md:text-8xl font-extrabold bg-clip-text text-transparent drop-shadow-sm"
+            style={{
+              backgroundImage:
+                "linear-gradient(90deg, #00E676, #66FF00, #B2FF59)",
+              color: "#66FF00",
+            }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 1.2 }}
@@ -82,27 +109,35 @@ const FrontCoverPage = () => {
             Covered
           </motion.h1>
           <motion.p
-            className="mt-6 text-xl md:text-2xl text-gray-700 font-medium"
+            className="mt-6 text-xl md:text-2xl font-medium"
+            style={{ color: "#355E3B" }} // Darker green for contrast
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8, duration: 1 }}
           >
             Transforming your grocery experience
-            <span className="font-bold text-teal-500"> while others fall behind.</span>
+            <span className="font-bold" style={{ color: "#00E676" }}>
+              {" "}
+              while others fall behind.
+            </span>
           </motion.p>
-          
+
           <motion.div className="mt-8 bg-white/50 backdrop-blur-md p-4 rounded-lg inline-block shadow-sm">
             <motion.p
-              className="text-gray-700 font-medium"
+              className="font-medium"
+              style={{ color: "#355E3B" }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.5, duration: 0.8 }}
             >
-              <span className="text-teal-600 font-bold">2,547</span> people saving money this week!
+              <span className="font-bold" style={{ color: "#00E676" }}>
+                2,547
+              </span>{" "}
+              people saving money this week!
             </motion.p>
           </motion.div>
 
-          <motion.div 
+          <motion.div
             className="mt-10 flex flex-col sm:flex-row gap-4 justify-center"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -110,8 +145,10 @@ const FrontCoverPage = () => {
           >
             <motion.button
               onClick={() => router.push("/dashboard")}
-              className="px-8 py-4 rounded-full bg-gradient-to-r from-mint-400 to-seafoam-500 text-white font-bold text-lg hover:from-mint-500 hover:to-seafoam-600 shadow-lg transition-all duration-300 hover:shadow-xl"
-              style={{ background: "linear-gradient(to right, #4db6ac, #80cbc4)" }} // Fallback for custom colors
+              className="px-8 py-4 rounded-full text-white font-bold text-lg shadow-lg transition-all duration-300 hover:shadow-xl"
+              style={{
+                background: "linear-gradient(to right, #00E676, #B2FF59)",
+              }}
               variants={pulseVariants}
               initial="initial"
               animate="animate"
@@ -121,33 +158,37 @@ const FrontCoverPage = () => {
               Start Saving Now
             </motion.button>
             <motion.p
-              className="text-gray-600 mt-2 sm:mt-0 sm:ml-2 self-center"
+              className="mt-2 sm:mt-0 sm:ml-2 self-center"
+              style={{ color: "#355E3B" }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.7 }}
             >
-              <span className="text-teal-600">Limited offer:</span> First month free
+              <span style={{ color: "#00E676" }}>Limited offer:</span> First month free
             </motion.p>
           </motion.div>
         </motion.div>
       </section>
 
       {/* Features Section */}
-      <section className="py-20 bg-gradient-to-b from-blue-50 to-mint-50" 
-        style={{ backgroundColor: "#e8f5e9" }} // Fallback for custom colors
+      <section
+        className="py-20 bg-gradient-to-b from-[#E0F2F1] to-[#E8F5E9]"
+        style={{ backgroundColor: "#E8F5E9" }}
       >
         <div className="max-w-7xl mx-auto px-4">
           <motion.h2
-            className="text-3xl md:text-5xl font-bold text-center text-gray-800 mb-6"
+            className="text-3xl md:text-5xl font-bold text-center mb-6"
+            style={{ color: "#355E3B" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
             variants={itemVariants}
           >
-            What You're <span className="text-teal-500">Missing Out</span> On
+            What You're <span style={{ color: "#00E676" }}>Missing Out</span> On
           </motion.h2>
           <motion.p
-            className="text-center text-gray-600 max-w-3xl mx-auto mb-16"
+            className="text-center max-w-3xl mx-auto mb-16"
+            style={{ color: "#355E3B" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: "-100px" }}
@@ -155,7 +196,7 @@ const FrontCoverPage = () => {
           >
             Join thousands who are already saving time and money with our AI-powered grocery assistant
           </motion.p>
-          
+
           <motion.div
             className="grid grid-cols-1 md:grid-cols-3 gap-8"
             initial="hidden"
@@ -169,27 +210,27 @@ const FrontCoverPage = () => {
                 description:
                   "Our AI extracts data from your receipts instantly, saving you hours of manual tracking.",
                 icon: "🧠",
-                color: "from-blue-200 to-blue-300",
-                style: { background: "linear-gradient(to bottom right, #bbdefb, #90caf9)" },
-                stat: "95% accuracy"
+                color: "from-[#00E676] to-[#66FF00]",
+                style: { background: "linear-gradient(to bottom right, #C8F7D4, #A8F0B0)" },
+                stat: "95% accuracy",
               },
               {
                 title: "Predictive Shopping Lists",
                 description:
                   "We predict what you'll need before you even know it – based on your unique habits.",
                 icon: "✨",
-                color: "from-mint-200 to-seafoam-300",
-                style: { background: "linear-gradient(to bottom right, #b2dfdb, #80cbc4)" },
-                stat: "Save 22% on average"
+                color: "from-[#00E676] to-[#B2FF59]",
+                style: { background: "linear-gradient(to bottom right, #C8F7D4, #A8F0B0)" },
+                stat: "Save 22% on average",
               },
               {
                 title: "Exclusive Deals",
                 description:
                   "Get personalized deals and discounts that match your shopping patterns.",
                 icon: "💸",
-                color: "from-green-200 to-mint-300",
-                style: { background: "linear-gradient(to bottom right, #c8e6c9, #a5d6a7)" },
-                stat: "Members save $127/month"
+                color: "from-[#66FF00] to-[#B2FF59]",
+                style: { background: "linear-gradient(to bottom right, #C8F7D4, #A8F0B0)" },
+                stat: "Members save $127/month",
               },
             ].map((feature, index) => (
               <motion.div
@@ -198,18 +239,18 @@ const FrontCoverPage = () => {
                 variants={itemVariants}
                 whileHover={{ y: -10, transition: { duration: 0.3 } }}
               >
-                <div 
+                <div
                   className={`inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br ${feature.color} mb-6 text-3xl`}
                   style={feature.style}
                 >
                   {feature.icon}
                 </div>
-                <h3 className="text-2xl font-bold text-gray-800 mb-2 group-hover:text-teal-600 transition-colors">
+                <h3 className="text-2xl font-bold mb-2 group-hover:text-[#00E676] transition-colors" style={{ color: "#355E3B" }}>
                   {feature.title}
                 </h3>
-                <p className="text-gray-600 mb-4">{feature.description}</p>
+                <p className="mb-4" style={{ color: "#355E3B" }}>{feature.description}</p>
                 <div className="bg-gray-50 rounded-lg p-2 inline-block border border-gray-100">
-                  <p className="text-teal-600 font-bold">{feature.stat}</p>
+                  <p className="font-bold" style={{ color: "#00E676" }}>{feature.stat}</p>
                 </div>
               </motion.div>
             ))}
@@ -218,7 +259,7 @@ const FrontCoverPage = () => {
       </section>
 
       {/* Live Activity Section */}
-      <section className="py-16 bg-gradient-to-br from-mint-50 to-blue-50">
+      <section className="py-16 bg-gradient-to-br from-[#D0F8E8] to-[#ECFFD8]">
         <div className="max-w-7xl mx-auto px-4">
           <motion.div
             className="bg-white/80 border border-gray-100 rounded-xl p-6 backdrop-blur-md shadow-sm"
@@ -227,7 +268,7 @@ const FrontCoverPage = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <h2 className="text-2xl font-bold text-gray-800 mb-4">Live Activity</h2>
+            <h2 className="text-2xl font-bold mb-4" style={{ color: "#355E3B" }}>Live Activity</h2>
             <div className="space-y-3">
               {[
                 { name: "Jessica from Wagga Wagga", action: "just saved $42 on groceries" },
@@ -235,18 +276,18 @@ const FrontCoverPage = () => {
                 { name: "Aisha from Melbourne", action: "found 6 new recipes matching her diet preferences" },
                 { name: "David from Perth", action: "got a personalized discount code for 15% off" },
               ].map((activity, index) => (
-                <motion.div 
+                <motion.div
                   key={index}
-                  className="flex items-center bg-mint-50/50 p-3 rounded-lg border border-gray-100"
-                  style={{ backgroundColor: "rgba(232, 245, 233, 0.5)" }} // Fallback for custom colors
+                  className="flex items-center p-3 rounded-lg border border-gray-100"
+                  style={{ backgroundColor: "rgba(232, 245, 233, 0.5)" }}
                   initial={{ opacity: 0, x: -20 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.2, duration: 0.5 }}
                 >
-                  <div className="w-3 h-3 rounded-full bg-teal-400 mr-3 animate-pulse"></div>
-                  <p className="text-gray-700">
-                    <span className="font-semibold text-teal-600">{activity.name}</span> {activity.action} <span className="text-gray-400 text-sm">just now</span>
+                  <div className="w-3 h-3 rounded-full bg-[#00E676] mr-3 animate-pulse"></div>
+                  <p style={{ color: "#355E3B" }}>
+                    <span className="font-semibold" style={{ color: "#00E676" }}>{activity.name}</span> {activity.action} <span className="text-sm" style={{ color: "#66FF00" }}>just now</span>
                   </p>
                 </motion.div>
               ))}
@@ -256,19 +297,21 @@ const FrontCoverPage = () => {
       </section>
 
       {/* Testimonials Section */}
-      <section className="py-20 bg-gradient-to-br from-blue-50 to-mint-50">
+      <section className="py-20 bg-gradient-to-br from-[#E0F2F1] to-[#E8F5E9]">
         <div className="max-w-7xl mx-auto px-4">
           <motion.h2
-            className="text-3xl md:text-5xl font-bold text-center text-gray-800 mb-6"
+            className="text-3xl md:text-5xl font-bold text-center mb-6"
+            style={{ color: "#355E3B" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
             variants={itemVariants}
           >
-            What Our Users Are <span className="text-teal-500">Raving</span> About
+            What Our Users Are <span style={{ color: "#00E676" }}>Raving</span> About
           </motion.h2>
           <motion.p
-            className="text-center text-gray-600 max-w-3xl mx-auto mb-16"
+            className="text-center max-w-3xl mx-auto mb-16"
+            style={{ color: "#355E3B" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
@@ -276,7 +319,7 @@ const FrontCoverPage = () => {
           >
             Don't take our word for it – see what our community is saying
           </motion.p>
-          
+
           <motion.div
             className="grid grid-cols-1 md:grid-cols-3 gap-8"
             initial="hidden"
@@ -290,21 +333,21 @@ const FrontCoverPage = () => {
                   "Since using Covered, I've cut my monthly grocery bill by 30%! The predictions are scary accurate.",
                 author: "Alex, Sydney",
                 rating: 5,
-                image: "👩‍🦰"
+                image: "👩‍🦰",
               },
               {
                 quote:
                   "I was wasting so much food before. Now the app tells me exactly what I need and when I'll need it.",
                 author: "Jamie, Melbourne",
                 rating: 5,
-                image: "👨‍🦱"
+                image: "👨‍🦱",
               },
               {
                 quote:
                   "The personalized meal recommendations have completely changed how I plan my week. So much time saved!",
                 author: "Morgan, Adelaide",
                 rating: 5,
-                image: "👩"
+                image: "👩",
               },
             ].map((testimonial, index) => (
               <motion.div
@@ -318,13 +361,13 @@ const FrontCoverPage = () => {
                 </div>
                 <div className="flex mb-4">
                   {[...Array(testimonial.rating)].map((_, i) => (
-                    <span key={i} className="text-teal-400 text-xl">★</span>
+                    <span key={i} className="text-[#00E676] text-xl">★</span>
                   ))}
                 </div>
-                <p className="text-xl italic text-gray-700 relative z-10">
+                <p className="text-xl italic relative z-10" style={{ color: "#355E3B" }}>
                   "{testimonial.quote}"
                 </p>
-                <p className="mt-4 font-semibold text-teal-600">
+                <p className="mt-4 font-semibold" style={{ color: "#00E676" }}>
                   - {testimonial.author}
                 </p>
               </motion.div>
@@ -334,8 +377,9 @@ const FrontCoverPage = () => {
       </section>
 
       {/* Call To Action Section */}
-      <section className="py-20 bg-gradient-to-b from-mint-100 to-seafoam-200 relative overflow-hidden"
-        style={{ backgroundColor: "#e0f2f1" }} // Fallback for custom colors
+      <section
+        className="py-20 bg-gradient-to-b from-[#D0F8E8] to-[#ECFFD8] relative overflow-hidden"
+        style={{ backgroundColor: "#D0F8E8" }}
       >
         {/* Animated elements */}
         <div className="absolute inset-0">
@@ -350,7 +394,7 @@ const FrontCoverPage = () => {
                 top: `${Math.random() * 100}%`,
               }}
               initial={{ opacity: 0 }}
-              animate={{ 
+              animate={{
                 opacity: 0.3,
                 scale: [1, 1.2, 1],
                 x: [0, 30, 0],
@@ -364,7 +408,7 @@ const FrontCoverPage = () => {
             />
           ))}
         </div>
-        
+
         <div className="max-w-5xl mx-auto px-4 text-center relative z-10">
           <motion.div
             className="bg-white/80 backdrop-blur-md border border-gray-100 rounded-2xl p-10 shadow-sm"
@@ -374,25 +418,27 @@ const FrontCoverPage = () => {
             transition={{ duration: 0.8 }}
           >
             <motion.h2
-              className="text-3xl md:text-5xl font-bold text-gray-800 mb-6"
+              className="text-3xl md:text-5xl font-bold mb-6"
+              style={{ color: "#355E3B" }}
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
               variants={itemVariants}
             >
-              Start Saving <span className="text-teal-500">Today</span>
+              Start Saving <span style={{ color: "#00E676" }}>Today</span>
             </motion.h2>
-            
+
             <motion.p
-              className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto"
+              className="text-xl mb-8 max-w-3xl mx-auto"
+              style={{ color: "#355E3B" }}
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
               variants={itemVariants}
             >
-              Join <span className="text-teal-600 font-bold">2,547+ users</span> who are already saving time, money, and reducing food waste. Limited time offer - first month completely free!
+              Join <span className="font-bold" style={{ color: "#00E676" }}>2,547+ users</span> who are already saving time, money, and reducing food waste. Limited time offer – first month completely free!
             </motion.p>
-            
+
             <motion.div
               className="flex flex-col sm:flex-row gap-4 justify-center items-center"
               initial="hidden"
@@ -402,8 +448,8 @@ const FrontCoverPage = () => {
             >
               <motion.button
                 onClick={() => router.push("/dashboard")}
-                className="px-10 py-5 rounded-full bg-gradient-to-r from-mint-400 to-seafoam-500 text-white font-bold text-xl shadow-md hover:shadow-seafoam-300/20 transition-all duration-300"
-                style={{ background: "linear-gradient(to right, #4db6ac, #80cbc4)" }} // Fallback for custom colors
+                className="px-10 py-5 rounded-full text-white font-bold text-xl shadow-md transition-all duration-300"
+                style={{ background: "linear-gradient(to right, #00E676, #B2FF59)" }}
                 variants={pulseVariants}
                 initial="initial"
                 animate="animate"
@@ -416,17 +462,17 @@ const FrontCoverPage = () => {
                 No credit card required • Cancel anytime
               </p>
             </motion.div>
-            
+
             <motion.div
-              className="mt-8 inline-block bg-mint-50/60 backdrop-blur-md rounded-full px-6 py-2 border border-gray-100"
-              style={{ backgroundColor: "rgba(232, 245, 233, 0.6)" }} // Fallback for custom colors
+              className="mt-8 inline-block rounded-full px-6 py-2 border border-gray-100"
+              style={{ backgroundColor: "rgba(208, 248, 232, 0.6)" }}
               initial={{ opacity: 0 }}
               whileInView={{ opacity: 1 }}
               viewport={{ once: true }}
               transition={{ delay: 0.5 }}
             >
               <p className="text-gray-600">
-                <span className="text-teal-400 animate-pulse">●</span> <span className="text-teal-600 font-bold">27 people</span> signed up in the last hour
+                <span className="animate-pulse" style={{ color: "#00E676" }}>●</span> <span className="font-bold" style={{ color: "#00E676" }}>27 people</span> signed up in the last hour
               </p>
             </motion.div>
           </motion.div>
