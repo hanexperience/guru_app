@@ -7,6 +7,7 @@ import {
   User,
   Home,
   Heart,
+  Sun, Moon,
   Settings,
   LayoutDashboard,
   ShoppingCart,
@@ -57,6 +58,7 @@ function AnimatedQuotes({ quotes, interval = 3000 }) {
 
 export default function UploadInvoice() {
   const router = useRouter();
+  const [theme, setTheme] = useState("dark");
   const [showMessage, setShowMessage] = useState(true); // For initial inspirational overlay
   const [showInitialMessage, setShowInitialMessage] = useState(true); // New state for the initial load message
   const [invoices, setInvoices] = useState([]);
@@ -297,72 +299,148 @@ export default function UploadInvoice() {
     }
 };
 
+  // Load theme from localStorage (default to dark)
+  useEffect(() => {
+    const storedTheme = localStorage.getItem("theme") || "dark";
+    setTheme(storedTheme);
+  }, []);
 
-return (
-  <div className="relative min-h-screen bg-gray-900 text-white overflow-hidden">
-    {/* Background Animated Gradients */}
-    <motion.div
-      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-      transition={{ duration: 10, repeat: Infinity }}
-      className="absolute top-20 left-1/4 w-96 h-96 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full blur-3xl"
-    />
-    <motion.div
-      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-      transition={{ duration: 8, repeat: Infinity }}
-      className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
-    />
+  // Save theme to localStorage when it changes
+  useEffect(() => {
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
-        {/* While uploading, show the AnimatedQuotes overlay */}
-        {uploading && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-        <AnimatedQuotes quotes={quotes} interval={3000} />
-      </div>
-    )}
-    
-    {/* Top Navigation (not blurred) */}
-    <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
-      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-        <div className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">
-          Dashboard
+  const toggleTheme = () => {
+    setTheme(prev => (prev === "dark" ? "light" : "dark"));
+  };
+
+  // Container classes based on theme
+  const containerClasses =
+    theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900";
+
+  // Background gradient styles (light mode mimics your preferred design)
+  const gradientOneStyle = {
+    background: theme === "dark"
+      ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
+      : "linear-gradient(to right, #d1fae5, #cffafe)"
+  };
+
+  const gradientTwoStyle = {
+    background: theme === "dark"
+      ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
+      : "linear-gradient(to right, #e0f2fe, #c7d2fe)"
+  };
+
+// Sidebar style: dark mode uses a dark translucent background with a darker border,
+// and light mode uses a light translucent background with a lighter border.
+const sidebarStyle = {
+  backgroundColor: theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255,255,255,0.7)",
+  borderColor: theme === "dark" ? "#374151" : "#e5e7eb"
+};
+
+// Card background for upload cards
+const cardBgClass = theme === "dark" ? "bg-black/30" : "bg-white/30";
+
+const featureCardClasses =
+  theme === "dark"
+    ? "relative overflow-hidden rounded-2xl bg-gray-800 border border-gray-700 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300"
+    : "relative overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300";
+
+// Text colors
+const textPrimary = theme === "dark" ? "text-white" : "text-gray-900";
+const textSecondary = theme === "dark" ? "text-gray-300" : "text-gray-600";
+
+  return (
+    <div className={`${containerClasses} relative min-h-screen overflow-hidden`}>
+      {/* Background Animated Gradients */}
+      <motion.div
+        animate={{
+          opacity: [0.3, 0.6, 0.3],
+          scale: [1, 1.2, 1],
+          rotate: [0, 45, 0]
+        }}
+        transition={{ duration: 10, repeat: Infinity }}
+        className="absolute top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+        style={gradientOneStyle}
+      />
+      <motion.div
+        animate={{
+          opacity: [0.2, 0.5, 0.2],
+          scale: [1.2, 1, 1.2],
+          rotate: [0, -45, 0]
+        }}
+        transition={{ duration: 8, repeat: Infinity }}
+        className="absolute top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+        style={gradientTwoStyle}
+      />
+
+      {/* Overlay during uploading */}
+      {uploading && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          {/* Replace with your AnimatedQuotes component if desired */}
+          <div className="text-center text-4xl font-bold">{quotes[0]}</div>
         </div>
-        <div className="flex items-center space-x-4">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            className="relative p-2 rounded-full hover:bg-white/10 transition-colors"
-            onClick={() => router.push("/profile")}
-          >
-            <User size={20} />
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            className="p-2 rounded-full hover:bg-white/10 transition-colors"
-            onClick={() => router.push("/settings")}
-          >
-            <Settings size={20} />
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            className="relative p-2 rounded-full hover:bg-white/10 transition-colors"
-            onClick={() => router.push("/dashboard")}
-          >
-            <Bell size={20} />
-            {notificationCount > 0 && (
-              <span className="absolute top-0 right-0 bg-red-500 text-xs text-white rounded-full px-1.5">
-                {notificationCount}
-              </span>
-            )}
-          </motion.button>
-        </div>
-      </div>
-    </nav>
+      )}
 
+      {/* Navigation */}
+      <nav
+        className="fixed top-0 w-full backdrop-blur-lg border-b z-50"
+        style={{
+          backgroundColor:
+            theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255, 255, 255, 0.7)",
+          borderColor: theme === "dark" ? "#374151" : "#e5e7eb"
+        }}
+      >
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="text-xl font-bold">Dashboard</div>
+          <div className="flex items-center space-x-4">
+            <button
+              onClick={toggleTheme}
+              className={`p-2 rounded-full transition-colors ${
+                theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
+              }`}
+            >
+              {theme === "dark" ? (
+                <Sun size={20} className="text-yellow-500" />
+              ) : (
+                <Moon size={20} className="text-gray-700" />
+              )}
+            </button>
+            <button
+              onClick={() => router.push("/profile")}
+              className={`p-2 rounded-full transition-colors ${
+                theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
+              }`}
+            >
+              <User size={20} />
+            </button>
+            <button
+              onClick={() => router.push("/settings")}
+              className={`p-2 rounded-full transition-colors ${
+                theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
+              }`}
+            >
+              <Settings size={20} />
+            </button>
+            <button
+              onClick={() => router.push("/notifications")}
+              className={`relative p-2 rounded-full transition-colors ${
+                theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
+              }`}
+            >
+              <Bell size={20} />
+            </button>
+          </div>
+        </div>
+      </nav>
     {/* Main Layout with Sidebar */}
     <div className="flex h-screen pt-16">
       {/* Sidebar (not blurred) */}
-        <motion.div
+      <motion.div
         initial={{ x: -100, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
-        className="hidden lg:block w-64 h-full bg-black/20 backdrop-blur-md border-r border-white/10 z-60"
+        className="hidden lg:block w-64 h-full backdrop-blur-md border-r z-60"
+        style={sidebarStyle}
       >
         <div className="p-4">
           <div className="flex items-center space-x-3 mb-8 p-2">
@@ -378,16 +456,17 @@ return (
             {[
               { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
               { icon: <ShoppingCart size={18} />, label: "Groceries", active: false, href: "/smart_groceries" },
-              { icon: <Heart size={18} />, label: "Meals", active: false, href: "/nutrition_dashboard" },  // Added Health item
+              { icon: <Heart size={18} />, label: "Meals", active: false, href: "/nutrition_dashboard" },
               { icon: <Receipt size={18} />, label: "Invoices", active: true, href: "/upload_invoice" },
-              //{ icon: <BarChart2 size={18} />, label: "Analytics", active: false, href: "/analytics" },
               { icon: <CalendarIcon size={18} />, label: "Calendar", active: false, href: "/calendar" },
             ].map((item, index) => (
               <motion.a
                 key={index}
                 whileHover={{ x: 5 }}
                 className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                  item.active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5"
+                  item.active
+                    ? "bg-white/10 " + textPrimary
+                    : textSecondary + " hover:bg-white/5"
                 }`}
                 href={item.href}
               >
@@ -417,41 +496,50 @@ return (
             <h1 className="text-4xl md:text-6xl font-bold mb-4 bg-gradient-to-r from-blue-300 to-purple-300 bg-clip-text text-transparent">
               Upload Your Invoices
             </h1>
-            <p className="text-gray-300 text-lg">
+            <p className={`${textSecondary} text-lg`}>
               Let's analyze your shopping habits and help you save.
             </p>
           </motion.div>
-          {/* Upload Cards */}
-          <div className="flex flex-col md:flex-row gap-8 p-8 max-w-6xl mx-auto">
-            <div
-              className="flex-1 p-6 rounded-2xl overflow-hidden relative cursor-pointer"
-              onClick={handleWoolworthsSync}
-            >
-              <div className="absolute inset-0 bg-black/30 backdrop-blur-xl rounded-2xl border border-white/10" />
-              <div className="relative z-10 h-full flex flex-col items-center justify-center text-center">
-                <h2 className="text-2xl font-bold text-white mb-4">Sync with Woolworths</h2>
-                <p className="text-white/80">
-                  Automatically sync your recent Woolworths invoices.
-                </p>
-              </div>
-            </div>
-            <div
-              className="flex-1 p-6 rounded-2xl overflow-hidden relative cursor-pointer"
-              onClick={() => {
-                setUploading(true);
-                window.postMessage({ action: "getColesInvoice" }, "*");
-              }}
-            >
-              <div className="absolute inset-0 bg-black/30 backdrop-blur-xl rounded-2xl border border-white/10" />
-              <div className="relative z-10 h-full flex flex-col items-center justify-center text-center">
-                <h2 className="text-2xl font-bold text-white mb-4">Sync with Coles</h2>
-                <p className="text-white/80">
-                  Automatically sync your recent Coles orders.
-                </p>
-              </div>
-            </div>
+          // Then, in your Upload Cards section:
 
+
+          <div className="flex flex-col md:flex-row gap-8 p-8 max-w-6xl mx-auto">
+          {/* Woolworths Sync Card */}
+          <div
+            className={`${featureCardClasses} cursor-pointer group`}
+            onClick={handleWoolworthsSync}
+          >
+            {/* Overlay that appears on hover */}
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-300 to-teal-200 opacity-0 group-hover:opacity-30 transition-opacity duration-300" />
+            <div className="relative z-10 flex flex-col items-center justify-center text-center h-full">
+              <h2 className={`${theme === "dark" ? "text-white" : "text-gray-900"} text-2xl font-bold mb-4`}>
+                Sync with Woolworths
+              </h2>
+              <p className={`${theme === "dark" ? "text-white/80" : "text-gray-600"}`}>
+                Automatically sync your recent Woolworths invoices.
+              </p>
+            </div>
           </div>
+          {/* Coles Sync Card */}
+          <div
+    className={`${featureCardClasses} cursor-pointer group`}
+    onClick={() => {
+      setUploading(true);
+      window.postMessage({ action: "getColesInvoice" }, "*");
+    }}
+  >
+    {/* Overlay that appears on hover */}
+    <div className="absolute inset-0 bg-gradient-to-r from-emerald-300 to-teal-200 opacity-0 group-hover:opacity-30 transition-opacity duration-300" />
+    <div className="relative z-10 flex flex-col items-center justify-center text-center h-full">
+      <h2 className={`${theme === "dark" ? "text-white" : "text-gray-900"} text-2xl font-bold mb-4`}>
+        Sync with Coles
+      </h2>
+      <p className={`${theme === "dark" ? "text-white/80" : "text-gray-600"}`}>
+        Automatically sync your recent Coles orders.
+      </p>
+    </div>
+  </div>
+</div>
         </div>
       </main>
     </div>

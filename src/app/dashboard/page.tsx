@@ -287,6 +287,7 @@ theme === "dark" ? "text-xs text-gray-400" : "text-xs text-slate-500";
 
   const statsLabelClasses = theme === "dark" ? "text-gray-400" : "text-gray-600";
   const statsValueClasses = theme === "dark" ? "text-2xl font-bold text-white" : "text-2xl font-bold text-gray-900";
+  
 
   // Define helper classes for main feature cards
 const featureCardClasses =
