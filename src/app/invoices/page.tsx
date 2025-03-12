@@ -500,7 +500,6 @@ const textSecondary = theme === "dark" ? "text-gray-300" : "text-gray-600";
               Let's analyze your shopping habits and help you save.
             </p>
           </motion.div>
-          // Then, in your Upload Cards section:
 
 
           <div className="flex flex-col md:flex-row gap-8 p-8 max-w-6xl mx-auto">
