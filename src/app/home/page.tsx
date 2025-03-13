@@ -110,18 +110,20 @@ const FrontCoverPage = () => {
           </motion.h1>
           <motion.p
             className="mt-6 text-xl md:text-2xl font-medium"
-            style={{ color: "#355E3B" }} // Darker green for contrast
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8, duration: 1 }}
-          >
+            style={{
+                // Use a slightly lighter tint of your lime with some opacity
+                color: "rgba(0, 230, 118, 0.9)",
+            }}
+            >
             Transforming your grocery experience
             <span className="font-bold" style={{ color: "#00E676" }}>
-              {" "}
-              while others fall behind.
+                {" "}
+                while others fall behind.
             </span>
-          </motion.p>
-
+            </motion.p>
           <motion.div className="mt-8 bg-white/50 backdrop-blur-md p-4 rounded-lg inline-block shadow-sm">
             <motion.p
               className="font-medium"
@@ -144,7 +146,7 @@ const FrontCoverPage = () => {
             transition={{ delay: 1.2 }}
           >
             <motion.button
-              onClick={() => router.push("/dashboard")}
+              onClick={() => router.push("/login")}
               className="px-8 py-4 rounded-full text-white font-bold text-lg shadow-lg transition-all duration-300 hover:shadow-xl"
               style={{
                 background: "linear-gradient(to right, #00E676, #B2FF59)",

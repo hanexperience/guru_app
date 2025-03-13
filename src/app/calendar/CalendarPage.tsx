@@ -371,7 +371,7 @@ export default function CalendarPage() {
       <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent">
-            Dashboard
+            Calendar
           </div>
           <div className="flex items-center space-x-4">
             <motion.button
