@@ -30,7 +30,7 @@ export default function AnimatedLogo() {
         >
           <stop offset="0%" stopColor="#00E676" />
           <stop offset="50%" stopColor="#66FF00" />
-          <stop offset="100%" stopColor="#B2FF59" />
+          <stop offset="100%" stopColor="#00ff9f" />
           {/* Rotate the gradient over the 5s cycle */}
           <animateTransform
             attributeName="gradientTransform"

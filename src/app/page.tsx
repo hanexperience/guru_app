@@ -45,7 +45,7 @@ const FrontCoverPage = () => {
   // Preloader with the AnimatedLogo centered in a small container
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen bg-gradient-to-b from-[#E0F2F1] to-[#E8F5E9]">
+      <div className="flex justify-center items-center min-h-screen bg-gradient-to-b from-[#e2fff4] to-[#baffe5]">
         <div className="w-80 h-80">
           <AnimatedLogo />
         </div>
@@ -53,13 +53,13 @@ const FrontCoverPage = () => {
     );
   }
 
-  // Once loading is complete, render the full landing page with updated minty colours
+  // Once loading is complete, render the full landing page with updated colors
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#E0F2F1] to-[#E8F5E9] overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-b from-[#e2fff4] to-[#baffe5] overflow-hidden">
       {/* Hero Section */}
       <section
-        className="relative flex flex-col items-center justify-center min-h-screen text-center bg-gradient-to-br from-[#D0F8E8] to-[#ECFFD8] overflow-hidden"
-        style={{ backgroundColor: "#D0F8E8" }} // Fallback for custom colours
+        className="relative flex flex-col items-center justify-center min-h-screen text-center bg-gradient-to-br from-[#80ffcf] to-[#e2fff4] overflow-hidden"
+        style={{ backgroundColor: "#80ffcf" }} // Fallback for custom colours
       >
         {/* Animated background elements */}
         <div className="absolute inset-0 overflow-hidden">
@@ -99,8 +99,8 @@ const FrontCoverPage = () => {
             className="text-6xl md:text-8xl font-extrabold bg-clip-text text-transparent drop-shadow-sm"
             style={{
               backgroundImage:
-                "linear-gradient(90deg, #00E676, #66FF00, #B2FF59)",
-              color: "#66FF00",
+                "linear-gradient(90deg,rgb(255, 0, 0), #3effb6, #80ffcf)",
+              color: "#3effb6",
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -114,25 +114,25 @@ const FrontCoverPage = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8, duration: 1 }}
             style={{
-                // Use a slightly lighter tint of your lime with some opacity
-                color: "rgba(0, 230, 118, 0.9)",
+              // Use a slightly darker tint with some opacity
+              color: "rgba(0, 200, 150, 0.9)",
             }}
-            >
-            Transforming your grocery experience
-            <span className="font-bold" style={{ color: "#00E676" }}>
-                {" "}
-                while others fall behind.
+          >
+            Spend Wisely
+            <span className="font-bold" style={{ color: "#00ff9f" }}>
+              {" "}
+              Stop Waste
             </span>
-            </motion.p>
+          </motion.p>
           <motion.div className="mt-8 bg-white/50 backdrop-blur-md p-4 rounded-lg inline-block shadow-sm">
             <motion.p
               className="font-medium"
-              style={{ color: "#355E3B" }}
+              style={{ color: "#009e74" }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.5, duration: 0.8 }}
             >
-              <span className="font-bold" style={{ color: "#00E676" }}>
+              <span className="font-bold" style={{ color: "#00ff9f" }}>
                 2,547
               </span>{" "}
               people saving money this week!
@@ -149,7 +149,7 @@ const FrontCoverPage = () => {
               onClick={() => router.push("/welcome")}
               className="px-8 py-4 rounded-full text-white font-bold text-lg shadow-lg transition-all duration-300 hover:shadow-xl"
               style={{
-                background: "linear-gradient(to right, #00E676, #B2FF59)",
+                background: "linear-gradient(to right, #00ff9f, #3effb6)",
               }}
               variants={pulseVariants}
               initial="initial"
@@ -157,16 +157,16 @@ const FrontCoverPage = () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.98 }}
             >
-              Start Saving Now
+              Join Waitlist
             </motion.button>
             <motion.p
               className="mt-2 sm:mt-0 sm:ml-2 self-center"
-              style={{ color: "#355E3B" }}
+              style={{ color: "#009e74" }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.7 }}
             >
-              <span style={{ color: "#00E676" }}>Limited offer:</span> First month free
+              <span style={{ color: "#00ff9f" }}>Private Access Only:</span> Join the Waitlist
             </motion.p>
           </motion.div>
         </motion.div>
@@ -174,23 +174,23 @@ const FrontCoverPage = () => {
 
       {/* Features Section */}
       <section
-        className="py-20 bg-gradient-to-b from-[#E0F2F1] to-[#E8F5E9]"
-        style={{ backgroundColor: "#E8F5E9" }}
+        className="py-20 bg-gradient-to-b from-[#e2fff4] to-[#baffe5]"
+        style={{ backgroundColor: "#e2fff4" }}
       >
         <div className="max-w-7xl mx-auto px-4">
           <motion.h2
             className="text-3xl md:text-5xl font-bold text-center mb-6"
-            style={{ color: "#355E3B" }}
+            style={{ color: "#009e74" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
             variants={itemVariants}
           >
-            What You're <span style={{ color: "#00E676" }}>Missing Out</span> On
+            What You're <span style={{ color: "#00ff9f" }}>Missing Out</span> On
           </motion.h2>
           <motion.p
             className="text-center max-w-3xl mx-auto mb-16"
-            style={{ color: "#355E3B" }}
+            style={{ color: "#009e74" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: "-100px" }}
@@ -212,8 +212,8 @@ const FrontCoverPage = () => {
                 description:
                   "Our AI extracts data from your receipts instantly, saving you hours of manual tracking.",
                 icon: "🧠",
-                color: "from-[#00E676] to-[#66FF00]",
-                style: { background: "linear-gradient(to bottom right, #C8F7D4, #A8F0B0)" },
+                color: "from-[#00ff9f] to-[#3effb6]",
+                style: { background: "linear-gradient(to bottom right, #3effb6, #80ffcf)" },
                 stat: "95% accuracy",
               },
               {
@@ -221,8 +221,8 @@ const FrontCoverPage = () => {
                 description:
                   "We predict what you'll need before you even know it – based on your unique habits.",
                 icon: "✨",
-                color: "from-[#00E676] to-[#B2FF59]",
-                style: { background: "linear-gradient(to bottom right, #C8F7D4, #A8F0B0)" },
+                color: "from-[#00ff9f] to-[#80ffcf]",
+                style: { background: "linear-gradient(to bottom right, #3effb6, #80ffcf)" },
                 stat: "Save 22% on average",
               },
               {
@@ -230,8 +230,8 @@ const FrontCoverPage = () => {
                 description:
                   "Get personalized deals and discounts that match your shopping patterns.",
                 icon: "💸",
-                color: "from-[#66FF00] to-[#B2FF59]",
-                style: { background: "linear-gradient(to bottom right, #C8F7D4, #A8F0B0)" },
+                color: "from-[#3effb6] to-[#80ffcf]",
+                style: { background: "linear-gradient(to bottom right, #3effb6, #80ffcf)" },
                 stat: "Members save $127/month",
               },
             ].map((feature, index) => (
@@ -247,12 +247,12 @@ const FrontCoverPage = () => {
                 >
                   {feature.icon}
                 </div>
-                <h3 className="text-2xl font-bold mb-2 group-hover:text-[#00E676] transition-colors" style={{ color: "#355E3B" }}>
+                <h3 className="text-2xl font-bold mb-2 group-hover:text-[#00ff9f] transition-colors" style={{ color: "#009e74" }}>
                   {feature.title}
                 </h3>
-                <p className="mb-4" style={{ color: "#355E3B" }}>{feature.description}</p>
+                <p className="mb-4" style={{ color: "#009e74" }}>{feature.description}</p>
                 <div className="bg-gray-50 rounded-lg p-2 inline-block border border-gray-100">
-                  <p className="font-bold" style={{ color: "#00E676" }}>{feature.stat}</p>
+                  <p className="font-bold" style={{ color: "#00ff9f" }}>{feature.stat}</p>
                 </div>
               </motion.div>
             ))}
@@ -261,7 +261,7 @@ const FrontCoverPage = () => {
       </section>
 
       {/* Live Activity Section */}
-      <section className="py-16 bg-gradient-to-br from-[#D0F8E8] to-[#ECFFD8]">
+      <section className="py-16 bg-gradient-to-br from-[#80ffcf] to-[#e2fff4]">
         <div className="max-w-7xl mx-auto px-4">
           <motion.div
             className="bg-white/80 border border-gray-100 rounded-xl p-6 backdrop-blur-md shadow-sm"
@@ -270,7 +270,7 @@ const FrontCoverPage = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <h2 className="text-2xl font-bold mb-4" style={{ color: "#355E3B" }}>Live Activity</h2>
+            <h2 className="text-2xl font-bold mb-4" style={{ color: "#009e74" }}>Live Activity</h2>
             <div className="space-y-3">
               {[
                 { name: "Jessica from Wagga Wagga", action: "just saved $42 on groceries" },
@@ -281,15 +281,15 @@ const FrontCoverPage = () => {
                 <motion.div
                   key={index}
                   className="flex items-center p-3 rounded-lg border border-gray-100"
-                  style={{ backgroundColor: "rgba(232, 245, 233, 0.5)" }}
+                  style={{ backgroundColor: "rgba(226, 255, 244, 0.5)" }}
                   initial={{ opacity: 0, x: -20 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.2, duration: 0.5 }}
                 >
-                  <div className="w-3 h-3 rounded-full bg-[#00E676] mr-3 animate-pulse"></div>
-                  <p style={{ color: "#355E3B" }}>
-                    <span className="font-semibold" style={{ color: "#00E676" }}>{activity.name}</span> {activity.action} <span className="text-sm" style={{ color: "#66FF00" }}>just now</span>
+                  <div className="w-3 h-3 rounded-full bg-[#00ff9f] mr-3 animate-pulse"></div>
+                  <p style={{ color: "#009e74" }}>
+                    <span className="font-semibold" style={{ color: "#00ff9f" }}>{activity.name}</span> {activity.action} <span className="text-sm" style={{ color: "#3effb6" }}>just now</span>
                   </p>
                 </motion.div>
               ))}
@@ -299,21 +299,21 @@ const FrontCoverPage = () => {
       </section>
 
       {/* Testimonials Section */}
-      <section className="py-20 bg-gradient-to-br from-[#E0F2F1] to-[#E8F5E9]">
+      <section className="py-20 bg-gradient-to-br from-[#e2fff4] to-[#baffe5]">
         <div className="max-w-7xl mx-auto px-4">
           <motion.h2
             className="text-3xl md:text-5xl font-bold text-center mb-6"
-            style={{ color: "#355E3B" }}
+            style={{ color: "#009e74" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
             variants={itemVariants}
           >
-            What Our Users Are <span style={{ color: "#00E676" }}>Raving</span> About
+            What Our Users Are <span style={{ color: "#00ff9f" }}>Raving</span> About
           </motion.h2>
           <motion.p
             className="text-center max-w-3xl mx-auto mb-16"
-            style={{ color: "#355E3B" }}
+            style={{ color: "#009e74" }}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
@@ -363,13 +363,13 @@ const FrontCoverPage = () => {
                 </div>
                 <div className="flex mb-4">
                   {[...Array(testimonial.rating)].map((_, i) => (
-                    <span key={i} className="text-[#00E676] text-xl">★</span>
+                    <span key={i} className="text-[#00ff9f] text-xl">★</span>
                   ))}
                 </div>
-                <p className="text-xl italic relative z-10" style={{ color: "#355E3B" }}>
+                <p className="text-xl italic relative z-10" style={{ color: "#009e74" }}>
                   "{testimonial.quote}"
                 </p>
-                <p className="mt-4 font-semibold" style={{ color: "#00E676" }}>
+                <p className="mt-4 font-semibold" style={{ color: "#00ff9f" }}>
                   - {testimonial.author}
                 </p>
               </motion.div>
@@ -380,8 +380,8 @@ const FrontCoverPage = () => {
 
       {/* Call To Action Section */}
       <section
-        className="py-20 bg-gradient-to-b from-[#D0F8E8] to-[#ECFFD8] relative overflow-hidden"
-        style={{ backgroundColor: "#D0F8E8" }}
+        className="py-20 bg-gradient-to-b from-[#80ffcf] to-[#e2fff4] relative overflow-hidden"
+        style={{ backgroundColor: "#80ffcf" }}
       >
         {/* Animated elements */}
         <div className="absolute inset-0">
@@ -421,24 +421,24 @@ const FrontCoverPage = () => {
           >
             <motion.h2
               className="text-3xl md:text-5xl font-bold mb-6"
-              style={{ color: "#355E3B" }}
+              style={{ color: "#009e74" }}
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
               variants={itemVariants}
             >
-              Start Saving <span style={{ color: "#00E676" }}>Today</span>
+              Start Saving <span style={{ color: "#00ff9f" }}>Today</span>
             </motion.h2>
 
             <motion.p
               className="text-xl mb-8 max-w-3xl mx-auto"
-              style={{ color: "#355E3B" }}
+              style={{ color: "#009e74" }}
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
               variants={itemVariants}
             >
-              Join <span className="font-bold" style={{ color: "#00E676" }}>2,547+ users</span> who are already saving time, money, and reducing food waste. Limited time offer – first month completely free!
+              Join <span className="font-bold" style={{ color: "#00ff9f" }}>2,547+ users</span> who are already saving time, money, and reducing food waste. Limited time offer – first month completely free!
             </motion.p>
 
             <motion.div
@@ -451,7 +451,7 @@ const FrontCoverPage = () => {
               <motion.button
                 onClick={() => router.push("/dashboard")}
                 className="px-10 py-5 rounded-full text-white font-bold text-xl shadow-md transition-all duration-300"
-                style={{ background: "linear-gradient(to right, #00E676, #B2FF59)" }}
+                style={{ background: "linear-gradient(to right, #00ff9f, #3effb6)" }}
                 variants={pulseVariants}
                 initial="initial"
                 animate="animate"
@@ -467,14 +467,14 @@ const FrontCoverPage = () => {
 
             <motion.div
               className="mt-8 inline-block rounded-full px-6 py-2 border border-gray-100"
-              style={{ backgroundColor: "rgba(208, 248, 232, 0.6)" }}
+              style={{ backgroundColor: "rgba(128, 255, 207, 0.6)" }}
               initial={{ opacity: 0 }}
               whileInView={{ opacity: 1 }}
               viewport={{ once: true }}
               transition={{ delay: 0.5 }}
             >
               <p className="text-gray-600">
-                <span className="animate-pulse" style={{ color: "#00E676" }}>●</span> <span className="font-bold" style={{ color: "#00E676" }}>27 people</span> signed up in the last hour
+                <span className="animate-pulse" style={{ color: "#00ff9f" }}>●</span> <span className="font-bold" style={{ color: "#00ff9f" }}>27 people</span> signed up in the last hour
               </p>
             </motion.div>
           </motion.div>
