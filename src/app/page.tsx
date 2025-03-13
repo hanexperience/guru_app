@@ -458,10 +458,10 @@ const FrontCoverPage = () => {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.98 }}
               >
-                Start Your Free Trial
+                Join the Waitlist
               </motion.button>
               <p className="text-gray-500 text-sm">
-                No credit card required • Cancel anytime
+                Currently only private invites accepted
               </p>
             </motion.div>
 
