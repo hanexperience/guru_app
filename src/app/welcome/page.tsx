@@ -72,6 +72,60 @@ export default function StepTwoWithLogin() {
       setIsLoading(false);
     }
   };
+  const handleLogin = async () => {
+    if (!userId.trim()) {
+      setMessage("Username is required.");
+      console.error("[ERROR] Username is required.");
+      return;
+    }
+  
+    setIsLoading(true);
+  
+    try {
+      console.log("[DEBUG] Checking if user exists in Supabase...");
+  
+      // 🔹 Step 1: Check if the username exists in Supabase (correct column `user_id`)
+      const { data: existingUser, error } = await supabase
+        .from("users") // ✅ Your actual table name
+        .select("user_id")  // ✅ Match the column where username is stored
+        .eq("user_id", userId) // ✅ Match input username with `user_id` column
+        .single(); // Expect a single result
+  
+      if (error || !existingUser) {
+        console.warn("[WARNING] User not found:", userId);
+        setMessage("User does not exist. Please enter a valid username.");
+        setIsLoading(false);
+        return;
+      }
+  
+      console.log("[DEBUG] User found, proceeding to login:", existingUser);
+  
+      // 🔹 Step 2: Proceed with login request (if user exists)
+      const res = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId }), // ✅ Send the correct username
+        credentials: "include",
+      });
+  
+      if (!res.ok) {
+        setMessage("Login failed. Please try again.");
+        throw new Error("Login failed");
+      }
+  
+      const data = await res.json();
+      console.log("[DEBUG] Login Successful:", data);
+      router.push("/dashboard"); // ✅ Redirect to dashboard
+  
+    } catch (error) {
+      console.error("[ERROR] Login Failed:", error);
+      setMessage("An error occurred. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  
 
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center text-gray-900 overflow-hidden">
@@ -133,12 +187,14 @@ export default function StepTwoWithLogin() {
 
             {/* Login Button */}
             <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="mt-4 w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] text-gray-900 font-semibold py-2 rounded-lg"
-            >
-              Login
-            </motion.button>
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="mt-4 w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] text-gray-900 font-semibold py-2 rounded-lg"
+            onClick={handleLogin}  // ✅ Add this line
+          >
+            Login
+          </motion.button>
+
 
             {/* Request Early Access */}
             <button className="mt-6 text-[#00ff9f] underline" onClick={() => setShowEarlyAccessForm(true)}>
