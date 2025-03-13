@@ -74,26 +74,27 @@ export default function StepTwoWithLogin() {
   };
   const handleLogin = async () => {
     if (!userId.trim()) {
-      setMessage("Username is required.");
+      setMessage("⚠️ Username is required.");
       console.error("[ERROR] Username is required.");
       return;
     }
   
     setIsLoading(true);
+    setMessage(""); // ✅ Clear any previous messages before starting login
   
     try {
       console.log("[DEBUG] Checking if user exists in Supabase...");
   
-      // 🔹 Step 1: Check if the username exists in Supabase (correct column `user_id`)
+      // 🔹 Step 1: Check if the username exists in Supabase
       const { data: existingUser, error } = await supabase
         .from("users") // ✅ Your actual table name
-        .select("user_id")  // ✅ Match the column where username is stored
+        .select("user_id")  // ✅ Ensure we're checking against the username column
         .eq("user_id", userId) // ✅ Match input username with `user_id` column
-        .single(); // Expect a single result
+        .single(); // Expect only one result
   
       if (error || !existingUser) {
         console.warn("[WARNING] User not found:", userId);
-        setMessage("User does not exist. Please enter a valid username.");
+        setMessage("❌ Sorry, username not found.");
         setIsLoading(false);
         return;
       }
@@ -109,7 +110,7 @@ export default function StepTwoWithLogin() {
       });
   
       if (!res.ok) {
-        setMessage("Login failed. Please try again.");
+        setMessage("❌ Login failed. Please try again.");
         throw new Error("Login failed");
       }
   
@@ -119,12 +120,11 @@ export default function StepTwoWithLogin() {
   
     } catch (error) {
       console.error("[ERROR] Login Failed:", error);
-      setMessage("An error occurred. Please try again.");
+      setMessage("❌ An error occurred. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
-  
   
 
   return (
@@ -184,6 +184,18 @@ export default function StepTwoWithLogin() {
                 onChange={(e) => setUserId(e.target.value)}
               />
             </div>
+            
+              {/* 🔹 Show Message Below Input (Error Handling) */}
+              {message && (
+                <motion.p
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mt-2 text-red-500 text-sm"
+                >
+                  {message}
+                </motion.p>
+              )}
 
             {/* Login Button */}
             <motion.button

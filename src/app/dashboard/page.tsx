@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import OnboardingModal from "@/components/OnboardingModal";
 import {
   Bell,
   User,
@@ -167,6 +168,8 @@ export default function Dashboard() {
   const [chatResponse, setChatResponse] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [groceries, setGroceries] = useState(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
 
 
   // Load theme preference from localStorage if available
@@ -307,7 +310,53 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
     theme === "dark"
       ? "bg-gray-900 text-white"
       : "bg-gray-50 text-gray-900";
+
+  // This effect simulates checking the session or API response
+  useEffect(() => {
+    async function checkOnboardingStatus() {
+      const response = await fetch("/api/check_session", { credentials: "include" });
+      if (response.ok) {
+        const data = await response.json();
+        // Show the tour if onboarding is not complete
+        setShowOnboarding(!data.onboarding_complete);
+      }
+    }
+    checkOnboardingStatus();
+  }, []);
+
+  const steps = [
+    {
+      title: "Welcome!",
+      description: "Let us guide you through your new dashboard. Start by completing your profile."
+    },
+    {
+      title: "Upload Invoices",
+      description: "Help us tailor your experience by uploading your invoices. Click 'Next' to go to the upload page."
+    },    
+    {
+      title: "Explore Features",
+      description: "Discover smart groceries, analytics, and more on your dashboard!"
+    }
+  ];
   return (
+
+    <>
+  <OnboardingModal
+    steps={steps}
+    onFinish={() => {
+      fetch("/api/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ onboarding_complete: true }) // you may send additional fields as needed
+      });
+      setShowOnboarding(false);
+      router.push("/grocery-onboarding"); // redirect if desired
+    }}
+    onSkip={() => setShowOnboarding(false)}
+  />
+
+
     <div className={`${containerClasses} relative min-h-screen overflow-hidden`}>
       {/* Background effects */}
       <motion.div
@@ -462,7 +511,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-5xl mx-auto px-4 py-6">
             <div className="flex items-center justify-between mb-8">
-              <h1 className="text-3xl font-bold">We got you COVERED, {userName}</h1>
+                <h1 className="text-3xl font-bold" style={{ color: "#00E676" }}>We got you COVERED, {userName}</h1>
               <motion.button whileHover={{ scale: 1.05 }} className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2">
                 <Plus size={18} />
                 <span>New Report</span>
@@ -745,5 +794,6 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
         handleChatSubmit={handleChatSubmit}
       />
     </div>
+    </>
   );
 }

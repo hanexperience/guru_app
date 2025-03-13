@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -26,9 +28,8 @@ html, body {
 /* Ensure only a dark background, without a large gradient */
 body {
   background-color: #000; /* Dark background */
-
+  font-family: 'Roboto', sans-serif;
 }
-
 
 /* ✅ Glassmorphism Cards */
 .glass-card {
