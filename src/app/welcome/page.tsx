@@ -112,174 +112,109 @@ useEffect(() => {
   };
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center text-white overflow-hidden">
-      {/* Animated background */}
-      <div className="fixed inset-0 bg-black">
-        <div className="absolute inset-0 bg-gradient-to-r from-purple-900/30 to-teal-900/30 blur-3xl" />
-      </div>
+    <div className="fixed inset-0 flex flex-col items-center justify-center text-gray-900 overflow-hidden">
+  {/* Background Gradient */}
+  <div className="fixed inset-0 bg-gradient-to-b from-[#D0F8E8] to-[#ECFFD8]" />
 
-      {/* Central pulsing orb */}
+  {/* Animated Pulsing Effect */}
+  <motion.div
+    animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.8, 0.4], rotate: 360 }}
+    transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+    className="absolute w-32 h-32 bg-gradient-to-r from-[#00E676] to-[#B2FF59] rounded-full blur-xl"
+  />
+
+  {/* Animated Title */}
+  <AnimatePresence mode="wait">
+    {!showLogin && visible && (
       <motion.div
-        animate={{
-          scale: [1, 1.2, 1],
-          opacity: [0.4, 0.8, 0.4],
-          rotate: 360,
-        }}
-        transition={{
-          duration: 8,
-          repeat: Infinity,
-          ease: "easeInOut",
-          rotate: {
-            duration: 8,
-            ease: "linear",
-          },
-        }}
-        className="absolute w-32 h-32 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-xl"
-      />
-
-      {/* Orbiting particles */}
-      {[...Array(3)].map((_, i) => (
-        <motion.div
-          key={i}
-          animate={{
-            rotate: 360,
-            scale: [1, 1.2, 1],
-            opacity: [0.3, 0.6, 0.3],
-          }}
-          transition={{
-            duration: 8,
-            repeat: Infinity,
-            delay: i * 2,
-            ease: "linear",
-          }}
-          style={{
-            position: "absolute",
-            width: "8px",
-            height: "8px",
-            borderRadius: "50%",
-            background: "white",
-            filter: "blur(2px)",
-            transformOrigin: "50% 100px",
-          }}
-        />
-      ))}
-
-      {/* Animated text */}
-      <AnimatePresence mode="wait">
-        {!showLogin && visible && (
-          <motion.div
-            key={currentMessage}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.5 }}
-            className="relative z-10 text-center"
-          >
-            <motion.h2
-              animate={{
-                opacity: [0.7, 1, 0.7],
-              }}
-              transition={{
-                duration: 5,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-              className="text-3xl font-bold tracking-wider"
-            >
-              {messages[currentMessage]}
-            </motion.h2>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Login form */}
-      {showLogin && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative z-10 w-full max-w-md p-8 rounded-2xl overflow-hidden"
+        key={currentMessage}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -20 }}
+        transition={{ duration: 0.5 }}
+        className="relative z-10 text-center"
+      >
+        <motion.h2
+          animate={{ opacity: [0.7, 1, 0.7] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+          className="text-3xl font-bold tracking-wider text-[#355E3B]"
         >
-          {/* Glassmorphic background */}
-          <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20" />
+          {messages[currentMessage]}
+        </motion.h2>
+      </motion.div>
+    )}
+  </AnimatePresence>
 
-          {/* Content */}
-          <div className="relative z-10">
-            <motion.h1
-              animate={{
-                opacity: [0.7, 1, 0.7],
-              }}
-              transition={{
-                duration: 3,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-              className="text-4xl font-bold mb-8 text-center bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-orange-400"
+  {/* Login Form */}
+  {showLogin && (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="relative z-10 w-full max-w-md p-8 rounded-2xl overflow-hidden"
+    >
+      {/* Soft Background */}
+      <div className="absolute inset-0 bg-white/20 backdrop-blur-xl rounded-2xl border border-[#B2FF59]/30" />
+
+      <div className="relative z-10">
+        <motion.h1
+          animate={{ opacity: [0.7, 1, 0.7] }}
+          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+          className="text-4xl font-bold mb-8 text-center text-[#00E676]"
+        >
+          Login
+        </motion.h1>
+
+        {/* Input Field */}
+        <div className="relative mb-6">
+          <motion.div
+            animate={{ opacity: [0.5, 0.8, 0.5] }}
+            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute inset-0 bg-gradient-to-r from-[#A8F0B0]/20 to-[#C8F7D4]/20 blur-xl"
+          />
+          <input
+            className="relative w-full p-3 rounded-lg bg-white/20 border border-[#B2FF59]/30 text-gray-900 placeholder-gray-600 focus:outline-none focus:border-[#00E676] transition-all duration-300"
+            placeholder="Enter User ID"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+          />
+        </div>
+
+        {/* Animated Login Button */}
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="relative w-full overflow-hidden group"
+          onClick={handleLogin}
+          disabled={isLoading}
+        >
+          <div className="absolute inset-0 bg-gradient-to-r from-[#00E676] to-[#B2FF59] rounded-lg" />
+          <motion.div
+            animate={{ x: ["0%", "100%"] }}
+            transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12"
+          />
+          <span className="relative block px-6 py-3 font-semibold text-gray-900">
+            {isLoading ? "Logging in..." : "Login"}
+          </span>
+        </motion.button>
+
+        {/* Error Message */}
+        <AnimatePresence>
+          {message && (
+            <motion.p
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="mt-4 text-center text-red-400 text-sm"
             >
-              Login
-            </motion.h1>
+              {message}
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  )}
+</div>
 
-            {/* Input with glow effect */}
-            <div className="relative mb-6">
-              <motion.div
-                animate={{
-                  opacity: [0.5, 0.8, 0.5],
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 blur-xl"
-              />
-              <input
-                className="relative w-full p-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-white/40 transition-all duration-300"
-                placeholder="Enter User ID"
-                value={userId}
-                onChange={(e) => setUserId(e.target.value)}
-              />
-            </div>
-
-            {/* Animated button */}
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="relative w-full overflow-hidden group"
-              onClick={handleLogin}
-              disabled={isLoading}
-            >
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg" />
-              <motion.div
-                animate={{
-                  x: ["0%", "100%"],
-                }}
-                transition={{
-                  duration: 1.5,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12"
-              />
-              <span className="relative block px-6 py-3 font-semibold text-white">
-                {isLoading ? "Logging in..." : "Login"}
-              </span>
-            </motion.button>
-
-            {/* Animated error message */}
-            <AnimatePresence>
-              {message && (
-                <motion.p
-                  initial={{ opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="mt-4 text-center text-red-400 text-sm"
-                >
-                  {message}
-                </motion.p>
-              )}
-            </AnimatePresence>
-          </div>
-        </motion.div>
-      )}
-    </div>
   );
 }
