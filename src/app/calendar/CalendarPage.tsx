@@ -17,6 +17,7 @@ import {
   DollarSign,
   ShoppingBag,
   Gift,
+  Heart,
   MoreHorizontal,
   ChevronRight,
   MessageCircle,
@@ -425,6 +426,11 @@ export default function CalendarPage() {
               {[
                 { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
                 { icon: <ShoppingCart size={18} />, label: "Groceries", active: false, href: "/smart_groceries" },
+                {
+                  icon: <Heart size={18} />,
+                  label: "Meals",
+                  href: "/nutrition_dashboard",
+                },
                 { icon: <Receipt size={18} />, label: "Invoices", active: false, href: "/invoices" },
                 { icon: <CalendarIcon size={18} />, label: "Calendar", active: true, href: "/calendar" },
               ].map((item, index) => (
