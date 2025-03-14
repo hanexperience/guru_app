@@ -618,23 +618,23 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                 </motion.button>
               </div>
   
-              {showOnboardingPrompt && (
+                {showOnboardingPrompt && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-amber-100 text-amber-800 p-4 rounded-lg relative notification-banner"
+                  className="bg-amber-100 text-amber-800 p-4 rounded-lg relative notification-banner mb-4"
                 >
                   🌟 Help us personalize your experience!{" "}
                   <Link
-                    href="/grocery-onboarding"
-                    className="underline ml-2 relative z-10 text-amber-900 font-medium"
+                  href="/grocery-onboarding"
+                  className="underline ml-2 relative z-10 text-amber-900 font-medium"
                   >
-                    Complete your profile →
+                  Complete your profile →
                   </Link>
                 </motion.div>
-              )}
-  
-              {showInvoiceReminder && (
+                )}
+          
+                {showInvoiceReminder && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -642,13 +642,13 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                 >
                   🛒 You haven't uploaded any invoices yet!{" "}
                   <Link
-                    href="/invoices"
-                    className="underline ml-2 relative z-10 text-sky-900 font-medium invoice-section"
+                  href="/invoices"
+                  className="underline ml-2 relative z-10 text-sky-900 font-medium invoice-section"
                   >
-                    Upload Now →
+                  Upload Now →
                   </Link>
                 </motion.div>
-              )}
+                )}
   
               {/* Stats section */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

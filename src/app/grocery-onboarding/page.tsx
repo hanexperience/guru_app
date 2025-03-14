@@ -23,6 +23,7 @@ export default function GroceryOnboarding() {
     cooking_time: "",
     food_allergies: [] as string[],
   });
+  
   const handleSubmit = async () => {
     if (!userId) {
       console.error("[ERROR] No user ID found. Cannot submit form.");
@@ -35,11 +36,11 @@ export default function GroceryOnboarding() {
       medical_conditions: formData.medical_conditions,
       grocery_budget: formData.grocery_budget,
       meal_preferences: formData.meal_preferences,
-      household_ages: formData.household_ages, // ✅ Directly send array
+      household_ages: formData.household_ages,
       activity_level: formData.activity_level,
       meal_structure: formData.meal_structure,
       cooking_time: formData.cooking_time,
-      food_allergies: formData.food_allergies // ✅ Directly send array
+      food_allergies: formData.food_allergies
     };
   
     try {
@@ -47,7 +48,7 @@ export default function GroceryOnboarding() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestData),
-        credentials: "include",  // ✅ Ensures session cookies are sent
+        credentials: "include",
       });
   
       if (!res.ok) {
@@ -62,6 +63,7 @@ export default function GroceryOnboarding() {
       console.error("[ERROR] Submitting Onboarding:", error);
     }
   };
+  
   
   useEffect(() => {
     async function checkSession() {
