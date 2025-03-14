@@ -203,8 +203,9 @@ export default function Dashboard() {
   
         if (response.ok) {
           const data = await response.json();
+          console.log("Session data:", data);
           setUserName(data.user_id);
-          // Use the new flag for the introductory onboarding
+          // If onboarding_intro_complete is true, we don't show the GuidedTour.
           setShowOnboardingPrompt(!data.onboarding_intro_complete);
           setShowInvoiceReminder(!data.has_invoices);
           setNotificationCount(
@@ -220,6 +221,7 @@ export default function Dashboard() {
   
     fetchSession();
   }, []);
+  
   
 
   const handleChatSubmit = async () => {
@@ -336,20 +338,6 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
     checkOnboardingStatus();
   }, []);
 
-  const steps = [
-    {
-      title: "Welcome!",
-      description: "Let us guide you through your new dashboard. Start by completing your profile."
-    },
-    {
-      title: "Upload Invoices",
-      description: "Help us tailor your experience by uploading your invoices. Click 'Next' to go to the upload page."
-    },    
-    {
-      title: "Explore Features",
-      description: "Discover smart groceries, analytics, and more on your dashboard!"
-    }
-  ];
 
   
   return (

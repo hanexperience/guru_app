@@ -186,7 +186,7 @@ const GuidedTour = ({ steps, onFinish, onSkip }) => {
                 onClick={handleNext}
                 className="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-sm flex items-center space-x-1 transition-colors"
               >
-                <span>{currentStep === steps.length - 1 ? 'Finish' : 'Next'}</span>
+                <span>{currentStep === steps.length - 1 ? 'Setup Profile' : 'Next'}</span>
                 <ChevronRight size={16} />
               </button>
             </div>
