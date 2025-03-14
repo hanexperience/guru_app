@@ -56,7 +56,7 @@ export default function GroceryOnboarding() {
   
       const data = await res.json();
       console.log("Onboarding data saved successfully", data);
-      router.push("/smart_groceries");
+      router.push("/dashboard");
   
     } catch (error) {
       console.error("[ERROR] Submitting Onboarding:", error);
@@ -98,8 +98,8 @@ export default function GroceryOnboarding() {
           console.log("[DEBUG] Profile Complete:", profileComplete);
   
           if (profileComplete) {
-            console.log("[DEBUG] Profile complete, redirecting to smart_groceries");
-            router.push("/smart_groceries");
+            console.log("[DEBUG] Profile complete, redirecting to dashboard");
+            router.push("/dashboard");
           }
         } else {
           console.warn("[WARNING] No active session, redirecting to login...");

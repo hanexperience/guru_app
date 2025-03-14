@@ -37,7 +37,7 @@ export default function AiChat() {
     };
 
     return (
-        <div className="relative flex flex-col items-center justify-center min-h-screen text-white">
+            <div className="relative flex flex-col items-center justify-center min-h-screen text-white pb-24">
             <motion.div
                 animate={{ opacity: [0.1, 1, 0.1] }}
                 transition={{ duration: 10, repeat: Infinity }}

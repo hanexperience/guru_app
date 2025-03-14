@@ -51,6 +51,7 @@ body {
   transform: translateY(-3px);
 }
 
+
 .centered-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); /* ✅ Adjust width for uniform sizing */
@@ -62,6 +63,13 @@ body {
   padding: 1rem;
 }
 
+.guided-tour-highlight {
+  position: relative;
+  z-index: 45;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.6);
+  border-radius: 6px;
+  transition: all 0.3s ease-in-out;
+}
 
 .onboarding-text {
   color: white;
