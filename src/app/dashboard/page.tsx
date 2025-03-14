@@ -704,7 +704,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                   },
                   {
                     label: "Monthly Savings",
-                    value: "$127.84", // Leave this as dummy for now or use monthlySavings if available
+                    value: "TBD", // Leave this as dummy for now or use monthlySavings if available
                     icon: <DollarSign size={18} />,
                     color: "from-green-500 to-emerald-400",
                   },
@@ -716,7 +716,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                   },
                   {
                     label: "Reward Points",
-                    value: "1,240", // Leave as dummy for now
+                    value: "100", // Leave as dummy for now
                     icon: <Gift size={18} />,
                     color: "from-rose-500 to-pink-400",
                   },
