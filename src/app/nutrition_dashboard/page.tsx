@@ -224,66 +224,67 @@ export default function HealthNutritionDashboard() {
     const [isUnusedPanelOpen, setIsUnusedPanelOpen] = useState(false);
 
   // Fetch user session
-  useEffect(() => {
-    async function fetchUserId() {
-      try {
-        console.log("[DEBUG] Fetching user ID...");
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
+// Fetch user session and get the user ID.
+useEffect(() => {
+  async function fetchUserId() {
+    try {
+      console.log("[DEBUG] Fetching user ID...");
+      const response = await fetch(`${API_URL}/check_session`, {
+        method: "GET",
+        credentials: "include",
+      });
 
-        if (response.ok) {
-          const data = await response.json();
-          console.log("[DEBUG] User Logged In:", data.user_id);
-          setUserId(data.user_id);
-        } else {
-          console.warn("[WARNING] No active session, redirecting to login...");
-          router.push("/login");
-        }
-      } catch (error) {
-        console.error("[ERROR] Fetching User ID:", error);
+      if (response.ok) {
+        const data = await response.json();
+        console.log("[DEBUG] User Logged In:", data.user_id);
+        setUserId(data.user_id);
+      } else {
+        console.warn("[WARNING] No active session, redirecting to login...");
+        router.push("/login");
       }
+    } catch (error) {
+      console.error("[ERROR] Fetching User ID:", error);
     }
+  }
 
-    fetchUserId();
-  }, [router]);
+  fetchUserId();
+}, [router]);
 
-  // Check onboarding status and invoices
-  useEffect(() => {
-    async function checkProfileAndInvoices() {
-      try {
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
+// Check onboarding status and invoice availability.
+useEffect(() => {
+  async function checkProfileAndInvoices() {
+    try {
+      const response = await fetch(`${API_URL}/check_session`, {
+        method: "GET",
+        credentials: "include",
+      });
 
-        if (response.ok) {
-          const userData = await response.json();
-          console.log("[DEBUG] Session Data:", userData);
+      if (response.ok) {
+        const userData = await response.json();
+        console.log("[DEBUG] Session Data:", userData);
 
-          // Check for onboarding and invoices from session data
-          const onboardingComplete = userData.onboarding_complete;
-          const hasInvoices = userData.has_invoices;
+        // Read the official onboarding complete flag from the backend.
+        const onboardingComplete = userData.onboarding_complete;
+        const hasInvoices = userData.has_invoices;
 
-          // Update state based on the fetched data
-          setShowOnboardingReminder(!onboardingComplete);
-          setShowInvoiceReminder(!hasInvoices);
+        // Update state based on the fetched data.
+        setShowOnboardingReminder(!onboardingComplete);
+        setShowInvoiceReminder(!hasInvoices);
 
-          // Set notification count
-          setNotificationCount(
-            (!onboardingComplete ? 1 : 0) + (!hasInvoices ? 1 : 0)
-          );
-        } else {
-          console.error("[ERROR] Failed to fetch session");
-        }
-      } catch (error) {
-        console.error("[ERROR] Failed to check profile or invoices:", error);
+        // Set notification count based on these two flags.
+        setNotificationCount(
+          (!onboardingComplete ? 1 : 0) + (!hasInvoices ? 1 : 0)
+        );
+      } else {
+        console.error("[ERROR] Failed to fetch session");
       }
+    } catch (error) {
+      console.error("[ERROR] Failed to check profile or invoices:", error);
     }
+  }
 
-    checkProfileAndInvoices();
-  }, []);
+  checkProfileAndInvoices();
+}, []);
 
    // Fetch meal plan from API
    useEffect(() => {
@@ -730,8 +731,8 @@ const standardizeMealData = (meals) => {
               {[
                 { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
                 { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
-                { icon: <Heart size={18} />, label: "Health", active: false, href: "/nutrition_dashboard" },
-                { icon: <Receipt size={18} />, label: "Invoices", active: true,  href: "/invoices" },
+                { icon: <Heart size={18} />, label: "Meals", active: true, href: "/nutrition_dashboard" },
+                { icon: <Receipt size={18} />, label: "Invoices", active: false,  href: "/invoices" },
                 // { icon: <BarChart2 size={18} />, label: "Analytics", href: "/analytics" },
                 { icon: <Calendar size={18} />, label: "Calendar", href: "/calendar" },
               ].map((item, index) => (

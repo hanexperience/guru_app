@@ -599,110 +599,110 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
             </div>
           </motion.div>
   
-          {/* Main content */}
-          <main className="flex-1 overflow-y-auto">
+            {/* Main content */}
+            <main className="flex-1 overflow-y-auto">
             <div className="max-w-5xl mx-auto px-4 py-6">
               <div className="flex items-center justify-between mb-8">
-                <h1
-                  className="text-3xl font-bold dashboard-heading"
-                  style={{ color: "#00E676" }}
-                >
-                  We got you COVERED, {userName}
-                </h1>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2"
-                >
-                  <Plus size={18} />
-                  <span>New Report</span>
-                </motion.button>
+              <h1
+                className="text-3xl font-bold dashboard-heading"
+                style={{ color: "#00E676" }}
+              >
+                We got you COVERED, {userName}
+              </h1>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2"
+              >
+                <Plus size={18} />
+                <span>New Report</span>
+              </motion.button>
               </div>
-  
-                {showOnboardingPrompt && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-amber-100 text-amber-800 p-4 rounded-lg relative notification-banner mb-4"
+        
+              {showOnboardingPrompt && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-amber-100 text-amber-800 p-4 rounded-lg relative notification-banner mb-4"
+              >
+                🌟 Help us personalize your experience!{" "}
+                <Link
+                href="/grocery-onboarding"
+                className="underline ml-2 relative z-10 text-amber-900 font-medium"
                 >
-                  🌟 Help us personalize your experience!{" "}
-                  <Link
-                  href="/grocery-onboarding"
-                  className="underline ml-2 relative z-10 text-amber-900 font-medium"
-                  >
-                  Complete your profile →
-                  </Link>
-                </motion.div>
-                )}
-          
-                {showInvoiceReminder && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-sky-100 text-sky-800 p-4 rounded-lg relative"
+                Complete your profile →
+                </Link>
+              </motion.div>
+              )}
+            
+              {showInvoiceReminder && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-sky-100 text-sky-800 p-4 rounded-lg relative mb-4"
+              >
+                🛒 You haven't uploaded any invoices yet!{" "}
+                <Link
+                href="/invoices"
+                className="underline ml-2 relative z-10 text-sky-900 font-medium invoice-section"
                 >
-                  🛒 You haven't uploaded any invoices yet!{" "}
-                  <Link
-                  href="/invoices"
-                  className="underline ml-2 relative z-10 text-sky-900 font-medium invoice-section"
-                  >
-                  Upload Now →
-                  </Link>
-                </motion.div>
-                )}
-  
+                Upload Now →
+                </Link>
+              </motion.div>
+              )}
+        
               {/* Stats section */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                {[
-                  {
-                    label: "Total Invoices",
-                    value: "128",
-                    icon: <FileText size={18} />,
-                    color: "from-blue-500 to-cyan-400",
-                    
-                  },
-                  {
-                    label: "Monthly Savings",
-                    value: "$127.84",
-                    icon: <DollarSign size={18} />,
-                    color: "from-green-500 to-emerald-400",
-                  },
-                  {
-                    label: "Grocery Items",
-                    value: "354",
-                    icon: <ShoppingBag size={18} />,
-                    color: "from-amber-500 to-yellow-400",
-                  },
-                  {
-                    label: "Reward Points",
-                    value: "1,240",
-                    icon: <Gift size={18} />,
-                    color: "from-rose-500 to-pink-400",
-                  },
-                ].map((stat, index) => (
-                  <motion.div
-                    key={index}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    className={`${statsCardClasses} ${stat.className || ""}`}
+              {[
+                {
+                label: "Total Invoices",
+                value: "128",
+                icon: <FileText size={18} />,
+                color: "from-blue-500 to-cyan-400",
+                
+                },
+                {
+                label: "Monthly Savings",
+                value: "$127.84",
+                icon: <DollarSign size={18} />,
+                color: "from-green-500 to-emerald-400",
+                },
+                {
+                label: "Grocery Items",
+                value: "354",
+                icon: <ShoppingBag size={18} />,
+                color: "from-amber-500 to-yellow-400",
+                },
+                {
+                label: "Reward Points",
+                value: "1,240",
+                icon: <Gift size={18} />,
+                color: "from-rose-500 to-pink-400",
+                },
+              ].map((stat, index) => (
+                <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+                className={`${statsCardClasses} ${stat.className || ""}`}
+                >
+                <div className="flex items-center justify-between mb-2">
+                  <div
+                  className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <div
-                        className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}
-                      >
-                        {stat.icon}
-                      </div>
-                      <motion.div
-                        whileHover={{ rotate: 15 }}
-                        className="text-gray-400 cursor-pointer"
-                      >
-                        <MoreHorizontal size={16} />
-                      </motion.div>
-                    </div>
-                    <p className={`${statsLabelClasses} text-sm`}>{stat.label}</p>
-                    <p className={statsValueClasses}>{stat.value}</p>
+                  {stat.icon}
+                  </div>
+                  <motion.div
+                  whileHover={{ rotate: 15 }}
+                  className="text-gray-400 cursor-pointer"
+                  >
+                  <MoreHorizontal size={16} />
                   </motion.div>
-                ))}
+                </div>
+                <p className={`${statsLabelClasses} text-sm`}>{stat.label}</p>
+                <p className={statsValueClasses}>{stat.value}</p>
+                </motion.div>
+              ))}
               </div>
   
               {/* Main feature cards */}
