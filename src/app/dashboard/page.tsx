@@ -175,6 +175,8 @@ export default function Dashboard() {
   const [chatLoading, setChatLoading] = useState(false);
   const [groceries, setGroceries] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [totalInvoices, setTotalInvoices] = useState(0);
+  const [totalGroceryItems, setTotalGroceryItems] = useState(0);
 
 
 
@@ -200,12 +202,12 @@ export default function Dashboard() {
           method: "GET",
           credentials: "include",
         });
-  
+    
         if (response.ok) {
           const data = await response.json();
           console.log("Session data:", data);
           setUserName(data.user_id);
-          // If onboarding_intro_complete is true, we don't show the GuidedTour.
+          // Use the new flag for the introductory onboarding
           setShowOnboardingPrompt(!data.onboarding_intro_complete);
           setShowInvoiceReminder(!data.has_invoices);
           setNotificationCount(
@@ -220,6 +222,47 @@ export default function Dashboard() {
     }
   
     fetchSession();
+  }, []);
+  
+  useEffect(() => {
+    async function fetchStats() {
+      try {
+        // Fetch invoices
+        const invoiceRes = await fetch(`${API_URL}/get_user_invoices`, {
+          method: "GET",
+          credentials: "include",
+        });
+        if (invoiceRes.ok) {
+          const invoiceData = await invoiceRes.json();
+          // Assuming the endpoint returns an object with "invoices" as an array
+          setTotalInvoices(invoiceData.invoices ? invoiceData.invoices.length : 0);
+        } else {
+          console.error("[ERROR] Failed to fetch invoices");
+        }
+        
+        // Fetch ordered groceries
+        const groceryRes = await fetch(`${API_URL}/get_ordered_groceries`, {
+          method: "GET",
+          credentials: "include",
+        });
+        if (groceryRes.ok) {
+          const groceryData = await groceryRes.json();
+          // The endpoint returns "ordered_groceries" as an object keyed by category
+          let count = 0;
+          if (groceryData.ordered_groceries) {
+            Object.values(groceryData.ordered_groceries).forEach((group: any[]) => {
+              count += group.length;
+            });
+          }
+          setTotalGroceryItems(count);
+        } else {
+          console.error("[ERROR] Failed to fetch grocery items");
+        }
+      } catch (error) {
+        console.error("[ERROR] Fetching stats:", error);
+      }
+    }
+    fetchStats();
   }, []);
   
   
@@ -652,58 +695,53 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
         
               {/* Stats section */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-              {[
-                {
-                label: "Total Invoices",
-                value: "128",
-                icon: <FileText size={18} />,
-                color: "from-blue-500 to-cyan-400",
-                
-                },
-                {
-                label: "Monthly Savings",
-                value: "$127.84",
-                icon: <DollarSign size={18} />,
-                color: "from-green-500 to-emerald-400",
-                },
-                {
-                label: "Grocery Items",
-                value: "354",
-                icon: <ShoppingBag size={18} />,
-                color: "from-amber-500 to-yellow-400",
-                },
-                {
-                label: "Reward Points",
-                value: "1,240",
-                icon: <Gift size={18} />,
-                color: "from-rose-500 to-pink-400",
-                },
-              ].map((stat, index) => (
-                <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                className={`${statsCardClasses} ${stat.className || ""}`}
-                >
-                <div className="flex items-center justify-between mb-2">
-                  <div
-                  className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}
-                  >
-                  {stat.icon}
-                  </div>
+                {[
+                  {
+                    label: "Total Invoices",
+                    value: totalInvoices, // Use state value
+                    icon: <FileText size={18} />,
+                    color: "from-blue-500 to-cyan-400",
+                  },
+                  {
+                    label: "Monthly Savings",
+                    value: "$127.84", // Leave this as dummy for now or use monthlySavings if available
+                    icon: <DollarSign size={18} />,
+                    color: "from-green-500 to-emerald-400",
+                  },
+                  {
+                    label: "Grocery Items",
+                    value: totalGroceryItems, // Use state value
+                    icon: <ShoppingBag size={18} />,
+                    color: "from-amber-500 to-yellow-400",
+                  },
+                  {
+                    label: "Reward Points",
+                    value: "1,240", // Leave as dummy for now
+                    icon: <Gift size={18} />,
+                    color: "from-rose-500 to-pink-400",
+                  },
+                ].map((stat, index) => (
                   <motion.div
-                  whileHover={{ rotate: 15 }}
-                  className="text-gray-400 cursor-pointer"
+                    key={index}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    className={`${statsCardClasses} ${stat.className || ""}`}
                   >
-                  <MoreHorizontal size={16} />
+                    <div className="flex items-center justify-between mb-2">
+                      <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
+                        {stat.icon}
+                      </div>
+                      <motion.div whileHover={{ rotate: 15 }} className="text-gray-400 cursor-pointer">
+                        <MoreHorizontal size={16} />
+                      </motion.div>
+                    </div>
+                    <p className={`${statsLabelClasses} text-sm`}>{stat.label}</p>
+                    <p className={statsValueClasses}>{stat.value}</p>
                   </motion.div>
-                </div>
-                <p className={`${statsLabelClasses} text-sm`}>{stat.label}</p>
-                <p className={statsValueClasses}>{stat.value}</p>
-                </motion.div>
-              ))}
+                ))}
               </div>
+
   
               {/* Main feature cards */}
               <h2 className="text-xl font-semibold mb-4 text-emerald-800">

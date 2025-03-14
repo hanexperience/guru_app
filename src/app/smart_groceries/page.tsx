@@ -45,7 +45,6 @@ export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
 
 
-
 // ------------------ GlobalPriceComparisonView Component ------------------
 // ------------------ GlobalPriceComparisonView Component ------------------
 type GlobalPriceComparisonViewProps = {
@@ -202,7 +201,46 @@ export default function SmartGroceries() {
   const [predictedSavings, setPredictedSavings] = useState(0);
   const [userName, setUserName] = useState("Your Username");
   const [categories, setCategories] = useState<string[]>([]);
+  
 
+  const sendToStore = (store: "woolworths" | "coles") => {
+    // Ensure groceries data exists.
+    if (!groceries) return;
+  
+    // Build the selected items list from groceries.
+    const selectedData = Object.values(groceries)
+      .flat()
+      .filter((item) => selectedItems[item.id] && selectedItems[item.id].quantity > 0)
+      .map((item) => {
+        // Define vendorProductCode within the map
+        const vendorProductCode =
+          store === "woolworths"
+            ? item.woolworths_product_id
+            : item.coles_product_id;
+        return {
+          item_name: item.item_name,
+          vendor_product_code: vendorProductCode, // ensure this property is set correctly
+          quantity: selectedItems[item.id].quantity,
+        };
+      })
+      .filter((item) => item.vendor_product_code);
+  
+    if (selectedData.length === 0) {
+      alert(`No valid items selected for ${store}!`);
+      return;
+    }
+  
+    // Send the data to the extension using window.postMessage.
+    window.postMessage(
+      {
+        action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
+        items: selectedData,
+      },
+      "*" // or restrict to your extension's origin if needed
+    );
+  };
+  
+  
   // Effect for initializing selectedItems when groceries change, but only if selectAllToggle is false
 useEffect(() => {
   if (!selectAllToggle) {
