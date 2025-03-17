@@ -208,7 +208,7 @@ export default function Dashboard() {
           console.log("Session data:", data);
           setUserName(data.user_id);
           // Use the new flag for the introductory onboarding
-          setShowOnboardingPrompt(!data.onboarding_intro_complete);
+          setShowOnboardingPrompt(!data.onboarding_complete);
           setShowInvoiceReminder(!data.has_invoices);
           setNotificationCount(
             (!data.onboarding_intro_complete ? 1 : 0) + (!data.has_invoices ? 1 : 0)
