@@ -5,6 +5,41 @@ import { useRouter } from "next/navigation";
 import AnimatedLogo from "@/components/AnimatedLogo";
 import SavingsCalculator from "@/components/SavingsCalculator";
 
+
+const ScrollDownArrow = () => {
+  return (
+    <motion.div
+      className="absolute bottom-4 left-1/2 transform -translate-x-1/2 cursor-pointer"
+      initial={{ y: 0 }}
+      animate={{ y: [0, 10, 0] }}
+      transition={{
+        duration: 1.5,
+        repeat: Infinity,
+        ease: "easeInOut",
+      }}
+      onClick={() =>
+        window.scrollTo({
+          top: window.innerHeight,
+          behavior: "smooth",
+        })
+      }
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        className="h-8 w-8 text-gray-700"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+      </svg>
+    </motion.div>
+  );
+};
+
+
+
+
 const containerVariants = {
   hidden: {},
   visible: {
@@ -53,6 +88,7 @@ const FrontCoverPage = () => {
       </div>
     );
   }
+
 
   // Once loading is complete, render the full landing page with updated colors
   return (
@@ -171,6 +207,7 @@ const FrontCoverPage = () => {
             </motion.p>
           </motion.div>
         </motion.div>
+        <ScrollDownArrow />
       </section>
 
       {/* Features Section */}
@@ -362,7 +399,7 @@ const FrontCoverPage = () => {
             {[
               {
                 quote:
-                  "Since using Covered, I've cut my monthly grocery bill by 30%! The predictions are scary accurate.",
+                  "Since using Covered, I've cut my monthly grocery bill by 30%! The predictions are very accurate",
                 author: "Alex, Sydney",
                 rating: 5,
                 image: "👩‍🦰",
