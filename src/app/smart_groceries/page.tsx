@@ -565,6 +565,25 @@ export default function SmartGroceries() {
     setTotalPrice(total);
   }, [selectedItems]);
 
+  
+  // Now compute total savings from price comparisons:
+  const totalSavings = Object.keys(selectedItems).reduce((sum, id) => {
+    const itemId = Number(id);
+    const selection = selectedItems[itemId];
+    const comp = priceComparisons[itemId];
+    if (comp && comp.woolworths && comp.coles) {
+      let saving = 0;
+      // If Woolworths is selected and its price is lower, compute the saving
+      if (selection.woolworths) {
+        saving = comp.coles.price > comp.woolworths.price ? comp.coles.price - comp.woolworths.price : 0;
+      } else if (selection.coles) {
+        saving = comp.woolworths.price > comp.coles.price ? comp.woolworths.price - comp.coles.price : 0;
+      }
+      return sum + saving * selection.quantity;
+    }
+    return sum;
+  }, 0);
+  
   const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
     setPriceComparisonToggle(value);
     setGlobalSelection((prev) => {
@@ -771,6 +790,7 @@ export default function SmartGroceries() {
                   <p className="text-sm text-gray-400">Total Items</p>
                   <p className="text-xl font-bold">
                     {Object.values(selectedItems).reduce((acc, item) => acc + (item.quantity || 0), 0)}
+
                   </p>
                 </div>
                 <div className="bg-black/30 rounded-lg p-3">
