@@ -15,9 +15,9 @@ export default function AnimatedLogo() {
 
 
   <linearGradient id="vibrantMintGradient" x1="0%" y1="0%" x2="100%" y2="100%" gradientTransform="rotate(0 150 150)">
-    <stop offset="0%" stop-color="#00E676" />
-    <stop offset="50%" stop-color="#66FF00" />
-    <stop offset="100%" stop-color="#00ff9f" />
+    <stop offset="0%" stopColor="#00E676" />
+    <stop offset="50%" stopColor="#66FF00" />
+    <stop offset="100%" stopColor="#00ff9f" />
 
     <animateTransform
       attributeName="gradientTransform"
@@ -42,7 +42,7 @@ export default function AnimatedLogo() {
   
 
   <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
-    <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#000" flood-opacity="0.5" />
+    <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor ="#000" floodOpacity ="0.5" />
   </filter>
 </defs>
 
@@ -54,11 +54,11 @@ export default function AnimatedLogo() {
   d="M225,150 A75,75 0 1,0 75,150 A75,75 0 1,0 225,150"
   fill="none"
   stroke="url(#vibrantMintGradient)"
-  stroke-width="18"
-  stroke-linecap="butt"
-  stroke-linejoin="butt"
+  strokeWidth="18"
+  strokeLinecap="butt"
+  strokeLinejoin="butt"
   transform="rotate(-115 150 150)"
-  stroke-dashoffset="78.5"
+  strokeDashoffset="78.5"
   filter="url(#enhancedGlow)"
 >
   <animate
