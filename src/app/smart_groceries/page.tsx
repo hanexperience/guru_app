@@ -566,33 +566,38 @@ export default function SmartGroceries() {
   }, [selectedItems]);
 
   
-// If in price comparison mode, merge the store selection flags into the selectedItems data.
-const mergedSelection = showGlobalComparison
-  ? Object.keys(selectedItems).reduce((acc, id) => {
-      const numericId = Number(id);
-      acc[numericId] = { ...selectedItems[numericId], ...globalSelection[numericId] };
-      return acc;
-    }, {})
-  : selectedItems;
-
-// Compute total savings using the merged selection.
-const totalSavings = Object.keys(mergedSelection).reduce((sum, id) => {
-  const itemId = Number(id);
-  const selection = mergedSelection[itemId];
-  const comp = priceComparisons[itemId];
-  if (comp && comp.woolworths && comp.coles) {
-    let saving = 0;
-    if (selection.woolworths) {
-      saving = comp.coles.price > comp.woolworths.price ? comp.coles.price - comp.woolworths.price : 0;
-    } else if (selection.coles) {
-      saving = comp.woolworths.price > comp.coles.price ? comp.woolworths.price - comp.coles.price : 0;
-    }
-    return sum + saving * selection.quantity;
-  }
-  return sum;
-}, 0);
-
-
+  useEffect(() => {
+    const mergedSelection = showGlobalComparison
+      ? Object.keys(selectedItems).reduce((acc, id) => {
+          const numericId = Number(id);
+          acc[numericId] = { ...selectedItems[numericId], ...globalSelection[numericId] };
+          return acc;
+        }, {})
+      : selectedItems;
+  
+    const total = Object.keys(mergedSelection).reduce((sum, id) => {
+      const itemId = Number(id);
+      const selection = mergedSelection[itemId];
+      const comp = priceComparisons[itemId];
+      if (comp && comp.woolworths && comp.coles) {
+        let saving = 0;
+        if (selection.woolworths) {
+          saving = comp.coles.price > comp.woolworths.price
+            ? comp.coles.price - comp.woolworths.price
+            : 0;
+        } else if (selection.coles) {
+          saving = comp.woolworths.price > comp.coles.price
+            ? comp.woolworths.price - comp.coles.price
+            : 0;
+        }
+        return sum + saving * selection.quantity;
+      }
+      return sum;
+    }, 0);
+  
+    setPredictedSavings(total);
+  }, [selectedItems, globalSelection, priceComparisons, showGlobalComparison]);
+  
   const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
     setPriceComparisonToggle(value);
     setGlobalSelection((prev) => {
