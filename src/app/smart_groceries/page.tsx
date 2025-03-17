@@ -389,31 +389,20 @@ const toggleItemSelectionHelper = (
 // -----------------------
 // 5. sendToStore Function
 // -----------------------
-const sendToStore = (
-  store: "woolworths" | "coles",
-  groceries: GroceriesData | null,
-  selectedItems: { [key: number]: SelectedItem }
-) => {
-  if (!groceries) return;
-  const selectedData = Object.values(groceries)
-    .flat()
-    .filter((item) => selectedItems[item.id] && selectedItems[item.id].quantity > 0)
-    .map((item) => {
-      const vendorProductCode =
-        store === "woolworths"
-          ? item.woolworths_product_id
-          : item.coles_product_id;
-      return {
-        item_name: item.item_name,
-        vendor_product_code: vendorProductCode,
-        quantity: selectedItems[item.id].quantity,
-      };
-    })
-    .filter((item) => item.vendor_product_code);
+const sendToStore = (store: "woolworths" | "coles") => {
+  const selectedData = Object.entries(cart)
+    .filter(([id, item]) => item.quantity > 0)
+    .map(([id, item]) => ({
+      item_name: `Item ${id}`, // Replace with actual item name
+      vendor_product_code: id, // Replace with actual product code
+      quantity: item.quantity,
+    }));
+
   if (selectedData.length === 0) {
     alert(`No valid items selected for ${store}!`);
     return;
   }
+
   window.postMessage(
     {
       action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
@@ -450,6 +439,10 @@ export default function SmartGroceries() {
   const [predictedSavings, setPredictedSavings] = useState(0);
   const [userName, setUserName] = useState("Your Username");
   const [categories, setCategories] = useState<string[]>([]);
+  const [cart, setCart] = useState<{ [key: number]: SelectedItem }>({});
+  const [showPriceComparison, setShowPriceComparison] = useState(false);
+
+
 
   // Load theme
   useEffect(() => {
@@ -565,7 +558,6 @@ export default function SmartGroceries() {
     setTotalPrice(total);
   }, [selectedItems]);
 
-  
   useEffect(() => {
     const mergedSelection = showGlobalComparison
       ? Object.keys(selectedItems).reduce((acc, id) => {
@@ -597,6 +589,7 @@ export default function SmartGroceries() {
   
     setPredictedSavings(total);
   }, [selectedItems, globalSelection, priceComparisons, showGlobalComparison]);
+  
   
   const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
     setPriceComparisonToggle(value);
@@ -659,13 +652,33 @@ export default function SmartGroceries() {
   };
 
   const handleQuantityChange = (id: number, change: number, price: number) => {
-    setSelectedItems((prev) => {
+    setCart((prev) => {
       const existing = prev[id] || { quantity: 0, price };
       const newQuantity = Math.max(0, existing.quantity + change);
       return { ...prev, [id]: { quantity: newQuantity, price } };
     });
   };
 
+  const Cart = ({ cart, theme }: { cart: { [key: number]: SelectedItem }; theme: "dark" | "light" }) => {
+    const totalPrice = Object.values(cart).reduce((sum, { quantity, price }) => sum + quantity * price, 0);
+  
+    return (
+      <div className={`p-4 rounded-lg ${theme === "dark" ? "bg-gray-800" : "bg-gray-100"}`}>
+        <h3 className="text-lg font-semibold mb-4">Cart</h3>
+        <div className="space-y-2">
+          {Object.entries(cart).map(([id, item]) => (
+            <div key={id} className="flex justify-between items-center">
+              <span>{item.quantity} x Item {id}</span>
+              <span>${(item.quantity * item.price).toFixed(2)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 pt-4 border-t">
+          <span className="font-semibold">Total: ${totalPrice.toFixed(2)}</span>
+        </div>
+      </div>
+    );
+  };
   // Extract categories from groceries data
   useEffect(() => {
     if (groceries) {
@@ -812,9 +825,10 @@ export default function SmartGroceries() {
                   <p className="text-xl font-bold text-green-400">${totalPrice.toFixed(2)}</p>
                 </div>
                 <div className="bg-black/30 rounded-lg p-3">
-              <p className="text-sm text-gray-400">Predicted Savings</p>
-              <p className="text-xl font-bold text-blue-400">${totalSavings.toFixed(2)}</p>
-            </div>
+                <p className="text-sm text-gray-400">Predicted Savings</p>
+                <p className="text-xl font-bold text-blue-400">${predictedSavings.toFixed(2)}</p>
+              </div>
+
               </div>
             </div>
           </div>
