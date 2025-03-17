@@ -92,10 +92,11 @@ const FrontCoverPage = () => {
 
   // Once loading is complete, render the full landing page with updated colors
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#e2fff4] to-[#baffe5] overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-[#e2fff4] to-[#baffe5] overflow-hidden">
+      
       {/* Hero Section */}
       <section
-        className="relative flex flex-col items-center justify-center min-h-screen text-center bg-gradient-to-br from-[#80ffcf] to-[#e2fff4] overflow-hidden"
+        className="relative flex flex-col items-center justify-center min-h-screen text-center bg-gradient-to-br from-[#e2fff4] to-[#baffe5] overflow-hidden"
         style={{ backgroundColor: "#80ffcf" }} // Fallback for custom colours
       >
         {/* Animated background elements */}
