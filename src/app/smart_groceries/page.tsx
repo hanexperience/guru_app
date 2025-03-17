@@ -566,24 +566,24 @@ export default function SmartGroceries() {
   }, [selectedItems]);
 
   
-  // Now compute total savings from price comparisons:
-  const totalSavings = Object.keys(selectedItems).reduce((sum, id) => {
-    const itemId = Number(id);
-    const selection = selectedItems[itemId];
-    const comp = priceComparisons[itemId];
-    if (comp && comp.woolworths && comp.coles) {
-      let saving = 0;
-      // If Woolworths is selected and its price is lower, compute the saving
-      if (selection.woolworths) {
-        saving = comp.coles.price > comp.woolworths.price ? comp.coles.price - comp.woolworths.price : 0;
-      } else if (selection.coles) {
-        saving = comp.woolworths.price > comp.coles.price ? comp.woolworths.price - comp.coles.price : 0;
-      }
-      return sum + saving * selection.quantity;
+  // Compute total savings from price comparisons
+const totalSavings = Object.keys(selectedItems).reduce((sum, id) => {
+  const itemId = Number(id);
+  const selection = selectedItems[itemId];
+  const comp = priceComparisons[itemId];
+  if (comp && comp.woolworths && comp.coles) {
+    let saving = 0;
+    // If Woolworths is selected and its price is lower, compute the saving
+    if (selection.woolworths) {
+      saving = comp.coles.price > comp.woolworths.price ? comp.coles.price - comp.woolworths.price : 0;
+    } else if (selection.coles) {
+      saving = comp.woolworths.price > comp.coles.price ? comp.woolworths.price - comp.coles.price : 0;
     }
-    return sum;
-  }, 0);
-  
+    return sum + saving * selection.quantity;
+  }
+  return sum;
+}, 0);
+
   const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
     setPriceComparisonToggle(value);
     setGlobalSelection((prev) => {
@@ -798,9 +798,9 @@ export default function SmartGroceries() {
                   <p className="text-xl font-bold text-green-400">${totalPrice.toFixed(2)}</p>
                 </div>
                 <div className="bg-black/30 rounded-lg p-3">
-                  <p className="text-sm text-gray-400">Predicted Savings</p>
-                  <p className="text-xl font-bold text-blue-400">${predictedSavings.toFixed(2)}</p>
-                </div>
+              <p className="text-sm text-gray-400">Predicted Savings</p>
+              <p className="text-xl font-bold text-blue-400">${totalSavings.toFixed(2)}</p>
+            </div>
               </div>
             </div>
           </div>
