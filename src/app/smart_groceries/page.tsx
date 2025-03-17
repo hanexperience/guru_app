@@ -566,14 +566,22 @@ export default function SmartGroceries() {
   }, [selectedItems]);
 
   
-  // Compute total savings from price comparisons
-const totalSavings = Object.keys(selectedItems).reduce((sum, id) => {
+// If in price comparison mode, merge the store selection flags into the selectedItems data.
+const mergedSelection = showGlobalComparison
+  ? Object.keys(selectedItems).reduce((acc, id) => {
+      const numericId = Number(id);
+      acc[numericId] = { ...selectedItems[numericId], ...globalSelection[numericId] };
+      return acc;
+    }, {})
+  : selectedItems;
+
+// Compute total savings using the merged selection.
+const totalSavings = Object.keys(mergedSelection).reduce((sum, id) => {
   const itemId = Number(id);
-  const selection = selectedItems[itemId];
+  const selection = mergedSelection[itemId];
   const comp = priceComparisons[itemId];
   if (comp && comp.woolworths && comp.coles) {
     let saving = 0;
-    // If Woolworths is selected and its price is lower, compute the saving
     if (selection.woolworths) {
       saving = comp.coles.price > comp.woolworths.price ? comp.coles.price - comp.woolworths.price : 0;
     } else if (selection.coles) {
@@ -583,6 +591,7 @@ const totalSavings = Object.keys(selectedItems).reduce((sum, id) => {
   }
   return sum;
 }, 0);
+
 
   const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
     setPriceComparisonToggle(value);
