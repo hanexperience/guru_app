@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     description: "Spend Wisely Stop Waste",
     images: [
       {
-        url: "https://yourdomain.com/og-image.jpg",
+        url: "/Covered_meta.png",
         width: 800,
         height: 600,
       },
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Covered",
     description: "Spend Wisely Stop Waste",
-    images: ["https://yourdomain.com/twitter-image.jpg"],
+    images: ["/Covered_meta.png"],
   },
   icons: {
     icon: "/icon16.png",
