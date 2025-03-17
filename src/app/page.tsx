@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import AnimatedLogo from "@/components/AnimatedLogo";
+import SavingsCalculator from "@/components/SavingsCalculator";
 
 const containerVariants = {
   hidden: {},
@@ -46,7 +47,7 @@ const FrontCoverPage = () => {
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-screen bg-gradient-to-b from-[#e2fff4] to-[#baffe5]">
-        <div className="w-80 h-80">
+        <div className="w-60 h-60">
           <AnimatedLogo />
         </div>
       </div>
@@ -260,6 +261,35 @@ const FrontCoverPage = () => {
         </div>
       </section>
 
+{/* NEW SECTION: Savings Calculator */}
+<section className="py-16 bg-gradient-to-b from-[#baffe5] to-[#80ffcf]">
+  <div className="max-w-7xl mx-auto px-4">
+    <motion.div
+      className="text-center mb-12"
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.6 }}
+    >
+      <h2 
+        className="text-3xl md:text-5xl font-bold mb-4" 
+        style={{ color: "#009e74" }}
+      >
+        See How Much You Could <span style={{ color: "#00ff9f" }}>Save</span>
+      </h2>
+      <p 
+        className="max-w-2xl mx-auto" 
+        style={{ color: "#009e74" }}
+      >
+        Adjust the sliders below to calculate your potential savings with Covered
+      </p>
+    </motion.div>
+    
+    <div className="flex justify-center">
+      <SavingsCalculator />
+    </div>
+  </div>
+</section>
       {/* Live Activity Section */}
       <section className="py-16 bg-gradient-to-br from-[#80ffcf] to-[#e2fff4]">
         <div className="max-w-7xl mx-auto px-4">
