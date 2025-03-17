@@ -95,19 +95,19 @@ const FrontCoverPage = () => {
           animate={{ opacity: 1 }}
           transition={{ duration: 1 }}
         >
-          <motion.h1
+            <motion.h1
             className="text-6xl md:text-8xl font-extrabold bg-clip-text text-transparent drop-shadow-sm"
             style={{
               backgroundImage:
-                "linear-gradient(90deg,rgb(255, 0, 0), #3effb6, #80ffcf)",
-              color: "#3effb6",
+              "linear-gradient(90deg,rgb(255, 0, 0), #2A9D8F, #80ffcf)",
+              color: "#2A9D8F",
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 1.2 }}
-          >
+            >
             Covered
-          </motion.h1>
+            </motion.h1>
           <motion.p
             className="mt-6 text-xl md:text-2xl font-medium"
             initial={{ opacity: 0, y: 20 }}
@@ -119,7 +119,7 @@ const FrontCoverPage = () => {
             }}
           >
             Spend Wisely
-            <span className="font-bold" style={{ color: "#00ff9f" }}>
+            <span className="font-bold" style={{ color: "#2A9D8F" }}>
               {" "}
               Stop Waste
             </span>
