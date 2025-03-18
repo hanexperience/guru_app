@@ -421,6 +421,8 @@ export default function SmartGroceries() {
   // Add at the top with your other state hooks
 const [showCart, setShowCart] = useState(false);
 const toggleCart = () => setShowCart(prev => !prev);
+const [showPredictedGroceries, setShowPredictedGroceries] = useState(true);
+
 
 
 // -----------------------
@@ -460,6 +462,17 @@ const sendToStore = (store: "woolworths" | "coles") => {
   const toggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
+
+  // Toggle component
+<Toggle
+  options={[
+    { value: "predicted", label: "Predicted" },
+    { value: "past", label: "Past" },
+  ]}
+  value={showPredictedGroceries ? "predicted" : "past"}
+  onChange={(value) => setShowPredictedGroceries(value === "predicted")}
+  theme={theme}
+/>
 
   // Fetch session info
   useEffect(() => {
@@ -711,17 +724,10 @@ const sendToStore = (store: "woolworths" | "coles") => {
   }, [groceries]);
 
   const itemsToRender = deduplicateItems(
-    Object.entries(groceries ?? {})
+    Object.entries((showPredictedGroceries ? groceries : orderedGroceries) ?? {})
       .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
       .flatMap(([cat, items]) =>
-        items.map((item) => ({ ...item, category: cat.trim(), type: "predicted" }))
-      )
-      .concat(
-        Object.entries(orderedGroceries ?? {})
-          .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
-          .flatMap(([cat, items]) =>
-            items.map((item) => ({ ...item, category: cat.trim(), type: "past" }))
-          )
+        Array.isArray(items) ? items.map((item) => ({ ...item, category: cat.trim() })) : []
       )
   );
 
@@ -874,60 +880,37 @@ const sendToStore = (store: "woolworths" | "coles") => {
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-6xl mx-auto">
             <div className="mb-6">
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
-                <div>
-                  <h1 className="text-3xl font-bold mb-2">Your Grocery List</h1>
-                  <p className="text-gray-400">
-                    Plan your shopping with AI-powered recommendations
-                  </p>
-                </div>
-                <div className="flex gap-3 mt-4 md:mt-0">
-                  {(["predicted", "Past"] as const).map((tab) => (
-                    <motion.button key={tab} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-                      onClick={() => setActiveTab(tab)}
-                      className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
-                        activeTab === tab ? "bg-gradient-to-r from-blue-500/80 to-purple-500/80 text-white" : "bg-gray-800 text-gray-300 border border-gray-700"
-                      }`}>
-                      {tab.charAt(0).toUpperCase() + tab.slice(1)} Groceries
-                    </motion.button>
-                  ))}
-                  <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-                    onClick={() => setShowGlobalComparison(!showGlobalComparison)}
-                    className="px-5 py-2.5 rounded-xl backdrop-blur-md transition-all bg-gray-800 text-gray-300 border border-gray-700">
-                    {showGlobalComparison ? "Hide" : "Compare Prices"}
-                  </motion.button>
-                </div>
-              </div>
-              <div className="flex gap-3 mt-4 md:mt-0">
-                {showGlobalComparison ? (
-                  <div className="relative w-64 h-10">
-                    <Toggle
-                      options={[
-                        { value: "woolworths", label: "Woolworths" },
-                        { value: "none", label: "None" },
-                        { value: "coles", label: "Coles" },
-                      ]}
-                      value={priceComparisonToggle}
-                      onChange={(value) =>
-                        handlePriceComparisonToggleChange(value as "woolworths" | "none" | "coles")
-                      }
-                      theme={theme}
-                    />
-                  </div>
-                ) : (
-                  <div className="relative w-20 h-10">
-                    <Toggle
-                      options={[
-                        { value: "none", label: "None" },
-                        { value: "all", label: "All" },
-                      ]}
-                      value={selectAllToggle ? "all" : "none"}
-                      onChange={(value) => setSelectAllToggle(value === "all")}
-                      theme={theme}
-                    />
-                  </div>
-                )}
-              </div>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
+  <div>
+    <h1 className="text-3xl font-bold mb-2">Your Grocery List</h1>
+    <p className="text-gray-400">
+      Plan your shopping with AI-powered recommendations
+    </p>
+  </div>
+  <div className="flex gap-3 mt-4 md:mt-0">
+    {/* Toggle for Predicted vs Past Groceries */}
+    <div className="relative w-40 h-10">
+      <Toggle
+        options={[
+          { value: "predicted", label: "Predicted" },
+          { value: "past", label: "Past" },
+        ]}
+        value={showPredictedGroceries ? "predicted" : "past"}
+        onChange={(value) => setShowPredictedGroceries(value === "predicted")}
+        theme={theme}
+      />
+    </div>
+    {/* Button to Compare Prices */}
+    <motion.button
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      onClick={() => setShowCart(!showCart)}
+      className="px-5 py-2.5 rounded-xl backdrop-blur-md transition-all bg-gray-800 text-gray-300 border border-gray-700"
+    >
+      {showCart ? "Hide Cart" : "View Cart"}
+    </motion.button>
+  </div>
+</div>
               {/* Category Filter */}
               <div className="mb-8">
                 <label htmlFor="categorySelect" className="block text-sm font-medium text-gray-400 mb-2">
@@ -986,8 +969,8 @@ const sendToStore = (store: "woolworths" | "coles") => {
                 </div>
               )}
             </div>
-            
-{showCart && (
+
+            {showCart && (
   <div className="fixed bottom-20 right-4 bg-gray-800 p-4 rounded-lg z-50 shadow-lg">
     <h3 className="text-lg font-bold mb-2">Your Cart</h3>
     <ul className="max-h-60 overflow-y-auto">
@@ -1027,7 +1010,6 @@ const sendToStore = (store: "woolworths" | "coles") => {
     </div>
   </div>
 )}
-
           </div>
         </main>
       </div>
