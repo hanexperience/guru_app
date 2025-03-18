@@ -390,6 +390,8 @@ export default function SmartGroceries() {
   // Use selectedItems as your cart; do not reset selections when toggling views.
   const [showCart, setShowCart] = useState(false);
   const toggleCart = () => setShowCart((prev) => !prev);
+  const [showPriceComparison, setShowPriceComparison] = useState(false);
+  const togglePriceComparison = () => setShowPriceComparison((prev) => !prev);
 
   // -----------------------
   // Load Theme
@@ -495,25 +497,65 @@ export default function SmartGroceries() {
     }
   }, [showCart, selectedItems]);
 
-  // -----------------------
-  // Toggle Price Comparison View: When active, only show selected items in a comparison grid.
-  const [showPriceComparison, setShowPriceComparison] = useState(false);
-  const togglePriceComparison = () => setShowPriceComparison((prev) => !prev);
+
+  // Add this useEffect inside your SmartGroceries component:
+useEffect(() => {
+  if (showPriceComparison) {
+    // Filter out the IDs of items with quantity > 0
+    const cartItemIds = Object.entries(selectedItems)
+      .filter(([_, item]) => item.quantity > 0)
+      .map(([id]) => id)
+      .join(",");
+    if (cartItemIds) {
+      console.log("Calling compare_prices endpoint for selected items:", cartItemIds);
+      fetch(`${API_URL}/compare_prices?ids=${cartItemIds}`, { credentials: "include" })
+        .then((res) => res.json())
+        .then((data) => {
+          console.log("Price comparison data received:", data);
+          setPriceComparisons(data);
+        })
+        .catch((err) => console.error("Error fetching price comparisons", err));
+    }
+  }
+}, [showPriceComparison, selectedItems]);
+
+
+  // Helper: Given an item id, return the full GroceryItem (searches both predicted and past)
+const getGroceryItemById = (id: number): GroceryItem | undefined => {
+  let allItems: GroceryItem[] = [];
+  if (groceries) {
+    allItems = allItems.concat(Object.values(groceries).flat());
+  }
+  if (orderedGroceries) {
+    allItems = allItems.concat(Object.values(orderedGroceries).flat());
+  }
+  return allItems.find((item) => item.id === id);
+};
 
   // -----------------------
   // sendToStore function moved inside so it's in scope.
   const sendToStore = (store: "woolworths" | "coles") => {
     const selectedData = Object.entries(selectedItems)
       .filter(([_, item]) => item.quantity > 0)
-      .map(([id, item]) => ({
-        item_name: `Item ${id}`, // Replace with actual item name if available
-        vendor_product_code: id, // Replace with actual product code if available
-        quantity: item.quantity,
-      }));
+      .map(([id, item]) => {
+        const groceryItem = getGroceryItemById(Number(id));
+        // Determine vendor product code based on store:
+        const vendor_product_code =
+          store === "woolworths" ? groceryItem?.woolworths_product_id : groceryItem?.coles_product_id;
+        return {
+          item_name: groceryItem?.item_name || `Item ${id}`,
+          vendor_product_code,
+          quantity: item.quantity,
+        };
+      })
+      // Filter out items where no vendor_product_code is found.
+      .filter((data) => data.vendor_product_code);
+      
     if (selectedData.length === 0) {
       alert(`No valid items selected for ${store}!`);
       return;
     }
+    
     window.postMessage(
       {
         action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
@@ -522,6 +564,7 @@ export default function SmartGroceries() {
       "*"
     );
   };
+  
 
   // -----------------------
   // Handle Chat Submission (unchanged)
@@ -665,9 +708,13 @@ export default function SmartGroceries() {
               Cart ({Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)})
             </motion.button>
             {/* Compare Prices Button */}
-            <motion.button whileHover={{ scale: 1.05 }} onClick={togglePriceComparison} className="bg-gray-700 text-white px-4 py-2 rounded-lg">
-              {showPriceComparison ? "Hide Comparison" : "Compare Prices"}
-            </motion.button>
+            <motion.button
+  whileHover={{ scale: 1.05 }}
+  onClick={togglePriceComparison}
+  className="bg-gray-700 text-white px-4 py-2 rounded-lg"
+>
+  {showPriceComparison ? "Hide Comparison" : "Compare Prices"}
+</motion.button>
           </div>
         </div>
       </nav>
@@ -785,18 +832,19 @@ export default function SmartGroceries() {
             {/* Conditional Rendering:
                 If Price Comparison is toggled, display only selected items in a comparison grid.
                 Otherwise, display the full grocery list grid. */}
-            {showPriceComparison ? (
-              <GlobalPriceComparisonView
-                items={selectedGroceryItems}
-                onBack={() => setShowPriceComparison(false)}
-                selectedItems={globalSelection}
-                toggleItemSelection={(itemId, store) =>
-                  toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
-                }
-                priceComparisons={priceComparisons}
-                theme={theme}
-              />
-            ) : (
+{showPriceComparison ? (
+  <GlobalPriceComparisonView
+    items={selectedGroceryItems} // this should be computed as: 
+      // const selectedGroceryItems = itemsToRender.filter(item => selectedItems[item.id]?.quantity > 0);
+    onBack={() => setShowPriceComparison(false)}
+    selectedItems={globalSelection}
+    toggleItemSelection={(itemId, store) =>
+      toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
+    }
+    priceComparisons={priceComparisons}
+    theme={theme}
+  />
+) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
                 {deduplicateItems(
                   Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
