@@ -53,7 +53,7 @@ const deduplicateItems = (items: GroceryItem[]) => {
 };
 
 // -----------------------
-// 2. Reusable Toggle Component
+// 2. Reusable Toggle Component (for various toggles)
 // -----------------------
 type ToggleOption = {
   value: string;
@@ -73,15 +73,11 @@ const Toggle: React.FC<ToggleProps> = ({ options, value, onChange, theme }) => {
 
   return (
     <div
-      className={`relative h-10 rounded-full cursor-pointer ${
-        theme === "dark" ? "bg-gray-700" : "bg-gray-200"
-      }`}
+      className={`relative h-10 rounded-full cursor-pointer ${theme === "dark" ? "bg-gray-700" : "bg-gray-200"}`}
       style={{ width: `${options.length * 80}px` }}
     >
       <motion.div
-        className={`absolute top-0.5 bottom-0.5 rounded-full transition-all duration-300 ${
-          theme === "dark" ? "bg-blue-500" : "bg-blue-400"
-        }`}
+        className={`absolute top-0.5 bottom-0.5 rounded-full transition-all duration-300 ${theme === "dark" ? "bg-blue-500" : "bg-blue-400"}`}
         style={{
           width: `${toggleWidth}%`,
           left: `${activeIndex * toggleWidth}%`,
@@ -94,11 +90,7 @@ const Toggle: React.FC<ToggleProps> = ({ options, value, onChange, theme }) => {
             key={option.value}
             onClick={() => onChange(option.value)}
             className={`flex-1 text-center text-xs font-semibold ${
-              value === option.value
-                ? "text-white"
-                : theme === "dark"
-                ? "text-gray-300"
-                : "text-gray-600"
+              value === option.value ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-600"
             }`}
           >
             {option.label}
@@ -146,12 +138,9 @@ const ProductCard: React.FC<ProductCardProps> = ({
     ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
     : null;
   const colesImageUrl = item.coles_product_id
-    ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(
-        0
-      )}/${item.coles_product_id}.jpg`
+    ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
     : null;
-  const productImage =
-    woolworthsImageUrl || colesImageUrl || "/api/placeholder/200/200";
+  const productImage = woolworthsImageUrl || colesImageUrl || "/api/placeholder/200/200";
 
   return (
     <motion.div
@@ -160,12 +149,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
       transition={{ type: "spring", stiffness: 300 }}
     >
       <div className="relative w-full pt-[70%] overflow-hidden">
-        <Image
-          src={productImage}
-          alt={item.item_name}
-          fill
-          className="object-contain mx-auto"
-        />
+        <Image src={productImage} alt={item.item_name} fill className="object-contain mx-auto" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"></div>
         {category && (
           <div className={categoryBadgeClasses}>
@@ -207,9 +191,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
           >
             <Minus size={16} />
           </motion.button>
-          <span className="text-lg font-medium text-white">
-            {selectedQuantity || 0}
-          </span>
+          <span className="text-lg font-medium text-white">{selectedQuantity || 0}</span>
           <motion.button
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
@@ -226,7 +208,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
 
 // -----------------------
 // 4. GlobalPriceComparisonView Component
-// -----------------------
+// (This view shows a grid of cards comparing prices for each selected item)
 type GlobalPriceComparisonViewProps = {
   items: GroceryItem[];
   onBack: () => void;
@@ -234,8 +216,8 @@ type GlobalPriceComparisonViewProps = {
   toggleItemSelection: (itemId: number, store: "woolworths" | "coles") => void;
   priceComparisons: {
     [id: number]: {
-      woolworths?: { price: number; availability: boolean };
-      coles?: { price: number; availability: boolean };
+      woolworths?: { price: number };
+      coles?: { price: number };
     };
   };
   theme: "dark" | "light";
@@ -253,141 +235,91 @@ const GlobalPriceComparisonView = ({
     theme === "dark"
       ? "bg-gray-800 rounded-xl overflow-hidden shadow-lg"
       : "bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200";
-
-      return (
-        <div className="rounded-xl p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold">Price Comparison</h2>
-            <button
-              onClick={onBack}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
-            >
-              Back to List
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {items.map((item) => {
-              const comp = priceComparisons[item.id] || {};
-              const woolPrice = comp.woolworths?.price;
-              const colesPrice = comp.coles?.price;
-    
-              // Calculate saving based on which store is selected
-              let saving = 0;
-              if (selectedItems[item.id]?.woolworths && woolPrice && colesPrice) {
-                saving = colesPrice > woolPrice ? colesPrice - woolPrice : 0;
-              } else if (selectedItems[item.id]?.coles && woolPrice && colesPrice) {
-                saving = woolPrice > colesPrice ? woolPrice - colesPrice : 0;
-              }
-    
-              return (
-                <motion.div key={item.id} className={itemCardClasses}>
-                  <div className="relative w-full h-48 overflow-hidden">
-                    <Image
-                      src={
-                        item.woolworths_product_id
-                          ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
-                          : item.coles_product_id
-                          ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
-                          : "/api/placeholder/200/200"
-                      }
-                      alt={item.item_name}
-                      fill
-                      className="object-contain mx-auto"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
+  return (
+    <div className="rounded-xl p-6">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-bold">Price Comparison</h2>
+        <button
+          onClick={onBack}
+          className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
+        >
+          Back to List
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {items.map((item) => {
+          const comp = priceComparisons[item.id] || {};
+          const woolPrice = comp.woolworths?.price;
+          const colesPrice = comp.coles?.price;
+          return (
+            <motion.div key={item.id} className={itemCardClasses}>
+              <div className="relative w-full h-48 overflow-hidden">
+                <Image
+                  src={
+                    item.woolworths_product_id
+                      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
+                      : item.coles_product_id
+                      ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
+                      : "/api/placeholder/200/200"
+                  }
+                  alt={item.item_name}
+                  fill
+                  className="object-contain mx-auto"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
+              </div>
+              <div className="p-4">
+                <h3 className="text-lg font-semibold mb-2 line-clamp-2">
+                  {item.item_name}
+                </h3>
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className="rounded-lg p-3 text-center bg-gray-700">
+                    <p className="text-sm text-gray-400 mb-1">Woolworths</p>
+                    <p className="text-lg font-bold text-green-400">
+                      {woolPrice ? `$${woolPrice.toFixed(2)}` : "N/A"}
+                    </p>
                   </div>
-                  <div className="p-4">
-                    <h3 className="text-lg font-semibold mb-2 line-clamp-2">
-                      {item.item_name}
-                    </h3>
-                    <div className="grid grid-cols-2 gap-4 mb-4">
-                      <div className="rounded-lg p-3 text-center bg-gray-700">
-                        <p className="text-sm text-gray-400 mb-1">Woolworths</p>
-                        <p className="text-lg font-bold text-green-400">
-                          {woolPrice ? `$${woolPrice.toFixed(2)}` : "N/A"}
-                        </p>
-                      </div>
-                      <div className="rounded-lg p-3 text-center bg-gray-700">
-                        <p className="text-sm text-gray-400 mb-1">Coles</p>
-                        <p className="text-lg font-bold text-red-400">
-                          {colesPrice ? `$${colesPrice.toFixed(2)}` : "N/A"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => toggleItemSelection(item.id, "woolworths")}
-                        className={`flex items-center justify-center py-2 rounded-lg transition-all ${
-                          selectedItems[item.id]?.woolworths
-                            ? "bg-green-600 text-white"
-                            : "bg-gray-700 text-gray-300 hover:bg-gray-600"
-                        }`}
-                      >
-                        {selectedItems[item.id]?.woolworths ? (
-                          <Check size={20} />
-                        ) : (
-                          "Woolworths"
-                        )}
-                      </motion.button>
-                      <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => toggleItemSelection(item.id, "coles")}
-                        className={`flex items-center justify-center py-2 rounded-lg transition-all ${
-                          selectedItems[item.id]?.coles
-                            ? "bg-red-600 text-white"
-                            : "bg-gray-700 text-gray-300 hover:bg-gray-600"
-                        }`}
-                      >
-                        {selectedItems[item.id]?.coles ? (
-                          <Check size={20} />
-                        ) : (
-                          "Coles"
-                        )}
-                      </motion.button>
-                    </div>
-                    {/* Show savings if item is selected and a valid saving exists */}
-                    {((selectedItems[item.id]?.woolworths && woolPrice && colesPrice) ||
-                      (selectedItems[item.id]?.coles && woolPrice && colesPrice)) &&
-                      saving > 0 && (
-                        <div className="mt-2 text-right">
-                          <span className="text-lg font-bold text-green-500">
-                            You saved: ${saving.toFixed(2)}
-                          </span>
-                        </div>
-                      )}
+                  <div className="rounded-lg p-3 text-center bg-gray-700">
+                    <p className="text-sm text-gray-400 mb-1">Coles</p>
+                    <p className="text-lg font-bold text-red-400">
+                      {colesPrice ? `$${colesPrice.toFixed(2)}` : "N/A"}
+                    </p>
                   </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-      );
-    };
-    
-
-// Helper for global selection toggle in price comparison view
-const toggleItemSelectionHelper = (
-  itemId: number,
-  store: "woolworths" | "coles",
-  globalSelection: { [id: number]: { woolworths: boolean; coles: boolean } },
-  setGlobalSelection: React.Dispatch<
-    React.SetStateAction<{ [id: number]: { woolworths: boolean; coles: boolean } }>
-  >
-) => {
-  setGlobalSelection((prev) => ({
-    ...prev,
-    [itemId]: {
-      ...prev[itemId],
-      [store]: !prev[itemId][store],
-    },
-  }));
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => toggleItemSelection(item.id, "woolworths")}
+                    className={`flex items-center justify-center py-2 rounded-lg transition-all ${
+                      selectedItems[item.id]?.woolworths
+                        ? "bg-green-600 text-white"
+                        : "bg-gray-700 text-gray-300 hover:bg-gray-600"
+                    }`}
+                  >
+                    {selectedItems[item.id]?.woolworths ? <Check size={20} /> : "Woolworths"}
+                  </motion.button>
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => toggleItemSelection(item.id, "coles")}
+                    className={`flex items-center justify-center py-2 rounded-lg transition-all ${
+                      selectedItems[item.id]?.coles
+                        ? "bg-red-600 text-white"
+                        : "bg-gray-700 text-gray-300 hover:bg-gray-600"
+                    }`}
+                  >
+                    {selectedItems[item.id]?.coles ? <Check size={20} /> : "Coles"}
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
 };
-
-
-
 
 // -----------------------
 // 6. Main SmartGroceries Component
@@ -400,7 +332,8 @@ export default function SmartGroceries() {
   const [selectedItems, setSelectedItems] = useState<{ [key: number]: SelectedItem }>({});
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
-  const [activeTab, setActiveTab] = useState<"predicted" | "Past">("predicted");
+  // activeTab is used only to filter the displayed grocery list.
+  const [activeTab, setActiveTab] = useState<"predicted" | "past">("predicted");
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -408,50 +341,21 @@ export default function SmartGroceries() {
   const [chatResponse, setChatResponse] = useState("");
   const [notificationCount, setNotificationCount] = useState(0);
   const [chatLoading, setChatLoading] = useState(false);
+  // showGlobalComparison controls whether the price comparison view is displayed.
   const [showGlobalComparison, setShowGlobalComparison] = useState(false);
   const [selectAllToggle, setSelectAllToggle] = useState(false);
   const [priceComparisonToggle, setPriceComparisonToggle] = useState<"woolworths" | "none" | "coles">("none");
   const [globalSelection, setGlobalSelection] = useState<{ [id: number]: { woolworths: boolean; coles: boolean } }>({});
-  const [priceComparisons, setPriceComparisons] = useState<{ [id: number]: { woolworths?: { price: number; availability: boolean }; coles?: { price: number; availability: boolean } } }>({});
+  const [priceComparisons, setPriceComparisons] = useState<{ [id: number]: { woolworths?: { price: number }, coles?: { price: number } } }>({});
   const [predictedSavings, setPredictedSavings] = useState(0);
   const [userName, setUserName] = useState("Your Username");
   const [categories, setCategories] = useState<string[]>([]);
-  const [cart, setCart] = useState<{ [key: number]: SelectedItem }>({});
-  const [showPriceComparison, setShowPriceComparison] = useState(false);
-  // Add at the top with your other state hooks
-const [showCart, setShowCart] = useState(false);
-const toggleCart = () => setShowCart(prev => !prev);
-const [showPredictedGroceries, setShowPredictedGroceries] = useState(true);
+  // We'll use selectedItems as our cart; do not reset it when toggling views.
+  const [showCart, setShowCart] = useState(false);
+  const toggleCart = () => setShowCart((prev) => !prev);
 
-
-
-// -----------------------
-// 5. sendToStore Function
-// -----------------------
-const sendToStore = (store: "woolworths" | "coles") => {
-  const selectedData = Object.entries(selectedItems)
-    .filter(([id, item]) => item.quantity > 0)
-    .map(([id, item]) => ({
-      item_name: `Item ${id}`, // Replace with actual item name if available
-      vendor_product_code: id, // Replace with actual product code if available
-      quantity: item.quantity,
-    }));
-
-  if (selectedData.length === 0) {
-    alert(`No valid items selected for ${store}!`);
-    return;
-  }
-
-  window.postMessage(
-    {
-      action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
-      items: selectedData,
-    },
-    "*"
-  );
-};
-
-  // Load theme
+  // -----------------------
+  // Load Theme from localStorage
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") || "dark";
     setTheme(storedTheme as "dark" | "light");
@@ -463,33 +367,17 @@ const sendToStore = (store: "woolworths" | "coles") => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
 
-  // Toggle component
-<Toggle
-  options={[
-    { value: "predicted", label: "Predicted" },
-    { value: "past", label: "Past" },
-  ]}
-  value={showPredictedGroceries ? "predicted" : "past"}
-  onChange={(value) => setShowPredictedGroceries(value === "predicted")}
-  theme={theme}
-/>
-
-  // Fetch session info
+  // -----------------------
+  // Fetch Session Info
   useEffect(() => {
     async function checkProfileAndInvoices() {
       try {
-        const sessionResponse = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
+        const sessionResponse = await fetch(`${API_URL}/check_session`, { method: "GET", credentials: "include" });
         if (sessionResponse.ok) {
           const userData = await sessionResponse.json();
           setUserName(userData.user_id);
           setShowOnboardingReminder(!userData.onboarding_complete);
-          const invoiceResponse = await fetch(`${API_URL}/get_user_invoices`, {
-            method: "GET",
-            credentials: "include",
-          });
+          const invoiceResponse = await fetch(`${API_URL}/get_user_invoices`, { method: "GET", credentials: "include" });
           if (invoiceResponse.ok) {
             const invoiceData = await invoiceResponse.json();
             setShowInvoiceReminder(invoiceData.invoices?.length === 0);
@@ -504,7 +392,8 @@ const sendToStore = (store: "woolworths" | "coles") => {
     checkProfileAndInvoices();
   }, []);
 
-  // Fetch groceries data
+  // -----------------------
+  // Fetch Groceries Data
   useEffect(() => {
     async function fetchGroceries() {
       try {
@@ -512,8 +401,7 @@ const sendToStore = (store: "woolworths" | "coles") => {
           fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
           fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
         ]);
-        if (!predictedRes.ok || !orderedRes.ok)
-          throw new Error("Failed to fetch groceries");
+        if (!predictedRes.ok || !orderedRes.ok) throw new Error("Failed to fetch groceries");
         const predictedData = await predictedRes.json();
         const orderedData = await orderedRes.json();
         setGroceries(predictedData.predicted_groceries);
@@ -525,94 +413,41 @@ const sendToStore = (store: "woolworths" | "coles") => {
     fetchGroceries();
   }, []);
 
-  // Initialize selectedItems when groceries change
+  // -----------------------
+  // Initialize selectedItems only once when groceries data is first fetched.
   useEffect(() => {
-    if (!selectAllToggle) {
-      const initialPredicted = groceries
-        ? Object.values(groceries)
-            .flatMap((items) =>
-              items.map((item) => ({
-                [item.id]: {
-                  quantity: item.predicted_quantity ? Math.ceil(parseFloat(item.predicted_quantity)) : 0,
-                  price: parseFloat(item.price) || 0,
-                },
-              }))
-            )
-            .reduce((acc, curr) => ({ ...acc, ...curr }), {})
-        : {};
-      const initialOrdered = orderedGroceries
-        ? Object.values(orderedGroceries)
-            .flatMap((items) =>
-              items.map((item) => ({
-                [item.id]: { quantity: 0, price: parseFloat(item.price) || 0 },
-              }))
-            )
-            .reduce((acc, curr) => ({ ...acc, ...curr }), {})
-        : {};
-      setSelectedItems({ ...initialOrdered, ...initialPredicted });
-    }
-  }, [groceries, orderedGroceries, selectAllToggle]);
-
-  // Update selectedItems when selectAllToggle changes
-  useEffect(() => {
-    const sourceData = activeTab === "predicted" ? groceries : orderedGroceries;
-    if (!sourceData) return;
-    const newSelectedItems: { [key: number]: SelectedItem } = {};
-    Object.values(sourceData).flat().forEach((item) => {
-      newSelectedItems[item.id] = {
-        quantity: selectAllToggle ? 1 : 0,
-        price: parseFloat(item.price) || 0,
+    // Merge predicted and ordered items, but do not overwrite if already set.
+    if (groceries || orderedGroceries) {
+      const newItems: { [key: number]: SelectedItem } = { ...selectedItems };
+      const mergeData = (data: GroceriesData, defaultQty: number) => {
+        Object.values(data).flat().forEach((item) => {
+          if (newItems[item.id] === undefined) {
+            newItems[item.id] = {
+              quantity: item.predicted_quantity ? Math.ceil(parseFloat(item.predicted_quantity)) : defaultQty,
+              price: parseFloat(item.price) || 0,
+            };
+          }
+        });
       };
-    });
-    setSelectedItems(newSelectedItems);
-  }, [selectAllToggle, groceries, orderedGroceries, activeTab]);
+      if (groceries) mergeData(groceries, 0);
+      if (orderedGroceries) mergeData(orderedGroceries, 0);
+      setSelectedItems(newItems);
+    }
+  }, [groceries, orderedGroceries]);
 
-  // Compute total price
+  // -----------------------
+  // Compute Total Price
   useEffect(() => {
-    const total = Object.values(selectedItems).reduce(
-      (sum, { quantity, price }) => sum + quantity * price,
-      0
-    );
+    const total = Object.values(selectedItems).reduce((sum, { quantity, price }) => sum + quantity * price, 0);
     setTotalPrice(total);
   }, [selectedItems]);
 
-  
-  useEffect(() => {
-    const mergedSelection = showGlobalComparison
-      ? Object.keys(selectedItems).reduce((acc, id) => {
-          const numericId = Number(id);
-          acc[numericId] = { ...selectedItems[numericId], ...globalSelection[numericId] };
-          return acc;
-        }, {})
-      : selectedItems;
-  
-    const total = Object.keys(mergedSelection).reduce((sum, id) => {
-      const itemId = Number(id);
-      const selection = mergedSelection[itemId];
-      const comp = priceComparisons[itemId];
-      if (comp && comp.woolworths && comp.coles) {
-        let saving = 0;
-        if (selection.woolworths) {
-          saving = comp.coles.price > comp.woolworths.price
-            ? comp.coles.price - comp.woolworths.price
-            : 0;
-        } else if (selection.coles) {
-          saving = comp.woolworths.price > comp.coles.price
-            ? comp.woolworths.price - comp.coles.price
-            : 0;
-        }
-        return sum + saving * selection.quantity;
-      }
-      return sum;
-    }, 0);
-  
-    setPredictedSavings(total);
-  }, [selectedItems, globalSelection, priceComparisons, showGlobalComparison]);
-  
+  // -----------------------
+  // Fetch Price Comparisons for items in the cart when Cart panel is open.
   useEffect(() => {
     if (showCart) {
       const cartItemIds = Object.entries(selectedItems)
-        .filter(([id, item]) => item.quantity > 0)
+        .filter(([_, item]) => item.quantity > 0)
         .map(([id]) => id)
         .join(",");
       if (cartItemIds) {
@@ -624,42 +459,13 @@ const sendToStore = (store: "woolworths" | "coles") => {
     }
   }, [showCart, selectedItems]);
 
-  const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
-    setPriceComparisonToggle(value);
-    setGlobalSelection((prev) => {
-      const newSelection = { ...prev };
-      Object.keys(newSelection).forEach((id) => {
-        newSelection[Number(id)] = {
-          woolworths: value === "woolworths",
-          coles: value === "coles",
-        };
-      });
-      return newSelection;
-    });
-  };
+  // -----------------------
+  // Toggle global price comparison view (this will show a grid of price comparison cards for selected items)
+  const [showPriceComparison, setShowPriceComparison] = useState(false);
+  const togglePriceComparison = () => setShowPriceComparison(prev => !prev);
 
-  // Fetch price comparisons when global comparison is active
-  useEffect(() => {
-    if (showGlobalComparison) {
-      const sourceData = activeTab === "predicted" ? groceries : orderedGroceries;
-      if (!sourceData) return;
-      const allItems = Object.values(sourceData).flat();
-      const ids = allItems.map((item) => item.id).join(",");
-      if (!ids) return;
-      fetch(`${API_URL}/compare_prices?ids=${ids}`, { credentials: "include" })
-        .then((res) => res.json())
-        .then((data) => {
-          setPriceComparisons(data);
-          const initial = allItems.reduce(
-            (acc, item) => ({ ...acc, [item.id]: { woolworths: false, coles: false } }),
-            {}
-          );
-          setGlobalSelection(initial);
-        })
-        .catch((err) => console.error("Error fetching price comparisons", err));
-    }
-  }, [showGlobalComparison, groceries, orderedGroceries, activeTab]);
-
+  // -----------------------
+  // Handle Chat Submission (unchanged)
   const handleChatSubmit = async () => {
     if (!chatInput.trim()) return;
     setChatLoading(true);
@@ -684,6 +490,8 @@ const sendToStore = (store: "woolworths" | "coles") => {
     }
   };
 
+  // -----------------------
+  // Handle Quantity Change for Items
   const handleQuantityChange = (id: number, change: number, price: number) => {
     setSelectedItems((prev) => {
       const existing = prev[id] || { quantity: 0, price };
@@ -691,45 +499,41 @@ const sendToStore = (store: "woolworths" | "coles") => {
       return { ...prev, [id]: { quantity: newQuantity, price } };
     });
   };
-  
-  
 
-  const Cart = ({ cart, theme }: { cart: { [key: number]: SelectedItem }; theme: "dark" | "light" }) => {
-    const totalPrice = Object.values(cart).reduce((sum, { quantity, price }) => sum + quantity * price, 0);
-  
-    return (
-      <div className={`p-4 rounded-lg ${theme === "dark" ? "bg-gray-800" : "bg-gray-100"}`}>
-        <h3 className="text-lg font-semibold mb-4">Cart</h3>
-        <div className="space-y-2">
-          {Object.entries(cart).map(([id, item]) => (
-            <div key={id} className="flex justify-between items-center">
-              <span>{item.quantity} x Item {id}</span>
-              <span>${(item.quantity * item.price).toFixed(2)}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 pt-4 border-t">
-          <span className="font-semibold">Total: ${totalPrice.toFixed(2)}</span>
-        </div>
-      </div>
-    );
-  };
-  // Extract categories from groceries data
-  useEffect(() => {
-    if (groceries) {
-      const categoryList = Object.keys(groceries);
-      setCategories(["all", ...categoryList]);
-      if (!filteredCategory) setFilteredCategory("all");
-    }
-  }, [groceries]);
-
+  // -----------------------
+  // Compute items to render based on activeTab (predicted vs. past)
   const itemsToRender = deduplicateItems(
-    Object.entries((showPredictedGroceries ? groceries : orderedGroceries) ?? {})
+    Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
       .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
       .flatMap(([cat, items]) =>
-        Array.isArray(items) ? items.map((item) => ({ ...item, category: cat.trim() })) : []
+        items.map((item) => ({ ...item, category: cat.trim() }))
       )
   );
+
+  // -----------------------
+  // Compute selected grocery items (for price comparison view)
+  const selectedGroceryItems = itemsToRender.filter(
+    (item) => selectedItems[item.id]?.quantity > 0
+  );
+
+  // -----------------------
+  // toggleItemSelectionHelper for GlobalPriceComparisonView
+  const toggleItemSelectionHelper = (
+    itemId: number,
+    store: "woolworths" | "coles",
+    globalSel: { [id: number]: { woolworths: boolean; coles: boolean } },
+    setGlobalSel: React.Dispatch<
+      React.SetStateAction<{ [id: number]: { woolworths: boolean; coles: boolean } }>
+    >
+  ) => {
+    setGlobalSel((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...prev[itemId],
+        [store]: !prev[itemId][store],
+      },
+    }));
+  };
 
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} relative min-h-screen overflow-hidden`}>
@@ -787,15 +591,22 @@ const sendToStore = (store: "woolworths" | "coles") => {
               onClick={() => router.push("/settings")}>
               <Settings size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
             </motion.button>
-            {/* Insert this button alongside your other action buttons */}
-<motion.button
-  whileHover={{ scale: 1.05 }}
-  onClick={toggleCart}
-  className="bg-gray-700 text-white px-4 py-2 rounded-lg"
->
-  Cart ({Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)})
-</motion.button>
-
+            {/* Cart Button */}
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              onClick={toggleCart}
+              className="bg-gray-700 text-white px-4 py-2 rounded-lg"
+            >
+              Cart ({Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)})
+            </motion.button>
+            {/* Compare Prices Button */}
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              onClick={togglePriceComparison}
+              className="bg-gray-700 text-white px-4 py-2 rounded-lg"
+            >
+              {showPriceComparison ? "Hide Comparison" : "Compare Prices"}
+            </motion.button>
           </div>
         </div>
       </nav>
@@ -859,8 +670,7 @@ const sendToStore = (store: "woolworths" | "coles") => {
                 <div className="bg-black/30 rounded-lg p-3">
                   <p className="text-sm text-gray-400">Total Items</p>
                   <p className="text-xl font-bold">
-                    {Object.values(selectedItems).reduce((acc, item) => acc + (item.quantity || 0), 0)}
-
+                    {Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)}
                   </p>
                 </div>
                 <div className="bg-black/30 rounded-lg p-3">
@@ -868,10 +678,9 @@ const sendToStore = (store: "woolworths" | "coles") => {
                   <p className="text-xl font-bold text-green-400">${totalPrice.toFixed(2)}</p>
                 </div>
                 <div className="bg-black/30 rounded-lg p-3">
-                <p className="text-sm text-gray-400">Predicted Savings</p>
-                <p className="text-xl font-bold text-blue-400">${predictedSavings.toFixed(2)}</p>
-              </div>
-
+                  <p className="text-sm text-gray-400">Predicted Savings</p>
+                  <p className="text-xl font-bold text-blue-400">${predictedSavings.toFixed(2)}</p>
+                </div>
               </div>
             </div>
           </div>
@@ -879,137 +688,79 @@ const sendToStore = (store: "woolworths" | "coles") => {
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-6xl mx-auto">
-            <div className="mb-6">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
-  <div>
-    <h1 className="text-3xl font-bold mb-2">Your Grocery List</h1>
-    <p className="text-gray-400">
-      Plan your shopping with AI-powered recommendations
-    </p>
-  </div>
-  <div className="flex gap-3 mt-4 md:mt-0">
-    {/* Toggle for Predicted vs Past Groceries */}
-    <div className="relative w-40 h-10">
-      <Toggle
-        options={[
-          { value: "predicted", label: "Predicted" },
-          { value: "past", label: "Past" },
-        ]}
-        value={showPredictedGroceries ? "predicted" : "past"}
-        onChange={(value) => setShowPredictedGroceries(value === "predicted")}
-        theme={theme}
-      />
-    </div>
-    {/* Button to Compare Prices */}
-    <motion.button
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={() => setShowCart(!showCart)}
-      className="px-5 py-2.5 rounded-xl backdrop-blur-md transition-all bg-gray-800 text-gray-300 border border-gray-700"
-    >
-      {showCart ? "Hide Cart" : "View Cart"}
-    </motion.button>
-  </div>
-</div>
-              {/* Category Filter */}
-              <div className="mb-8">
-                <label htmlFor="categorySelect" className="block text-sm font-medium text-gray-400 mb-2">
-                  Filter by Category:
-                </label>
-                <div className="relative">
-                  <select
-                    id="categorySelect"
-                    value={filteredCategory}
-                    onChange={(e) => setFilteredCategory(e.target.value)}
-                    className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-2 text-white appearance-none pr-10 backdrop-blur-md w-full"
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat === "all" ? "All Categories" : cat.charAt(0).toUpperCase() + cat.slice(1)}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2">
-                    <svg className="fill-current h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                      <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-              {showGlobalComparison ? (
-                <GlobalPriceComparisonView
-                items={
-                  Object.entries((activeTab === "predicted" ? groceries : orderedGroceries) ?? {})
-                    .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
-                    .flatMap(([cat, items]) =>
-                      items.map((item) => ({ ...item, category: cat.trim() }))
-                    )
-                }
-                
-                  onBack={() => setShowGlobalComparison(false)}
-                  selectedItems={globalSelection}
-                  toggleItemSelection={(itemId, store) =>
-                    toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
-                  }
-                  priceComparisons={priceComparisons}
-                  theme={theme}
-                />
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
-                  {itemsToRender.map((item) => (
-                    <ProductCard
-                      key={item.id}
-                      item={item}
-                      selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                      onQuantityChange={handleQuantityChange}
-                      theme={theme}
-                      category={item.category}
-                    />
-                  ))}
-                </div>
-              )}
+            {/* Toggle Buttons for Predicted vs Past Groceries */}
+            <div className="flex gap-3 mt-4">
+              {(["predicted", "past"] as const).map((tab) => (
+                <motion.button
+                  key={tab}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
+                    activeTab === tab ? "bg-gradient-to-r from-blue-500/80 to-purple-500/80 text-white" : "bg-gray-800 text-gray-300 border border-gray-700"
+                  }`}
+                >
+                  {tab.charAt(0).toUpperCase() + tab.slice(1)} Groceries
+                </motion.button>
+              ))}
             </div>
-
-            {showCart && (
-  <div className="fixed bottom-20 right-4 bg-gray-800 p-4 rounded-lg z-50 shadow-lg">
-    <h3 className="text-lg font-bold mb-2">Your Cart</h3>
-    <ul className="max-h-60 overflow-y-auto">
-      {Object.entries(selectedItems)
-        .filter(([id, item]) => item.quantity > 0)
-        .map(([id, item]) => (
-          <li key={id} className="mb-1 text-sm">
-            {item.quantity} x Item {id} – ${(item.quantity * item.price).toFixed(2)}
-            {priceComparisons[Number(id)] && (
-              <div className="text-xs text-gray-400">
-                Woolworths: ${priceComparisons[Number(id)].woolworths?.price.toFixed(2) || "N/A"}, 
-                Coles: ${priceComparisons[Number(id)].coles?.price.toFixed(2) || "N/A"}
+            {/* Category Filter */}
+            <div className="mb-8">
+              <label htmlFor="categorySelect" className="block text-sm font-medium text-gray-400 mb-2">
+                Filter by Category:
+              </label>
+              <div className="relative">
+                <select
+                  id="categorySelect"
+                  value={filteredCategory}
+                  onChange={(e) => setFilteredCategory(e.target.value)}
+                  className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-2 text-white appearance-none pr-10 backdrop-blur-md w-full"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat === "all" ? "All Categories" : cat.charAt(0).toUpperCase() + cat.slice(1)}
+                    </option>
+                  ))}
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2">
+                  <svg className="fill-current h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                    <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+                  </svg>
+                </div>
               </div>
+            </div>
+            {/* Grocery List Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
+              {deduplicateItems(
+                Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
+                  .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
+                  .flatMap(([cat, items]) =>
+                    items.map((item) => ({ ...item, category: cat.trim() }))
+                  )
+              ).map((item) => (
+                <ProductCard
+                  key={item.id}
+                  item={item}
+                  selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                  onQuantityChange={handleQuantityChange}
+                  theme={theme}
+                  category={item.category}
+                />
+              ))}
+            </div>
+            {/* If Price Comparison is toggled, show GlobalPriceComparisonView for selected items */}
+            {showPriceComparison && (
+              <GlobalPriceComparisonView
+                items={selectedGroceryItems}
+                onBack={() => setShowPriceComparison(false)}
+                selectedItems={globalSelection}
+                toggleItemSelection={(itemId, store) =>
+                  toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
+                }
+                priceComparisons={priceComparisons}
+                theme={theme}
+              />
             )}
-          </li>
-        ))}
-    </ul>
-    <div className="flex space-x-4 mt-4">
-      <button
-        onClick={() => sendToStore("woolworths")}
-        className="bg-blue-500 text-white px-4 py-2 rounded"
-      >
-        Send to Woolworths
-      </button>
-      <button
-        onClick={() => sendToStore("coles")}
-        className="bg-red-500 text-white px-4 py-2 rounded"
-      >
-        Send to Coles
-      </button>
-      <button
-        onClick={toggleCart}
-        className="bg-gray-500 text-white px-4 py-2 rounded"
-      >
-        Close Cart
-      </button>
-    </div>
-  </div>
-)}
           </div>
         </main>
       </div>
@@ -1022,7 +773,7 @@ const sendToStore = (store: "woolworths" | "coles") => {
                 <div>
                   <p className="text-gray-400 text-sm">Total Items</p>
                   <p className="text-lg font-bold">
-                    {Object.values(selectedItems).reduce((acc, item) => acc + (item.quantity || 0), 0)}
+                    {Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)}
                   </p>
                 </div>
                 <div>
@@ -1039,7 +790,7 @@ const sendToStore = (store: "woolworths" | "coles") => {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                onClick={() => sendToStore("woolworths", groceries, selectedItems)}
+                onClick={() => sendToStore("woolworths")}
                 className="flex-1 sm:flex-initial px-8 py-3 rounded-xl backdrop-blur-md bg-gradient-to-r from-green-500/80 to-green-600/80 text-white font-medium shadow-lg flex items-center justify-center gap-2 transition-colors"
               >
                 <ShoppingCart size={18} />
@@ -1048,7 +799,7 @@ const sendToStore = (store: "woolworths" | "coles") => {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                onClick={() => sendToStore("coles", groceries, selectedItems)}
+                onClick={() => sendToStore("coles")}
                 className="flex-1 sm:flex-initial px-8 py-3 rounded-xl backdrop-blur-md bg-gradient-to-r from-red-500/80 to-red-600/80 text-white font-medium shadow-lg flex items-center justify-center gap-2 transition-colors"
               >
                 <ShoppingCart size={18} />
