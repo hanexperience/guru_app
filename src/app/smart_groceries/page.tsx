@@ -243,6 +243,121 @@ const CartPanel: React.FC<{
   );
 };
 
+
+// GlobalPriceComparisonView Component
+type GlobalPriceComparisonViewProps = {
+  items: GroceryItem[];
+  onBack: () => void;
+  selectedItems: { [id: number]: { woolworths: boolean; coles: boolean } };
+  toggleItemSelection: (itemId: number, store: "woolworths" | "coles") => void;
+  priceComparisons: {
+    [id: number]: {
+      woolworths?: { price: number };
+      coles?: { price: number };
+    };
+  };
+  theme: "dark" | "light";
+};
+
+const GlobalPriceComparisonView = ({
+  items,
+  onBack,
+  selectedItems,
+  toggleItemSelection,
+  priceComparisons,
+  theme,
+}: GlobalPriceComparisonViewProps) => {
+  const itemCardClasses =
+    theme === "dark"
+      ? "bg-gray-800 rounded-xl overflow-hidden shadow-lg"
+      : "bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200";
+  return (
+    <div className="rounded-xl p-6">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-bold">Price Comparison</h2>
+        <button
+          onClick={onBack}
+          className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
+        >
+          Back to List
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {items.map((item) => {
+          const comp = priceComparisons[item.id] || {};
+          const woolPrice = comp.woolworths?.price;
+          const colesPrice = comp.coles?.price;
+          return (
+            <motion.div key={item.id} className={itemCardClasses}>
+              <div className="relative w-full h-48 overflow-hidden">
+                <Image
+                  src={
+                    item.woolworths_product_id
+                      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
+                      : item.coles_product_id
+                      ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
+                      : "/api/placeholder/200/200"
+                  }
+                  alt={item.item_name}
+                  fill
+                  className="object-contain mx-auto"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent"></div>
+              </div>
+              <div className="p-4">
+                <h3 className="text-lg font-semibold mb-2 line-clamp-2">
+                  {item.item_name}
+                </h3>
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className="rounded-lg p-3 text-center bg-gray-700">
+                    <p className="text-sm text-gray-400 mb-1">Woolworths</p>
+                    <p className="text-lg font-bold text-green-400">
+                      {woolPrice ? `$${woolPrice.toFixed(2)}` : "N/A"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg p-3 text-center bg-gray-700">
+                    <p className="text-sm text-gray-400 mb-1">Coles</p>
+                    <p className="text-lg font-bold text-red-400">
+                      {colesPrice ? `$${colesPrice.toFixed(2)}` : "N/A"}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => toggleItemSelection(item.id, "woolworths")}
+                    className={`flex items-center justify-center py-2 rounded-lg transition-all ${
+                      selectedItems[item.id]?.woolworths
+                        ? "bg-green-600 text-white"
+                        : "bg-gray-700 text-gray-300 hover:bg-gray-600"
+                    }`}
+                  >
+                    {selectedItems[item.id]?.woolworths ? <Check size={20} /> : "Woolworths"}
+                  </motion.button>
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => toggleItemSelection(item.id, "coles")}
+                    className={`flex items-center justify-center py-2 rounded-lg transition-all ${
+                      selectedItems[item.id]?.coles
+                        ? "bg-red-600 text-white"
+                        : "bg-gray-700 text-gray-300 hover:bg-gray-600"
+                    }`}
+                  >
+                    {selectedItems[item.id]?.coles ? <Check size={20} /> : "Coles"}
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+
 // -----------------------
 // Main SmartGroceries Component
 // -----------------------
