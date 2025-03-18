@@ -386,31 +386,8 @@ const toggleItemSelectionHelper = (
   }));
 };
 
-// -----------------------
-// 5. sendToStore Function
-// -----------------------
-const sendToStore = (store: "woolworths" | "coles") => {
-  const selectedData = Object.entries(cart)
-    .filter(([id, item]) => item.quantity > 0)
-    .map(([id, item]) => ({
-      item_name: `Item ${id}`, // Replace with actual item name
-      vendor_product_code: id, // Replace with actual product code
-      quantity: item.quantity,
-    }));
 
-  if (selectedData.length === 0) {
-    alert(`No valid items selected for ${store}!`);
-    return;
-  }
 
-  window.postMessage(
-    {
-      action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
-      items: selectedData,
-    },
-    "*"
-  );
-};
 
 // -----------------------
 // 6. Main SmartGroceries Component
@@ -441,8 +418,36 @@ export default function SmartGroceries() {
   const [categories, setCategories] = useState<string[]>([]);
   const [cart, setCart] = useState<{ [key: number]: SelectedItem }>({});
   const [showPriceComparison, setShowPriceComparison] = useState(false);
+  // Add at the top with your other state hooks
+const [showCart, setShowCart] = useState(false);
+const toggleCart = () => setShowCart(prev => !prev);
 
 
+// -----------------------
+// 5. sendToStore Function
+// -----------------------
+const sendToStore = (store: "woolworths" | "coles") => {
+  const selectedData = Object.entries(selectedItems)
+    .filter(([id, item]) => item.quantity > 0)
+    .map(([id, item]) => ({
+      item_name: `Item ${id}`, // Replace with actual item name if available
+      vendor_product_code: id, // Replace with actual product code if available
+      quantity: item.quantity,
+    }));
+
+  if (selectedData.length === 0) {
+    alert(`No valid items selected for ${store}!`);
+    return;
+  }
+
+  window.postMessage(
+    {
+      action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
+      items: selectedData,
+    },
+    "*"
+  );
+};
 
   // Load theme
   useEffect(() => {
@@ -558,6 +563,7 @@ export default function SmartGroceries() {
     setTotalPrice(total);
   }, [selectedItems]);
 
+  
   useEffect(() => {
     const mergedSelection = showGlobalComparison
       ? Object.keys(selectedItems).reduce((acc, id) => {
@@ -590,7 +596,21 @@ export default function SmartGroceries() {
     setPredictedSavings(total);
   }, [selectedItems, globalSelection, priceComparisons, showGlobalComparison]);
   
-  
+  useEffect(() => {
+    if (showCart) {
+      const cartItemIds = Object.entries(selectedItems)
+        .filter(([id, item]) => item.quantity > 0)
+        .map(([id]) => id)
+        .join(",");
+      if (cartItemIds) {
+        fetch(`${API_URL}/compare_prices?ids=${cartItemIds}`, { credentials: "include" })
+          .then(res => res.json())
+          .then(data => setPriceComparisons(data))
+          .catch(err => console.error("Error fetching price comparisons", err));
+      }
+    }
+  }, [showCart, selectedItems]);
+
   const handlePriceComparisonToggleChange = (value: "woolworths" | "none" | "coles") => {
     setPriceComparisonToggle(value);
     setGlobalSelection((prev) => {
@@ -652,12 +672,14 @@ export default function SmartGroceries() {
   };
 
   const handleQuantityChange = (id: number, change: number, price: number) => {
-    setCart((prev) => {
+    setSelectedItems((prev) => {
       const existing = prev[id] || { quantity: 0, price };
       const newQuantity = Math.max(0, existing.quantity + change);
       return { ...prev, [id]: { quantity: newQuantity, price } };
     });
   };
+  
+  
 
   const Cart = ({ cart, theme }: { cart: { [key: number]: SelectedItem }; theme: "dark" | "light" }) => {
     const totalPrice = Object.values(cart).reduce((sum, { quantity, price }) => sum + quantity * price, 0);
@@ -688,12 +710,18 @@ export default function SmartGroceries() {
     }
   }, [groceries]);
 
-  // Prepare items to render using deduplication and attaching trimmed category
   const itemsToRender = deduplicateItems(
-    Object.entries((activeTab === "predicted" ? groceries : orderedGroceries) ?? {})
+    Object.entries(groceries ?? {})
       .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
       .flatMap(([cat, items]) =>
-        items.map((item) => ({ ...item, category: cat.trim() }))
+        items.map((item) => ({ ...item, category: cat.trim(), type: "predicted" }))
+      )
+      .concat(
+        Object.entries(orderedGroceries ?? {})
+          .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
+          .flatMap(([cat, items]) =>
+            items.map((item) => ({ ...item, category: cat.trim(), type: "past" }))
+          )
       )
   );
 
@@ -753,6 +781,15 @@ export default function SmartGroceries() {
               onClick={() => router.push("/settings")}>
               <Settings size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
             </motion.button>
+            {/* Insert this button alongside your other action buttons */}
+<motion.button
+  whileHover={{ scale: 1.05 }}
+  onClick={toggleCart}
+  className="bg-gray-700 text-white px-4 py-2 rounded-lg"
+>
+  Cart ({Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)})
+</motion.button>
+
           </div>
         </div>
       </nav>
@@ -949,6 +986,48 @@ export default function SmartGroceries() {
                 </div>
               )}
             </div>
+            
+{showCart && (
+  <div className="fixed bottom-20 right-4 bg-gray-800 p-4 rounded-lg z-50 shadow-lg">
+    <h3 className="text-lg font-bold mb-2">Your Cart</h3>
+    <ul className="max-h-60 overflow-y-auto">
+      {Object.entries(selectedItems)
+        .filter(([id, item]) => item.quantity > 0)
+        .map(([id, item]) => (
+          <li key={id} className="mb-1 text-sm">
+            {item.quantity} x Item {id} – ${(item.quantity * item.price).toFixed(2)}
+            {priceComparisons[Number(id)] && (
+              <div className="text-xs text-gray-400">
+                Woolworths: ${priceComparisons[Number(id)].woolworths?.price.toFixed(2) || "N/A"}, 
+                Coles: ${priceComparisons[Number(id)].coles?.price.toFixed(2) || "N/A"}
+              </div>
+            )}
+          </li>
+        ))}
+    </ul>
+    <div className="flex space-x-4 mt-4">
+      <button
+        onClick={() => sendToStore("woolworths")}
+        className="bg-blue-500 text-white px-4 py-2 rounded"
+      >
+        Send to Woolworths
+      </button>
+      <button
+        onClick={() => sendToStore("coles")}
+        className="bg-red-500 text-white px-4 py-2 rounded"
+      >
+        Send to Coles
+      </button>
+      <button
+        onClick={toggleCart}
+        className="bg-gray-500 text-white px-4 py-2 rounded"
+      >
+        Close Cart
+      </button>
+    </div>
+  </div>
+)}
+
           </div>
         </main>
       </div>
