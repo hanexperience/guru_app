@@ -139,6 +139,10 @@ const ProductCard: React.FC<ProductCardProps> = ({
     ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
     : null;
   const productImage = woolworthsImageUrl || colesImageUrl || "/api/placeholder/200/200";
+  
+  
+
+  
   return (
     <motion.div
       className={itemCardClasses}
@@ -226,6 +230,9 @@ const GlobalPriceComparisonView = ({
     theme === "dark"
       ? "bg-gray-800 rounded-xl overflow-hidden shadow-lg"
       : "bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200";
+
+      
+      
   return (
     <div className="rounded-xl p-6">
       <div className="flex justify-between items-center mb-6">
@@ -318,6 +325,57 @@ const GlobalPriceComparisonView = ({
     </div>
   );
 };
+
+// CartPanel Component: Displays only the selected items along with their price comparisons
+const CartPanel: React.FC<{
+  selectedItems: { [key: number]: SelectedItem };
+  groceryItems: GroceryItem[];
+  priceComparisons: { [id: number]: { woolworths?: { price: number }, coles?: { price: number } } };
+  onSend: (store: "woolworths" | "coles") => void;
+  onClose: () => void;
+  theme: "dark" | "light";
+}> = ({ selectedItems, groceryItems, priceComparisons, onSend, onClose, theme }) => {
+  const cartItems = Object.entries(selectedItems).filter(([, item]) => item.quantity > 0);
+  const totalPrice = cartItems.reduce((sum, [, item]) => sum + item.quantity * item.price, 0);
+
+  return (
+    <div className={`p-4 rounded-lg ${theme === "dark" ? "bg-gray-800" : "bg-gray-100"} fixed bottom-20 right-4 z-50 shadow-lg`}>
+      <h3 className="text-lg font-bold mb-4">Your Cart</h3>
+      <ul className="max-h-60 overflow-y-auto">
+        {cartItems.map(([id, item]) => {
+          const groceryItem = groceryItems.find((g) => g.id === Number(id));
+          const displayName = groceryItem ? groceryItem.item_name : `Item ${id}`;
+          return (
+            <li key={id} className="mb-1 text-sm">
+              {item.quantity} x {displayName} – ${(item.quantity * item.price).toFixed(2)}
+              {priceComparisons[Number(id)] && (
+                <div className="text-xs text-gray-400">
+                  Woolworths: ${priceComparisons[Number(id)].woolworths?.price?.toFixed(2) || "N/A"}, 
+                  Coles: ${priceComparisons[Number(id)].coles?.price?.toFixed(2) || "N/A"}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-4 pt-4 border-t">
+        <span className="font-semibold">Total: ${totalPrice.toFixed(2)}</span>
+      </div>
+      <div className="flex space-x-4 mt-4">
+        <button onClick={() => onSend("woolworths")} className="bg-blue-500 text-white px-4 py-2 rounded">
+          Send to Woolworths
+        </button>
+        <button onClick={() => onSend("coles")} className="bg-red-500 text-white px-4 py-2 rounded">
+          Send to Coles
+        </button>
+        <button onClick={onClose} className="bg-gray-500 text-white px-4 py-2 rounded">
+          Close Cart
+        </button>
+      </div>
+    </div>
+  );
+};
+
 
 // ==========================
 // Main SmartGroceries Component
@@ -853,14 +911,16 @@ export default function SmartGroceries() {
       />
       {/* Render Cart Panel if toggled */}
       {showCart && (
-        <CartPanel
-          selectedItems={selectedItems}
-          priceComparisons={priceComparisons}
-          onSend={sendToStore}
-          onClose={toggleCart}
-          theme={theme}
-        />
-      )}
+  <CartPanel
+    selectedItems={selectedItems}
+    groceryItems={itemsToRender}  // Pass the rendered items array here
+    priceComparisons={priceComparisons}
+    onSend={sendToStore}
+    onClose={toggleCart}
+    theme={theme}
+  />
+)}
+
     </div>
   );
 }
