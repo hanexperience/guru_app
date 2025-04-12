@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://enjoycovered.com",
     title: "Covered",
-    description: "Spend Wisely Stop Waste",
+    description: "Eat Well. Spend Wisely. Cut Waste",
     images: [
       {
         url: "/Covered_meta.png",
