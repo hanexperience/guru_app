@@ -2,7 +2,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, useScroll, useTransform, useInView } from "framer-motion";
 import { useRouter } from "next/navigation";
-import AnimatedLogo from "@/components/AnimatedLogo";
 
 // Enhanced variants with more subtle and modern animations
 const containerVariants = {
@@ -116,37 +115,7 @@ const FrontCoverPage = () => {
     { x: "40%", y: "85%", delay: 2.5, size: "lg", color: "blue" },
   ];
 
-  useEffect(() => {
-    // Modern loading experience - slightly shorter for better UX
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 3500);
-    return () => clearTimeout(timer);
-  }, []);
 
-  // Enhanced preloader
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-gradient-to-b from-emerald-50 to-green-50">
-        <motion.div 
-          className="w-80 h-80"
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-        >
-          <AnimatedLogo />
-          <motion.p 
-            className="text-center text-emerald-600 font-medium mt-8"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 1, 0] }}
-            transition={{ duration: 2, repeat: Infinity, repeatDelay: 0.5 }}
-          >
-            Loading your experience...
-          </motion.p>
-        </motion.div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-emerald-50 to-green-50 overflow-hidden font-sans">
@@ -206,9 +175,9 @@ const FrontCoverPage = () => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.8, duration: 0.8 }}
             >
-              Transform your everyday savings into{" "}
+              Save money{" "}
               <span className="font-medium text-emerald-600">
-                extraordinary experiences
+                to enrich
               </span>{" "}
               that enrich your life.
             </motion.p>
