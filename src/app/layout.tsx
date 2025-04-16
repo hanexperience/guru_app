@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://enjoycovered.com",
     title: "Covered",
-    description: "Spend Wisely Stop Waste",
+    description: "Eat Well. Spend Wisely. Cut Waste",
     images: [
       {
         url: "/Covered_meta.png",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Covered",
-    description: "Spend Wisely Stop Waste",
+    description: "Eat Well. Spend Wisely. Cut Waste",
     images: ["/Covered_meta.png"],
   },
   icons: {
