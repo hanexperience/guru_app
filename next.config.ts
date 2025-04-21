@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
+        hostname: "cdn0.woolworths.media",
+      },
+      {
+        protocol: "https",
         hostname: "cdn.productimages.coles.com.au",
       },
     ],

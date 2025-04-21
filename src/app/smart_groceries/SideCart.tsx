@@ -26,18 +26,25 @@ const SideCart: React.FC<SideCartProps> = ({
   const cartItems = Object.entries(selectedItems).filter(([, item]) => item.quantity > 0);
   const totalPrice = cartItems.reduce((sum, [id, item]) => sum + (item.price * item.quantity), 0);
 
-  const getItemData = (id: number) => groceryItems.find((g) => g.id === id);
-  
-  // Example function to get a product image
-  const getProductImage = (item: GroceryItem) => {
-    if (item.woolworths_product_id) {
-      return `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`;
-    }
-    if (item.coles_product_id) {
-      return `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`;
-    }
-    return "/api/placeholder/200/200";
-  };
+  const getItemData = (id: number) =>
+    groceryItems.find((g) => g.id === id);
+    
+// in SideCart.tsx
+const getProductImage = (item: any) => {
+  // 1) shop products all have `image_url`
+  if (item.image_url) {
+    return item.image_url;
+  }
+  // 2) old Woolies / Coles logic
+  if (item.woolworths_product_id) {
+    return `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`;
+  }
+  if (item.coles_product_id) {
+    return `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`;
+  }
+  // 3) finally fallback
+  return "/api/placeholder/200/200";
+};
 
   return (
     <AnimatePresence>

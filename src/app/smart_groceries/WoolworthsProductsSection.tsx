@@ -1,12 +1,13 @@
 "use client";
+
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { Minus, Plus } from "lucide-react";
 
 export type WoolworthsProduct = {
-  id: number; // original numeric conversion (may not be unique)
-  uniqueId: string; // composite id for this specific product card
+  id: number;               // numeric product_id from DB
+  uniqueId: string;         // still available if needed elsewhere
   product_name: string;
   brand: string;
   price: number | null;
@@ -39,8 +40,8 @@ const CATEGORY_OPTIONS = [
 ];
 
 interface WoolworthsProductsSectionProps {
-  onQuantityChange?: (productId: string, quantity: number, price: number) => void;
-  selectedItems?: { [id: string]: { quantity: number; price: number } };
+  onQuantityChange: (id: number, change: number, price: number) => void;
+  selectedItems: Record<number, { quantity: number; price: number }>;
   onShopProductsUpdate?: (products: WoolworthsProduct[]) => void;
 }
 
@@ -55,40 +56,37 @@ export default function WoolworthsProductsSection({
   const limit = 20;
   const [offset, setOffset] = useState(0);
 
-  // Default handler if none provided.
-  const defaultQuantityHandler = (id: string, qty: number, price: number) => {
-    window.postMessage({ action: "addProductToCart", productId: id, quantity: qty, price }, "*");
-  };
-  // Use the provided onQuantityChange or default.
-  const handleQuantityChange = onQuantityChange || defaultQuantityHandler;
-
+  // Fetch products on category or offset change
   useEffect(() => {
     async function fetchProducts() {
       setLoading(true);
       try {
         const url = `${API_URL}/get_woolworths_products?category=${encodeURIComponent(selectedCategory)}&limit=${limit}&offset=${offset}`;
         const res = await fetch(url, { credentials: "include" });
-        if (res.ok) {
-          const data = await res.json();
-          // Map each product and add a composite uniqueId using the original id and the index
-          const mappedProducts = (data.products || []).map((p: any, index: number) => {
-            const parsedId = Number(p.woolworths_product_id);
-            const id = isNaN(parsedId) ? p.woolworths_product_id : parsedId;
-            return {
-              ...p,
-              id, // original (may repeat)
-              uniqueId: `shop-${id}-${index}`, // composite unique id
-            };
-          });
-          setProducts(mappedProducts);
-          if (onShopProductsUpdate) {
-            onShopProductsUpdate(mappedProducts);
-          }
-        } else {
-          console.error("Failed to fetch products", res.status);
-        }
-      } catch (error) {
-        console.error("Error fetching Woolworths products:", error);
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        const data = await res.json();
+
+        const mapped = (data.products || [])
+          .map((p: any) => ({
+            id: Number(p.id),                     // ensure numeric
+            uniqueId: `unused-${p.id}`,           // placeholder if ever needed
+            product_name: p.product_name,
+            brand:         p.brand,
+            price:         p.price,
+            unit_size:     p.unit_size,
+            unit_price:    p.unit_price,
+            on_special:    p.on_special,
+            was_price:     p.was_price,
+            save_amount:   p.save_amount,
+            image_url:     p.image_url,
+            category_path: p.category_path,
+          }))
+          .filter((p) => Number.isFinite(p.id));    // drop invalid ids
+
+        setProducts(mapped);
+        onShopProductsUpdate?.(mapped);
+      } catch (e) {
+        console.error("Error fetching Woolworths products:", e);
       } finally {
         setLoading(false);
       }
@@ -96,39 +94,42 @@ export default function WoolworthsProductsSection({
     fetchProducts();
   }, [selectedCategory, offset, onShopProductsUpdate]);
 
+  // Category click
   const handleCategoryClick = (category: string) => {
     setSelectedCategory(category);
     setOffset(0);
   };
 
-  // Product Card for shop products.
-  const ProductCard = ({ product }: { product: WoolworthsProduct }) => {
-    // Use composite uniqueId from product
-    const currentQty = selectedItems ? selectedItems[product.uniqueId]?.quantity || 0 : 0;
+  // ProductCard now uses numeric id everywhere
+  const ProductCard = ({
+    product,
+  }: {
+    product: WoolworthsProduct;
+  }) => {
+    const qtyEntry = selectedItems?.[product.id];
+    const currentQty = qtyEntry?.quantity ?? 0;
 
     const increment = (e: React.MouseEvent) => {
       e.stopPropagation();
-      handleQuantityChange(product.uniqueId, 1, product.price ?? 0);
+      onQuantityChange(product.id, 1, product.price ?? 0);
     };
 
     const decrement = (e: React.MouseEvent) => {
       e.stopPropagation();
       if (currentQty > 0) {
-        handleQuantityChange(product.uniqueId, -1, product.price ?? 0);
+        onQuantityChange(product.id, -1, product.price ?? 0);
       }
     };
 
     const onCardClick = () => {
       if (currentQty === 0) {
-        handleQuantityChange(product.uniqueId, 1, product.price ?? 0);
+        onQuantityChange(product.id, 1, product.price ?? 0);
       }
     };
 
-    const displayedQuantity = currentQty;
-
     return (
       <motion.div
-        key={product.uniqueId}
+        key={product.id}
         whileHover={{ y: -5 }}
         onClick={onCardClick}
         className="bg-gray-800 rounded-lg overflow-hidden shadow-lg cursor-pointer"
@@ -140,47 +141,26 @@ export default function WoolworthsProductsSection({
             fill
             className="object-contain mx-auto"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
         </div>
         <div className="p-4">
           <h3 className="text-sm font-semibold mb-2 line-clamp-2 text-white">
             {product.product_name}
           </h3>
-          <div className="flex justify-between items-center mb-2">
-            {product.on_special ? (
-              <div>
-                <span className="text-xl font-bold text-red-600">
-                  ${product.price !== null ? Number(product.price).toFixed(2) : "N/A"}
-                </span>
-                {product.was_price !== null && (
-                  <span className="text-sm line-through text-gray-500 ml-2">
-                    ${Number(product.was_price).toFixed(2)}
-                  </span>
-                )}
-                {product.save_amount !== null && (
-                  <span className="text-sm text-green-600 ml-2">
-                    Save ${Number(product.save_amount).toFixed(2)}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <span className="text-xl font-bold text-white">
-                ${product.price !== null ? Number(product.price).toFixed(2) : "N/A"}
-              </span>
-            )}
-          </div>
-          {product.unit_size && <p className="text-xs text-gray-400 mb-2">{product.unit_size}</p>}
-          <div className="flex items-center justify-between bg-gray-700 rounded-lg p-2">
+          <span className="text-xl font-bold text-white">
+            ${product.price !== null ? product.price.toFixed(2) : "N/A"}
+          </span>
+          <div className="flex items-center justify-between bg-gray-700 rounded-lg p-2 mt-3">
             <motion.button
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
               onClick={decrement}
               className="w-8 h-8 flex items-center justify-center rounded bg-gray-600 text-white"
-              disabled={displayedQuantity <= 0}
+              disabled={currentQty <= 0}
             >
               <Minus size={16} />
             </motion.button>
-            <span className="text-lg font-bold text-white">{displayedQuantity}</span>
+            <span className="text-lg font-bold text-white">{currentQty}</span>
             <motion.button
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
@@ -198,32 +178,43 @@ export default function WoolworthsProductsSection({
   return (
     <div className="w-full px-4 py-8">
       <h2 className="text-2xl font-bold mb-4 text-white">Woolworths Products</h2>
-      {/* Category filter buttons */}
+
+      {/* Category filter */}
       <div className="mb-4 flex flex-wrap gap-2">
         {CATEGORY_OPTIONS.map((cat) => (
           <button
             key={cat}
             onClick={() => handleCategoryClick(cat)}
             className={`px-3 py-1 rounded-full transition-colors ${
-              selectedCategory === cat ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-700"
+              selectedCategory === cat
+                ? "bg-blue-500 text-white"
+                : "bg-gray-200 text-gray-700"
             }`}
           >
             {cat}
           </button>
         ))}
       </div>
+
       {loading ? (
         <p className="text-center text-white">Loading products...</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {products.map((product, index) => (
-            <ProductCard key={`${product.uniqueId}`} product={product} onQuantityChange={handleQuantityChange} theme="dark" />
+          {products.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+            />
           ))}
         </div>
       )}
-      {/* Pagination: Load More */}
+
+      {/* Load more */}
       <div className="mt-4 flex justify-center">
-        <button onClick={() => setOffset(offset + limit)} className="px-4 py-2 bg-gray-600 text-white rounded">
+        <button
+          onClick={() => setOffset(offset + limit)}
+          className="px-4 py-2 bg-gray-600 text-white rounded"
+        >
           Load More
         </button>
       </div>

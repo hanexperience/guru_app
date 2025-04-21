@@ -151,7 +151,7 @@ export default function SmartGroceries() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
-  const [selectedItems, setSelectedItems] = useState<{ [key: number]: SelectedItem }>({});
+  const [selectedItems, setSelectedItems] = useState<{ [key: string]: SelectedItem }>({});
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "past">("predicted");
@@ -260,7 +260,7 @@ export default function SmartGroceries() {
   // Initialize selectedItems when groceries are fetched
   useEffect(() => {
     if (groceries || orderedGroceries) {
-      const newItems: { [key: number]: SelectedItem } = { ...selectedItems };
+      const newItems: { [key: string]: SelectedItem } = { ...selectedItems };
       const mergeData = (data: GroceriesData, defaultQty: number) => {
         Object.values(data).flat().forEach((item) => {
           if (newItems[item.id] === undefined) {
@@ -287,7 +287,7 @@ export default function SmartGroceries() {
   // -----------------------
   // Fetch Price Comparisons when Cart panel is open
   useEffect(() => {
-    if (showCart) {
+    if (showCart && viewMode === "comparison") {
       const cartItemIds = Object.entries(selectedItems)
         .filter(([_, item]) => item.quantity > 0)
         .map(([id]) => id)
@@ -302,35 +302,62 @@ export default function SmartGroceries() {
           .catch((err) => console.error("Error fetching price comparisons", err));
       }
     }
-  }, [showCart, selectedItems]);
+  }, [showCart, viewMode, selectedItems]);
 
   // -----------------------
   // sendToStore Function
-  const sendToStore = (store: "woolworths" | "coles") => {
-    const selectedData = Object.entries(selectedItems)
-      .filter(([_, item]) => item.quantity > 0)
-      .map(([id, item]) => {
-        const groceryItem = getGroceryItemById(Number(id), groceries, orderedGroceries);
-        const vendor_product_code = store === "woolworths" ? groceryItem?.woolworths_product_id : groceryItem?.coles_product_id;
+
+const sendToStore = (store: "woolworths" | "coles") => {
+  const selectedData = Object.entries(selectedItems)
+    .filter(([, item]) => item.quantity > 0)
+    .map(([id, item]) => {
+      const numericId = Number(id);
+
+      // 1) Try your predicted / ordered groceries:
+      const groceryItem = getGroceryItemById(numericId, groceries, orderedGroceries);
+      if (groceryItem) {
+        const vendor_product_code =
+          store === "woolworths"
+            ? groceryItem.woolworths_product_id
+            : groceryItem.coles_product_id;
+        return vendor_product_code
+          ? {
+              item_name: groceryItem.item_name,
+              vendor_product_code,
+              quantity: item.quantity,
+            }
+          : null;
+      }
+
+      // 2) Fallback to any shop‑product you loaded:
+      const shopProduct = shopProducts.find((p) => p.id === numericId);
+      if (shopProduct) {
+        // here p.id *is* your woolworths_product_id (numeric), so just stringify it
         return {
-          item_name: groceryItem?.item_name || `Item ${id}`,
-          vendor_product_code,
+          item_name: shopProduct.product_name,
+          vendor_product_code: String(shopProduct.id),
           quantity: item.quantity,
         };
-      })
-      .filter((data) => data.vendor_product_code);
-    if (selectedData.length === 0) {
-      alert(`No valid items selected for ${store}!`);
-      return;
-    }
-    window.postMessage(
-      {
-        action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
-        items: selectedData,
-      },
-      "*"
-    );
-  };
+      }
+
+      return null;
+    })
+    .filter((x): x is { item_name: string; vendor_product_code: string; quantity: number } => !!x);
+
+  if (selectedData.length === 0) {
+    alert(`No valid items selected for ${store}!`);
+    return;
+  }
+
+  window.postMessage(
+    {
+      action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
+      items: selectedData,
+    },
+    "*"
+  );
+};
+
 
   // -----------------------
   // Handle Chat Submission
@@ -497,7 +524,7 @@ export default function SmartGroceries() {
     });
     setSelectedItems(newSelected);
   };
-
+  
   const onSendWoolworths = () => {
     sendToStore("woolworths");
   };
@@ -759,15 +786,15 @@ export default function SmartGroceries() {
         chatLoading={chatLoading}
         handleChatSubmit={handleChatSubmit}
       />
-      <SideCart
-        isOpen={showCart}
-        onClose={toggleCart}
-        selectedItems={selectedItems}
-        groceryItems={itemsToRender}
-        onQuantityChange={handleQuantityChange}
-        onClearAll={clearAllItems}
-        onSendWoolworths={onSendWoolworths}
-      />
+<SideCart
+  isOpen={showCart}
+  onClose={() => setShowCart(false)}
+  selectedItems={selectedItems}
+  groceryItems={itemsToRender}    // includes shopProducts
+  onQuantityChange={handleQuantityChange}
+  onClearAll={onClearAll}
+  onSendWoolworths={onSendWoolworths}
+/>
     </div>
   );
 }
@@ -825,11 +852,34 @@ const ProductCard: React.FC<ProductCardProps> = ({
         )}
       </div>
       <div className="p-4">
-        <h3 className={`text-sm font-semibold mb-2 line-clamp-2 ${theme === "dark" ? "text-white" : "text-gray-800"}`}>{item.item_name}</h3>
-        <div className="flex justify-between items-center mb-4">
+        <h3 className={`text-sm font-semibold mb-2 line-clamp-2 ${theme === "dark" ? "text-white" : "text-gray-800"}`}>
+          {item.item_name}
+        </h3>
+        <div className="flex justify-between items-center mb-2">
           <span className={`text-lg font-medium ${theme === "dark" ? "text-green-400" : "text-green-600"}`}>
             ${item.price !== "N/A" ? parseFloat(item.price).toFixed(2) : "?"}
           </span>
+        </div>
+        {/* Store Indicator Icons for Groceries */}
+        <div className="flex space-x-1 mb-2">
+          {item.woolworths_product_id && (
+            <div
+              className={`w-5 h-5 rounded-full ${theme === "dark" ? "bg-green-600/30" : "bg-green-100"} flex items-center justify-center`}
+            >
+              <span className={`text-xs font-bold ${theme === "dark" ? "text-green-400" : "text-green-700"}`}>
+                W
+              </span>
+            </div>
+          )}
+          {item.coles_product_id && (
+            <div
+              className={`w-5 h-5 rounded-full ${theme === "dark" ? "bg-red-600/30" : "bg-red-100"} flex items-center justify-center`}
+            >
+              <span className={`text-xs font-bold ${theme === "dark" ? "text-red-400" : "text-red-700"}`}>
+                C
+              </span>
+            </div>
+          )}
         </div>
         <div className="flex items-center justify-between bg-gray-800 backdrop-blur-sm rounded-lg p-2">
           <motion.button
@@ -841,7 +891,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
           >
             <Minus size={16} />
           </motion.button>
-          <span className="text-lg font-medium text-white">{selectedQuantity || 0}</span>
+          <span className="text-lg font-bold text-white">{selectedQuantity || 0}</span>
           <motion.button
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
@@ -855,3 +905,5 @@ const ProductCard: React.FC<ProductCardProps> = ({
     </motion.div>
   );
 };
+
+
