@@ -22,6 +22,10 @@ import {
 } from "lucide-react";
 import ChatWindow from "@/components/ChatWindow";
 import AnimatedLogo from "@/components/AnimatedLogo2";
+import ProgressBar from "../components/ProgressBar";
+import Layout from "../components/Layout";
+import Sidebar from "../components/Sidebar";
+import NavBar from "../components/Header";
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -58,9 +62,10 @@ function AnimatedQuotes({ quotes, interval = 3000 }) {
   );
 }
 
+
 export default function UploadInvoice() {
   const router = useRouter();
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [showMessage, setShowMessage] = useState(true); // For initial inspirational overlay
   const [showInitialMessage, setShowInitialMessage] = useState(true); // New state for the initial load message
   const [invoices, setInvoices] = useState([]);
@@ -77,6 +82,8 @@ export default function UploadInvoice() {
   const [chatInput, setChatInput] = useState("");
   const [chatResponse, setChatResponse] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+
+  
 
   const quotes = [
     "Processing your invoice... 📝",
@@ -333,12 +340,6 @@ export default function UploadInvoice() {
       : "linear-gradient(to right, #e0f2fe, #c7d2fe)"
   };
 
-// Sidebar style: dark mode uses a dark translucent background with a darker border,
-// and light mode uses a light translucent background with a lighter border.
-const sidebarStyle = {
-  backgroundColor: theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255,255,255,0.7)",
-  borderColor: theme === "dark" ? "#374151" : "#e5e7eb"
-};
 
 // Card background for upload cards
 const cardBgClass = theme === "dark" ? "bg-black/30" : "bg-white/30";
@@ -384,131 +385,14 @@ const textSecondary = theme === "dark" ? "text-gray-300" : "text-gray-600";
         </div>
       )}
 
-{/* Navigation */}
-<nav
-      className="fixed top-0 w-full backdrop-blur-lg border-b z-50"
-      style={{
-        backgroundColor: theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255, 255, 255, 0.7)",
-        borderColor: theme === "dark" ? "#374151" : "#e5e7eb",
-      }}
-    >
-      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-        
-        {/* Left side: Animated logo plus optional title */}
-        <div className="flex items-center space-x-2">
-          {/* Container to fix the logo’s size */}
-          <div className="w-10 h-10">
-            <AnimatedLogo />
-          </div>
-          {/* Optional text label */}
-          <div className="text-xl font-bold" >Invoices</div>
-        </div>
-
-        {/* Right side: theme toggle, notifications, user profile, etc. */}
-        <div className="flex items-center space-x-4">
-          {/* Theme Toggle */}
-          <button
-            onClick={toggleTheme}
-            className={`p-2 rounded-full transition-colors ${
-              theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-            }`}
-          >
-            {theme === "dark" ? (
-              <Sun size={20} className="text-yellow-500" />
-            ) : (
-              <Moon size={20} className="text-gray-700" />
-            )}
-          </button>
-
-          {/* Notifications */}
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            className={`relative p-2 rounded-full transition-colors ${
-              theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-            }`}
-          >
-            <Bell size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-            {notificationCount > 0 && (
-              <span className="absolute top-0 right-0 bg-red-500 text-xs text-white rounded-full px-1.5">
-                {notificationCount}
-              </span>
-            )}
-          </motion.button>
-
-          {/* Profile */}
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            className={`p-2 rounded-full transition-colors ${
-              theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-            }`}
-            onClick={() => router.push("/profile")}
-          >
-            <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-          </motion.button>
-
-          {/* Settings */}
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            className={`p-2 rounded-full transition-colors ${
-              theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-            }`}
-            onClick={() => router.push("/settings")}
-          >
-            <Settings size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-          </motion.button>
-        </div>
-      </div>
-    </nav>
-    {/* Main Layout with Sidebar */}
+      <NavBar
+        theme={theme}
+        toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
+      />    
+      {/* Main Layout with Sidebar */}
     <div className="flex h-screen pt-16">
-      {/* Sidebar (not blurred) */}
-      <motion.div
-        initial={{ x: -100, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        className="hidden lg:block w-64 h-full backdrop-blur-md border-r z-60"
-        style={sidebarStyle}
-      >
-        <div className="p-4">
-          <div className="flex items-center space-x-3 mb-8 p-2">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center">
-              <User size={24} />
-            </div>
-            <div>
-              <p className="font-medium">{userName}</p>
-              <p className="text-xs text-gray-400">Premium Member</p>
-            </div>
-          </div>
-          <nav className="space-y-1">
-            {[
-              { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
-              { icon: <ShoppingCart size={18} />, label: "Groceries", active: false, href: "/smart_groceries" },
-              { icon: <Heart size={18} />, label: "Meals", active: false, href: "/nutrition_dashboard" },
-              { icon: <Receipt size={18} />, label: "Invoices", active: true, href: "/upload_invoice" },
-              { icon: <CalendarIcon size={18} />, label: "Calendar", active: false, href: "/calendar" },
-            ].map((item, index) => (
-              <motion.a
-                key={index}
-                whileHover={{ x: 5 }}
-                className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                  item.active
-                    ? "bg-white/10 " + textPrimary
-                    : textSecondary + " hover:bg-white/5"
-                }`}
-                href={item.href}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-                {item.active && (
-                  <motion.div
-                    layoutId="activeTab"
-                    className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto"
-                  />
-                )}
-              </motion.a>
-            ))}
-          </nav>
-        </div>
-      </motion.div>
+     {/* Sidebar */}
+     <Sidebar theme={theme} userName={userName} />
 
       {/* Main Content – Only this part gets blurred when processing */}
       <main className={`relative pt-24 px-4 pb-12 flex-1 ${uploading ? "blur-sm" : ""}`}>
@@ -519,13 +403,19 @@ const textSecondary = theme === "dark" ? "text-gray-300" : "text-gray-600";
             animate={{ opacity: 1, y: 0 }}
             className="text-center mb-12"
           >
-            <h1 className="text-4xl md:text-6xl font-bold mb-4 bg-gradient-to-r from-blue-300 to-purple-300 bg-clip-text text-transparent">
-              Upload Your Invoices
-            </h1>
+              <h1
+                className="text-5xl font-bold dashboard-heading"
+                style={{ color: "#00E676" }}
+              >
+                Let's analyze your past, {userName}
+              </h1>
             <p className={`${textSecondary} text-lg`}>
               Let's analyze your shopping habits and help you save.
             </p>
           </motion.div>
+
+      {/* …profile header */}
+      <ProgressBar orderCount={3} target={5} />
 
 
           <div className="flex flex-col md:flex-row gap-8 p-8 max-w-6xl mx-auto">

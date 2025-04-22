@@ -142,7 +142,7 @@ const EnhancedMealCard = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -5 }}
-      className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl overflow-hidden relative"
+      className="bg-gradient-to-br from-emerald-500/20 border border-white/10 backdrop-blur-md rounded-xl overflow-hidden relative"
     >
       {isRegenerating && (
         <div className="absolute inset-0 bg-black/70 z-20 flex flex-col items-center justify-center">
@@ -155,7 +155,13 @@ const EnhancedMealCard = ({
         </div>
       )}
 
-      <div className="h-36 bg-gradient-to-r from-blue-900/30 to-purple-900/30 relative">
+<div className="
+    h-36
+    bg-gradient-to-br
+    from-emerald-500/20 to-teal-300/20
+    dark:from-blue-900/30 dark:to-purple-900/30
+    relative
+  ">
         {currentMeal.image ? (
           <img
             src={currentMeal.image}
@@ -198,7 +204,7 @@ const EnhancedMealCard = ({
       <div className="p-4">
         <h3 className="font-semibold text-lg mb-1">{currentMeal.name || "Unnamed Meal"}</h3>
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center text-sm text-gray-400">
+          <div className="flex items-center text-sm text-black-400">
             <Flame size={14} className="mr-1" />
             <span>{currentMeal.calories || "N/A"} cal</span>
           </div>

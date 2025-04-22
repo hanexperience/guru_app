@@ -25,6 +25,7 @@ import AnimatedLogo from "@/components/AnimatedLogo2";
 import WoolworthsProductsSection, { WoolworthsProduct } from "./WoolworthsProductsSection";
 import GlobalPriceComparisonView from "./GlobalPriceComparisonView";
 import SideCart from "./SideCart";
+import Sidebar from "../components/Sidebar";
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -148,7 +149,7 @@ const CategoriesFilter: React.FC<{
 // -------------------------
 export default function SmartGroceries() {
   const router = useRouter();
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState("light");
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
   const [selectedItems, setSelectedItems] = useState<{ [key: string]: SelectedItem }>({});
@@ -172,6 +173,7 @@ export default function SmartGroceries() {
   const [showCart, setShowCart] = useState(false);
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
+  
 
   // -----------------------
   // Select All and Clear All functions
@@ -277,6 +279,8 @@ export default function SmartGroceries() {
     }
   }, [groceries, orderedGroceries]);
 
+
+  
   // -----------------------
   // Compute Total Price
   useEffect(() => {
@@ -284,6 +288,18 @@ export default function SmartGroceries() {
     setTotalPrice(total);
   }, [selectedItems]);
 
+    // Compute totalItems
+    const totalItems = Object.values(selectedItems).reduce(
+      (sum, item) => sum + item.quantity,
+      0
+    );
+
+    // Package into the SidebarStats shape
+    const stats: SidebarStats = {
+      totalItems,
+      totalPrice,
+      predictedSavings,
+    };
   // -----------------------
   // Fetch Price Comparisons when Cart panel is open
   useEffect(() => {
@@ -438,34 +454,65 @@ const sendToStore = (store: "woolworths" | "coles") => {
   // Outer view mode render functions
 
   // Render for Groceries view using the local ProductCard defined below
-  const renderGroceriesView = () => {
-    return (
-      <div>
-        <CategoriesFilter categories={categories} filteredCategory={filteredCategory} onCategoryChange={setFilteredCategory} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
-          {deduplicateItems(
-            Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
-              .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
-              .flatMap(([cat, items]) => items.map((item) => ({ ...item, category: cat.trim() })))
-          ).map((item) => (
-            <div key={item.id}>
-              <ProductCard
-                item={item}
-                selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                onQuantityChange={handleQuantityChange}
-                theme={theme}
-                category={item.category}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  };
+// In page.tsx, inside your SmartGroceries component:
 
-  // Render for Shop Products view. (WoolworthsProductsSection handles its own UI.)
-  const renderShopView = () => {
+// Render for Groceries view using the local ProductCard defined below
+const renderGroceriesView = () => {
+  // pull out the right data, de‑duplicate, and tag each item with its category
+  const itemsToRender = deduplicateItems(
+    Object.entries(
+      activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {}
+    )
+      .filter(([cat]) =>
+        filteredCategory === "all" || cat === filteredCategory
+      )
+      .flatMap(([cat, items]) =>
+        items.map((item) => ({ ...item, category: cat.trim() }))
+      )
+  );
+
+  return (
+    <div>
+      {/* Category dropdown, matching Shop Products style */}
+      <div className="mb-4">
+        <select
+          value={filteredCategory}
+          onChange={(e) => setFilteredCategory(e.target.value)}
+          className="bg-gray-700 text-white px-3 py-2 rounded-lg"
+        >
+          {categories.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat === "all"
+                ? "All Categories"
+                : cat.charAt(0).toUpperCase() + cat.slice(1)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Grid of product cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
+        {itemsToRender.map((item) => (
+          <div key={item.id}>
+            <ProductCard
+              item={item}
+              selectedQuantity={selectedItems[item.id]?.quantity || 0}
+              onQuantityChange={handleQuantityChange}
+              theme={theme}
+              category={item.category}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+
+   // Render for Shop Products view. (WoolworthsProductsSection handles its own UI.)
+   const renderShopView = () => {
     return (
+
       <WoolworthsProductsSection
         selectedItems={selectedItems}
         onQuantityChange={(productId: number, change: number, price: number) => {
@@ -476,28 +523,29 @@ const sendToStore = (store: "woolworths" | "coles") => {
           });
         }}
         onShopProductsUpdate={setShopProducts}
+        theme={theme}
       />
     );
   };
 
+
   // Render for Comparison view
-  const renderComparisonView = () => {
-    return (
-      <div>
-        <CategoriesFilter categories={categories} filteredCategory={filteredCategory} onCategoryChange={setFilteredCategory} />
-        <GlobalPriceComparisonView
-          items={selectedGroceryItems}
-          onBack={() => setViewMode("groceries")}
-          selectedItems={globalSelection}
-          toggleItemSelection={(itemId, store) =>
-            toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
-          }
-          priceComparisons={priceComparisons}
-          theme={theme}
-        />
-      </div>
-    );
-  };
+  const renderComparisonView = () => (
+    <div>
+      <GlobalPriceComparisonView
+        items={selectedGroceryItems}
+        onBack={() => setViewMode("groceries")}
+        selectedItems={globalSelection}
+        toggleItemSelection={(itemId, store) =>
+          toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
+        }
+        priceComparisons={priceComparisons}
+        theme={theme}
+      />
+    </div>
+  );
+  
+  
 
   // -----------------------
   // Initialize global selection for Price Comparison when in that view
@@ -532,22 +580,31 @@ const sendToStore = (store: "woolworths" | "coles") => {
   // -----------------------
   // Main Render
   return (
-    <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} relative min-h-screen overflow-hidden`}>
-      {/* Background Effects */}
+    <div
+      className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
+        } relative z-0 min-h-screen overflow-hidden`}
+    >
+      {/* Background Effects (non‑interactive, behind everything) */}
       <motion.div
         animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
         transition={{ duration: 10, repeat: Infinity }}
-        className="absolute top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+        className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
         style={{
-          background: theme === "dark" ? "linear-gradient(to right, #7dd3fc, #a78bfa)" : "linear-gradient(to right, #d1fae5, #cffafe)",
+          background:
+            theme === "dark"
+              ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
+              : "linear-gradient(to right, #d1fae5, #cffafe)",
         }}
       />
       <motion.div
         animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
         transition={{ duration: 8, repeat: Infinity }}
-        className="absolute top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+        className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
         style={{
-          background: theme === "dark" ? "linear-gradient(to right, #60a5fa, #8b5cf6)" : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
+          background:
+            theme === "dark"
+              ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
+              : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
         }}
       />
       {/* Navigation */}
@@ -594,91 +651,13 @@ const sendToStore = (store: "woolworths" | "coles") => {
             <motion.button whileHover={{ scale: 1.05 }} onClick={toggleCart} className="bg-gray-700 text-white px-4 py-2 rounded-lg">
               Cart ({Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)})
             </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              onClick={() => setViewMode("comparison")}
-              className="bg-gray-700 text-white px-4 py-2 rounded-lg"
-            >
-              Compare Prices
-            </motion.button>
+
           </div>
         </div>
       </nav>
       {/* Main Layout with Sidebar */}
       <div className="flex h-screen pt-16">
-        <motion.div
-          initial={{ x: -100, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          className="hidden lg:block w-64 h-full backdrop-blur-md border-r"
-          style={{
-            backgroundColor: theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255,255,255,0.7)",
-            borderColor: theme === "dark" ? "#374151" : "#e5e7eb",
-          }}
-        >
-          <div className="p-4">
-            <div className="flex items-center space-x-3 mb-8 p-2">
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center"
-                style={{
-                  background: theme === "dark" ? "linear-gradient(to right, #3b82f6, #8b5cf6)" : "linear-gradient(to right, #86efac, #6ee7b7)",
-                }}
-              >
-                <User className={theme === "dark" ? "text-white" : "text-gray-900"} size={24} />
-              </div>
-              <div>
-                <p className="font-medium">{userName}</p>
-                <p className="text-xs">{theme === "dark" ? "Premium Member" : "Member"}</p>
-              </div>
-            </div>
-            <nav className="space-y-1">
-              {[
-                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
-                { icon: <ShoppingCart size={18} />, label: "Groceries", active: viewMode === "groceries" || viewMode === "comparison", href: "/smart_groceries" },
-                { icon: <Receipt size={18} />, label: "Invoices", active: false, href: "/invoices" },
-                { icon: <CalendarIcon size={18} />, label: "Calendar", active: false, href: "/calendar" },
-                { icon: <Heart size={18} />, label: "Meals", active: false, href: "/nutrition_dashboard" },
-              ].map((item, index) => (
-                <motion.a
-                  key={index}
-                  whileHover={{ x: 5 }}
-                  className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                    item.active
-                      ? theme === "dark"
-                        ? "bg-gray-700 text-white"
-                        : "bg-gray-200"
-                      : theme === "dark"
-                      ? "text-gray-300 hover:bg-gray-700"
-                      : "text-gray-600 hover:bg-gray-100"
-                  }`}
-                  href={item.href}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.active && (
-                    <motion.div layoutId="activeTab" className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto" />
-                  )}
-                </motion.a>
-              ))}
-            </nav>
-            <div className="mt-8 p-3">
-              <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
-              <div className="space-y-3">
-                <div className="bg-black/30 rounded-lg p-3">
-                  <p className="text-sm text-gray-400">Total Items</p>
-                  <p className="text-xl font-bold">{Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)}</p>
-                </div>
-                <div className="bg-black/30 rounded-lg p-3">
-                  <p className="text-sm text-gray-400">Total Price</p>
-                  <p className="text-xl font-bold text-green-400">${totalPrice.toFixed(2)}</p>
-                </div>
-                <div className="bg-black/30 rounded-lg p-3">
-                  <p className="text-sm text-gray-400">Predicted Savings</p>
-                  <p className="text-xl font-bold text-blue-400">${predictedSavings.toFixed(2)}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+      <Sidebar theme={theme} userName={userName} stats={stats} />
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-6xl mx-auto">
             <div className="flex gap-3 mb-4">
@@ -687,27 +666,27 @@ const sendToStore = (store: "woolworths" | "coles") => {
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setViewMode("groceries")}
                 className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
-                  viewMode === "groceries" ? "bg-gradient-to-r from-blue-500/80 to-purple-500/80 text-white" : "bg-gray-800 text-gray-300 border border-gray-700"
+                  viewMode === "groceries" ? "bg-gradient-to-br from-emerald-500/30 to-green-400/20" : "bg-gray-800 text-gray-300 border border-gray-700"
                 }`}
               >
-                Groceries
+                Next Shop
               </motion.button>
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setViewMode("shop")}
                 className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
-                  viewMode === "shop" ? "bg-gradient-to-r from-blue-500/80 to-purple-500/80 text-white" : "bg-gray-800 text-gray-300 border border-gray-700"
+                  viewMode === "shop" ? "bg-gradient-to-br from-emerald-500/30 to-green-400/20" : "bg-gray-800 text-gray-300 border border-gray-700"
                 }`}
               >
-                Shop Products
+                Woolworths
               </motion.button>
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setViewMode("comparison")}
                 className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
-                  viewMode === "comparison" ? "bg-gradient-to-r from-blue-500/80 to-purple-500/80 text-white" : "bg-gray-800 text-gray-300 border border-gray-700"
+                  viewMode === "comparison" ? "bg-gradient-to-br from-emerald-500/30 to-green-400/20" : "bg-gray-800 text-gray-300 border border-gray-700"
                 }`}
               >
                 Price Comparison

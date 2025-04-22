@@ -6,6 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import EnhancedMealCard from "./EnhancedMealCard";
+import AnimatedLogo from "@/components/AnimatedLogo2";
 import {
   Home,
   LayoutDashboard,
@@ -21,11 +22,16 @@ import {
   MoreHorizontal,
   RefreshCw,
   Heart,
+  Settings,
   Flame,
   AlertCircle,
   Utensils, 
-  Info
+  Info, 
+  Sun,
+  Moon,
 } from "lucide-react";
+import Sidebar from "../components/Sidebar";
+import NavBar from "../components/Header";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -121,13 +127,13 @@ const MealCard = ({ meal, mealType, onSwap }) => {
       whileHover={{ y: -5 }}
       className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl overflow-hidden"
     >
-      <div className="h-36 bg-gradient-to-r from-blue-900/30 to-purple-900/30 relative">
+      <div className="h-32 bg-gradient-to-r from-blue-900/20 to-purple-900/20 relative">
         {meal.image ? (
-          <img
-            src={meal.image}
-            alt={meal.name}
-            className="object-cover w-full h-full mix-blend-overlay opacity-60"
-          />
+        <img
+          src={meal.image}
+          className="object-contain mx-auto h-full mix-blend-screen opacity-40"
+          alt={meal.name}
+     />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center opacity-20">
             <Utensils size={48} />
@@ -156,7 +162,7 @@ const MealCard = ({ meal, mealType, onSwap }) => {
             <span>{meal.protein}g protein</span>
           </div>
         </div>
-        <div className="text-xs text-gray-400 line-clamp-2">
+        <div className="text-xs text-black-400 line-clamp-2">
         {meal.ingredients ? meal.ingredients.map(ing => ing.name).join(", ") : "No ingredients listed"}
         </div>
         <div className="flex flex-wrap gap-2 mt-2">
@@ -205,11 +211,15 @@ export default function HealthNutritionDashboard() {
   const [loadingStep, setLoadingStep] = useState("Analyzing Your Data");
   const [userId, setUserId] = useState(null);
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
+  const [userName, setUserName] = useState("Your Username");
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatResponse, setChatResponse] = useState("");
+  const [theme, setTheme] = useState<"light"|"dark">(
+    () => (localStorage.getItem("theme") as any) || "light"
+  );
   const [chatLoading, setChatLoading] = useState(false);
   const [nutritionStats, setNutritionStats] = useState({
     totalCalories: 0,
@@ -222,6 +232,11 @@ export default function HealthNutritionDashboard() {
     const [unusedIngredients, setUnusedIngredients] = useState<{name: string, category: string}[]>([]);
 
     const [isUnusedPanelOpen, setIsUnusedPanelOpen] = useState(false);
+
+
+    const toggleTheme = () => {
+      setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+    };
 
   // Fetch user session
 // Fetch user session and get the user ID.
@@ -649,114 +664,44 @@ const standardizeMealData = (meals) => {
 
   
   return (
-    <div className="min-h-screen bg-gray-900 text-white relative overflow-hidden">
-      {/* Animated Background Gradients (remains unchanged) */}
-      <motion.div
-        animate={{ 
-          opacity: [0.3, 0.6, 0.3],
-          scale: [1, 1.2, 1],
-          rotate: [0, 45, 0]
-        }}
-        transition={{ duration: 10, repeat: Infinity }}
-        className="absolute top-20 left-1/4 w-96 h-96 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full blur-3xl"
-      />
-      <motion.div
-        animate={{ 
-          opacity: [0.2, 0.5, 0.2],
-          scale: [1.2, 1, 1.2],
-          rotate: [0, -45, 0]
-        }}
-        transition={{ duration: 8, repeat: Infinity }}
-        className="absolute top-40 right-1/4 w-96 h-96 bg-gradient-to-r from-teal-400 to-purple-600 rounded-full blur-3xl"
-      />
+  <div
+    className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
+      } relative z-0 min-h-screen overflow-hidden`}
+  >
+    {/* Background Effects (non‑interactive, behind everything) */}
+    <motion.div
+      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+      transition={{ duration: 10, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
+            : "linear-gradient(to right, #d1fae5, #cffafe)",
+      }}
+    />
+    <motion.div
+      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+      transition={{ duration: 8, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
+            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
+      }}
+    />
+    
   
-      {/* Top Navigation Bar */}
-      <nav className="fixed top-0 w-full bg-black/20 backdrop-blur-lg border-b border-white/10 z-50">
-        <div className="max-w-7xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between">
-            <motion.div 
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="text-xl font-bold bg-gradient-to-r from-blue-400 to-violet-400 bg-clip-text text-transparent"
-            >
-              Nutrition
-            </motion.div>
-            <div className="flex items-center space-x-4">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/dashboard")}
-              >
-                <Home size={20} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/notifications")}
-              >
-                <Bell size={20} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                onClick={() => router.push("/profile")}
-              >
-                <User size={20} />
-              </motion.button>
-            </div>
-          </div>
-        </div>
-      </nav>
-  
+    <NavBar
+  theme={theme}
+  toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
+/>
+
       {/* Main Layout: Sidebar + Main Content */}
       <div className="flex h-screen pt-16">
-        {/* Sidebar */}
-        <motion.div 
-          initial={{ x: -100, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          className="hidden lg:block w-64 h-full bg-black/20 backdrop-blur-md border-r border-white/10"
-        >
-          <div className="p-4">
-            <div className="flex items-center space-x-3 mb-8 p-2">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center">
-                <User size={24} />
-              </div>
-              <div>
-                <p className="font-medium">{userId}</p>
-                <p className="text-xs text-gray-400">Premium Member</p>
-              </div>
-            </div>
-            
-            <nav className="space-y-1">
-              {[
-                { icon: <LayoutDashboard size={18} />, label: "Dashboard", active: false, href: "/dashboard" },
-                { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
-                { icon: <Heart size={18} />, label: "Meals", active: true, href: "/nutrition_dashboard" },
-                { icon: <Receipt size={18} />, label: "Invoices", active: false,  href: "/invoices" },
-                // { icon: <BarChart2 size={18} />, label: "Analytics", href: "/analytics" },
-                { icon: <Calendar size={18} />, label: "Calendar", href: "/calendar" },
-              ].map((item, index) => (
-                <motion.a
-                  key={index}
-                  whileHover={{ x: 5 }}
-                  className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                    item.active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5"
-                  }`}
-                  href={item.href}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.active && (
-                    <motion.div 
-                      layoutId="activeTab"
-                      className="w-1 h-6 bg-gradient-to-b from-blue-400 to-purple-400 rounded-full ml-auto" 
-                    />
-                  )}
-                </motion.a>
-              ))}
-            </nav>
-          </div>
-        </motion.div>
+       {/* Sidebar */}
+       <Sidebar theme={theme} userName={userName} />
   
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
@@ -811,7 +756,7 @@ const standardizeMealData = (meals) => {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
-                  className="bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4"
+                  className="bg-gradient-to-br from-emerald-500/20 border border-white/10 backdrop-blur-md rounded-xl p-4"
                 >
                   <div className="flex items-center justify-between mb-2">
                     <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>

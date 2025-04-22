@@ -3,11 +3,10 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 
 export type WoolworthsProduct = {
-  id: number;               // numeric product_id from DB
-  uniqueId: string;         // still available if needed elsewhere
+  id: number;
   product_name: string;
   brand: string;
   price: number | null;
@@ -36,57 +35,59 @@ const CATEGORY_OPTIONS = [
   "Drinks",
   "Baby",
   "Pet",
-  "Specials"
+  "Specials",
 ];
 
 interface WoolworthsProductsSectionProps {
+  theme: "light" | "dark";
   onQuantityChange: (id: number, change: number, price: number) => void;
   selectedItems: Record<number, { quantity: number; price: number }>;
   onShopProductsUpdate?: (products: WoolworthsProduct[]) => void;
 }
 
 export default function WoolworthsProductsSection({
+  theme,
   onQuantityChange,
   selectedItems,
   onShopProductsUpdate,
 }: WoolworthsProductsSectionProps) {
   const [products, setProducts] = useState<WoolworthsProduct[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState("Specials");
+  const [selectedCategory, setSelectedCategory] = useState<string>("Specials");
   const [loading, setLoading] = useState(false);
   const limit = 20;
   const [offset, setOffset] = useState(0);
 
-  // Fetch products on category or offset change
+  // Fetch products when category or offset changes
   useEffect(() => {
     async function fetchProducts() {
       setLoading(true);
       try {
-        const url = `${API_URL}/get_woolworths_products?category=${encodeURIComponent(selectedCategory)}&limit=${limit}&offset=${offset}`;
+        const url = `${API_URL}/get_woolworths_products?category=${encodeURIComponent(
+          selectedCategory
+        )}&limit=${limit}&offset=${offset}`;
         const res = await fetch(url, { credentials: "include" });
-        if (!res.ok) throw new Error(`Status ${res.status}`);
-        const data = await res.json();
-
-        const mapped = (data.products || [])
-          .map((p: any) => ({
-            id: Number(p.id),                     // ensure numeric
-            uniqueId: `unused-${p.id}`,           // placeholder if ever needed
+        if (res.ok) {
+          const data = await res.json();
+          const mappedProducts = (data.products || []).map((p: any) => ({
+            id: p.id,
             product_name: p.product_name,
-            brand:         p.brand,
-            price:         p.price,
-            unit_size:     p.unit_size,
-            unit_price:    p.unit_price,
-            on_special:    p.on_special,
-            was_price:     p.was_price,
-            save_amount:   p.save_amount,
-            image_url:     p.image_url,
+            brand: p.brand,
+            price: p.price,
+            unit_size: p.unit_size,
+            unit_price: p.unit_price,
+            on_special: p.on_special,
+            was_price: p.was_price,
+            save_amount: p.save_amount,
+            image_url: p.image_url,
             category_path: p.category_path,
-          }))
-          .filter((p) => Number.isFinite(p.id));    // drop invalid ids
-
-        setProducts(mapped);
-        onShopProductsUpdate?.(mapped);
-      } catch (e) {
-        console.error("Error fetching Woolworths products:", e);
+          }));
+          setProducts(mappedProducts);
+          onShopProductsUpdate?.(mappedProducts);
+        } else {
+          console.error("Failed to fetch products", res.status);
+        }
+      } catch (error) {
+        console.error("Error fetching Woolworths products:", error);
       } finally {
         setLoading(false);
       }
@@ -94,106 +95,133 @@ export default function WoolworthsProductsSection({
     fetchProducts();
   }, [selectedCategory, offset, onShopProductsUpdate]);
 
-  // Category click
-  const handleCategoryClick = (category: string) => {
-    setSelectedCategory(category);
+  // Handle dropdown change
+  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setSelectedCategory(e.target.value);
     setOffset(0);
   };
 
-  // ProductCard now uses numeric id everywhere
-  const ProductCard = ({
-    product,
-  }: {
-    product: WoolworthsProduct;
-  }) => {
-    const qtyEntry = selectedItems?.[product.id];
-    const currentQty = qtyEntry?.quantity ?? 0;
-
+  const ProductCard = ({ product }: { product: WoolworthsProduct }) => {
+    const currentQty = selectedItems[product.id]?.quantity || 0;
+    const priceNum = product.price ?? 0;
+  
     const increment = (e: React.MouseEvent) => {
       e.stopPropagation();
-      onQuantityChange(product.id, 1, product.price ?? 0);
+      onQuantityChange(product.id, 1, priceNum);
     };
-
     const decrement = (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (currentQty > 0) {
-        onQuantityChange(product.id, -1, product.price ?? 0);
-      }
+      if (currentQty > 0) onQuantityChange(product.id, -1, priceNum);
     };
-
     const onCardClick = () => {
       if (currentQty === 0) {
-        onQuantityChange(product.id, 1, product.price ?? 0);
+        onQuantityChange(product.id, 1, priceNum);
       }
     };
 
-    return (
-      <motion.div
-        key={product.id}
-        whileHover={{ y: -5 }}
-        onClick={onCardClick}
-        className="bg-gray-800 rounded-lg overflow-hidden shadow-lg cursor-pointer"
-      >
-        <div className="relative w-full pt-[70%] overflow-hidden">
-          <Image
-            src={product.image_url}
-            alt={product.product_name}
-            fill
-            className="object-contain mx-auto"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
-        </div>
-        <div className="p-4">
-          <h3 className="text-sm font-semibold mb-2 line-clamp-2 text-white">
-            {product.product_name}
-          </h3>
-          <span className="text-xl font-bold text-white">
-            ${product.price !== null ? product.price.toFixed(2) : "N/A"}
-          </span>
-          <div className="flex items-center justify-between bg-gray-700 rounded-lg p-2 mt-3">
-            <motion.button
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={decrement}
-              className="w-8 h-8 flex items-center justify-center rounded bg-gray-600 text-white"
-              disabled={currentQty <= 0}
-            >
-              <Minus size={16} />
-            </motion.button>
-            <span className="text-lg font-bold text-white">{currentQty}</span>
-            <motion.button
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={increment}
-              className="w-8 h-8 flex items-center justify-center rounded bg-gray-600 text-white"
-            >
-              <Plus size={16} />
-            </motion.button>
+    // light/dark class variants
+    const cardBg = theme === "light"
+      ? "bg-white border-gray-200 shadow-sm"
+      : "bg-gray-800 border-gray-700 shadow";
+    const imgBg = theme === "light" ? "bg-gray-100" : "bg-gray-700";
+    const textColor = theme === "light" ? "text-gray-900" : "text-white";
+    const secondary = theme === "light" ? "text-gray-600" : "text-gray-300";
+    const btnBg = theme === "light" ? "bg-white text-gray-700" : "bg-gray-700 text-gray-300";
+    const controlBg = theme === "light"
+      ? "bg-gray-50 border-gray-200"
+      : "bg-gray-700 border-gray-600";
+
+      return (
+        <motion.div
+          whileHover={{ scale: 1.02 }}
+          className={`${cardBg} rounded-xl overflow-hidden cursor-pointer`}
+          onClick={() => currentQty === 0 && onQuantityChange(product.id, 1, priceNum)}
+        >
+  <div className={`relative w-full h-40 ${imgBg} overflow-hidden`}>
+    <Image
+      src={product.image_url}
+      alt={product.product_name}
+      fill
+      className="object-contain p-2 opacity-90 mix-blend-multiply"
+    />
+  </div>
+      
+          <div className="p-4 space-y-2">
+            {/* Category */}
+            <span className="inline-block px-2 py-0.5 text-xs font-medium uppercase bg-blue-50 text-blue-600 rounded">
+              {product.category_path.split("›").pop()}
+            </span>
+      
+            {/* Name */}
+            <h3 className={`text-sm font-semibold ${textColor} line-clamp-2`}>
+              {product.product_name}
+            </h3>
+      
+            {/* Price */}
+            <div className="flex items-baseline space-x-2">
+              <span className={`text-lg font-bold ${textColor}`}>
+                ${product.price !== null ? product.price.toFixed(2) : "N/A"}
+              </span>
+              {product.on_special && product.was_price != null && (
+                <span className={`text-sm ${secondary} line-through`}>
+                  ${product.was_price.toFixed(2)}
+                </span>
+              )}
+            </div>
+      
+            {/* Save badge */}
+            {product.on_special && product.save_amount != null && (
+              <div className="inline-block px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 rounded">
+                Save ${Number(product.save_amount).toFixed(2)}
+              </div>
+            )}
+      
+            {/* Quantity controls */}
+            <div className={`mt-3 flex items-center justify-between ${controlBg} border ${theme === "light" ? "border-gray-200" : "border-gray-600"} rounded-lg p-2`}>
+              <button
+                type="button"
+                onMouseDown={e => e.preventDefault()}
+                onClick={(e) => { e.stopPropagation(); decrement(e); }}
+                disabled={currentQty <= 0}
+                className={`w-8 h-8 flex items-center justify-center rounded ${btnBg} disabled:opacity-50`}
+              >
+                <Minus size={16} />
+              </button>
+              <span className={`text-base font-medium ${textColor}`}>
+                {currentQty}
+              </span>
+              <button
+                type="button"
+                onMouseDown={e => e.preventDefault()}
+                onClick={(e) => { e.stopPropagation(); increment(e); }}
+                className={`w-8 h-8 flex items-center justify-center rounded ${btnBg}`}
+              >
+                <Plus size={16} />
+              </button>
+            </div>
           </div>
-        </div>
-      </motion.div>
-    );
-  };
+        </motion.div>
+      );
+  }      
 
   return (
     <div className="w-full px-4 py-8">
-      <h2 className="text-2xl font-bold mb-4 text-white">Woolworths Products</h2>
 
-      {/* Category filter */}
-      <div className="mb-4 flex flex-wrap gap-2">
-        {CATEGORY_OPTIONS.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => handleCategoryClick(cat)}
-            className={`px-3 py-1 rounded-full transition-colors ${
-              selectedCategory === cat
-                ? "bg-blue-500 text-white"
-                : "bg-gray-200 text-gray-700"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+
+      {/* Category dropdown */}
+      <div className="mb-4">
+        <select
+          type="button"
+          value={selectedCategory}
+          onChange={handleCategoryChange}
+          className="bg-gray-700 text-white px-3 py-2 rounded-lg"
+        >
+          {CATEGORY_OPTIONS.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
       </div>
 
       {loading ? (
@@ -201,17 +229,15 @@ export default function WoolworthsProductsSection({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-            />
+            <ProductCard key={product.id} product={product} />
           ))}
         </div>
       )}
 
-      {/* Load more */}
+      {/* Pagination: Load More */}
       <div className="mt-4 flex justify-center">
         <button
+          type="button"
           onClick={() => setOffset(offset + limit)}
           className="px-4 py-2 bg-gray-600 text-white rounded"
         >

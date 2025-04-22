@@ -31,6 +31,10 @@ import {
   Moon
 } from "lucide-react";
 import AnimatedLogo from "@/components/AnimatedLogo2";
+import ProgressBar from "../components/ProgressBar";
+import Sidebar from "../components/Sidebar";
+import NavBar from "../components/Header";
+import PriceAlerts from '../components/PriceAlerts';
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -164,7 +168,7 @@ const features = [
 export default function Dashboard() {
   const router = useRouter();
   const [userName, setUserName] = useState("");
-  const [theme, setTheme] = useState("dark"); // "dark" or "light"
+  const [theme, setTheme] = useState("light"); // "dark" or "light"
   const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
   const [hoveredFeature, setHoveredFeature] = useState(null);
@@ -177,7 +181,6 @@ export default function Dashboard() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
-
 
 
   // Load theme preference from localStorage if available
@@ -339,8 +342,8 @@ theme === "dark" ? "text-xs text-gray-400" : "text-xs text-slate-500";
     // Inside your Dashboard component, after the theme state is defined:
   const statsCardClasses =
   theme === "dark"
-    ? "bg-black/30 border border-white/10 backdrop-blur-md rounded-xl p-4"
-    : "bg-white/80 border border-gray-200 shadow-sm rounded-xl p-4";
+    ? "bg-gray-900 text-white border border-gray-800 backdrop-blur-md rounded-xl p-4"
+    : "bg-gradient-to-br from-emerald-500/30 to-green-400/20 border border-emerald-200 shadow-sm rounded-xl p-4";
 
   const statsLabelClasses = theme === "dark" ? "text-gray-400" : "text-gray-600";
   const statsValueClasses = theme === "dark" ? "text-2xl font-bold text-white" : "text-2xl font-bold text-gray-900";
@@ -349,8 +352,8 @@ theme === "dark" ? "text-xs text-gray-400" : "text-xs text-slate-500";
   // Define helper classes for main feature cards
 const featureCardClasses =
 theme === "dark"
-  ? "relative overflow-hidden rounded-2xl bg-gray-800 border border-gray-700 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-emerald-400 hover:shadow-md"
-  : "relative overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-emerald-200 hover:shadow-md";
+  ? "relative overflow-hidden rounded-2xl bg-gray-900 border border-gray-700 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-emerald-400 hover:shadow-md"
+  : "relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500/20 to-green-400/10 rounded-2xl shadow-md p-6 h-full backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-emerald-200 hover:shadow-md";
 
 const featureTitleClass =
 theme === "dark" ? "text-xl font-semibold mt-2 mb-2 text-emerald-200" : "text-xl font-semibold mt-2 mb-2 text-emerald-700";
@@ -454,193 +457,42 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
         />
       )}
   
-      <div className={`${containerClasses} relative min-h-screen overflow-hidden`}>
-        {/* Background effects */}
-        <motion.div
-          animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-          transition={{ duration: 10, repeat: Infinity }}
-          className="absolute top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
-          style={{
-            background:
-              theme === "dark"
-                ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
-                : "linear-gradient(to right, #d1fae5, #cffafe)",
-          }}
-        />
-        <motion.div
-          animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-          transition={{ duration: 8, repeat: Infinity }}
-          className="absolute top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
-          style={{
-            background:
-              theme === "dark"
-                ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
-                : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
-          }}
-        />
+  <div
+    className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
+      } relative z-0 min-h-screen overflow-hidden`}
+  >
+    {/* Background Effects (non‑interactive, behind everything) */}
+    <motion.div
+      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+      transition={{ duration: 10, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
+            : "linear-gradient(to right, #d1fae5, #cffafe)",
+      }}
+    />
+    <motion.div
+      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+      transition={{ duration: 8, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
+            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
+      }}
+    />
   
-        {/* Navigation */}
-        <nav
-          className="fixed top-0 w-full backdrop-blur-lg border-b z-50"
-          style={{
-            backgroundColor:
-              theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255, 255, 255, 0.7)",
-            borderColor: theme === "dark" ? "#374151" : "#e5e7eb",
-          }}
-        >
-          <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-            {/* Left side: Logo + title */}
-            <div className="flex items-center space-x-2">
-              <div className="w-10 h-10">
-                <AnimatedLogo />
-              </div>
-              <div className="text-xl font-bold">Dashboard</div>
-            </div>
-            {/* Right side: Theme toggle, notifications, etc. */}
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={toggleTheme}
-                className={`p-2 rounded-full transition-colors ${
-                  theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-                }`}
-              >
-                {theme === "dark" ? (
-                  <Sun size={20} className="text-yellow-500" />
-                ) : (
-                  <Moon size={20} className="text-gray-700" />
-                )}
-              </button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className={`relative p-2 rounded-full transition-colors ${
-                  theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-                }`}
-              >
-                <Bell
-                  size={20}
-                  className={theme === "dark" ? "text-gray-300" : "text-gray-700"}
-                />
-                {notificationCount > 0 && (
-                  <span className="absolute top-0 right-0 bg-red-500 text-xs text-white rounded-full px-1.5">
-                    {notificationCount}
-                  </span>
-                )}
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className={`p-2 rounded-full transition-colors ${
-                  theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-                }`}
-                onClick={() => router.push("/profile")}
-              >
-                <User
-                  size={20}
-                  className={theme === "dark" ? "text-gray-300" : "text-gray-700"}
-                />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className={`p-2 rounded-full transition-colors ${
-                  theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"
-                }`}
-                onClick={() => router.push("/settings")}
-              >
-                <Settings
-                  size={20}
-                  className={theme === "dark" ? "text-gray-300" : "text-gray-700"}
-                />
-              </motion.button>
-            </div>
-          </div>
-        </nav>
-  
+  <NavBar
+  theme={theme}
+  toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
+/>  
         {/* Main layout with sidebar */}
         <div className="flex h-screen pt-16">
-          {/* Sidebar */}
-          <motion.div
-            initial={{ x: -100, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            className="hidden lg:block w-64 h-full backdrop-blur-md border-r"
-            style={{
-              backgroundColor:
-                theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255,255,255,0.7)",
-              borderColor: theme === "dark" ? "#374151" : "#e5e7eb",
-            }}
-          >
-            <div className="p-4">
-              <div className="flex items-center space-x-3 mb-8 p-2">
-                <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center"
-                  style={{
-                    background:
-                      theme === "dark"
-                        ? "linear-gradient(to right, #3b82f6, #8b5cf6)"
-                        : "linear-gradient(to right, #86efac, #6ee7b7)",
-                  }}
-                >
-                  <User
-                    size={24}
-                    className={theme === "dark" ? "text-white" : "text-gray-900"}
-                  />
-                </div>
-                <div>
-                  <p className="font-medium">{userName}</p>
-                  <p className="text-xs">
-                    {theme === "dark" ? "Premium Member" : "Member"}
-                  </p>
-                </div>
-              </div>
-              <nav className="space-y-1">
-                {[
-                  {
-                    icon: <LayoutDashboard size={18} />,
-                    label: "Dashboard",
-                    active: true,
-                    href: "/dashboard",
-                  },
-                  {
-                    icon: <ShoppingCart size={18} />,
-                    label: "Groceries",
-                    href: "/smart_groceries",
-                  },
-                  {
-                    icon: <Heart size={18} />,
-                    label: "Meals",
-                    href: "/nutrition_dashboard",
-                  },
-                  {
-                    icon: <Receipt size={18} />,
-                    label: "Invoices",
-                    href: "/invoices",
-                    className: "invoice-section",
-                  },
-                  {
-                    icon: <Calendar size={18} />,
-                    label: "Calendar",
-                    href: "/calendar",
-                  },
-                ].map((item, index) => (
-                  <motion.a
-                    key={index}
-                    whileHover={{ x: 5 }}
-                    className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                      item.active
-                        ? theme === "dark"
-                          ? "bg-gray-700"
-                          : "bg-gray-200"
-                        : theme === "dark"
-                        ? "hover:bg-gray-700"
-                        : "hover:bg-gray-100"
-                    }`}
-                    href={item.href}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </motion.a>
-                ))}
-              </nav>
-            </div>
-          </motion.div>
+        {/* Sidebar */}
+        <Sidebar theme={theme} userName={userName} />
   
             {/* Main content */}
             <main className="flex-1 overflow-y-auto">
@@ -652,14 +504,10 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
               >
                 We got you COVERED, {userName}
               </h1>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2"
-              >
-                <Plus size={18} />
-                <span>New Report</span>
-              </motion.button>
               </div>
+
+  {/* …profile header */}
+  <ProgressBar orderCount={3} target={5} />
         
               {showOnboardingPrompt && (
               <motion.div
@@ -692,6 +540,8 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                 </Link>
               </motion.div>
               )}
+
+
         
               {/* Stats section */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -872,104 +722,8 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                   )}
                 </div>
   
-                <div
-                  className={
-                    theme === "dark"
-                      ? "bg-gray-800 border border-gray-700 shadow-sm backdrop-blur-md rounded-xl p-4"
-                      : "bg-white border border-gray-200 shadow-sm backdrop-blur-md rounded-xl p-4"
-                  }
-                >
-                  <h3
-                    className={
-                      theme === "dark"
-                        ? "text-lg font-medium mb-4 text-gray-200"
-                        : "text-lg font-medium mb-4 text-slate-800"
-                    }
-                  >
-                    Price Alerts
-                  </h3>
-                  <div className="space-y-3">
-                    {[
-                      {
-                        product: "Organic Eggs",
-                        store: "Whole Foods",
-                        currentPrice: "$4.99",
-                        targetPrice: "$3.99",
-                      },
-                      {
-                        product: "Chicken Breast",
-                        store: "Trader Joe's",
-                        currentPrice: "$8.99",
-                        targetPrice: "$6.99",
-                      },
-                      {
-                        product: "Coffee Beans",
-                        store: "Costco",
-                        currentPrice: "$14.99",
-                        targetPrice: "$12.99",
-                      },
-                    ].map((alert, i) => (
-                      <div
-                        key={i}
-                        className={
-                          theme === "dark"
-                            ? "bg-gray-700 rounded-lg p-3"
-                            : "bg-slate-50 rounded-lg p-3"
-                        }
-                      >
-                        <div className="flex justify-between items-center">
-                          <p
-                            className={
-                              theme === "dark"
-                                ? "font-medium text-gray-300"
-                                : "font-medium text-slate-800"
-                            }
-                          >
-                            {alert.product}
-                          </p>
-                          <div className="flex items-center">
-                            <span
-                              className={
-                                theme === "dark"
-                                  ? "line-through text-gray-500 text-xs mr-2"
-                                  : "line-through text-slate-400 text-xs mr-2"
-                              }
-                            >
-                              {alert.currentPrice}
-                            </span>
-                            <span
-                              className={
-                                theme === "dark"
-                                  ? "text-teal-400 text-sm"
-                                  : "text-emerald-600 text-sm"
-                              }
-                            >
-                              {alert.targetPrice}
-                            </span>
-                          </div>
-                        </div>
-                        <p
-                          className={
-                            theme === "dark"
-                              ? "text-xs text-gray-500"
-                              : "text-xs text-slate-500"
-                          }
-                        >
-                          {alert.store}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    className={
-                      theme === "dark"
-                        ? "w-full mt-4 bg-gray-700 hover:bg-gray-600 text-teal-400 text-sm py-2 rounded-lg transition-colors"
-                        : "w-full mt-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm py-2 rounded-lg transition-colors"
-                    }
-                  >
-                    Add New Alert
-                  </button>
-                </div>
+                <PriceAlerts theme={theme} />
+
               </div>
   
               {/* Chat Button */}
