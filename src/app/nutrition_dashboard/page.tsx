@@ -218,7 +218,7 @@ export default function HealthNutritionDashboard() {
   const [chatInput, setChatInput] = useState("");
   const [chatResponse, setChatResponse] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light")
-  [chatLoading, setChatLoading] = useState(false);
+  const [chatLoading, setChatLoading] = useState(false);
   const [nutritionStats, setNutritionStats] = useState({
     totalCalories: 0,
     totalProtein: 0,
