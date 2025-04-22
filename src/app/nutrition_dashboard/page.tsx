@@ -217,10 +217,8 @@ export default function HealthNutritionDashboard() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatResponse, setChatResponse] = useState("");
-  const [theme, setTheme] = useState<"light"|"dark">(
-    () => (localStorage.getItem("theme") as any) || "light"
-  );
-  const [chatLoading, setChatLoading] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light")
+  [chatLoading, setChatLoading] = useState(false);
   const [nutritionStats, setNutritionStats] = useState({
     totalCalories: 0,
     totalProtein: 0,
@@ -335,6 +333,15 @@ useEffect(() => {
   
     fetchMealPlan();
   }, [userId]);
+
+
+  useEffect(() => {
+    const saved = localStorage.getItem("theme");
+    if (saved === "dark" || saved === "light") {
+      setTheme(saved);
+    }
+  }, []);
+
 
   const collectAllIngredients = (mealPlanData) => {
     if (!mealPlanData) return;
