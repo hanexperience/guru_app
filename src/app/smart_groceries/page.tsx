@@ -116,6 +116,7 @@ const Toggle: React.FC<ToggleProps> = ({ options, value, onChange, theme }) => {
   );
 };
 
+
 // CategoriesFilter Component
 const CategoriesFilter: React.FC<{
   categories: string[];
@@ -173,34 +174,31 @@ export default function SmartGroceries() {
   const [showCart, setShowCart] = useState(false);
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
+  const [selectMode, setSelectMode] = useState<"all"|"none">("none");
   
-
+  function selectAllItems() {
+    if (!groceries) return;
+    const allItems = Object.values(groceries).flat();
+    const filled: { [key: number]: SelectedItem } = {};
+    allItems.forEach(item => {
+      const qty = item.predicted_quantity
+        ? Math.ceil(parseFloat(item.predicted_quantity))
+        : 0;
+      filled[item.id] = { quantity: qty, price: parseFloat(item.price) || 0 };
+    });
+    setSelectedItems(filled);
+  }
   // -----------------------
   // Select All and Clear All functions
-  const selectAllItems = () => {
-    const newSelected = { ...selectedItems };
-    const allItems = deduplicateItems(
-      Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
-        .flatMap(([cat, items]) => items.map((item) => ({ ...item, category: cat.trim() })))
-    );
-    allItems.forEach((item) => {
-      newSelected[item.id] = { quantity: 1, price: parseFloat(item.price) || 0 };
-    });
-    setSelectedItems(newSelected);
-  };
-
   const clearAllItems = () => {
-    const newSelected = { ...selectedItems };
-    const itemsToClear = deduplicateItems(
-      Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
-        .flatMap(([cat, items]) => items.map((item) => ({ ...item, category: cat.trim() })))
-    );
-    itemsToClear.forEach((item) => {
-      newSelected[item.id] = { quantity: 0, price: parseFloat(item.price) || 0 };
+    const cleared: { [key: number]: SelectedItem } = {};
+    Object.keys(selectedItems).forEach(k => {
+      const id = Number(k);
+      cleared[id] = { quantity: 0, price: selectedItems[id].price };
     });
-    setSelectedItems(newSelected);
+    setSelectedItems(cleared);
   };
-
+  
   // -----------------------
   // Load Theme
   useEffect(() => {
@@ -237,6 +235,14 @@ export default function SmartGroceries() {
     checkProfileAndInvoices();
   }, []);
 
+    // Update Categories from groceries
+    useEffect(() => {
+      if (groceries) {
+        const categoryList = Object.keys(groceries);
+        setCategories(["all", ...categoryList]);
+        if (!filteredCategory) setFilteredCategory("all");
+      }
+    }, [groceries]);
   // -----------------------
   // Fetch Groceries Data
   useEffect(() => {
@@ -444,12 +450,21 @@ const sendToStore = (store: "woolworths" | "coles") => {
   // Update Categories from groceries
   useEffect(() => {
     if (groceries) {
-      const categoryList = Object.keys(groceries);
-      setCategories(["all", ...categoryList]);
-      if (!filteredCategory) setFilteredCategory("all");
+      // build a fresh map id → {quantity:0, price}
+      const allItems = deduplicateItems(
+        Object.values(groceries).flat()
+      );
+      const zeroed: { [key: number]: SelectedItem } = {};
+      allItems.forEach(item => {
+        zeroed[item.id] = {
+          quantity: 0,
+          price: parseFloat(item.price) || 0
+        };
+      });
+      setSelectedItems(zeroed);
     }
   }, [groceries]);
-
+  
   // -----------------------
   // Outer view mode render functions
 
@@ -489,6 +504,19 @@ const renderGroceriesView = () => {
           ))}
         </select>
       </div>
+      <Toggle
+      options={[
+        { value: "none", label: "Select None" },
+        { value: "all",  label: "Select All" }
+      ]}
+      value={selectMode}
+      onChange={(val) => {
+        setSelectMode(val as "all" | "none");
+        if (val === "all") selectAllItems();
+        else clearAllItems();
+      }}
+      theme={theme}
+    />
 
       {/* Grid of product cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
@@ -692,6 +720,7 @@ const renderGroceriesView = () => {
                 Price Comparison
               </motion.button>
             </div>
+
             {viewMode === "groceries" && renderGroceriesView()}
             {viewMode === "shop" && renderShopView()}
             {viewMode === "comparison" && renderComparisonView()}
