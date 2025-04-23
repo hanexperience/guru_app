@@ -1,55 +1,35 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css"; // Ensure the import path is correct
+// app/layout.tsx
+import type { Metadata } from 'next'
+import { Geist, Geist_Mono } from 'next/font/google'
+import './globals.css'
+import SessionListener from './components/SessionListener'   // <-- client component
 
 const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+  variable: '--font-geist-sans',
+  subsets: ['latin'],
+})
 
 const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+  variable: '--font-geist-mono',
+  subsets: ['latin'],
+})
 
 export const metadata: Metadata = {
-  title: "Covered",
-  description: "Shop wisely, ",
-  openGraph: {
-    type: "website",
-    url: "https://enjoycovered.com",
-    title: "Covered",
-    description: "Eat Well. Spend Wisely. Cut Waste",
-    images: [
-      {
-        url: "/Covered_meta.png",
-        width: 800,
-        height: 600,
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Covered",
-    description: "Eat Well. Spend Wisely. Cut Waste",
-    images: ["/Covered_meta.png"],
-  },
-  icons: {
-    icon: "/icon16.png",
-    apple: "/icon16.png",
-  },
-};
+  title: 'Covered',
+  description: 'Shop wisely,',
+  openGraph: { /* … */ },
+  twitter:  { /* … */ },
+  icons:    { /* … */ },
+}
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        {/* this client component will run your useEffect */}
+        <SessionListener />  
         {children}
       </body>
     </html>
-  );
+  )
 }

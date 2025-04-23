@@ -35,6 +35,7 @@ import ProgressBar from "../components/ProgressBar";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
 import PriceAlerts from '../components/PriceAlerts';
+import { supabase } from '@/lib/supabaseClient'
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -167,8 +168,10 @@ const features = [
 
 export default function Dashboard() {
   const router = useRouter();
-  const [userName, setUserName] = useState("");
+  const [session, setSession] = useState<any>(null)
+
   const [theme, setTheme] = useState("light"); // "dark" or "light"
+  const [userName, setUserName] = useState('')
   const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
   const [hoveredFeature, setHoveredFeature] = useState(null);
@@ -181,6 +184,16 @@ export default function Dashboard() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) {
+        router.replace('/auth/login')
+      } else {
+        setSession(data.session)
+      }
+    })
+  }, [router])
 
 
   // Load theme preference from localStorage if available
@@ -198,34 +211,53 @@ export default function Dashboard() {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
   
+
   useEffect(() => {
-    async function fetchSession() {
-      try {
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
-    
-        if (response.ok) {
-          const data = await response.json();
-          console.log("Session data:", data);
-          setUserName(data.user_id);
-          // Use the new flag for the introductory onboarding
-          setShowOnboardingPrompt(!data.onboarding_complete);
-          setShowInvoiceReminder(!data.has_invoices);
-          setNotificationCount(
-            (!data.onboarding_intro_complete ? 1 : 0) + (!data.has_invoices ? 1 : 0)
-          );
-        } else {
-          console.error("[ERROR] Failed to fetch session");
-        }
-      } catch (error) {
-        console.error("[ERROR] Fetching session:", error);
+    if (!session) return
+    const user_id = session.user.id
+    setUserName(user_id)
+  
+    async function loadPrefs() {
+      // 1) onboarding flags
+      const { data: u, error: uErr } = await supabase
+        .from('users')
+        .select('onboarding_complete,onboarding_intro_complete')
+        .eq('user_id', user_id)
+        .maybeSingle()
+  
+      if (uErr) {
+        console.error('Error loading onboarding flags:', uErr.message)
+        return
       }
+  
+      // default to false if no row
+      const onboarding_complete       = u?.onboarding_complete       ?? false
+      const onboarding_intro_complete = u?.onboarding_intro_complete ?? false
+  
+      // 2) invoice count
+      const { count: invoiceCount, error: iErr } = await supabase
+        .from('invoices')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user_id)
+  
+      if (iErr) {
+        console.error('Error loading invoice count:', iErr.message)
+        return
+      }
+      const hasInvoices = (invoiceCount ?? 0) > 0
+  
+      // 3) set your state exactly as before
+      setShowOnboardingPrompt(!onboarding_complete)
+      setShowInvoiceReminder(!hasInvoices)
+      setNotificationCount(
+        (onboarding_intro_complete ? 0 : 1) +
+        (hasInvoices               ? 0 : 1)
+      )
     }
   
-    fetchSession();
-  }, []);
+    loadPrefs()
+  }, [session])
+  
   
   useEffect(() => {
     async function fetchStats() {
@@ -384,7 +416,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
     checkOnboardingStatus();
   }, []);
 
-
+  if (!session) return null  // or a loading spinner
   
   return (
     <>
@@ -499,11 +531,11 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
             <div className="max-w-5xl mx-auto px-4 py-6">
               <div className="flex items-center justify-between mb-8">
               <h1
-                className="text-3xl font-bold dashboard-heading"
-                style={{ color: "#00E676" }}
-              >
-                We got you COVERED, {userName}
-              </h1>
+                  className="text-2xl font-bold dashboard-heading"
+                  style={{ color: "#00E676" }}
+                >
+                  We got you COVERED, {userName} ({session.user.email})
+                </h1>
               </div>
 
   {/* …profile header */}
