@@ -39,7 +39,7 @@ export default function SignUpPage() {
           <span className="text-emerald-500">Covered</span>
         </h1>
         <p className="text-center text-gray-600 mt-2">
-          Save money <span className="text-emerald-500 font-medium">to enrich</span> that enrich your life.
+          Save money <span className="text-emerald-500 font-medium">to enrich</span> your life.
         </p>
       </div>
       

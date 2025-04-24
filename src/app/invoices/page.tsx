@@ -136,6 +136,23 @@ export default function UploadInvoice() {
       }
     }, [router])
   
+
+    useEffect(() => {
+      async function syncSessionWithBackend() {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user?.id) {
+          await fetch(`${API_URL}/set_session`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: session.user.id }),
+            credentials: "include"
+          });
+        }
+      }
+    
+      syncSessionWithBackend();
+    }, []);
+    
   // On initial load, show an introductory message for a couple seconds
   useEffect(() => {
     const timer = setTimeout(() => {
