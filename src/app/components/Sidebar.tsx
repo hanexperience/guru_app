@@ -1,7 +1,9 @@
 // components/Sidebar.tsx
 "use client";
 
-import React from "react";
+
+import React, { useState, useEffect } from "react"
+
 import { motion } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -12,6 +14,7 @@ import {
   Receipt,
   Calendar as CalendarIcon,
 } from "lucide-react";
+import { supabase } from '@/lib/supabaseClient'
 
 const navItems = [
   { icon: <LayoutDashboard size={18} />, label: "Dashboard", href: "/dashboard" },
@@ -37,7 +40,42 @@ interface SidebarProps {
 export default function Sidebar({ theme, userName, stats }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const [nickname, setNickname] = useState<string>('')
+  
+  // 2) fetch nickname from your `users` table on mount
+  useEffect(() => {
+    async function loadNickname() {
+      // A) get current supabase session
+      const {
+        data: { session },
+        error: sessErr
+      } = await supabase.auth.getSession()
 
+      if (sessErr || !session) {
+        console.error('No session:', sessErr)
+        return
+      }
+
+      const userId = session.user.id
+
+      // B) query your users table
+      const { data: profile, error: profileErr } = await supabase
+        .from('users')
+        .select('user_nickname')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      if (profileErr) {
+        console.error('Failed to load nickname:', profileErr.message)
+        return
+      }
+
+      // C) set it (fallback to email if empty)
+      setNickname(profile?.user_nickname ??'')
+    }
+
+    loadNickname()
+  }, [])
   // now that theme is in scope, define your class vars:
   const statCardClasses = theme === "dark"
     ? "bg-black/30 rounded-lg p-3"
@@ -76,7 +114,7 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
             <User size={24} className={theme === "dark" ? "text-white" : "text-gray-900"} />
           </div>
           <div>
-            <p className="font-medium">{userName}</p>
+            <p className="font-medium">{nickname}</p>
             <p className="text-xs">{theme === "dark" ? "Premium Member" : "Member"}</p>
           </div>
         </div>

@@ -2,7 +2,8 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Bell, Settings, Home, User, Sun, Moon } from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
+import { Bell, Settings, Home, User, Sun, Moon, LogOut } from "lucide-react";
 
 interface NavBarProps {
   theme: "light" | "dark";
@@ -12,6 +13,15 @@ interface NavBarProps {
 
 export default function NavBar({ theme, toggleTheme, notificationCount = 0 }: NavBarProps) {
   const router = useRouter();
+
+  const handleSignOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.error("Sign out failed:", error.message);
+    } else {
+      router.replace("/auth/login");
+    }
+  };
 
   return (
     <nav
@@ -65,20 +75,22 @@ export default function NavBar({ theme, toggleTheme, notificationCount = 0 }: Na
             )}
           </motion.button>
 
-            {/* <motion.button
-            whileHover={{ scale: 1.05 }}
-            className="p-2 rounded-full transition-colors hover:bg-gray-200 dark:hover:bg-gray-700"
-            onClick={() => router.push("/profile")}
-            >
-            <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-            </motion.button> */}
-
           <motion.button
             whileHover={{ scale: 1.05 }}
             className="p-2 rounded-full transition-colors hover:bg-gray-200 dark:hover:bg-gray-700"
             onClick={() => router.push("/profile")}
           >
             <Settings size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+          </motion.button>
+
+          {/* 🔓 Sign Out Button */}
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            className="p-2 rounded-full transition-colors hover:bg-red-100 dark:hover:bg-red-700"
+            onClick={handleSignOut}
+            title="Sign Out"
+          >
+            <LogOut size={20} className={theme === "dark" ? "text-red-400" : "text-red-600"} />
           </motion.button>
         </div>
       </div>

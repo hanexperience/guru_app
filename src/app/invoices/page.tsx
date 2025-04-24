@@ -26,9 +26,15 @@ import ProgressBar from "../components/ProgressBar";
 import Layout from "../components/Layout";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
+import { supabase } from '@/lib/supabaseClient'
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
+async function getSupabaseToken() {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.access_token;
+}
 
 function AnimatedQuotes({ quotes, interval = 3000 }) {
   const [currentQuoteIndex, setCurrentQuoteIndex] = useState(0);
@@ -65,6 +71,8 @@ function AnimatedQuotes({ quotes, interval = 3000 }) {
 
 export default function UploadInvoice() {
   const router = useRouter();
+    const [session, setSession] = useState<any>(null)
+    const [userId,  setUserId]  = useState<string>('')
   const [theme, setTheme] = useState("light");
   const [showMessage, setShowMessage] = useState(true); // For initial inspirational overlay
   const [showInitialMessage, setShowInitialMessage] = useState(true); // New state for the initial load message
@@ -82,7 +90,7 @@ export default function UploadInvoice() {
   const [chatInput, setChatInput] = useState("");
   const [chatResponse, setChatResponse] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-
+  const [userNickname, setUserNickname] = useState<string>(''); // Initial empty
   
 
   const quotes = [
@@ -103,6 +111,31 @@ export default function UploadInvoice() {
     "Almost there... ⏳"
   ];
 
+
+    // A) Load & guard the session on mount
+    useEffect(() => {
+      async function loadSession() {
+        const { data, error } = await supabase.auth.getSession()
+        if (error || !data.session) {
+          router.replace('/auth/login')
+          return
+        }
+        setSession(data.session)
+        setUserId(data.session.user.id)
+      }
+  
+      loadSession()
+  
+      // Optional: listen for future changes (e.g. sign out in another tab)
+      const { data: listener } = supabase.auth.onAuthStateChange((_, s) => {
+        setSession(s)
+        setUserId(s?.user.id || '')
+      })
+      return () => {
+        listener?.subscription.unsubscribe()
+      }
+    }, [router])
+  
   // On initial load, show an introductory message for a couple seconds
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -112,28 +145,65 @@ export default function UploadInvoice() {
   }, []);
 
   useEffect(() => {
-    async function fetchSession() {
-      try {
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
-        if (response.ok) {
-          const data = await response.json();
-          console.log("[DEBUG] Session Data:", data);
-          setUserName(data.user_id);
-          setShowOnboardingPrompt(!data.onboarding_complete);
-          setShowInvoicePrompt(!data.has_invoices);
-          setNotificationCount((!data.onboarding_complete ? 1 : 0) + (!data.has_invoices ? 1 : 0));
+    async function fetchUserNickname() {
+      const { data: { session }, error } = await supabase.auth.getSession();
+  
+      if (session) {
+        const userId = session.user.id;
+  
+        const { data, error } = await supabase
+          .from('users')
+          .select('user_nickname')
+          .eq('user_id', userId)
+          .single();
+  
+        if (error || !data?.user_nickname) {
+          console.warn('No nickname found, falling back to email.');
+          
         } else {
-          console.warn("[WARNING] Failed to fetch session.");
+          setUserNickname(data.user_nickname);
         }
-      } catch (error) {
-        console.error("[ERROR] Fetching session:", error);
+      } else {
+        console.warn('Session not found');
       }
     }
+  
+    fetchUserNickname();
+  }, []);
+  
+
+  useEffect(() => {
+    async function fetchSession() {
+      const { data: { session }, error } = await supabase.auth.getSession();
+  
+      if (session) {
+        const userId = session.user.id;
+        const { data: userData } = await supabase
+          .from('users')
+          .select('onboarding_complete')
+          .eq('user_id', userId)
+          .single();
+  
+        const { count: invoiceCount } = await supabase
+          .from('invoices')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', userId);
+  
+        setUserName(userId);
+        setShowOnboardingPrompt(!userData?.onboarding_complete);
+        setShowInvoicePrompt((invoiceCount ?? 0) === 0);
+        setNotificationCount(
+          (!userData?.onboarding_complete ? 1 : 0) +
+          ((invoiceCount ?? 0) === 0 ? 1 : 0)
+        );
+      } else {
+        console.warn("[WARNING] Failed to fetch session:", error);
+      }
+    }
+  
     fetchSession();
   }, []);
+  
 
   const checkAllRequestsComplete = () => {
     if (pendingRequests === 0) {
@@ -170,40 +240,31 @@ export default function UploadInvoice() {
   useEffect(() => {
     const handleMessage = async (event: MessageEvent) => {
       if (event.data.action === "invoiceFetched") {
-        console.log("[DEBUG] Received invoiceFetched message:", event.data.invoices);
-        if (!event.data.invoices || event.data.invoices.length === 0) {
-          console.error("[ERROR] No invoices received.");
-          setUploading(false);
-          return;
-        }
-        
-        // Limit processing to a set number of invoices.
-        const INVOICE_LIMIT = 5;
-        const limitedInvoices = event.data.invoices.slice(0, INVOICE_LIMIT);
-        console.log(`[DEBUG] Processing ${limitedInvoices.length} out of ${event.data.invoices.length} invoices.`);
-        
-        // Create a single payload with an "invoices" array.
+        const invoices = event.data.invoices || [];
+  
         const payload = {
-          invoices: limitedInvoices.map((invoice) => ({
+          invoices: invoices.map((invoice) => ({
             invoice_url: invoice.invoiceURL,
-            cookies: invoice.cookies,
-          }))
+            cookies: invoice.cookies, // optional
+          })),
         };
-        console.log("[DEBUG] Sending batch payload to sync endpoint:", JSON.stringify(payload));
-        
+  
         try {
           const response = await fetch(`${API_URL}/sync_woolworths_invoices`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json"
+            },
             body: JSON.stringify(payload),
-            credentials: "include",
+            credentials: "include"
           });
+  
           if (!response.ok) {
             const errorText = await response.text();
             console.error("[ERROR] Failed to sync invoice:", errorText);
-            setUploading(false);
             return;
           }
+  
           const result = await response.json();
           console.log("[DEBUG] Invoice sync result:", result);
           router.push("/grocery_unwrapped");
@@ -216,10 +277,9 @@ export default function UploadInvoice() {
     };
   
     window.addEventListener("message", handleMessage);
-    return () => {
-      window.removeEventListener("message", handleMessage);
-    };
+    return () => window.removeEventListener("message", handleMessage);
   }, [router]);
+  
   
   
 
@@ -236,18 +296,21 @@ export default function UploadInvoice() {
     }
     setUploading(true);
     let allSuccess = true;
+  
     for (const invoice of invoices) {
       try {
         setPendingRequests((prev) => prev + 1);
+  
         const response = await fetch(`${API_URL}/sync_woolworths_invoices`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            invoice_text: invoice.invoiceText,
-            purchase_date: invoice.purchaseDate,
+            invoice_base64: invoice.invoiceBase64,  // or `invoice_url`
+            // optional: cookies: invoice.cookies
           }),
-          credentials: "include",
+          credentials: "include"
         });
+  
         if (!response.ok) {
           throw new Error(await response.text());
         }
@@ -259,12 +322,15 @@ export default function UploadInvoice() {
         if (pendingRequests - 1 === 0) checkAllRequestsComplete();
       }
     }
+  
     if (allSuccess) {
       console.log("[SUCCESS] All invoices processed correctly.");
     } else {
       console.warn("[WARNING] Some invoices failed, but process will continue.");
     }
   };
+  
+    
 
   const addInvoice = () => {
     if (!newInvoiceText || !newPurchaseDate) {
@@ -285,28 +351,32 @@ export default function UploadInvoice() {
    const handleChatSubmit = async () => {
     if (!chatInput.trim()) return;
     setChatLoading(true);
-
+    const token = await getSupabaseToken();
+  
     try {
-        const response = await fetch(`${API_URL}/ai_assistant`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query: chatInput }),
-            credentials: "include",
-        });
-
-        const data = await response.json();
-        if (response.ok) {
-            setChatResponse(data.reply);
-        } else {
-            setChatResponse("⚠️ Failed to get a response. Please try again.");
-        }
+      const response = await fetch(`${API_URL}/ai_assistant`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ query: chatInput }),
+      });
+  
+      const data = await response.json();
+      if (response.ok) {
+        setChatResponse(data.reply);
+      } else {
+        setChatResponse("⚠️ Failed to get a response. Please try again.");
+      }
     } catch (error) {
-        setChatResponse("⚠️ Network error. Please try again.");
+      setChatResponse("⚠️ Network error. Please try again.");
     } finally {
-        setChatLoading(false);
-        setChatInput("");
+      setChatLoading(false);
+      setChatInput("");
     }
-};
+  };
+  
 
   // Load theme from localStorage (default to dark)
   useEffect(() => {
@@ -403,12 +473,12 @@ const textSecondary = theme === "dark" ? "text-gray-300" : "text-gray-600";
             animate={{ opacity: 1, y: 0 }}
             className="text-center mb-12"
           >
-              <h1
-                className="text-5xl font-bold dashboard-heading"
-                style={{ color: "#00E676" }}
-              >
-                Let's analyze your past, {userName}
-              </h1>
+            <h1
+              className="text-5xl font-bold dashboard-heading"
+              style={{ color: "#00E676" }}
+            >
+              Let's analyze your past{userNickname ? `, ${userNickname}` : ''}
+            </h1>
             <p className={`${textSecondary} text-lg`}>
               Let's analyze your shopping habits and help you save.
             </p>

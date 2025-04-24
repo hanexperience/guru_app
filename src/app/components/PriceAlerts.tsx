@@ -1,154 +1,119 @@
-"use client";
-import React, { useState, useEffect } from "react";
+'use client'
+
+import { useState, useEffect } from 'react'
+import { supabase } from '@/lib/supabaseClient'
 
 interface PriceAlert {
-  woolworths_product_id: string;
-  product_name: string;
-  was_price: string;
-  price: string;
-  save_amount: string;
+  woolworths_product_id: string
+  product_name: string
+  was_price: string
+  price: string
+  save_amount: string
 }
 
 interface PriceAlertsProps {
-  theme: "light" | "dark";
-  apiUrl?: string;
+  theme: 'light' | 'dark'
 }
 
-export default function PriceAlerts({
-  theme,
-  apiUrl = process.env.NEXT_PUBLIC_API_URL || "",
-}: PriceAlertsProps) {
-  const [alerts, setAlerts] = useState<PriceAlert[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export default function PriceAlerts({ theme }: PriceAlertsProps) {
+  const [alerts, setAlerts]   = useState<PriceAlert[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError]     = useState<string | null>(null)
 
   useEffect(() => {
     async function fetchPriceAlerts() {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(`${apiUrl}/price_alerts`, {
-          credentials: "include",
-        });
-        const text = await res.text();
-        let data: any;
-        try {
-          data = JSON.parse(text);
-        } catch {
-          throw new Error(`HTTP ${res.status}: ${text}`);
-        }
-        if (!res.ok) {
-          throw new Error(data.error || `HTTP ${res.status}`);
-        }
-        setAlerts(data.alerts || []);
-      } catch (e: any) {
-        console.error("PriceAlerts fetch error", e);
-        setError(e.message || "Failed to load price alerts");
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchPriceAlerts();
-  }, [apiUrl]);
+      setLoading(true)
+      setError(null)
 
-  if (loading)
-    return (
-      <div className="py-4 text-center text-gray-500">
-        Loading price alerts...
-      </div>
-    );
-  if (error)
-    return (
-      <div className="py-4 text-center text-red-500">{error}</div>
-    );
+      // 1) Ensure we have a logged-in Supabase session
+      const {
+        data: { session },
+        error: sessionErr
+      } = await supabase.auth.getSession()
+
+      if (sessionErr || !session) {
+        setError('Not logged in')
+        setLoading(false)
+        return
+      }
+
+      const userId = session.user.id
+
+      // 2) Fetch this user’s saved grocery_items (woolworths_product_id & name)
+      const { data: userItems, error: uiErr } = await supabase
+        .from('grocery_items')
+        .select('woolworths_product_id, item_name')
+        .eq('user_id', userId)
+
+      if (uiErr) {
+        setError(uiErr.message)
+        setLoading(false)
+        return
+      }
+
+      // 3) Fetch all on-special Woolworths products
+      const { data: specials, error: spErr } = await supabase
+        .from('woolworths_products')
+        .select('product_id, product_name, was_price, price, save_amount')
+        .eq('on_special', true)
+
+      if (spErr) {
+        setError(spErr.message)
+        setLoading(false)
+        return
+      }
+
+      // 4) Compute the intersection
+      const savedIds = new Set(userItems.map((i) => i.woolworths_product_id))
+      const matched = specials
+        .filter((s) => savedIds.has(s.product_id))
+        .map((s) => ({
+          woolworths_product_id: s.product_id,
+          product_name:          s.product_name,
+          was_price:             s.was_price,
+          price:                 s.price,
+          save_amount:           s.save_amount
+        }))
+
+      setAlerts(matched)
+      setLoading(false)
+    }
+
+    fetchPriceAlerts()
+  }, [])
+
+  if (loading) return <div className="py-4 text-center text-gray-500">Loading price alerts…</div>
+  if (error)   return <div className="py-4 text-center text-red-500">{error}</div>
 
   return (
-    <div
-      className={
-        theme === "dark"
-          ? "bg-gradient-to-br from-emerald-500/30  border border-gray-700 shadow-sm backdrop-blur-md rounded-xl p-4"
-          : "bg-gradient-to-br from-emerald-500/30  border border-gray-200 shadow-sm backdrop-blur-md rounded-xl p-4"
-      }
-    >
-      <h3
-        className={
-          theme === "dark"
-            ? "text-lg font-medium mb-4 text-gray-200"
-            : "text-lg font-medium mb-4 text-slate-800"
-        }
-      >
-        Price Alerts
-      </h3>
-
-      <div className="space-y-3">
-        {alerts.length === 0 && (
-          <p className={theme === "dark" ? "text-gray-400" : "text-gray-500"}>
-            No current specials for your items.
-          </p>
-        )}
-        {alerts.map((alert, i) => (
-          <div
-            key={i}
-            className={
-              theme === "dark"
-                ? "bg-gray-700 rounded-lg p-3"
-                : "bg-slate-50 rounded-lg p-3"
-            }
-          >
-            <div className="flex justify-between items-center">
-              <p
-                className={
-                  theme === "dark"
-                    ? "font-medium text-gray-300"
-                    : "font-medium text-slate-800"
-                }
-              >
-                {alert.product_name}
-              </p>
-              <div className="flex items-center">
-                <span
-                  className={
-                    theme === "dark"
-                      ? "line-through text-gray-500 text-xs mr-2"
-                      : "line-through text-slate-400 text-xs mr-2"
-                  }
-                >
-                  {alert.was_price}
-                </span>
-                <span
-                  className={
-                    theme === "dark"
-                      ? "text-teal-400 text-sm"
-                      : "text-emerald-600 text-sm"
-                  }
-                >
-                  {alert.price}
-                </span>
+    <div className={ theme === 'dark'
+      ? 'bg-gray-700 text-gray-200 p-4 rounded-xl shadow'
+      : 'bg-white text-gray-800 p-4 rounded-xl shadow' }>
+      <h3 className="text-lg font-medium mb-4">Price Alerts</h3>
+      {alerts.length === 0 ? (
+        <p>No current specials for your items.</p>
+      ) : (
+        <div className="space-y-3">
+          {alerts.map((alert) => (
+            <div key={alert.woolworths_product_id} className="p-3 border rounded-lg">
+              <div className="flex justify-between">
+                <span className="font-medium">{alert.product_name}</span>
+                <div>
+                  <span className="line-through text-xs mr-2">{alert.was_price}</span>
+                  <span className="text-sm">{alert.price}</span>
+                </div>
               </div>
+              <p className="text-xs">You save {alert.save_amount}</p>
             </div>
-            <p
-              className={
-                theme === "dark"
-                  ? "text-xs text-gray-500"
-                  : "text-xs text-slate-500"
-              }
-            >
-              You save {alert.save_amount}
-            </p>
-          </div>
-        ))}
-      </div>
-
+          ))}
+        </div>
+      )}
       <button
         onClick={() => window.location.reload()}
-        className={
-          theme === "dark"
-            ? "w-full mt-4 bg-gray-700 hover:bg-gray-600 text-teal-400 text-sm py-2 rounded-lg transition-colors"
-            : "w-full mt-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm py-2 rounded-lg transition-colors"
-        }
+        className="mt-4 w-full py-2 text-sm rounded-lg bg-gray-200 hover:bg-gray-300"
       >
         Refresh Alerts
       </button>
     </div>
-  );
+  )
 }

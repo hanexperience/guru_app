@@ -26,9 +26,12 @@ import WoolworthsProductsSection, { WoolworthsProduct } from "./WoolworthsProduc
 import GlobalPriceComparisonView from "./GlobalPriceComparisonView";
 import SideCart from "./SideCart";
 import Sidebar from "../components/Sidebar";
+import { supabase } from '@/lib/supabaseClient'
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
+
 
 // ==========================
 // Type Definitions & Utilities
@@ -44,6 +47,139 @@ export type GroceryItem = {
 
 export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
+
+export default function SmartGroceries() {
+  const router = useRouter();
+
+
+    // 1) Session state
+    const [session, setSession] = useState<any>(null)
+    const [userId,  setUserId]  = useState<string>('')
+
+  const [theme, setTheme] = useState("light");
+  const [groceries, setGroceries] = useState<GroceriesData | null>(null);
+  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
+  const [selectedItems, setSelectedItems] = useState<{ [key: string]: SelectedItem }>({});
+  const [filteredCategory, setFilteredCategory] = useState("all");
+  const [totalPrice, setTotalPrice] = useState(0);
+  const [activeTab, setActiveTab] = useState<"predicted" | "past">("predicted");
+  const [viewMode, setViewMode] = useState<"groceries" | "shop" | "comparison">("groceries");
+
+  const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
+  const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatResponse, setChatResponse] = useState("");
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [globalSelection, setGlobalSelection] = useState<{ [id: number]: { woolworths: boolean; coles: boolean } }>({});
+  const [priceComparisons, setPriceComparisons] = useState<{ [id: number]: { woolworths?: { price: number }, coles?: { price: number } } }>({});
+  const [predictedSavings, setPredictedSavings] = useState(0);
+  const [userName, setUserName] = useState("Your Username");
+  const [categories, setCategories] = useState<string[]>([]);
+  const [showCart, setShowCart] = useState(false);
+  const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
+  const toggleCart = () => setShowCart((prev) => !prev);
+  const [selectMode, setSelectMode] = useState<"all"|"none">("none");
+
+  // A) Load & guard the session on mount
+  useEffect(() => {
+    async function loadSession() {
+      const { data, error } = await supabase.auth.getSession()
+      if (error || !data.session) {
+        router.replace('/auth/login')
+        return
+      }
+      setSession(data.session)
+      setUserId(data.session.user.id)
+    }
+
+    loadSession()
+
+    // Optional: listen for future changes (e.g. sign out in another tab)
+    const { data: listener } = supabase.auth.onAuthStateChange((_, s) => {
+      setSession(s)
+      setUserId(s?.user.id || '')
+    })
+    return () => {
+      listener?.subscription.unsubscribe()
+    }
+  }, [router])
+
+
+  
+  // ─────────────────────────────────────────────────────────────────────────────
+  // B) Once we have a session, load everything related to that user
+  useEffect(() => {
+    if (!session) return  // don't run until session is set
+
+    // handy local copy
+    const uid = userId
+
+    // 1) Check onboarding flag + invoice count
+    async function checkProfileAndInvoices() {
+      // Onboarding flag
+      const { data: prefs, error: pErr } = await supabase
+        .from('users')
+        .select('onboarding_complete,onboarding_intro_complete')
+        .eq('user_id', uid)
+        .maybeSingle()
+
+      if (pErr) {
+        console.error('[ERROR] loading onboarding flag:', pErr.message)
+        setShowOnboardingReminder(true)
+      } else {
+        setShowOnboardingReminder(!prefs?.onboarding_complete)
+      }
+
+      // Invoice count
+      const { count: invoiceCount, error: iErr } = await supabase
+        .from('invoices')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', uid)
+
+      if (iErr) {
+        console.error('[ERROR] counting invoices:', iErr.message)
+        setShowInvoiceReminder(true)
+      } else {
+        const hasInvoices = (invoiceCount ?? 0) > 0
+        setShowInvoiceReminder(!hasInvoices)
+        // example notification count: 1 if they need onboarding + 1 if no invoices
+        setNotificationCount(
+          (prefs?.onboarding_intro_complete ? 0 : 1) +
+          (hasInvoices ? 0 : 1)
+        )
+      }
+    }
+
+    // 2) Fetch groceries
+    async function fetchGroceries() {
+      try {
+        const [{ data: predicted, error: predErr }, { data: ordered, error: ordErr }] = await Promise.all([
+          supabase.from('predicted_groceries').select('*').eq('user_id', uid),
+          supabase.from('grocery_items').select('*').eq('user_id', uid),
+        ])
+
+        if (predErr) throw predErr
+        if (ordErr) throw ordErr
+
+        // group into your shape…
+        const groupBy = (arr: any[]) =>
+          arr.reduce((acc, i) => { (acc[i.category] ??= []).push(i); return acc }, {} as any)
+
+        setGroceries(groupBy(predicted || []))
+        setOrderedGroceries(groupBy(ordered || []))
+      } catch (err) {
+        console.error('[ERROR] Fetching groceries failed:', err)
+      }
+    }
+
+    // call them both
+    checkProfileAndInvoices()
+    fetchGroceries()
+  }, [session, userId])
+
+  
 
 const deduplicateItems = (items: GroceryItem[]): GroceryItem[] => {
   const uniqueItems: { [id: number]: GroceryItem } = {};
@@ -145,36 +281,7 @@ const CategoriesFilter: React.FC<{
   );
 };
 
-// -------------------------
-// Main SmartGroceries Component
-// -------------------------
-export default function SmartGroceries() {
-  const router = useRouter();
-  const [theme, setTheme] = useState("light");
-  const [groceries, setGroceries] = useState<GroceriesData | null>(null);
-  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
-  const [selectedItems, setSelectedItems] = useState<{ [key: string]: SelectedItem }>({});
-  const [filteredCategory, setFilteredCategory] = useState("all");
-  const [totalPrice, setTotalPrice] = useState(0);
-  const [activeTab, setActiveTab] = useState<"predicted" | "past">("predicted");
-  const [viewMode, setViewMode] = useState<"groceries" | "shop" | "comparison">("groceries");
 
-  const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
-  const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [chatResponse, setChatResponse] = useState("");
-  const [notificationCount, setNotificationCount] = useState(0);
-  const [chatLoading, setChatLoading] = useState(false);
-  const [globalSelection, setGlobalSelection] = useState<{ [id: number]: { woolworths: boolean; coles: boolean } }>({});
-  const [priceComparisons, setPriceComparisons] = useState<{ [id: number]: { woolworths?: { price: number }, coles?: { price: number } } }>({});
-  const [predictedSavings, setPredictedSavings] = useState(0);
-  const [userName, setUserName] = useState("Your Username");
-  const [categories, setCategories] = useState<string[]>([]);
-  const [showCart, setShowCart] = useState(false);
-  const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
-  const toggleCart = () => setShowCart((prev) => !prev);
-  const [selectMode, setSelectMode] = useState<"all"|"none">("none");
   
   function selectAllItems() {
     if (!groceries) return;
@@ -210,30 +317,6 @@ export default function SmartGroceries() {
   }, [theme]);
   const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
 
-  // -----------------------
-  // Fetch Session Info
-  useEffect(() => {
-    async function checkProfileAndInvoices() {
-      try {
-        const sessionResponse = await fetch(`${API_URL}/check_session`, { method: "GET", credentials: "include" });
-        if (sessionResponse.ok) {
-          const userData = await sessionResponse.json();
-          setUserName(userData.user_id);
-          setShowOnboardingReminder(!userData.onboarding_complete);
-          const invoiceResponse = await fetch(`${API_URL}/get_user_invoices`, { method: "GET", credentials: "include" });
-          if (invoiceResponse.ok) {
-            const invoiceData = await invoiceResponse.json();
-            setShowInvoiceReminder(invoiceData.invoices?.length === 0);
-          } else {
-            setShowInvoiceReminder(true);
-          }
-        }
-      } catch (error) {
-        console.error("[ERROR] Failed to check profile or invoices:", error);
-      }
-    }
-    checkProfileAndInvoices();
-  }, []);
 
     // Update Categories from groceries
     useEffect(() => {
@@ -244,25 +327,8 @@ export default function SmartGroceries() {
       }
     }, [groceries]);
   // -----------------------
-  // Fetch Groceries Data
-  useEffect(() => {
-    async function fetchGroceries() {
-      try {
-        const [predictedRes, orderedRes] = await Promise.all([
-          fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
-          fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
-        ]);
-        if (!predictedRes.ok || !orderedRes.ok) throw new Error("Failed to fetch groceries");
-        const predictedData = await predictedRes.json();
-        const orderedData = await orderedRes.json();
-        setGroceries(predictedData.predicted_groceries);
-        setOrderedGroceries(orderedData.ordered_groceries);
-      } catch (error) {
-        console.error("[ERROR] Fetching groceries failed:", error);
-      }
-    }
-    fetchGroceries();
-  }, []);
+  
+  
 
   // -----------------------
   // Initialize selectedItems when groceries are fetched
@@ -286,7 +352,6 @@ export default function SmartGroceries() {
   }, [groceries, orderedGroceries]);
 
 
-  
   // -----------------------
   // Compute Total Price
   useEffect(() => {
@@ -485,6 +550,7 @@ const renderGroceriesView = () => {
         items.map((item) => ({ ...item, category: cat.trim() }))
       )
   );
+
 
   return (
     <div>

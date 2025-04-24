@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { Check, Minus, Plus } from "lucide-react";
+import { supabase } from '@/lib/supabaseClient'
 
 export type WoolworthsProduct = {
   id: number;
@@ -56,44 +57,83 @@ export default function WoolworthsProductsSection({
   const [loading, setLoading] = useState(false);
   const limit = 20;
   const [offset, setOffset] = useState(0);
+  const [session, setSession] = useState<any>(null)
 
-  // Fetch products when category or offset changes
+
+   // Load Supabase session once on mount
+   useEffect(() => {
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        setSession(session)
+      })
+      .catch((err) => {
+        console.error('Error loading session:', err)
+      })
+  }, [])
+
   useEffect(() => {
+    let isActive = true
+    setLoading(true)
+  
     async function fetchProducts() {
-      setLoading(true);
       try {
-        const url = `${API_URL}/get_woolworths_products?category=${encodeURIComponent(
-          selectedCategory
-        )}&limit=${limit}&offset=${offset}`;
-        const res = await fetch(url, { credentials: "include" });
-        if (res.ok) {
-          const data = await res.json();
-          const mappedProducts = (data.products || []).map((p: any) => ({
-            id: p.id,
-            product_name: p.product_name,
-            brand: p.brand,
-            price: p.price,
-            unit_size: p.unit_size,
-            unit_price: p.unit_price,
-            on_special: p.on_special,
-            was_price: p.was_price,
-            save_amount: p.save_amount,
-            image_url: p.image_url,
-            category_path: p.category_path,
-          }));
-          setProducts(mappedProducts);
-          onShopProductsUpdate?.(mappedProducts);
+        // build your base query
+        let query = supabase
+          .from('woolworths_products')
+          .select(`
+            product_id,
+            product_name,
+            brand,
+            price,
+            unit_size,
+            unit_price,
+            on_special,
+            was_price,
+            save_amount,
+            image_url,
+            category_path
+          `)
+  
+        // if Special, use on_special
+        if (selectedCategory === 'Specials') {
+          query = query.eq('on_special', true)
         } else {
-          console.error("Failed to fetch products", res.status);
+          query = query.eq('category_path', selectedCategory)
         }
-      } catch (error) {
-        console.error("Error fetching Woolworths products:", error);
+  
+        const { data, error } = await query.range(offset, offset + limit - 1)
+        if (error) throw error
+  
+        const mapped = (data || []).map((p: any) => ({
+          id:           p.product_id,
+          product_name: p.product_name,
+          brand:        p.brand,
+          price:        p.price,
+          unit_size:    p.unit_size,
+          unit_price:   p.unit_price,
+          on_special:   p.on_special,
+          was_price:    p.was_price,
+          save_amount:  p.save_amount,
+          image_url:    p.image_url,
+          category_path:p.category_path,
+        }))
+  
+        if (isActive) {
+          setProducts(mapped)
+          onShopProductsUpdate?.(mapped)
+        }
+      } catch (err) {
+        console.error('[ERROR] fetching products:', err)
       } finally {
-        setLoading(false);
+        if (isActive) setLoading(false)
       }
     }
-    fetchProducts();
-  }, [selectedCategory, offset, onShopProductsUpdate]);
+  
+    fetchProducts()
+    return () => { isActive = false }
+  }, [selectedCategory, offset, onShopProductsUpdate])
+  
+  
 
   // Handle dropdown change
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {

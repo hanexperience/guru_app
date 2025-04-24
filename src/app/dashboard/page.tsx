@@ -131,40 +131,43 @@ const features = [
     title: "Smart Grocery",
     description: "AI-powered meal planning and grocery lists",
     icon: "🥗",
-    link: "#",
     color: "from-emerald-300 to-teal-200",
-    action: async function (router) {
-      try {
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
+    action: async (router) => {
+      // 1) make sure there’s a logged-in session
+      const {
+        data: { session },
+        error: authErr
+      } = await supabase.auth.getSession()
 
-        if (!response.ok) {
-          console.warn("[WARNING] No active session, redirecting to login...");
-          router.push("/login");
-          return;
-        }
+      if (authErr || !session) {
+        console.warn("[WARN] Not signed in—redirecting to login")
+        router.push("/auth/login")
+        return
+      }
 
-        const data = await response.json();
-        if (data.onboarding_complete) {
-          router.push("/smart_groceries");
-        } else {
-          router.push("/grocery-onboarding");
-        }
-      } catch (error) {
-        console.error("[ERROR] Checking user session:", error);
+      // 2) check if they completed onboarding
+      const { data: prefs, error } = await supabase
+        .from("users")
+        .select("onboarding_complete")
+        .eq("user_id", session.user.id)
+        .maybeSingle()
+
+      if (error) {
+        console.error("[ERROR] loading onboarding status:", error.message)
+        return
+      }
+
+      // 3) route on that flag
+      if (prefs?.onboarding_complete) {
+        router.push("/smart_groceries")
+      } else {
+        router.push("/grocery-onboarding")
       }
     }
   },
-  {
-    title: "Meal Hub",
-    description: "Personalized meals for your fitness goals",
-    icon: "🏃‍♂️",
-    link: "/nutrition_dashboard",
-    color: "from-sky-300 to-cyan-200"
-  }
-];
+  // …other features…
+]
+
 
 export default function Dashboard() {
   const router = useRouter();
@@ -184,6 +187,7 @@ export default function Dashboard() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
+  const [userNickname, setUserNickname] = useState<string>('')
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -211,95 +215,84 @@ export default function Dashboard() {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
   
-
   useEffect(() => {
-    if (!session) return
-    const user_id = session.user.id
-    setUserName(user_id)
+    if (!session) return;       // don’t run until session is ready
+    const user_id = session.user.id;
   
     async function loadPrefs() {
-      // 1) onboarding flags
+      // 1) Load onboarding flags
       const { data: u, error: uErr } = await supabase
         .from('users')
         .select('onboarding_complete,onboarding_intro_complete')
         .eq('user_id', user_id)
-        .maybeSingle()
+        .maybeSingle();
   
       if (uErr) {
-        console.error('Error loading onboarding flags:', uErr.message)
-        return
+        console.error('Error loading onboarding flags:', uErr.message);
+        return;
       }
   
-      // default to false if no row
-      const onboarding_complete       = u?.onboarding_complete       ?? false
-      const onboarding_intro_complete = u?.onboarding_intro_complete ?? false
+      const onboardingComplete       = u?.onboarding_complete       ?? false;
+      const introComplete            = u?.onboarding_intro_complete ?? false;
   
-      // 2) invoice count
+      // 2) Load the invoice count
       const { count: invoiceCount, error: iErr } = await supabase
         .from('invoices')
         .select('id', { count: 'exact', head: true })
-        .eq('user_id', user_id)
+        .eq('user_id', user_id);
   
       if (iErr) {
-        console.error('Error loading invoice count:', iErr.message)
-        return
+        console.error('Error loading invoice count:', iErr.message);
+        return;
       }
-      const hasInvoices = (invoiceCount ?? 0) > 0
   
-      // 3) set your state exactly as before
-      setShowOnboardingPrompt(!onboarding_complete)
-      setShowInvoiceReminder(!hasInvoices)
+      // **Declare hasInvoices before you use it!**
+      const hasInvoices = (invoiceCount ?? 0) > 0;
+  
+      // 3) Now update your state in one place
+      setShowOnboardingPrompt(!onboardingComplete);
+      setShowInvoiceReminder(!hasInvoices);
       setNotificationCount(
-        (onboarding_intro_complete ? 0 : 1) +
-        (hasInvoices               ? 0 : 1)
-      )
+        (introComplete ? 0 : 1) +
+        (hasInvoices   ? 0 : 1)
+      );
     }
   
-    loadPrefs()
-  }, [session])
+    loadPrefs();
+  }, [session]);
   
   
   useEffect(() => {
+    if (!session) return
+  
     async function fetchStats() {
-      try {
-        // Fetch invoices
-        const invoiceRes = await fetch(`${API_URL}/get_user_invoices`, {
-          method: "GET",
-          credentials: "include",
-        });
-        if (invoiceRes.ok) {
-          const invoiceData = await invoiceRes.json();
-          // Assuming the endpoint returns an object with "invoices" as an array
-          setTotalInvoices(invoiceData.invoices ? invoiceData.invoices.length : 0);
-        } else {
-          console.error("[ERROR] Failed to fetch invoices");
-        }
-        
-        // Fetch ordered groceries
-        const groceryRes = await fetch(`${API_URL}/get_ordered_groceries`, {
-          method: "GET",
-          credentials: "include",
-        });
-        if (groceryRes.ok) {
-          const groceryData = await groceryRes.json();
-          // The endpoint returns "ordered_groceries" as an object keyed by category
-          let count = 0;
-          if (groceryData.ordered_groceries) {
-            Object.values(groceryData.ordered_groceries).forEach((group: any[]) => {
-              count += group.length;
-            });
-          }
-          setTotalGroceryItems(count);
-        } else {
-          console.error("[ERROR] Failed to fetch grocery items");
-        }
-      } catch (error) {
-        console.error("[ERROR] Fetching stats:", error);
+      // 1) Invoice count
+      const { count: invoiceCount, error: invoiceErr } = await supabase
+        .from('invoices')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', session.user.id)
+  
+      if (invoiceErr) {
+        console.error('[ERROR] fetching invoice count:', invoiceErr.message)
+      } else {
+        setTotalInvoices(invoiceCount ?? 0)
+      }
+  
+      // 2) Grocery items count
+      const { count: groceryCount, error: groceryErr } = await supabase
+        .from('grocery_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', session.user.id)
+  
+      if (groceryErr) {
+        console.error('[ERROR] fetching grocery count:', groceryErr.message)
+      } else {
+        setTotalGroceryItems(groceryCount ?? 0)
       }
     }
-    fetchStats();
-  }, []);
   
+    fetchStats()
+  }, [session])
   
 
   const handleChatSubmit = async () => {
@@ -399,22 +392,27 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
       ? "bg-gray-900 text-white"
       : "bg-gray-50 text-gray-900";
 
-  // This effect simulates checking the session or API response
-  useEffect(() => {
-    async function checkOnboardingStatus() {
-
-        const response = await fetch(`${API_URL}/check_session`, {
-          method: "GET",
-          credentials: "include",
-        });
-      if (response.ok) {
-        const data = await response.json();
-        // Show the tour if onboarding is not complete
-        setShowOnboarding(!data.onboarding_complete);
-      }
-    }
-    checkOnboardingStatus();
-  }, []);
+      useEffect(() => {
+        if (!session) return
+      
+        async function checkOnboardingStatus() {
+          const { data: prefs, error } = await supabase
+            .from('users')
+            .select('onboarding_complete')
+            .eq('user_id', session.user.id)
+            .maybeSingle()
+      
+          if (error) {
+            console.error('[ERROR] loading onboarding status:', error.message)
+          } else {
+            // show the tour if they haven’t completed onboarding
+            setShowOnboarding(!prefs?.onboarding_complete)
+          }
+        }
+      
+        checkOnboardingStatus()
+      }, [session])
+      
 
   if (!session) return null  // or a loading spinner
   
@@ -524,7 +522,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
         {/* Main layout with sidebar */}
         <div className="flex h-screen pt-16">
         {/* Sidebar */}
-        <Sidebar theme={theme} userName={userName} />
+        <Sidebar theme={theme} userName={userNickname} />
   
             {/* Main content */}
             <main className="flex-1 overflow-y-auto">
@@ -534,7 +532,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                   className="text-2xl font-bold dashboard-heading"
                   style={{ color: "#00E676" }}
                 >
-                  We got you COVERED, {userName} ({session.user.email})
+                  We got you COVERED {userNickname}
                 </h1>
               </div>
 
