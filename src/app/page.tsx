@@ -188,7 +188,7 @@ const FrontCoverPage = () => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 1.2, duration: 0.8 }}
             >
-              <Button onClick={() => router.push("/login")}>
+              <Button onClick={() => router.push("/auth/signup")}>
                 Start Your Journey
               </Button>
               

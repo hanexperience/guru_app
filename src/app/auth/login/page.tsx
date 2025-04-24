@@ -50,66 +50,111 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="p-8 bg-white rounded-xl shadow-md w-full max-w-md">
-        <h2 className="text-2xl font-bold mb-4">Log In</h2>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-green-50 to-blue-50">
+      <div className="mb-8">
+        <h1 className="text-5xl font-bold">
+          <span className="text-gray-800">Get </span>
+          <span className="text-emerald-500">Covered</span>
+        </h1>
+        <p className="text-center text-gray-600 mt-2">
+          Save money <span className="text-emerald-500 font-medium">to enrich</span> that enrich your life.
+        </p>
+      </div>
+      
+      <div className="p-8 bg-white rounded-2xl shadow-lg w-full max-w-md border border-gray-100">
+        <div className="flex items-center justify-center mb-6">
+          <div className="bg-emerald-100 p-3 rounded-full">
+            <span className="text-amber-400 text-2xl">✨</span>
+          </div>
+        </div>
+        
+        <h2 className="text-2xl font-bold mb-6 text-center text-gray-800">Welcome Back</h2>
 
         {/* Toggle login method */}
-        <div className="flex gap-2 mb-4">
+        <div className="flex gap-2 mb-6 bg-gray-100 p-1 rounded-lg">
           <button
             onClick={() => setLoginMethod('password')}
-            className={`px-4 py-2 rounded ${
-              loginMethod === 'password' ? 'bg-blue-600 text-white' : 'bg-gray-200'
+            className={`flex-1 px-4 py-2 rounded-md transition-all ${
+              loginMethod === 'password' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-600'
             }`}
           >
-            Password Login
+            Password
           </button>
           <button
             onClick={() => setLoginMethod('magic')}
-            className={`px-4 py-2 rounded ${
-              loginMethod === 'magic' ? 'bg-blue-600 text-white' : 'bg-gray-200'
+            className={`flex-1 px-4 py-2 rounded-md transition-all ${
+              loginMethod === 'magic' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-600'
             }`}
           >
             Magic Link
           </button>
         </div>
 
-        <input
-          type="email"
-          placeholder="Email"
-          className="w-full mb-3 p-2 border rounded"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <input
+              id="email"
+              type="email"
+              placeholder="Your email address"
+              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
 
-        {loginMethod === 'password' && (
-          <input
-            type="password"
-            placeholder="Password"
-            className="w-full mb-3 p-2 border rounded"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        )}
+          {loginMethod === 'password' && (
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+              <input
+                id="password"
+                type="password"
+                placeholder="Your password"
+                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          )}
 
-        <button
-          disabled={loading}
-          onClick={handleLogin}
-          className="w-full py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-        >
-          {loading ? 'Logging in…' : loginMethod === 'magic' ? 'Send Magic Link' : 'Log in'}
-        </button>
+          <button
+            disabled={loading}
+            onClick={handleLogin}
+            className="w-full py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition shadow-md font-medium"
+          >
+            {loading ? 'Logging in…' : loginMethod === 'magic' ? 'Send Magic Link' : 'Log in'}
+          </button>
+        </div>
 
         {message && (
-          <p className="mt-4 text-center text-sm text-red-600">{message}</p>
+          <div className={`mt-4 p-3 rounded-lg text-sm ${message.includes('Check') ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+            {message}
+          </div>
         )}
 
-        <p className="mt-6 text-center text-sm">
-          Need an account?{' '}
-          <a href="/auth/signup" className="text-blue-600 hover:underline">
-            Sign up
-          </a>
-        </p>
+        <div className="mt-6 text-center">
+          <p className="text-gray-600">
+            Need an account?{' '}
+            <a href="/auth/signup" className="text-emerald-600 font-medium hover:text-emerald-700">
+              Sign up
+            </a>
+          </p>
+          
+          <p className="mt-4 text-xs text-gray-500">First month free • No credit card required</p>
+        </div>
+      </div>
+      
+      <div className="mt-8 flex items-center gap-2">
+        <div className="flex gap-1">
+          {['A', 'B', 'C', 'D'].map(letter => (
+            <div key={letter} className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 text-sm">
+              {letter}
+            </div>
+          ))}
+        </div>
+        <div className="text-sm text-gray-600">
+          Trusted by <span className="font-medium">2,547+</span> people
+        </div>
       </div>
     </div>
   )
