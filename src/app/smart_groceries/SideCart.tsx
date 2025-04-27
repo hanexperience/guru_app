@@ -13,6 +13,7 @@ type SideCartProps = {
   onSendWoolworths: () => void;
 };
 
+
 const SideCart: React.FC<SideCartProps> = ({
   isOpen,
   onClose,
@@ -100,7 +101,25 @@ const getProductImage = (item: any) => {
                         {/* Item info */}
                         <div className="flex-1">
                           <p className="font-semibold">{itemData.item_name}</p>
-                          <p className="text-sm text-gray-500">${item.price.toFixed(2)} each</p>
+   
+                          {(() => {
+                            // find the original data row
+                            const pd = itemData;
+                            // 1) if selectedItems.price is a number, use it
+                            // 2) otherwise try to parse the one from the original item row
+                            const priceVal =
+                              typeof item.price === "number"
+                                ? item.price
+                                : pd && typeof pd.price === "string"
+                                  ? parseFloat(pd.price) || 0
+                                  : 0;
+
+                            return (
+                              <p className="text-sm text-gray-500">
+                                ${priceVal.toFixed(2)} each
+                              </p>
+                            );
+                          })()}
                           {/* Quantity Controls */}
                           <div className="flex items-center mt-2">
                             <button

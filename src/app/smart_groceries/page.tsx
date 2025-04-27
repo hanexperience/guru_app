@@ -68,8 +68,11 @@ export default function SmartGroceries() {
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "past">("predicted");
-  const [viewMode, setViewMode] = useState<"groceries" | "shop" | "comparison">("groceries");
-
+  const [viewMode, setViewMode] = useState<"predicted" | "all">("predicted");
+  const [selectPredictedMode, setSelectPredictedMode] = useState<"none"|"all">("none");
+  const [listView, setListView] = useState<"predicted" | "saved">("predicted");
+  const [sectionSelectMode, setSectionSelectMode] = useState<"none" | "all">("none");
+  const [selectMode, setSelectMode] = useState<"all"|"none">("none");
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -85,7 +88,9 @@ export default function SmartGroceries() {
   const [showCart, setShowCart] = useState(false);
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
-  const [selectMode, setSelectMode] = useState<"all"|"none">("none");
+  // at the top of your component
+
+
   
 
   useEffect(() => {
@@ -204,7 +209,25 @@ export default function SmartGroceries() {
     fetchGroceries();
   }, [session, userId]);
   
-
+  function selectAllDbItems() {
+    if (!orderedGroceries) return;
+    // flatten every category into one array
+    const allDb = Object.values(orderedGroceries).flat();
+    setSelectedItems(prev => {
+      const next = { ...prev };
+      allDb.forEach(item => {
+        // if we haven’t seen this id yet, give it an entry at qty=0
+        if (!(item.id in next)) {
+          next[item.id] = {
+            quantity: 0,
+            price: parseFloat(item.price) || 0
+          };
+        }
+      });
+      return next;
+    });
+  }
+  
 const deduplicateItems = (items: GroceryItem[]): GroceryItem[] => {
   const uniqueItems: { [id: number]: GroceryItem } = {};
   items.forEach((item) => {
@@ -226,6 +249,42 @@ const getGroceryItemById = (
   return allItems.find((item) => item.id === id);
 };
 
+const allItemsLookup = [
+  ...Object.values(groceries ?? {}).flat(),
+  ...Object.values(orderedGroceries ?? {}).flat()
+];
+
+
+
+// Select ALL predicted items (qty = 1, price preserved)
+const handleSelectAll = () => {
+  if (!groceries) return;
+  // clone the existing selections so we don't lose items from the other tab
+  const updated = { ...selectedItems };
+  // for every predicted item, set its qty = Math.ceil(predicted_quantity)
+  Object.values(groceries).flat().forEach(item => {
+    const price = parseFloat(item.price) || 0;
+    const qty = item.predicted_quantity
+      ? Math.ceil(Number(item.predicted_quantity))
+      : 0;
+    updated[item.id] = { quantity: qty, price };
+  });
+  setSelectedItems(updated);
+  setSelectPredictedMode("all");       // if you track the toggle state
+};
+
+
+// Select NONE (qty = 0, price preserved)
+const handleSelectNone = () => {
+  if (!groceries) return;
+  const updated = { ...selectedItems };
+  Object.values(groceries).flat().forEach(item => {
+    const prev = updated[item.id] || { price: parseFloat(item.price as any)||0, quantity:0};
+    updated[item.id] = { quantity: 0, price: prev.price };
+  });
+  setSelectedItems(updated);
+  setSelectMode("none");
+};
 // ==========================
 // Reusable Components
 // ==========================
@@ -499,13 +558,16 @@ const sendToStore = (store: "woolworths" | "coles") => {
   // -----------------------
   // Handle Quantity Change for Items (for both Groceries and Shop Products)
   const handleQuantityChange = (id: number, change: number, price: number) => {
-    setSelectedItems((prev) => {
+    setSelectedItems(prev => {
       const existing = prev[id] || { quantity: 0, price };
       const newQuantity = Math.max(0, existing.quantity + change);
-      return { ...prev, [id]: { quantity: newQuantity, price } };
+      return {
+        ...prev,
+        [id]: { quantity: newQuantity, price: existing.price }
+      };
     });
   };
-
+  
   // -----------------------
   // Compute itemsToRender by merging groceries (or ordered groceries) with shop products.
   const itemsToRender = deduplicateItems([
@@ -554,27 +616,23 @@ const sendToStore = (store: "woolworths" | "coles") => {
     }
   }, [groceries]);
   
-  // -----------------------
-  // Outer view mode render functions
+  const renderGroceriesView = () => {
+    // pick the source data based on listView
+    const source =
+      listView === "predicted"
+        ? groceries ?? {}
+        : orderedGroceries ?? {};
 
-  // Render for Groceries view using the local ProductCard defined below
-// In page.tsx, inside your SmartGroceries component:
 
-// Render for Groceries view using the local ProductCard defined below
-const renderGroceriesView = () => {
-  // pull out the right data, de‑duplicate, and tag each item with its category
-  const itemsToRender = deduplicateItems(
-    Object.entries(
-      activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {}
-    )
-      .filter(([cat]) =>
-        filteredCategory === "all" || cat === filteredCategory
-      )
-      .flatMap(([cat, items]) =>
-        items.map((item) => ({ ...item, category: cat.trim() }))
-      )
-  );
-
+        const itemsToRender = deduplicateItems(
+          Object.entries(source)
+            .filter(([cat]) =>
+              filteredCategory === "all" || cat === filteredCategory
+            )
+            .flatMap(([cat, items]) =>
+              items.map((item) => ({ ...item, category: cat.trim() }))
+            )
+        );
 
   return (
     <div>
@@ -596,39 +654,63 @@ const renderGroceriesView = () => {
       </div>
   
       {/* Select All / None Toggle */}
-      <Toggle
-        options={[
-          { value: "none", label: "Select None" },
-          { value: "all", label: "Select All" }
-        ]}
-        value={selectMode}
-        onChange={(val) => {
-          setSelectMode(val as "all" | "none");
-          if (val === "all") selectAllItems();
-          else clearAllItems();
-        }}
-        theme={theme}
-      />
+      <div className="mb-4 flex gap-2">
+        <Toggle
+          options={[
+            { value: "predicted", label: "Predicted" },
+            { value: "saved",     label: "Saved Items" },
+          ]}
+          value={listView}
+          onChange={(v) => {
+            setListView(v as any);
+            // when you switch lists, reset the select toggle
+            setSectionSelectMode("none");
+
+          }}
+          theme={theme}
+        />
+      </div>
+
+{/* Select All / None Buttons */}
+<div className="mb-4 flex gap-2">
+  <button
+    onClick={handleSelectAll}
+    disabled={listView !== "predicted"}
+    className={`
+      px-4 py-2 rounded text-white
+      ${listView === "predicted" ? "bg-blue-500 hover:bg-blue-600" : "bg-gray-700 opacity-50 cursor-not-allowed"}
+    `}
+  >
+    Select All
+  </button>
+  <button
+    onClick={handleSelectNone}
+    disabled={listView !== "predicted"}
+    className={`
+      px-4 py-2 rounded text-white
+      ${listView === "predicted" ? "bg-blue-500 hover:bg-blue-600" : "bg-gray-700 opacity-50 cursor-not-allowed"}
+    `}
+  >
+    Select None
+  </button>
+</div>
+
+ 
   
       {/* Grid of Product Cards */}
       {itemsToRender.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-          {Object.entries(groceries)
-            .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
-            .flatMap(([cat, items]) =>
-              items.map(item => (
-                <ProductCard
-                  key={item.id}
-                  item={item}
-                  category={cat}
-                  theme="dark"
-                  selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                  onQuantityChange={handleQuantityChange}
-                />
-              ))
-            )
-          }
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+      {itemsToRender.map(item => (
+        <ProductCard
+          key={item.id}
+          item={item}
+          category={item.category}
+          theme="dark"
+          selectedQuantity={selectedItems[item.id]?.quantity || 0}
+          onQuantityChange={handleQuantityChange}
+        />
+      ))}
+    </div>
 
       ) : (
         <div className="text-center text-gray-400 mt-10">
@@ -899,7 +981,7 @@ const renderGroceriesView = () => {
         isOpen={showCart}
         onClose={() => setShowCart(false)}
         selectedItems={selectedItems}
-        groceryItems={itemsToRender}
+        groceryItems={allItemsLookup}
         onQuantityChange={handleQuantityChange}
         onClearAll={onClearAll}
         onSendWoolworths={onSendWoolworths}

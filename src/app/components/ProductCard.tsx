@@ -110,24 +110,37 @@ const ProductCard: React.FC<ProductCardProps> = ({
             {/* qty controls */}
             <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-100">
               <button
-                onClick={() => onQuantityChange(item.id, -1)}
+                onClick={() =>
+                  onQuantityChange(
+                    item.id,
+                    -1,
+                    parseFloat(item.price) || 0
+                  )
+                }
                 className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200"
                 disabled={selectedQuantity <= 0}
               >
                 <Minus size={16} />
               </button>
-    
+
               <span className="text-lg font-bold text-gray-800">
                 {selectedQuantity}
               </span>
-    
+
               <button
-                onClick={() => onQuantityChange(item.id, +1)}
+                onClick={() =>
+                  onQuantityChange(
+                    item.id,
+                    +1,
+                    parseFloat(item.price) || 0
+                  )
+                }
                 className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200"
               >
                 <Plus size={16} />
               </button>
             </div>
+
           </div>
         </motion.div>
       );
