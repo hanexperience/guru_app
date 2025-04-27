@@ -27,6 +27,8 @@ import GlobalPriceComparisonView from "./GlobalPriceComparisonView";
 import SideCart from "./SideCart";
 import Sidebar from "../components/Sidebar";
 import { supabase } from '@/lib/supabaseClient'
+import ProductCard from "../components/ProductCard";
+
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -35,7 +37,6 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 // ==========================
 // Type Definitions & Utilities
-// ==========================
 export type GroceryItem = {
   id: number;
   item_name: string;
@@ -43,7 +44,11 @@ export type GroceryItem = {
   predicted_quantity?: string;
   woolworths_product_id?: string;
   coles_product_id?: string;
+  category: string;
+  image_url?: string; 
 };
+
+
 
 export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
@@ -81,104 +86,123 @@ export default function SmartGroceries() {
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
   const [selectMode, setSelectMode] = useState<"all"|"none">("none");
+  
 
-  // A) Load & guard the session on mount
   useEffect(() => {
-    async function loadSession() {
-      const { data, error } = await supabase.auth.getSession()
-      if (error || !data.session) {
-        router.replace('/auth/login')
-        return
-      }
-      setSession(data.session)
-      setUserId(data.session.user.id)
-    }
-
-    loadSession()
-
-    // Optional: listen for future changes (e.g. sign out in another tab)
-    const { data: listener } = supabase.auth.onAuthStateChange((_, s) => {
-      setSession(s)
-      setUserId(s?.user.id || '')
-    })
+    // Fetch the current session once
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUserId(session?.user?.id ?? '');
+    });
+  
+    // Also listen for changes (e.g. on login/logout)
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      setUserId(session?.user?.id ?? '');
+    });
+  
     return () => {
-      listener?.subscription.unsubscribe()
-    }
-  }, [router])
-
+      listener?.subscription.unsubscribe();
+    };
+  }, []);
 
   
-  // ─────────────────────────────────────────────────────────────────────────────
-  // B) Once we have a session, load everything related to that user
   useEffect(() => {
-    if (!session) return  // don't run until session is set
-
-    // handy local copy
-    const uid = userId
-
-    // 1) Check onboarding flag + invoice count
+    if (!session || !userId) return;
+    const uid = userId;
+  
+    // 1) onboarding + invoice count
     async function checkProfileAndInvoices() {
-      // Onboarding flag
-      const { data: prefs, error: pErr } = await supabase
-        .from('users')
-        .select('onboarding_complete,onboarding_intro_complete')
-        .eq('user_id', uid)
-        .maybeSingle()
-
-      if (pErr) {
-        console.error('[ERROR] loading onboarding flag:', pErr.message)
-        setShowOnboardingReminder(true)
-      } else {
-        setShowOnboardingReminder(!prefs?.onboarding_complete)
-      }
-
-      // Invoice count
-      const { count: invoiceCount, error: iErr } = await supabase
-        .from('invoices')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', uid)
-
-      if (iErr) {
-        console.error('[ERROR] counting invoices:', iErr.message)
-        setShowInvoiceReminder(true)
-      } else {
-        const hasInvoices = (invoiceCount ?? 0) > 0
-        setShowInvoiceReminder(!hasInvoices)
-        // example notification count: 1 if they need onboarding + 1 if no invoices
+      try {
+        const { data: prefs, error: pErr } = await supabase
+          .from("users")
+          .select("onboarding_complete,onboarding_intro_complete")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (pErr) throw pErr;
+        setShowOnboardingReminder(!prefs?.onboarding_complete);
+  
+        const { count: invoiceCount, error: iErr } = await supabase
+          .from("invoices")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", uid);
+        if (iErr) throw iErr;
+        const hasInvoices = (invoiceCount ?? 0) > 0;
+        setShowInvoiceReminder(!hasInvoices);
+  
         setNotificationCount(
-          (prefs?.onboarding_intro_complete ? 0 : 1) +
-          (hasInvoices ? 0 : 1)
-        )
+          (!prefs?.onboarding_intro_complete ? 1 : 0) +
+          (!hasInvoices ? 1 : 0)
+        );
+      } catch (err: any) {
+        console.error("[ERROR] profile/invoice:", err.message || err);
+        setShowOnboardingReminder(true);
+        setShowInvoiceReminder(true);
       }
     }
-
-    // 2) Fetch groceries
+  
+    // 2) fetch + group groceries
     async function fetchGroceries() {
       try {
-        const [{ data: predicted, error: predErr }, { data: ordered, error: ordErr }] = await Promise.all([
-          supabase.from('predicted_groceries').select('*').eq('user_id', uid),
-          supabase.from('grocery_items').select('*').eq('user_id', uid),
-        ])
-
-        if (predErr) throw predErr
-        if (ordErr) throw ordErr
-
-        // group into your shape…
+        // load both lists in parallel
+        const [
+          { data: predicted, error: predErr },
+          { data: ordered,   error: ordErr }
+        ] = await Promise.all([
+          supabase
+            .from("predicted_groceries")
+            .select("*")
+            .eq("user_id", uid),
+          supabase
+            .from("grocery_items")
+            .select("*")
+            .eq("user_id", uid),
+        ]);
+        if (predErr) throw predErr;
+        if (ordErr)  throw ordErr;
+  
+        console.log("RAW predicted:", predicted);
+        console.log("RAW ordered: ", ordered);
+  
+        // ensure image_url is always present
+        const attachImage = (arr: any[]) =>
+          arr.map(item => ({ ...item, image_url: item.image_url ?? null }));
+  
+        // group by category
         const groupBy = (arr: any[]) =>
-          arr.reduce((acc, i) => { (acc[i.category] ??= []).push(i); return acc }, {} as any)
-
-        setGroceries(groupBy(predicted || []))
-        setOrderedGroceries(groupBy(ordered || []))
+          arr.reduce((acc, i) => {
+            const cat = i.category || "Uncategorized";
+            (acc[cat] ??= []).push(i);
+            return acc;
+          }, {} as Record<string, GroceryItem[]>);
+  
+        const groupedPredicted = groupBy(attachImage(predicted || []));
+        const groupedOrdered   = groupBy(attachImage(ordered   || []));
+  
+        console.log("Grouped predicted:", groupedPredicted);
+        console.log("Grouped ordered:  ", groupedOrdered);
+  
+        setGroceries(groupedPredicted);
+        setOrderedGroceries(groupedOrdered);
+  
+        // rebuild categories (always include “all”)
+        const catSet = new Set<string>(["all"]);
+        Object.keys(groupedPredicted).forEach(c => catSet.add(c));
+        Object.keys(groupedOrdered).forEach(c => catSet.add(c));
+        console.log("🏷️ categories:", Array.from(catSet));
+        setCategories(Array.from(catSet));
+  
+        // reset filter back to “all” any time categories change
+        setFilteredCategory("all");
+  
       } catch (err) {
-        console.error('[ERROR] Fetching groceries failed:', err)
+        console.error("[ERROR] Fetching groceries failed:", err);
       }
     }
-
-    // call them both
-    checkProfileAndInvoices()
-    fetchGroceries()
-  }, [session, userId])
-
+  
+    checkProfileAndInvoices();
+    fetchGroceries();
+  }, [session, userId]);
   
 
 const deduplicateItems = (items: GroceryItem[]): GroceryItem[] => {
@@ -554,7 +578,7 @@ const renderGroceriesView = () => {
 
   return (
     <div>
-      {/* Category dropdown, matching Shop Products style */}
+      {/* Category dropdown */}
       <div className="mb-4">
         <select
           value={filteredCategory}
@@ -570,39 +594,50 @@ const renderGroceriesView = () => {
           ))}
         </select>
       </div>
+  
+      {/* Select All / None Toggle */}
       <Toggle
-      options={[
-        { value: "none", label: "Select None" },
-        { value: "all",  label: "Select All" }
-      ]}
-      value={selectMode}
-      onChange={(val) => {
-        setSelectMode(val as "all" | "none");
-        if (val === "all") selectAllItems();
-        else clearAllItems();
-      }}
-      theme={theme}
-    />
+        options={[
+          { value: "none", label: "Select None" },
+          { value: "all", label: "Select All" }
+        ]}
+        value={selectMode}
+        onChange={(val) => {
+          setSelectMode(val as "all" | "none");
+          if (val === "all") selectAllItems();
+          else clearAllItems();
+        }}
+        theme={theme}
+      />
+  
+      {/* Grid of Product Cards */}
+      {itemsToRender.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+          {Object.entries(groceries)
+            .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
+            .flatMap(([cat, items]) =>
+              items.map(item => (
+                <ProductCard
+                  key={item.id}
+                  item={item}
+                  category={cat}
+                  theme="dark"
+                  selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                  onQuantityChange={handleQuantityChange}
+                />
+              ))
+            )
+          }
+        </div>
 
-      {/* Grid of product cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
-        {itemsToRender.map((item) => (
-          <div key={item.id}>
-            <ProductCard
-              item={item}
-              selectedQuantity={selectedItems[item.id]?.quantity || 0}
-              onQuantityChange={handleQuantityChange}
-              theme={theme}
-              category={item.category}
-            />
-          </div>
-        ))}
-      </div>
+      ) : (
+        <div className="text-center text-gray-400 mt-10">
+          No items found in this category.
+        </div>
+      )}
     </div>
   );
 };
-
-
    // Render for Shop Products view. (WoolworthsProductsSection handles its own UI.)
    const renderShopView = () => {
     return (
@@ -860,124 +895,15 @@ const renderGroceriesView = () => {
         chatLoading={chatLoading}
         handleChatSubmit={handleChatSubmit}
       />
-<SideCart
-  isOpen={showCart}
-  onClose={() => setShowCart(false)}
-  selectedItems={selectedItems}
-  groceryItems={itemsToRender}    // includes shopProducts
-  onQuantityChange={handleQuantityChange}
-  onClearAll={onClearAll}
-  onSendWoolworths={onSendWoolworths}
-/>
+      <SideCart
+        isOpen={showCart}
+        onClose={() => setShowCart(false)}
+        selectedItems={selectedItems}
+        groceryItems={itemsToRender}
+        onQuantityChange={handleQuantityChange}
+        onClearAll={onClearAll}
+        onSendWoolworths={onSendWoolworths}
+      />
     </div>
   );
 }
-
-// -------------------------
-// Local ProductCard Component for Groceries view
-// -------------------------
-type ProductCardProps = {
-  item: GroceryItem;
-  selectedQuantity: number;
-  onQuantityChange: (id: number, change: number, price: number) => void;
-  theme: "dark" | "light";
-  category?: string;
-};
-
-const ProductCard: React.FC<ProductCardProps> = ({
-  item,
-  selectedQuantity,
-  onQuantityChange,
-  theme,
-  category,
-}) => {
-  const itemCardClasses =
-    theme === "dark"
-      ? "bg-gray-800 rounded-lg overflow-hidden shadow-lg"
-      : "bg-white rounded-lg overflow-hidden shadow-sm border border-gray-200";
-  const quantityToggleClasses =
-    theme === "dark"
-      ? "w-8 h-8 flex items-center justify-center rounded-lg bg-gray-700 text-white hover:bg-gray-600 transition-colors"
-      : "w-8 h-8 flex items-center justify-center rounded-lg bg-white border border-gray-200 text-gray-900 hover:bg-gray-100 transition-colors";
-  const categoryBadgeClasses =
-    theme === "dark"
-      ? "absolute top-2 left-2 px-2 py-1 bg-blue-500/70 text-white text-xs rounded-full backdrop-blur-sm"
-      : "absolute top-2 left-2 px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full";
-  const woolworthsImageUrl = item.woolworths_product_id
-    ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`
-    : null;
-  const colesImageUrl = item.coles_product_id
-    ? `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`
-    : null;
-  const productImage = woolworthsImageUrl || colesImageUrl || "/api/placeholder/200/200";
-
-  return (
-    <motion.div className={itemCardClasses} whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
-      <div className="relative w-full pt-[70%] overflow-hidden">
-        <Image src={productImage} alt={item.item_name} fill className="object-contain mx-auto" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"></div>
-        {category && (
-          <div className={categoryBadgeClasses}>
-            <div className="flex items-center space-x-1">
-              <Tag size={12} />
-              <span>{category}</span>
-            </div>
-          </div>
-        )}
-      </div>
-      <div className="p-4">
-        <h3 className={`text-sm font-semibold mb-2 line-clamp-2 ${theme === "dark" ? "text-white" : "text-gray-800"}`}>
-          {item.item_name}
-        </h3>
-        <div className="flex justify-between items-center mb-2">
-          <span className={`text-lg font-medium ${theme === "dark" ? "text-green-400" : "text-green-600"}`}>
-            ${item.price !== "N/A" ? parseFloat(item.price).toFixed(2) : "?"}
-          </span>
-        </div>
-        {/* Store Indicator Icons for Groceries */}
-        <div className="flex space-x-1 mb-2">
-          {item.woolworths_product_id && (
-            <div
-              className={`w-5 h-5 rounded-full ${theme === "dark" ? "bg-green-600/30" : "bg-green-100"} flex items-center justify-center`}
-            >
-              <span className={`text-xs font-bold ${theme === "dark" ? "text-green-400" : "text-green-700"}`}>
-                W
-              </span>
-            </div>
-          )}
-          {item.coles_product_id && (
-            <div
-              className={`w-5 h-5 rounded-full ${theme === "dark" ? "bg-red-600/30" : "bg-red-100"} flex items-center justify-center`}
-            >
-              <span className={`text-xs font-bold ${theme === "dark" ? "text-red-400" : "text-red-700"}`}>
-                C
-              </span>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center justify-between bg-gray-800 backdrop-blur-sm rounded-lg p-2">
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => onQuantityChange(item.id, -1, parseFloat(item.price))}
-            className={quantityToggleClasses}
-            disabled={selectedQuantity <= 0}
-          >
-            <Minus size={16} />
-          </motion.button>
-          <span className="text-lg font-bold text-white">{selectedQuantity || 0}</span>
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => onQuantityChange(item.id, 1, parseFloat(item.price))}
-            className={quantityToggleClasses}
-          >
-            <Plus size={16} />
-          </motion.button>
-        </div>
-      </div>
-    </motion.div>
-  );
-};
-
-

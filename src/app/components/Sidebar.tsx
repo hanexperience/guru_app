@@ -1,9 +1,7 @@
 // components/Sidebar.tsx
 "use client";
 
-
 import React, { useState, useEffect } from "react"
-
 import { motion } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -13,15 +11,17 @@ import {
   Heart,
   Receipt,
   Calendar as CalendarIcon,
+  Gift
 } from "lucide-react";
 import { supabase } from '@/lib/supabaseClient'
 
 const navItems = [
   { icon: <LayoutDashboard size={18} />, label: "Dashboard", href: "/dashboard" },
   { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
+  { icon: <Gift size={18} />,         label: "Rewards",   href: "/rewards" },
   { icon: <Heart size={18} />,        label: "Meals",     href: "/nutrition_dashboard" },
-  { icon: <Receipt size={18} />,      label: "Invoices",  href: "/invoices" },
   { icon: <CalendarIcon size={18} />, label: "Calendar",  href: "/calendar" },
+  { icon: <Receipt size={18} />,      label: "Invoices",  href: "/invoices" }
 ];
 
 export interface SidebarStats {
@@ -42,10 +42,8 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
   const pathname = usePathname();
   const [nickname, setNickname] = useState<string>('')
   
-  // 2) fetch nickname from your `users` table on mount
   useEffect(() => {
     async function loadNickname() {
-      // A) get current supabase session
       const {
         data: { session },
         error: sessErr
@@ -58,7 +56,6 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
 
       const userId = session.user.id
 
-      // B) query your users table
       const { data: profile, error: profileErr } = await supabase
         .from('users')
         .select('user_nickname')
@@ -70,13 +67,12 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
         return
       }
 
-      // C) set it (fallback to email if empty)
-      setNickname(profile?.user_nickname ??'')
+      setNickname(profile?.user_nickname ?? '')
     }
 
     loadNickname()
   }, [])
-  // now that theme is in scope, define your class vars:
+
   const statCardClasses = theme === "dark"
     ? "bg-black/30 rounded-lg p-3"
     : "bg-gradient-to-br from-emerald-500/30 to-green-400/20 border border-emerald-200 shadow-sm rounded-lg p-3";
@@ -148,7 +144,7 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
                 {item.icon}
                 <span>{item.label}</span>
               </motion.a>
-            );
+            )
           })}
         </nav>
 
@@ -178,5 +174,5 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
         )}
       </div>
     </motion.div>
-  );
+  )
 }
