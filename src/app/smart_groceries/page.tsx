@@ -28,6 +28,9 @@ import SideCart from "./SideCart";
 import Sidebar from "../components/Sidebar";
 import { supabase } from '@/lib/supabaseClient'
 import ProductCard from "../components/ProductCard";
+import EnhancedControls from "../components/EnhancedControls";
+import EnhancedTabs from "../components/EnhancedTabs";
+import { useMemo } from "react";
 
 
 // Define your API endpoint
@@ -66,6 +69,8 @@ export default function SmartGroceries() {
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
   const [selectedItems, setSelectedItems] = useState<{ [key: string]: SelectedItem }>({});
   const [filteredCategory, setFilteredCategory] = useState("all");
+  const [subCategoriesMap, setSubCategoriesMap] = useState<Record<string,string[]>>({});
+  const [filteredSubCategory, setFilteredSubCategory] = useState<string | null>(null);
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "past">("predicted");
   const [viewMode, setViewMode] = useState<"predicted" | "all">("predicted");
@@ -88,10 +93,22 @@ export default function SmartGroceries() {
   const [showCart, setShowCart] = useState(false);
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
-  // at the top of your component
 
-
+    // 1) rehydrate from localStorage once
+    useEffect(() => {
+      const saved = localStorage.getItem("myApp_selectedItems")
+      if (saved) setSelectedItems(JSON.parse(saved))
+      const savedShop = localStorage.getItem("myApp_shopProducts")
+      if (savedShop) setShopProducts(JSON.parse(savedShop))
+    }, [])
   
+    // 2) persist whenever cart changes
+    useEffect(() => {
+      localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems))
+    }, [selectedItems])
+    useEffect(() => {
+      localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProducts))
+    }, [shopProducts])
 
   useEffect(() => {
     // Fetch the current session once
@@ -145,6 +162,8 @@ export default function SmartGroceries() {
         setShowInvoiceReminder(true);
       }
     }
+
+    
   
     // 2) fetch + group groceries
     async function fetchGroceries() {
@@ -208,6 +227,22 @@ export default function SmartGroceries() {
     checkProfileAndInvoices();
     fetchGroceries();
   }, [session, userId]);
+
+  
+  // compute nestedCategories whenever `categories` changes:
+  const nestedCategories = useMemo(() => {
+    const m: Record<string, string[]> = {};
+    categories.forEach((cat) => {
+      const parts = cat.split("/");
+      const main = parts[0];
+      const sub = parts[1];
+      if (sub) {
+        if (!m[main]) m[main] = [];
+        if (!m[main]!.includes(sub)) m[main]!.push(sub);
+      }
+    });
+    return m;
+  }, [categories]);
   
   function selectAllDbItems() {
     if (!orderedGroceries) return;
@@ -251,7 +286,8 @@ const getGroceryItemById = (
 
 const allItemsLookup = [
   ...Object.values(groceries ?? {}).flat(),
-  ...Object.values(orderedGroceries ?? {}).flat()
+  ...Object.values(orderedGroceries ?? {}).flat(),
+  ...shopProducts, 
 ];
 
 
@@ -416,8 +452,9 @@ const CategoriesFilter: React.FC<{
   // -----------------------
   // Initialize selectedItems when groceries are fetched
   useEffect(() => {
-    if (groceries || orderedGroceries) {
-      const newItems: { [key: string]: SelectedItem } = { ...selectedItems };
+    
+        if ((groceries || orderedGroceries) && Object.keys(selectedItems).length === 0) {
+    const newItems: Record<string, SelectedItem> = {}
       const mergeData = (data: GroceriesData, defaultQty: number) => {
         Object.values(data).flat().forEach((item) => {
           if (newItems[item.id] === undefined) {
@@ -432,7 +469,7 @@ const CategoriesFilter: React.FC<{
       if (orderedGroceries) mergeData(orderedGroceries, 0);
       setSelectedItems(newItems);
     }
-  }, [groceries, orderedGroceries]);
+  }, [groceries, orderedGroceries])
 
 
   // -----------------------
@@ -636,67 +673,18 @@ const sendToStore = (store: "woolworths" | "coles") => {
 
   return (
     <div>
-      {/* Category dropdown */}
-      <div className="mb-4">
-        <select
-          value={filteredCategory}
-          onChange={(e) => setFilteredCategory(e.target.value)}
-          className="bg-gray-700 text-white px-3 py-2 rounded-lg"
-        >
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat === "all"
-                ? "All Categories"
-                : cat.charAt(0).toUpperCase() + cat.slice(1)}
-            </option>
-          ))}
-        </select>
-      </div>
-  
-      {/* Select All / None Toggle */}
-      <div className="mb-4 flex gap-2">
-        <Toggle
-          options={[
-            { value: "predicted", label: "Predicted" },
-            { value: "saved",     label: "Saved Items" },
-          ]}
-          value={listView}
-          onChange={(v) => {
-            setListView(v as any);
-            // when you switch lists, reset the select toggle
-            setSectionSelectMode("none");
-
-          }}
-          theme={theme}
-        />
-      </div>
-
-{/* Select All / None Buttons */}
-<div className="mb-4 flex gap-2">
-  <button
-    onClick={handleSelectAll}
-    disabled={listView !== "predicted"}
-    className={`
-      px-4 py-2 rounded text-white
-      ${listView === "predicted" ? "bg-blue-500 hover:bg-blue-600" : "bg-gray-700 opacity-50 cursor-not-allowed"}
-    `}
-  >
-    Select All
-  </button>
-  <button
-    onClick={handleSelectNone}
-    disabled={listView !== "predicted"}
-    className={`
-      px-4 py-2 rounded text-white
-      ${listView === "predicted" ? "bg-blue-500 hover:bg-blue-600" : "bg-gray-700 opacity-50 cursor-not-allowed"}
-    `}
-  >
-    Select None
-  </button>
-</div>
+        <EnhancedControls
+        filteredCategory={filteredCategory}
+        setFilteredCategory={setFilteredCategory}
+        categories={categories}
+        nestedCategories={nestedCategories}
+        listView={listView}
+        setListView={setListView}
+        handleSelectAll={handleSelectAll}
+        handleSelectNone={handleSelectNone}
+      />
 
  
-  
       {/* Grid of Product Cards */}
       {itemsToRender.length > 0 ? (
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
@@ -871,50 +859,21 @@ const sendToStore = (store: "woolworths" | "coles") => {
       <Sidebar theme={theme} userName={userName} stats={stats} />
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-6xl mx-auto">
-            <div className="flex gap-3 mb-4">
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setViewMode("groceries")}
-                className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
-                  viewMode === "groceries" ? "bg-gradient-to-br from-emerald-500/30 to-green-400/20" : "bg-gray-800 text-gray-300 border border-gray-700"
-                }`}
-              >
-                Next Shop
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setViewMode("shop")}
-                className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
-                  viewMode === "shop" ? "bg-gradient-to-br from-emerald-500/30 to-green-400/20" : "bg-gray-800 text-gray-300 border border-gray-700"
-                }`}
-              >
-                Woolworths
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setViewMode("comparison")}
-                className={`px-5 py-2.5 rounded-xl backdrop-blur-md transition-all ${
-                  viewMode === "comparison" ? "bg-gradient-to-br from-emerald-500/30 to-green-400/20" : "bg-gray-800 text-gray-300 border border-gray-700"
-                }`}
-              >
-                Price Comparison
-              </motion.button>
-            </div>
+      {/* TABS + ACTIONS */}
+      <EnhancedTabs
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        onSelectAll={selectAllItems}
+        onSelectNone={clearAllItems}
+        
+      />
 
-            {viewMode === "groceries" && renderGroceriesView()}
+
+            
             {viewMode === "shop" && renderShopView()}
             {viewMode === "comparison" && renderComparisonView()}
-            <div className="flex gap-3 mb-4">
-              <button onClick={selectAllItems} className="bg-blue-500 text-white px-4 py-2 rounded">
-                Select All
-              </button>
-              <button onClick={clearAllItems} className="bg-red-500 text-white px-4 py-2 rounded">
-                Clear All
-              </button>
-            </div>
+            {viewMode === "groceries" && renderGroceriesView()}
+            
           </div>
         </main>
       </div>
@@ -981,11 +940,16 @@ const sendToStore = (store: "woolworths" | "coles") => {
         isOpen={showCart}
         onClose={() => setShowCart(false)}
         selectedItems={selectedItems}
-        groceryItems={allItemsLookup}
+        // ← combine your “core” items with any shopProducts you’ve searched for
+        groceryItems={[ 
+          ...allItemsLookup, 
+          ...shopProducts 
+        ]}
         onQuantityChange={handleQuantityChange}
         onClearAll={onClearAll}
         onSendWoolworths={onSendWoolworths}
       />
+
     </div>
   );
 }

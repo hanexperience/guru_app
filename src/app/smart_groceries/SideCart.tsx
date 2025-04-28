@@ -1,7 +1,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { GroceryItem, SelectedItem } from "./page"; // or wherever your types are defined
+import { GroceryItem, SelectedItem } from "./page";
 
 type SideCartProps = {
   isOpen: boolean;
@@ -13,7 +13,6 @@ type SideCartProps = {
   onSendWoolworths: () => void;
 };
 
-
 const SideCart: React.FC<SideCartProps> = ({
   isOpen,
   onClose,
@@ -23,35 +22,22 @@ const SideCart: React.FC<SideCartProps> = ({
   onClearAll,
   onSendWoolworths,
 }) => {
-  // Filter out items that have quantity > 0
-  const cartItems = Object.entries(selectedItems).filter(([, item]) => item.quantity > 0);
-  const totalPrice = cartItems.reduce((sum, [id, item]) => sum + (item.price * item.quantity), 0);
+  const cartEntries = Object.entries(selectedItems).filter(([, s]) => s.quantity > 0);
+  const totalPrice = cartEntries.reduce((sum, [, s]) => sum + s.price * s.quantity, 0);
 
   const getItemData = (id: number) =>
     groceryItems.find((g) => g.id === id);
-    
-// in SideCart.tsx
-const getProductImage = (item: any) => {
-  // 1) shop products all have `image_url`
-  if (item.image_url) {
-    return item.image_url;
-  }
-  // 2) old Woolies / Coles logic
-  if (item.woolworths_product_id) {
-    return `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg?impolicy=wowsmkqiema&w=200&h=200`;
-  }
-  if (item.coles_product_id) {
-    return `https://cdn.productimages.coles.com.au/productimages/${item.coles_product_id.charAt(0)}/${item.coles_product_id}.jpg`;
-  }
-  // 3) finally fallback
-  return "/api/placeholder/200/200";
-};
+
+  const getProductImage = (item: any) =>
+    item.image_url ||
+    (item.woolworths_product_id
+      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg`
+      : "/api/placeholder/200/200");
 
   return (
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop Overlay */}
           <motion.div
             className="fixed inset-0 bg-black/40 z-40"
             initial={{ opacity: 0 }}
@@ -59,7 +45,6 @@ const getProductImage = (item: any) => {
             exit={{ opacity: 0 }}
             onClick={onClose}
           />
-          {/* Side Drawer */}
           <motion.div
             className="fixed top-0 right-0 bottom-0 w-full max-w-sm bg-white z-50 shadow-lg flex flex-col"
             initial={{ x: "100%" }}
@@ -74,73 +59,52 @@ const getProductImage = (item: any) => {
               </button>
             </div>
 
-            {/* Cart Content */}
             <div className="flex-1 overflow-y-auto p-4">
-              {cartItems.length === 0 ? (
+              {cartEntries.length === 0 ? (
                 <p className="text-gray-500">Your cart is empty.</p>
               ) : (
                 <ul className="space-y-4">
-                  {cartItems.map(([id, item]) => {
+                  {cartEntries.map(([id, sel]) => {
                     const itemData = getItemData(Number(id));
                     if (!itemData) return null;
 
-                    const productImage = getProductImage(itemData);
-                    const itemTotal = (item.price * item.quantity).toFixed(2);
+                    const imageUrl = getProductImage(itemData);
+                    const lineTotal = (sel.price * sel.quantity).toFixed(2);
 
                     return (
                       <li key={id} className="flex items-center">
-                        {/* Item image */}
                         <div className="relative w-16 h-16 mr-4">
                           <Image
-                            src={productImage}
+                            src={imageUrl}
                             alt={itemData.item_name}
                             fill
                             className="object-contain"
                           />
                         </div>
-                        {/* Item info */}
                         <div className="flex-1">
                           <p className="font-semibold">{itemData.item_name}</p>
-   
-                          {(() => {
-                            // find the original data row
-                            const pd = itemData;
-                            // 1) if selectedItems.price is a number, use it
-                            // 2) otherwise try to parse the one from the original item row
-                            const priceVal =
-                              typeof item.price === "number"
-                                ? item.price
-                                : pd && typeof pd.price === "string"
-                                  ? parseFloat(pd.price) || 0
-                                  : 0;
-
-                            return (
-                              <p className="text-sm text-gray-500">
-                                ${priceVal.toFixed(2)} each
-                              </p>
-                            );
-                          })()}
-                          {/* Quantity Controls */}
+                          <p className="text-sm text-gray-500">
+                            ${sel.price.toFixed(2)} each
+                          </p>
                           <div className="flex items-center mt-2">
                             <button
-                              onClick={() => onQuantityChange(Number(id), -1, item.price)}
+                              onClick={() => onQuantityChange(Number(id), -1, sel.price)}
                               className="px-2 py-1 bg-gray-200 text-sm mr-2"
-                              disabled={item.quantity <= 0}
+                              disabled={sel.quantity <= 0}
                             >
                               -
                             </button>
-                            <span className="w-8 text-center">{item.quantity}</span>
+                            <span className="w-8 text-center">{sel.quantity}</span>
                             <button
-                              onClick={() => onQuantityChange(Number(id), 1, item.price)}
+                              onClick={() => onQuantityChange(Number(id), 1, sel.price)}
                               className="px-2 py-1 bg-gray-200 text-sm ml-2"
                             >
                               +
                             </button>
                           </div>
                         </div>
-                        {/* Item Subtotal */}
                         <div className="ml-4 text-right">
-                          <p className="font-semibold">${itemTotal}</p>
+                          <p className="font-semibold">${lineTotal}</p>
                         </div>
                       </li>
                     );
@@ -149,7 +113,6 @@ const getProductImage = (item: any) => {
               )}
             </div>
 
-            {/* Footer / Summary */}
             <div className="p-4 border-t">
               <div className="flex justify-between mb-4">
                 <span className="font-semibold">Subtotal:</span>
