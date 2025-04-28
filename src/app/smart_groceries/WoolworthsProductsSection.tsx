@@ -63,8 +63,7 @@ export default function WoolworthsProductsSection({
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const [searchResults, setSearchResults]   = useState<SearchResult[]>([]);
   const [showAllResults, setShowAllResults] = useState(false);
-  const [nestedCategories, setNestedCategories] = useState<Record<string,string[]>>({});
-  const [hoveredCategory, setHoveredCategory] = useState<string|null>(null);
+
 
    // Load Supabase session once on mount
    useEffect(() => {
@@ -336,7 +335,8 @@ export default function WoolworthsProductsSection({
           onSelect={handleSearchSelect}
         />
       </div>
-{/* ─── 2) CATEGORY FILTER (Styled + Nested) ─────────────────────────────── */}
+  
+ {/* ─── 2) CATEGORY FILTER (Styled) ─────────────────────────────── */}
 <div className="relative flex flex-col sm:flex-row sm:items-center gap-4 mb-4 px-4 py-3">
   <select
     value={selectedCategory}
@@ -345,7 +345,6 @@ export default function WoolworthsProductsSection({
       setOffset(0);
     }}
     className={`
-      w-full
       bg-transparent
       border
       ${theme === "light" ? "border-gray-300 text-gray-800" : "border-gray-600 text-gray-100"}
@@ -356,26 +355,14 @@ export default function WoolworthsProductsSection({
       transition
     `}
   >
-    {/* Top-level “Specials” */}
     <option value="Specials">Specials</option>
-    {/* Loop main categories */}
-    {CATEGORY_OPTIONS.filter((c) => c !== "Specials").map((main) => (
-      <React.Fragment key={main}>
-        {/* Main category */}
-        <option value={main}>
-          {main}
-        </option>
-        {/* Sub-categories (indented) */}
-        {(nestedCategories[main] || []).map((sub) => (
-          <option key={`${main}/${sub}`} value={`${main}/${sub}`}>
-            {`— ${sub}`}
-          </option>
-        ))}
-      </React.Fragment>
+    {CATEGORY_OPTIONS.filter((c) => c !== "Specials").map((cat) => (
+      <option key={cat} value={cat}>
+        {cat}
+      </option>
     ))}
   </select>
 </div>
-
 
   
       {/* ─── 3) PRODUCTS GRID ───────────────────────────────────────── */}

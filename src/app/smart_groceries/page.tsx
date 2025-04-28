@@ -30,7 +30,6 @@ import { supabase } from '@/lib/supabaseClient'
 import ProductCard from "../components/ProductCard";
 import EnhancedControls from "../components/EnhancedControls";
 import EnhancedTabs from "../components/EnhancedTabs";
-import { useMemo } from "react";
 
 
 // Define your API endpoint
@@ -69,13 +68,11 @@ export default function SmartGroceries() {
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
   const [selectedItems, setSelectedItems] = useState<{ [key: string]: SelectedItem }>({});
   const [filteredCategory, setFilteredCategory] = useState("all");
-  const [subCategoriesMap, setSubCategoriesMap] = useState<Record<string,string[]>>({});
-  const [filteredSubCategory, setFilteredSubCategory] = useState<string | null>(null);
   const [totalPrice, setTotalPrice] = useState(0);
-  const [activeTab, setActiveTab] = useState<"predicted" | "past">("predicted");
-  const [viewMode, setViewMode] = useState<"predicted" | "all">("predicted");
+  const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null);
+  const [viewMode, setViewMode] = useState<"groceries" | "shop" | "comparison">("groceries");
   const [selectPredictedMode, setSelectPredictedMode] = useState<"none"|"all">("none");
-  const [listView, setListView] = useState<"predicted" | "saved">("predicted");
+  const [listView, setListView] = useState<"predicted" | "saved">("saved");
   const [sectionSelectMode, setSectionSelectMode] = useState<"none" | "all">("none");
   const [selectMode, setSelectMode] = useState<"all"|"none">("none");
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
@@ -164,85 +161,76 @@ export default function SmartGroceries() {
     }
 
     
-  
-    // 2) fetch + group groceries
-    async function fetchGroceries() {
-      try {
-        // load both lists in parallel
-        const [
-          { data: predicted, error: predErr },
-          { data: ordered,   error: ordErr }
-        ] = await Promise.all([
-          supabase
-            .from("predicted_groceries")
-            .select("*")
-            .eq("user_id", uid),
-          supabase
-            .from("grocery_items")
-            .select("*")
-            .eq("user_id", uid),
-        ]);
-        if (predErr) throw predErr;
-        if (ordErr)  throw ordErr;
-  
-        console.log("RAW predicted:", predicted);
-        console.log("RAW ordered: ", ordered);
-  
-        // ensure image_url is always present
-        const attachImage = (arr: any[]) =>
-          arr.map(item => ({ ...item, image_url: item.image_url ?? null }));
-  
-        // group by category
-        const groupBy = (arr: any[]) =>
-          arr.reduce((acc, i) => {
-            const cat = i.category || "Uncategorized";
-            (acc[cat] ??= []).push(i);
-            return acc;
-          }, {} as Record<string, GroceryItem[]>);
-  
-        const groupedPredicted = groupBy(attachImage(predicted || []));
-        const groupedOrdered   = groupBy(attachImage(ordered   || []));
-  
-        console.log("Grouped predicted:", groupedPredicted);
-        console.log("Grouped ordered:  ", groupedOrdered);
-  
-        setGroceries(groupedPredicted);
-        setOrderedGroceries(groupedOrdered);
-  
-        // rebuild categories (always include “all”)
-        const catSet = new Set<string>(["all"]);
-        Object.keys(groupedPredicted).forEach(c => catSet.add(c));
-        Object.keys(groupedOrdered).forEach(c => catSet.add(c));
-        console.log("🏷️ categories:", Array.from(catSet));
-        setCategories(Array.from(catSet));
-  
-        // reset filter back to “all” any time categories change
-        setFilteredCategory("all");
-  
-      } catch (err) {
-        console.error("[ERROR] Fetching groceries failed:", err);
-      }
-    }
-  
-    checkProfileAndInvoices();
-    fetchGroceries();
-  }, [session, userId]);
+// 2) fetch + group groceries
+async function fetchGroceries() {
+  try {
+    // load both lists in parallel
+    const [
+      { data: predicted, error: predErr },
+      { data: ordered,   error: ordErr }
+    ] = await Promise.all([
+      supabase
+        .from("predicted_groceries")
+        .select("*")
+        .eq("user_id", uid),
+      supabase
+        .from("grocery_items")
+        .select("*")
+        .eq("user_id", uid),
+    ]);
+    if (predErr) throw predErr;
+    if (ordErr)  throw ordErr;
 
-  
-  // compute nestedCategories whenever `categories` changes:
-  const nestedCategories = useMemo(() => {
-    const m: Record<string, string[]> = {};
-    categories.forEach((cat) => {
-      const parts = cat.split("/");
-      const main = parts[0];
-      const sub = parts[1];
-      if (sub) {
-        if (!m[main]) m[main] = [];
-        if (!m[main]!.includes(sub)) m[main]!.push(sub);
-      }
-    });
-    return m;
-  }, [categories]);
+    console.log("RAW predicted:", predicted);
+    console.log("RAW ordered: ", ordered);
+
+    // ensure image_url is always present
+    const attachImage = (arr: any[]) =>
+      arr.map(item => ({ ...item, image_url: item.image_url ?? null }));
+
+    // group by category
+    const groupBy = (arr: any[]) =>
+      arr.reduce((acc, i) => {
+        const cat = i.category || "Uncategorized";
+        (acc[cat] ??= []).push(i);
+        return acc;
+      }, {} as Record<string, GroceryItem[]>);
+
+    const groupedPredicted = groupBy(attachImage(predicted || []));
+    const groupedOrdered   = groupBy(attachImage(ordered   || []));
+
+    console.log("Grouped predicted:", groupedPredicted);
+    console.log("Grouped ordered:  ", groupedOrdered);
+
+    setGroceries(groupedPredicted);
+    setOrderedGroceries(groupedOrdered);
+
+    if (Object.keys(groupedOrdered).length > 0) {
+      setActiveTab("ordered");   // optional if you want to keep
+      setListView("saved");       // <-- THIS controls your "Next Shop" tab!!!
+    } else {
+      setActiveTab("predicted"); // optional
+      setListView("predicted");   // fallback to Price Comparison
+    }
+
+    // rebuild categories (always include “all”)
+    const catSet = new Set<string>(["all"]);
+    Object.keys(groupedPredicted).forEach(c => catSet.add(c));
+    Object.keys(groupedOrdered).forEach(c => catSet.add(c));
+    console.log("🏷️ categories:", Array.from(catSet));
+    setCategories(Array.from(catSet));
+
+    // reset filter back to “all” any time categories change
+    setFilteredCategory("all");
+
+  } catch (err) {
+    console.error("[ERROR] Fetching groceries failed:", err);
+  }
+}
+
+checkProfileAndInvoices();
+fetchGroceries();
+}, [session, userId]);
   
   function selectAllDbItems() {
     if (!orderedGroceries) return;
@@ -605,14 +593,22 @@ const sendToStore = (store: "woolworths" | "coles") => {
     });
   };
   
-  // -----------------------
-  // Compute itemsToRender by merging groceries (or ordered groceries) with shop products.
-  const itemsToRender = deduplicateItems([
-    ...Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
-      .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
-      .flatMap(([cat, items]) => items.map((item) => ({ ...item, category: cat.trim() }))),
-    ...shopProducts,
-  ]);
+  const itemsToRender = activeTab
+  ? deduplicateItems([
+      ...Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
+        .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
+        .flatMap(([cat, items]) => items.map((item) => ({ ...item, category: cat.trim() }))),
+      ...shopProducts.map((p) => ({
+        id: p.id,
+        item_name: p.product_name,
+        category: "Shop Products",
+        price: p.price?.toString() ?? "0",
+        woolworths_product_id: p.woolworths_product_id,
+        coles_product_id: p.coles_product_id,
+        image_url: p.image_url ?? null
+      })),
+    ])
+  : [];
 
   // Compute selected items for the SideCart
   const selectedGroceryItems = itemsToRender.filter((item) => selectedItems[item.id]?.quantity > 0);
@@ -673,16 +669,15 @@ const sendToStore = (store: "woolworths" | "coles") => {
 
   return (
     <div>
-        <EnhancedControls
-        filteredCategory={filteredCategory}
-        setFilteredCategory={setFilteredCategory}
-        categories={categories}
-        nestedCategories={nestedCategories}
-        listView={listView}
-        setListView={setListView}
-        handleSelectAll={handleSelectAll}
-        handleSelectNone={handleSelectNone}
-      />
+    <EnhancedControls
+      filteredCategory={filteredCategory}
+      setFilteredCategory={setFilteredCategory}
+      categories={categories}              // ← pass your categories state here
+      listView={listView}
+      setListView={setListView}
+      handleSelectAll={handleSelectAll}
+      handleSelectNone={handleSelectNone}
+    />
 
  
       {/* Grid of Product Cards */}
@@ -877,48 +872,7 @@ const sendToStore = (store: "woolworths" | "coles") => {
           </div>
         </main>
       </div>
-      <div className="fixed bottom-0 left-0 right-0 bg-gray-800 backdrop-blur-md border-t border-gray-700 py-4 z-40">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row gap-4 justify-between items-center">
-            <div className="hidden lg:block">
-              <div className="flex items-center gap-4">
-                <div>
-                  <p className="text-gray-400 text-sm">Total Items</p>
-                  <p className="text-lg font-bold">{Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)}</p>
-                </div>
-                <div>
-                  <p className="text-gray-400 text-sm">Total Price</p>
-                  <p className="text-lg font-bold text-green-400">${totalPrice.toFixed(2)}</p>
-                </div>
-                <div>
-                  <p className="text-gray-400 text-sm">Predicted Savings</p>
-                  <p className="text-xl font-bold text-blue-400">${predictedSavings.toFixed(2)}</p>
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-4 w-full sm:w-auto">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => sendToStore("woolworths")}
-                className="flex-1 sm:flex-initial px-8 py-3 rounded-xl backdrop-blur-md bg-gradient-to-r from-green-500/80 to-green-600/80 text-white font-medium shadow-lg flex items-center justify-center gap-2 transition-colors"
-              >
-                <ShoppingCart size={18} />
-                Send to Woolworths
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => sendToStore("coles")}
-                className="flex-1 sm:flex-initial px-8 py-3 rounded-xl backdrop-blur-md bg-gradient-to-r from-red-500/80 to-red-600/80 text-white font-medium shadow-lg flex items-center justify-center gap-2 transition-colors"
-              >
-                <ShoppingCart size={18} />
-                Send to Coles
-              </motion.button>
-            </div>
-          </div>
-        </div>
-      </div>
+      
       <motion.button
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
