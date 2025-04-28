@@ -30,6 +30,10 @@ import { supabase } from '@/lib/supabaseClient'
 import ProductCard from "../components/ProductCard";
 import EnhancedControls from "../components/EnhancedControls";
 import EnhancedTabs from "../components/EnhancedTabs";
+import NextShopView from "./NextShopView";
+import NavBar from "../components/Header";
+import EmptyNextShop from "../components/EmptyNextShop";
+import { useCart } from "@/contexts/CartContext";
 
 
 // Define your API endpoint
@@ -63,10 +67,11 @@ export default function SmartGroceries() {
     const [session, setSession] = useState<any>(null)
     const [userId,  setUserId]  = useState<string>('')
 
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState("light"); // "dark" or "light"
+
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
-  const [selectedItems, setSelectedItems] = useState<{ [key: string]: SelectedItem }>({});
+  const { selectedItems, setSelectedItems } = useCart();
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null);
@@ -90,6 +95,7 @@ export default function SmartGroceries() {
   const [showCart, setShowCart] = useState(false);
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
+  const [extensionInstalled, setExtensionInstalled] = useState(false);
 
     // 1) rehydrate from localStorage once
     useEffect(() => {
@@ -125,7 +131,20 @@ export default function SmartGroceries() {
     };
   }, []);
 
+  useEffect(() => {
+    function handleExtensionPing(event: MessageEvent) {
+      if (typeof event.data === "string" && event.data.includes("Loaded and waiting for messages")) {
+        console.log("[EXTENSION DETECTED] ✅");
+        setExtensionInstalled(true);
+      }
+    }
   
+    window.addEventListener("message", handleExtensionPing);
+  
+    return () => {
+      window.removeEventListener("message", handleExtensionPing);
+    };
+  }, []);
   useEffect(() => {
     if (!session || !userId) return;
     const uid = userId;
@@ -207,7 +226,7 @@ async function fetchGroceries() {
 
     if (Object.keys(groupedOrdered).length > 0) {
       setActiveTab("ordered");   // optional if you want to keep
-      setListView("saved");       // <-- THIS controls your "Next Shop" tab!!!
+      setListView("predicted");       // <-- THIS controls your "Next Shop" tab!!!
     } else {
       setActiveTab("predicted"); // optional
       setListView("predicted");   // fallback to Price Comparison
@@ -280,114 +299,6 @@ const allItemsLookup = [
 
 
 
-// Select ALL predicted items (qty = 1, price preserved)
-const handleSelectAll = () => {
-  if (!groceries) return;
-  // clone the existing selections so we don't lose items from the other tab
-  const updated = { ...selectedItems };
-  // for every predicted item, set its qty = Math.ceil(predicted_quantity)
-  Object.values(groceries).flat().forEach(item => {
-    const price = parseFloat(item.price) || 0;
-    const qty = item.predicted_quantity
-      ? Math.ceil(Number(item.predicted_quantity))
-      : 0;
-    updated[item.id] = { quantity: qty, price };
-  });
-  setSelectedItems(updated);
-  setSelectPredictedMode("all");       // if you track the toggle state
-};
-
-
-// Select NONE (qty = 0, price preserved)
-const handleSelectNone = () => {
-  if (!groceries) return;
-  const updated = { ...selectedItems };
-  Object.values(groceries).flat().forEach(item => {
-    const prev = updated[item.id] || { price: parseFloat(item.price as any)||0, quantity:0};
-    updated[item.id] = { quantity: 0, price: prev.price };
-  });
-  setSelectedItems(updated);
-  setSelectMode("none");
-};
-// ==========================
-// Reusable Components
-// ==========================
-
-// Toggle Component
-type ToggleOption = { value: string; label: string };
-type ToggleProps = {
-  options: ToggleOption[];
-  value: string;
-  onChange: (value: string) => void;
-  theme: "dark" | "light";
-};
-const Toggle: React.FC<ToggleProps> = ({ options, value, onChange, theme }) => {
-  const toggleWidth = 100 / options.length;
-  const activeIndex = options.findIndex((option) => option.value === value);
-  return (
-    <div
-      className={`relative h-10 rounded-full cursor-pointer ${
-        theme === "dark" ? "bg-gray-700" : "bg-gray-200"
-      }`}
-      style={{ width: `${options.length * 80}px` }}
-    >
-      <motion.div
-        className={`absolute top-0.5 bottom-0.5 rounded-full transition-all duration-300 ${
-          theme === "dark" ? "bg-blue-500" : "bg-blue-400"
-        }`}
-        style={{ width: `${toggleWidth}%`, left: `${activeIndex * toggleWidth}%` }}
-        layout
-      />
-      <div className="flex justify-between items-center h-full relative z-10">
-        {options.map((option) => (
-          <div
-            key={option.value}
-            onClick={() => onChange(option.value)}
-            className={`flex-1 text-center text-xs font-semibold ${
-              value === option.value
-                ? "text-white"
-                : theme === "dark"
-                ? "text-gray-300"
-                : "text-gray-600"
-            }`}
-          >
-            {option.label}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-
-// CategoriesFilter Component
-const CategoriesFilter: React.FC<{
-  categories: string[];
-  filteredCategory: string;
-  onCategoryChange: (category: string) => void;
-}> = ({ categories, filteredCategory, onCategoryChange }) => {
-  return (
-    <div className="mb-6 px-3">
-      <h3 className="text-lg font-semibold mb-2">Categories</h3>
-      <nav className="flex flex-wrap gap-2">
-        {categories.map((category) => (
-          <button
-            key={category}
-            onClick={() => onCategoryChange(category)}
-            className={`px-3 py-1 rounded-full transition-colors ${
-              filteredCategory === category
-                ? "bg-blue-500 text-white"
-                : "bg-gray-200 text-gray-700"
-            }`}
-          >
-            {category === "all" ? "All Categories" : category.charAt(0).toUpperCase() + category.slice(1)}
-          </button>
-        ))}
-      </nav>
-    </div>
-  );
-};
-
 
   
   function selectAllItems() {
@@ -425,40 +336,6 @@ const CategoriesFilter: React.FC<{
   const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
 
 
-    // Update Categories from groceries
-    useEffect(() => {
-      if (groceries) {
-        const categoryList = Object.keys(groceries);
-        setCategories(["all", ...categoryList]);
-        if (!filteredCategory) setFilteredCategory("all");
-      }
-    }, [groceries]);
-  // -----------------------
-  
-  
-
-  // -----------------------
-  // Initialize selectedItems when groceries are fetched
-  useEffect(() => {
-    
-        if ((groceries || orderedGroceries) && Object.keys(selectedItems).length === 0) {
-    const newItems: Record<string, SelectedItem> = {}
-      const mergeData = (data: GroceriesData, defaultQty: number) => {
-        Object.values(data).flat().forEach((item) => {
-          if (newItems[item.id] === undefined) {
-            newItems[item.id] = {
-              quantity: item.predicted_quantity ? Math.ceil(parseFloat(item.predicted_quantity)) : defaultQty,
-              price: parseFloat(item.price) || 0,
-            };
-          }
-        });
-      };
-      if (groceries) mergeData(groceries, 0);
-      if (orderedGroceries) mergeData(orderedGroceries, 0);
-      setSelectedItems(newItems);
-    }
-  }, [groceries, orderedGroceries])
-
 
   // -----------------------
   // Compute Total Price
@@ -480,24 +357,7 @@ const CategoriesFilter: React.FC<{
       predictedSavings,
     };
   // -----------------------
-  // Fetch Price Comparisons when Cart panel is open
-  useEffect(() => {
-    if (showCart && viewMode === "comparison") {
-      const cartItemIds = Object.entries(selectedItems)
-        .filter(([_, item]) => item.quantity > 0)
-        .map(([id]) => id)
-        .join(",");
-      if (cartItemIds) {
-        fetch(`${API_URL}/compare_prices?ids=${cartItemIds}`, { credentials: "include" })
-          .then((res) => res.json())
-          .then((data) => {
-            console.log("Price comparison data:", data);
-            setPriceComparisons(data);
-          })
-          .catch((err) => console.error("Error fetching price comparisons", err));
-      }
-    }
-  }, [showCart, viewMode, selectedItems]);
+  
 
   // -----------------------
   // sendToStore Function
@@ -614,41 +474,7 @@ const sendToStore = (store: "woolworths" | "coles") => {
   const selectedGroceryItems = itemsToRender.filter((item) => selectedItems[item.id]?.quantity > 0);
 
   // -----------------------
-  // Helper for toggling selection in Price Comparison view
-  const toggleItemSelectionHelper = (
-    itemId: number,
-    store: "woolworths" | "coles",
-    globalSel: { [id: number]: { woolworths: boolean; coles: boolean } },
-    setGlobalSel: React.Dispatch<React.SetStateAction<{ [id: number]: { woolworths: boolean; coles: boolean } }>>
-  ) => {
-    setGlobalSel((prev) => ({
-      ...prev,
-      [itemId]: {
-        ...prev[itemId],
-        [store]: !prev[itemId]?.[store],
-      },
-    }));
-  };
-
-  // -----------------------
-  // Update Categories from groceries
-  useEffect(() => {
-    if (groceries) {
-      // build a fresh map id → {quantity:0, price}
-      const allItems = deduplicateItems(
-        Object.values(groceries).flat()
-      );
-      const zeroed: { [key: number]: SelectedItem } = {};
-      allItems.forEach(item => {
-        zeroed[item.id] = {
-          quantity: 0,
-          price: parseFloat(item.price) || 0
-        };
-      });
-      setSelectedItems(zeroed);
-    }
-  }, [groceries]);
-  
+ 
   const renderGroceriesView = () => {
     // pick the source data based on listView
     const source =
@@ -657,15 +483,6 @@ const sendToStore = (store: "woolworths" | "coles") => {
         : orderedGroceries ?? {};
 
 
-        const itemsToRender = deduplicateItems(
-          Object.entries(source)
-            .filter(([cat]) =>
-              filteredCategory === "all" || cat === filteredCategory
-            )
-            .flatMap(([cat, items]) =>
-              items.map((item) => ({ ...item, category: cat.trim() }))
-            )
-        );
 
   return (
     <div>
@@ -679,27 +496,6 @@ const sendToStore = (store: "woolworths" | "coles") => {
       handleSelectNone={handleSelectNone}
     />
 
- 
-      {/* Grid of Product Cards */}
-      {itemsToRender.length > 0 ? (
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-      {itemsToRender.map(item => (
-        <ProductCard
-          key={item.id}
-          item={item}
-          category={item.category}
-          theme="dark"
-          selectedQuantity={selectedItems[item.id]?.quantity || 0}
-          onQuantityChange={handleQuantityChange}
-        />
-      ))}
-    </div>
-
-      ) : (
-        <div className="text-center text-gray-400 mt-10">
-          No items found in this category.
-        </div>
-      )}
     </div>
   );
 };
@@ -801,54 +597,12 @@ const sendToStore = (store: "woolworths" | "coles") => {
               : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
         }}
       />
-      {/* Navigation */}
-      <nav
-        className="fixed top-0 w-full backdrop-blur-lg border-b z-50"
-        style={{
-          backgroundColor: theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255,255,255,0.7)",
-          borderColor: theme === "dark" ? "#374151" : "#e5e7eb",
-        }}
-      >
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <div className="w-10 h-10">
-              <AnimatedLogo />
-            </div>
-            <div className="text-xl font-bold">Smart Groceries</div>
-          </div>
-          <div className="flex items-center space-x-4">
-            <button onClick={toggleTheme} className={`p-2 rounded-full transition-colors ${theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"}`}>
-              {theme === "dark" ? <Sun size={20} className="text-yellow-500" /> : <Moon size={20} className="text-gray-700" />}
-            </button>
-            <motion.button whileHover={{ scale: 1.05 }} className={`relative p-2 rounded-full transition-colors ${theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"}`}>
-              <Bell size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-              {notificationCount > 0 && (
-                <span className="absolute top-0 right-0 bg-red-500 text-xs text-white rounded-full px-1.5">
-                  {notificationCount}
-                </span>
-              )}
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              className={`p-2 rounded-full transition-colors ${theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"}`}
-              onClick={() => router.push("/profile")}
-            >
-              <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              className={`p-2 rounded-full transition-colors ${theme === "dark" ? "hover:bg-gray-700" : "hover:bg-gray-200"}`}
-              onClick={() => router.push("/settings")}
-            >
-              <Settings size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-            </motion.button>
-            <motion.button whileHover={{ scale: 1.05 }} onClick={toggleCart} className="bg-gray-700 text-white px-4 py-2 rounded-lg">
-              Cart ({Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0)})
-            </motion.button>
 
-          </div>
-        </div>
-      </nav>
+<NavBar
+  theme={theme}
+  toggleTheme={toggleTheme}
+/>
+
       {/* Main Layout with Sidebar */}
       <div className="flex h-screen pt-16">
       <Sidebar theme={theme} userName={userName} stats={stats} />
@@ -865,9 +619,28 @@ const sendToStore = (store: "woolworths" | "coles") => {
 
 
             
-            {viewMode === "shop" && renderShopView()}
-            {viewMode === "comparison" && renderComparisonView()}
-            {viewMode === "groceries" && renderGroceriesView()}
+{viewMode === "shop" && renderShopView()}
+{viewMode === "comparison" && renderComparisonView()}
+{viewMode === "groceries" && (
+  Object.keys(groceries ?? {}).length === 0 && Object.keys(orderedGroceries ?? {}).length === 0 ? (
+    <EmptyNextShop extensionInstalled={extensionInstalled} />
+  ) : (
+    <NextShopView
+      groceries={groceries}
+      orderedGroceries={orderedGroceries}
+      listView={listView}
+      setListView={setListView}
+      filteredCategory={filteredCategory}
+      setFilteredCategory={setFilteredCategory}
+      selectedItems={selectedItems}
+      setSelectedItems={setSelectedItems}
+      handleQuantityChange={handleQuantityChange}
+      theme={theme}
+    />
+  )
+)}
+
+
             
           </div>
         </main>

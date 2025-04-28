@@ -1,27 +1,24 @@
+"use client";
+
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { GroceryItem, SelectedItem } from "./page";
+import { GroceryItem } from "./page";
+import { useCart } from "@/contexts/CartContext";
 
 type SideCartProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  selectedItems: { [key: number]: SelectedItem };
   groceryItems: GroceryItem[];
   onQuantityChange: (id: number, change: number, price: number) => void;
-  onClearAll: () => void;
   onSendWoolworths: () => void;
 };
 
 const SideCart: React.FC<SideCartProps> = ({
-  isOpen,
-  onClose,
-  selectedItems,
   groceryItems,
   onQuantityChange,
-  onClearAll,
   onSendWoolworths,
 }) => {
+  const { selectedItems, cartOpen, toggleCart, setSelectedItems } = useCart();
+
   const cartEntries = Object.entries(selectedItems).filter(([, s]) => s.quantity > 0);
   const totalPrice = cartEntries.reduce((sum, [, s]) => sum + s.price * s.quantity, 0);
 
@@ -34,16 +31,25 @@ const SideCart: React.FC<SideCartProps> = ({
       ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg`
       : "/api/placeholder/200/200");
 
+  const handleClearAll = () => {
+    const cleared: { [key: number]: { quantity: number; price: number } } = {};
+    Object.keys(selectedItems).forEach(k => {
+      const id = Number(k);
+      cleared[id] = { quantity: 0, price: selectedItems[id].price };
+    });
+    setSelectedItems(cleared);
+  };
+
   return (
     <AnimatePresence>
-      {isOpen && (
+      {cartOpen && (
         <>
           <motion.div
             className="fixed inset-0 bg-black/40 z-40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={toggleCart}
           />
           <motion.div
             className="fixed top-0 right-0 bottom-0 w-full max-w-sm bg-white z-50 shadow-lg flex flex-col"
@@ -54,7 +60,7 @@ const SideCart: React.FC<SideCartProps> = ({
           >
             <div className="p-4 border-b flex items-center justify-between">
               <h3 className="text-xl font-bold">Your Cart</h3>
-              <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+              <button onClick={toggleCart} className="text-gray-500 hover:text-gray-700">
                 ✕
               </button>
             </div>
@@ -120,7 +126,7 @@ const SideCart: React.FC<SideCartProps> = ({
               </div>
               <div className="flex justify-between mb-4">
                 <button
-                  onClick={onClearAll}
+                  onClick={handleClearAll}
                   className="bg-red-500 text-white px-4 py-2 rounded"
                 >
                   Clear List

@@ -37,6 +37,8 @@ import NavBar from "../components/Header";
 import PriceAlerts from '../components/PriceAlerts';
 import { supabase } from '@/lib/supabaseClient'
 import { availableExperiences } from "../components/data/availableExperiences";
+import { useCart } from "@/contexts/CartContext";
+import SideCart from "../smart_groceries/SideCart";
 
 
 
@@ -190,6 +192,8 @@ export default function Dashboard() {
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
   const [userNickname, setUserNickname] = useState<string>('')
+  const { selectedItems, setSelectedItems } = useCart();
+  const [showCart, setShowCart] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -517,10 +521,11 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
       }}
     />
   
-  <NavBar
+<NavBar
+  
   theme={theme}
   toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
-/>  
+/>
         {/* Main layout with sidebar */}
         <div className="flex h-screen pt-16">
         {/* Sidebar */}
@@ -805,6 +810,13 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                 chatLoading={chatLoading}
                 handleChatSubmit={handleChatSubmit}
               />
+
+<SideCart
+        isOpen={showCart}
+        onClose={() => setShowCart(false)}
+        selectedItems={selectedItems}
+
+      />
             </div>
           </main>
         </div>

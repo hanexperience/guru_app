@@ -73,6 +73,7 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
     loadNickname()
   }, [])
 
+
   const statCardClasses = theme === "dark"
     ? "bg-black/30 rounded-lg p-3"
     : "bg-gradient-to-br from-emerald-500/30 to-green-400/20 border border-emerald-200 shadow-sm rounded-lg p-3";
