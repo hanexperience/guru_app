@@ -9,6 +9,8 @@ import { createPortal } from "react-dom";
 import {
   Bell,
   User,
+  Award,
+  TrendingUp,
   Settings,
   LayoutDashboard,
   ShoppingCart,
@@ -31,102 +33,21 @@ import {
   Moon
 } from "lucide-react";
 import AnimatedLogo from "@/components/AnimatedLogo2";
-import ProgressBar from "../components/ProgressBar";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
 import PriceAlerts from '../components/PriceAlerts';
 import { supabase } from '@/lib/supabaseClient'
-import { availableExperiences } from "../components/data/availableExperiences";
 import { useCart } from "@/contexts/CartContext";
 import SideCart from "../smart_groceries/SideCart";
-
+import ChatWindow from "@/components/ChatWindow";
+import { FeaturesGrid } from "../components/dashboard/FeaturesGrid";
+import { ProfileProgressSection } from "../components/dashboard/ProfileProgressSection";
+import { UpcomingTripCard } from "../components/dashboard/UpcomingTripCard";
+import RewardsTabs from "../components/rewards/RewardsTabs";
+import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
-
-const ChatWindow = ({ isOpen, onClose, chatInput, setChatInput, chatResponse, chatLoading, handleChatSubmit }) => {
-  const chatBoxRef = useRef(null);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    handleChatSubmit();
-  };
-
-  // Only render if isOpen is true.
-  if (!isOpen) return null;
-
-  return createPortal(
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, y: 100, scale: 0.9 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 100, scale: 0.9 }}
-        className="fixed bottom-4 right-4 w-96 bg-emerald-50 rounded-2xl shadow-2xl border border-emerald-200 overflow-hidden z-50"
-      >
-        <div className="bg-emerald-100 p-4 flex items-center justify-between border-b border-emerald-200">
-          <div className="flex items-center space-x-3">
-            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-            <h3 className="text-lg font-semibold text-emerald-800">
-              AI Assistant
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-emerald-600 hover:text-emerald-800 transition-colors"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="h-96 overflow-y-auto p-4 space-y-4" ref={chatBoxRef}>
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-emerald-200/50 rounded-lg p-4"
-          >
-            <p className="text-emerald-800">
-              👋 Hi! I'm your AI assistant. I can help you with meal planning, groceries, and more. What would you like to know?
-            </p>
-          </motion.div>
-
-          {chatResponse && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-teal-100/50 rounded-lg p-4"
-            >
-              <p className="text-emerald-800">{chatResponse}</p>
-            </motion.div>
-          )}
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-4 border-t border-emerald-200">
-          <div className="flex space-x-2">
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask me anything..."
-              className="flex-1 bg-white rounded-lg px-4 py-2 text-emerald-900 placeholder-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 border border-emerald-200"
-            />
-            <button
-              type="submit"
-              disabled={chatLoading}
-              className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg px-4 py-2 transition-colors flex items-center justify-center w-12"
-            >
-              {chatLoading ? (
-                <Loader className="animate-spin" size={18} />
-              ) : (
-                <Send size={18} />
-              )}
-            </button>
-          </div>
-        </form>
-      </motion.div>
-    </AnimatePresence>,
-    document.body
-  );
-};
 
 
 
@@ -181,7 +102,6 @@ export default function Dashboard() {
   const [userName, setUserName] = useState('')
   const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
-  const [hoveredFeature, setHoveredFeature] = useState(null);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
@@ -194,6 +114,35 @@ export default function Dashboard() {
   const [userNickname, setUserNickname] = useState<string>('')
   const { selectedItems, setSelectedItems } = useCart();
   const [showCart, setShowCart] = useState(false);
+  const [setupCompleted, setSetupCompleted] = useState(false); // ✅ for switching SmartSetupSteps
+  
+  useEffect(() => {
+    if (!session) return;
+  
+    async function checkIfSetupComplete() {
+      const { data: prefs } = await supabase
+        .from("users")
+        .select("onboarding_complete")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+  
+      const { count: invoiceCount } = await supabase
+        .from('invoices')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', session.user.id);
+  
+      const onboardingComplete = prefs?.onboarding_complete ?? false;
+      const hasInvoices = (invoiceCount ?? 0) > 0;
+      const extensionInstalled = true; // Assume extension installed ✅
+  
+      if (onboardingComplete && extensionInstalled && hasInvoices) {
+        setSetupCompleted(true);
+      }
+    }
+  
+    checkIfSetupComplete();
+  }, [session]);
+
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -238,6 +187,7 @@ export default function Dashboard() {
         return;
       }
   
+      
       const onboardingComplete       = u?.onboarding_complete       ?? false;
       const introComplete            = u?.onboarding_intro_complete ?? false;
   
@@ -527,299 +477,159 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
   toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
 />
         {/* Main layout with sidebar */}
-        <div className="flex h-screen pt-16">
-        {/* Sidebar */}
-        <Sidebar theme={theme} userName={userNickname} />
-  
-            {/* Main content */}
-            <main className="flex-1 overflow-y-auto">
-            <div className="max-w-5xl mx-auto px-4 py-6">
-              <div className="flex items-center justify-between mb-8">
-              <h1
-                  className="text-2xl font-bold dashboard-heading"
-                  style={{ color: "#00E676" }}
-                >
-                  We got you COVERED {userNickname}
-                </h1>
-              </div>
+       <div className="flex h-screen pt-16">
+  <Sidebar theme={theme} userName={userNickname} />
 
-  {/* …profile header */}
-  <ProgressBar orderCount={3} target={5} />
-        
-              {showOnboardingPrompt && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-amber-100 text-amber-800 p-4 rounded-lg relative notification-banner mb-4"
-              >
-                🌟 Help us personalize your experience!{" "}
-                <Link
-                href="/grocery-onboarding"
-                className="underline ml-2 relative z-10 text-amber-900 font-medium"
-                >
-                Complete your profile →
-                </Link>
-              </motion.div>
-              )}
-            
-              {showInvoiceReminder && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-sky-100 text-sky-800 p-4 rounded-lg relative mb-4"
-              >
-                🛒 You haven't uploaded any invoices yet!{" "}
-                <Link
-                href="/invoices"
-                className="underline ml-2 relative z-10 text-sky-900 font-medium invoice-section"
-                >
-                Upload Now →
-                </Link>
-              </motion.div>
-              )}
-
-
-        
-              {/* Stats section */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                {[
-                  {
-                    label: "Total Invoices",
-                    value: totalInvoices, // Use state value
-                    icon: <FileText size={18} />,
-                    color: "from-blue-500 to-cyan-400",
-                  },
-                  {
-                    label: "Monthly Savings",
-                    value: "TBD", // Leave this as dummy for now or use monthlySavings if available
-                    icon: <DollarSign size={18} />,
-                    color: "from-green-500 to-emerald-400",
-                  },
-                  {
-                    label: "Grocery Items",
-                    value: totalGroceryItems, // Use state value
-                    icon: <ShoppingBag size={18} />,
-                    color: "from-amber-500 to-yellow-400",
-                  },
-                  {
-                    label: "Reward Points",
-                    value: "100", // Leave as dummy for now
-                    icon: <Gift size={18} />,
-                    color: "from-rose-500 to-pink-400",
-                  },
-                ].map((stat, index) => (
-                  <motion.div
-                    key={index}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    className={`${statsCardClasses} ${stat.className || ""}`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
-                        {stat.icon}
-                      </div>
-                      <motion.div whileHover={{ rotate: 15 }} className="text-gray-400 cursor-pointer">
-                        <MoreHorizontal size={16} />
-                      </motion.div>
-                    </div>
-                    <p className={`${statsLabelClasses} text-sm`}>{stat.label}</p>
-                    <p className={statsValueClasses}>{stat.value}</p>
-                  </motion.div>
-                ))}
-              </div>
-
-  
-              {/* Main feature cards */}
-              <h2 className="text-xl font-semibold mb-4 text-emerald-800">
-                Quick Actions
-              </h2>
-              <motion.div
-                variants={containerVariants}
-                initial="hidden"
-                animate="visible"
-                className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8"
-              >
-                {features.map((feature, index) => (
-                  <motion.div
-                    key={index}
-                    variants={itemVariants}
-                    onHoverStart={() => setHoveredFeature(index)}
-                    onHoverEnd={() => setHoveredFeature(null)}
-                    onClick={() =>
-                      feature.action ? feature.action(router) : router.push(feature.link)
-                    }
-                    className={`relative group cursor-pointer ${
-                      feature.title === "Smart Grocery"
-                        ? "feature-smart-grocery"
-                        : feature.title === "Meal Hub"
-                        ? "feature-meal-hub"
-                        : ""
-                    }`}
-                  >
-                    <div className={featureCardClasses}>
-                      <motion.div
-                        className={`absolute inset-0 bg-gradient-to-r ${feature.color} opacity-0 group-hover:opacity-30 transition-opacity duration-300`}
-                      />
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <span className="text-2xl mb-2">{feature.icon}</span>
-                          <h3 className={featureTitleClass}>{feature.title}</h3>
-                          <p className={featureDescClass}>{feature.description}</p>
-                        </div>
-                        <ChevronRight
-                          className="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-emerald-500"
-                          size={20}
-                        />
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </motion.div>
-  
-
-
-              {/* Upcoming Shopping Trip Section */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-                <div className={upcomingCardClasses}>
-                  <h3 className={upcomingHeaderText}>Upcoming Shopping Trip</h3>
-                  {groceries ? (
-                    (() => {
-                      const predictedGroceriesList = Object.values(groceries).flat();
-                      const today = new Date();
-                      const upcomingItems = predictedGroceriesList.filter((item) => {
-                        const d = new Date(item.estimated_next_purchase);
-                        return d >= today;
-                      });
-                      if (upcomingItems.length === 0) {
-                        return (
-                          <p className={upcomingDetailText}>
-                            No upcoming shopping trip scheduled.
-                          </p>
-                        );
-                      }
-                      upcomingItems.sort(
-                        (a, b) =>
-                          new Date(a.estimated_next_purchase) -
-                          new Date(b.estimated_next_purchase)
-                      );
-                      const upcomingDate = upcomingItems[0].estimated_next_purchase;
-                      const itemsForTrip = upcomingItems.slice(0, 6);
-                      return (
-                        <>
-                          <div className="flex items-center mb-4">
-                            <div className="w-10 h-10 rounded-lg flex items-center justify-center mr-4 bg-gray-700">
-                              <Calendar size={20} className="text-gray-300" />
-                            </div>
-                            <div>
-                              <p
-                                className={
-                                  theme === "dark"
-                                    ? "font-medium text-gray-200"
-                                    : "font-medium text-slate-800"
-                                }
-                              >
-                                {new Date(upcomingDate).toLocaleDateString(undefined, {
-                                  weekday: "long",
-                                  month: "short",
-                                  day: "numeric",
-                                })}
-                              </p>
-                              <p className={upcomingDetailText}>
-                                Upcoming Trip • {upcomingItems.length} items
-                              </p>
-                            </div>
-                            <button className="ml-auto bg-green-100 text-green-700 px-3 py-1 rounded-lg text-sm hover:bg-green-200 transition-colors">
-                              View List
-                            </button>
-                          </div>
-                          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
-                            {itemsForTrip.map((item, i) => (
-                              <div
-                                key={i}
-                                className="bg-green-50 rounded-lg px-3 py-2 text-sm flex items-center"
-                              >
-                                <span className="w-2 h-2 bg-green-400 rounded-full mr-2"></span>
-                                {item.item_name}
-                              </div>
-                            ))}
-                            {upcomingItems.length > 6 && (
-                              <div className="bg-green-50 rounded-lg px-3 py-2 text-sm flex items-center">
-                                <span className="text-slate-500">
-                                  +{upcomingItems.length - 6} more
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </>
-                      );
-                    })()
-                  ) : (
-                    <p className={upcomingDetailText}>
-                      No upcoming shopping trip data available.
-                    </p>
-                  )}
-                </div>
-  
-                <PriceAlerts theme={theme} />
-
-              </div>
-              <section className="p-6">
-      <h2 className="text-2xl font-bold mb-4">Let us reward you</h2>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {availableExperiences.map((exp) => (
-          <div key={exp.id} className="bg-white rounded-lg overflow-hidden shadow">
-            <Image
-              src={exp.image}
-              alt={exp.title}
-              width={400}
-              height={300}
-              className="w-full h-40 object-cover"
-            />
-            <div className="p-4">
-              <h3 className="font-semibold text-lg mb-2">{exp.title}</h3>
-              <p className="text-gray-600 mb-2">{exp.description}</p>
-              <div className="text-sm text-gray-500 mb-2">Savings: {exp.savings}</div>
-              <div className="text-sm text-gray-500 mb-4">Expires: {exp.expires}</div>
-              <button className="bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600">
-                Redeem for {exp.points} Points
-              </button>
-            </div>
+  <main className="flex-1 overflow-y-auto">
+    <AnimatePresence mode="wait">
+      {!setupCompleted ? (
+        <motion.div
+          key="setup"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.6 }}
+          className="flex flex-col items-center justify-center py-20"
+        >
+          <SmartSetupSteps
+            extensionInstalled={false}
+            invoicesUploaded={totalInvoices > 0}
+            onboardingComplete={false}
+            redirectOnComplete={false}
+          />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="dashboard"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.8 }}
+          className="max-w-5xl mx-auto px-4 py-6"
+        >
+          {/* Dashboard content after setup is complete */}
+          <div className="flex items-center justify-between mb-8">
+            <h1
+              className="text-2xl font-bold dashboard-heading"
+              style={{ color: "#00E676" }}
+            >
+              We got you COVERED {userNickname}
+            </h1>
           </div>
-        ))}
-      </div>
-    </section>
-              {/* Chat Button */}
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={() => setIsChatOpen(true)}
-                className="fixed bottom-10 right-20 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full p-4 shadow-lg z-50 chat-button"
+
+          <ProfileProgressSection ProfileProgressSection={ProfileProgressSection} router={router} theme={theme} />
+
+          {/* Stats Section */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            {[
+              {
+                label: "Total Invoices",
+                value: totalInvoices,
+                icon: <FileText size={18} />,
+                color: "from-blue-500 to-cyan-400",
+              },
+              {
+                label: "Monthly Savings",
+                value: "TBD",
+                icon: <DollarSign size={18} />,
+                color: "from-green-500 to-emerald-400",
+              },
+              {
+                label: "Grocery Items",
+                value: totalGroceryItems,
+                icon: <ShoppingBag size={18} />,
+                color: "from-amber-500 to-yellow-400",
+              },
+              {
+                label: "Reward Points",
+                value: "100",
+                icon: <Gift size={18} />,
+                color: "from-rose-500 to-pink-400",
+              },
+            ].map((stat, index) => (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+                className={`${statsCardClasses} ${stat.className || ""}`}
               >
-                <MessageCircle size={24} />
-              </motion.button>
-  
-              {/* Chat Window */}
-              <ChatWindow
-                isOpen={isChatOpen}
-                onClose={() => setIsChatOpen(false)}
-                chatInput={chatInput}
-                setChatInput={setChatInput}
-                chatResponse={chatResponse}
-                chatLoading={chatLoading}
-                handleChatSubmit={handleChatSubmit}
-              />
+                <div className="flex items-center justify-between mb-2">
+                  <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
+                    {stat.icon}
+                  </div>
+                  <motion.div whileHover={{ rotate: 15 }} className="text-gray-400 cursor-pointer">
+                    <MoreHorizontal size={16} />
+                  </motion.div>
+                </div>
+                <p className={`${statsLabelClasses} text-sm`}>{stat.label}</p>
+                <p className={statsValueClasses}>{stat.value}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Features Section */}
+          <FeaturesGrid features={features} router={router} theme={theme} />
+
+          {/* Upcoming Shopping Trip Section */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <UpcomingTripCard UpcomingTripCard={UpcomingTripCard} router={router} theme={theme} />
+            <PriceAlerts theme={theme} />
+          </div>
+
+          {/* Rewards Section */}
+          <section className="p-6">
+            <div className="p-6 bg-white rounded-lg shadow">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-gray-800">Reward Experiences</h2>
+                <div className="flex items-center">
+                  <div className="flex items-center mr-4 bg-green-100 px-3 py-2 rounded-lg">
+                    <Award className="text-green-600 mr-2" size={20} />
+                    <span className="font-medium text-green-600">100 Points Available</span>
+                  </div>
+                  <button className="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg flex items-center">
+                    <TrendingUp size={18} className="mr-2" />
+                    <span>Boost Savings</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Rewards Tabs */}
+              <RewardsTabs userPoints={100} />
+            </div>
+          </section>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  </main>
+</div>
+
+{/* ---- Now add your floating global UI elements ---- */}
+<motion.button
+  whileHover={{ scale: 1.1 }}
+  whileTap={{ scale: 0.9 }}
+  onClick={() => setIsChatOpen(true)}
+  className="fixed bottom-10 right-20 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full p-4 shadow-lg z-50 chat-button"
+>
+  <MessageCircle size={24} />
+</motion.button>
+
+<ChatWindow
+  isOpen={isChatOpen}
+  onClose={() => setIsChatOpen(false)}
+  chatInput={chatInput}
+  setChatInput={setChatInput}
+  chatResponse={chatResponse}
+  chatLoading={chatLoading}
+  handleChatSubmit={handleChatSubmit}
+/>
 
 <SideCart
-        isOpen={showCart}
-        onClose={() => setShowCart(false)}
-        selectedItems={selectedItems}
-
-      />
-            </div>
-          </main>
-        </div>
+  isOpen={showCart}
+  onClose={() => setShowCart(false)}
+  selectedItems={selectedItems}
+/>
+              
       </div>
     </>
   );

@@ -1,7 +1,9 @@
-// components/EnhancedControls.tsx
+
 "use client";
 import React from "react";
-import Toggle from "./Toggle"; // adjust this import to wherever your Toggle lives
+import Toggle from "./Toggle";
+
+ // adjust this import to wherever your Toggle lives
 
 interface EnhancedControlsProps {
     filteredCategory: string;

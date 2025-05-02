@@ -32,13 +32,14 @@ import EnhancedControls from "../components/EnhancedControls";
 import EnhancedTabs from "../components/EnhancedTabs";
 import NextShopView from "./NextShopView";
 import NavBar from "../components/Header";
-import EmptyNextShop from "../components/EmptyNextShop";
+import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import { useCart } from "@/contexts/CartContext";
-
+import InvoiceUploader from "../components/invoices/InvoiceUploader";
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
-
+const DEBUG_FORCE_LOADING = false;
+const DEBUG_FORCE_NO_INVOICES = false;
 
 
 // ==========================
@@ -96,6 +97,15 @@ export default function SmartGroceries() {
   const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
   const [extensionInstalled, setExtensionInstalled] = useState(false);
+  const [invoicesUploaded, setInvoicesUploaded] = useState(false);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [redirectOnComplete, setRedirectOnComplete] = useState(false);
+  const [totalInvoices, setTotalInvoices] = useState(0);
+  const [invoicesLoading , setinvoicesLoading ] = useState(0);
+  const effectiveInvoicesLoading = DEBUG_FORCE_LOADING ? true : invoicesLoading;
+  const effectiveTotalInvoices = DEBUG_FORCE_NO_INVOICES ? 0 : totalInvoices;
+  const [showUploader, setShowUploader] = useState(false);
+
 
     // 1) rehydrate from localStorage once
     useEffect(() => {
@@ -161,13 +171,15 @@ export default function SmartGroceries() {
         setShowOnboardingReminder(!prefs?.onboarding_complete);
   
         const { count: invoiceCount, error: iErr } = await supabase
-          .from("invoices")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", uid);
-        if (iErr) throw iErr;
-        const hasInvoices = (invoiceCount ?? 0) > 0;
-        setShowInvoiceReminder(!hasInvoices);
-  
+        .from("invoices")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", uid);
+      
+      if (iErr) throw iErr;
+      
+      setTotalInvoices(invoiceCount ?? 0);  // <-- add THIS line
+      const hasInvoices = (invoiceCount ?? 0) > 0;
+      setShowInvoiceReminder(!hasInvoices);
         setNotificationCount(
           (!prefs?.onboarding_intro_complete ? 1 : 0) +
           (!hasInvoices ? 1 : 0)
@@ -603,6 +615,8 @@ const sendToStore = (store: "woolworths" | "coles") => {
   toggleTheme={toggleTheme}
 />
 
+
+
       {/* Main Layout with Sidebar */}
       <div className="flex h-screen pt-16">
       <Sidebar theme={theme} userName={userName} stats={stats} />
@@ -617,28 +631,97 @@ const sendToStore = (store: "woolworths" | "coles") => {
         
       />
 
-
-            
 {viewMode === "shop" && renderShopView()}
 {viewMode === "comparison" && renderComparisonView()}
 {viewMode === "groceries" && (
-  Object.keys(groceries ?? {}).length === 0 && Object.keys(orderedGroceries ?? {}).length === 0 ? (
-    <EmptyNextShop extensionInstalled={extensionInstalled} />
-  ) : (
-    <NextShopView
-      groceries={groceries}
-      orderedGroceries={orderedGroceries}
-      listView={listView}
-      setListView={setListView}
-      filteredCategory={filteredCategory}
-      setFilteredCategory={setFilteredCategory}
-      selectedItems={selectedItems}
-      setSelectedItems={setSelectedItems}
-      handleQuantityChange={handleQuantityChange}
-      theme={theme}
-    />
-  )
+  <AnimatePresence mode="wait">
+    {effectiveInvoicesLoading ? (
+      <motion.div
+        key="loading"
+        className="flex flex-col justify-center items-center h-96"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        <motion.div
+          className="w-12 h-12 border-4 border-green-400 border-t-transparent rounded-full animate-spin"
+        />
+        <p className="mt-4 text-lg font-semibold text-gray-600">Loading your groceries...</p>
+      </motion.div>
+    ) : effectiveTotalInvoices === 0 ? (
+      <motion.div
+        key="setup"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        <SmartSetupSteps
+          extensionInstalled={extensionInstalled}
+          invoicesUploaded={invoicesUploaded}
+          onboardingComplete={onboardingComplete}
+          redirectOnComplete={false}
+          onUploadClick={() => setShowUploader(true)} // ✅ when clicked
+        />
+      </motion.div>
+    ) : (
+      <motion.div
+        key="nextshop"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        <NextShopView
+          groceries={groceries}
+          orderedGroceries={orderedGroceries}
+          listView={listView}
+          setListView={setListView}
+          filteredCategory={filteredCategory}
+          setFilteredCategory={setFilteredCategory}
+          selectedItems={selectedItems}
+          setSelectedItems={setSelectedItems}
+          handleQuantityChange={handleQuantityChange}
+          theme={theme}
+        />
+      </motion.div>
+    )}
+
+    {/* 🛑 Always render this small InvoiceUploader modal at the end, OUTSIDE the big conditions */}
+    {showUploader && (
+      <motion.div
+      key="uploader"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.5 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+    >
+      <div className="relative bg-white rounded-2xl shadow-lg p-6 w-[400px]">
+        <button
+          onClick={() => setShowUploader(false)}
+          className="absolute top-2 right-2 text-gray-400 hover:text-red-500"
+          title="Close"
+        >
+          <span className="text-2xl font-bold">&times;</span>
+        </button>
+    
+        <InvoiceUploader
+          onSuccess={() => {
+            setShowUploader(false);
+            router.push("/grocery_unwrapped");
+          }}
+        />
+      </div>
+    </motion.div>
+    
+    
+    )}
+  </AnimatePresence>
 )}
+
+
 
 
             

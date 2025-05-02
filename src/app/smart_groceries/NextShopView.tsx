@@ -2,7 +2,7 @@
 
 import React from "react";
 import ProductCard from "../components/ProductCard";
-import EnhancedControls from "../components/EnhancedControls";
+import EnhancedControls from "../components/dashboard/EnhancedControls";
 
 // Types
 import { GroceryItem, GroceriesData, SelectedItem } from "./SmartGroceries";

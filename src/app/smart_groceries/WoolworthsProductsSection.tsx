@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { Check, Minus, Plus } from "lucide-react";
 import { supabase } from '@/lib/supabaseClient'
-import GrocerySearch, { SearchResult } from '../components/GrocerySearch';
+import GrocerySearch, { SearchResult } from '../components/groceries/GrocerySearch';
 
 
 export type WoolworthsProduct = {
