@@ -1,56 +1,100 @@
+// components/SideCart.tsx
 "use client";
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { GroceryItem } from "./page";
-import { useCart } from "@/contexts/CartContext";
+import { GroceryItem } from "./page"; // adjust path as needed
 
-type SideCartProps = {
+type Vendor = "all" | "woolworths" | "coles";
+
+interface SideCartProps {
+  isOpen: boolean;
+  onClose: () => void;
+  selectedItems: Record<number, { quantity: number; price: number }>;
   groceryItems: GroceryItem[];
   onQuantityChange: (id: number, change: number, price: number) => void;
-  onSendWoolworths: () => void;
-};
+  onClearAll: () => void;
+  vendorFilter: Vendor;
+  setVendorFilter: (v: Vendor) => void;
+  sendToStore: (store: Exclude<Vendor, "all">) => void;
+  sendToBoth: () => void;
+}
 
-const SideCart: React.FC<SideCartProps> = ({
+export default function SideCart({
+  isOpen,
+  onClose,
+  selectedItems,
   groceryItems,
   onQuantityChange,
-  onSendWoolworths,
-}) => {
-  const { selectedItems, cartOpen, toggleCart, setSelectedItems } = useCart();
+  onClearAll,
+  vendorFilter,
+  setVendorFilter,
+  sendToStore,
+  sendToBoth,
+}: SideCartProps) {
+  if (!isOpen) return null;
 
-  const cartEntries = Object.entries(selectedItems).filter(([, s]) => s.quantity > 0);
-  const totalPrice = cartEntries.reduce((sum, [, s]) => sum + s.price * s.quantity, 0);
-
-  const getItemData = (id: number) =>
-    groceryItems.find((g) => g.id === id);
-
-  const getProductImage = (item: any) =>
-    item.image_url ||
-    (item.woolworths_product_id
-      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg`
-      : "/api/placeholder/200/200");
-
-  const handleClearAll = () => {
-    const cleared: { [key: number]: { quantity: number; price: number } } = {};
-    Object.keys(selectedItems).forEach(k => {
-      const id = Number(k);
-      cleared[id] = { quantity: 0, price: selectedItems[id].price };
+  React.useEffect(() => {
+    console.group("🔍 SideCart Debug");
+    console.log("vendorFilter:", vendorFilter);
+    console.log("selectedItems:", selectedItems);
+    console.log("groceryItems (all):", groceryItems);
+    // compute these here so we log exactly what you render
+    const cartEntries = Object.entries(selectedItems).filter(([,s]) => s.quantity > 0);
+    console.log("  cartEntries:", cartEntries);
+    const visibleEntries = cartEntries.filter(([id]) => {
+      const item = groceryItems.find(g => g.id === +id);
+      if (!item) return false;
+      if (vendorFilter === "all")       return true;
+      if (vendorFilter === "woolworths") return !!item.woolworths_product_id;
+      return !!item.coles_product_id;
     });
-    setSelectedItems(cleared);
-  };
+    console.log("  visibleEntries:", visibleEntries);
+    console.groupEnd();
+  }, [vendorFilter, selectedItems, groceryItems]);
+
+  
+  // Flatten cart entries with quantity > 0
+  const cartEntries = Object.entries(selectedItems).filter(
+    ([, { quantity }]) => quantity > 0
+  );
+
+  // Helper to find full item data by ID
+  const getItemData = (id: number) =>
+    groceryItems.find((item) => item.id === id);
+
+  // Construct image URL
+  const getProductImage = (item: GroceryItem) =>
+    item.image_url
+      ? item.image_url
+      : item.woolworths_product_id
+      ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg`
+      : "/api/placeholder/200/200";
+
+  // Only show entries matching the active vendorFilter
+  const visibleEntries = cartEntries.filter(([id]) => {
+    const item = groceryItems.find(g => g.id === +id);
+    if (!item) return false;
+    if (vendorFilter === "all") return true;
+    if (vendorFilter === "woolworths") return !!item.woolworths_product_id;
+    return !!item.coles_product_id;
+  });
 
   return (
-    <AnimatePresence>
-      {cartOpen && (
+    <AnimatePresence initial={false}>
+      {isOpen && (
         <>
+          {/* Overlay */}
           <motion.div
             className="fixed inset-0 bg-black/40 z-40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={toggleCart}
+            onClick={onClose}
           />
+
+          {/* Side panel */}
           <motion.div
             className="fixed top-0 right-0 bottom-0 w-full max-w-sm bg-white z-50 shadow-lg flex flex-col"
             initial={{ x: "100%" }}
@@ -58,23 +102,45 @@ const SideCart: React.FC<SideCartProps> = ({
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
           >
+            {/* Header */}
             <div className="p-4 border-b flex items-center justify-between">
               <h3 className="text-xl font-bold">Your Cart</h3>
-              <button onClick={toggleCart} className="text-gray-500 hover:text-gray-700">
+              <button
+                onClick={onClose}
+                className="text-gray-500 hover:text-gray-700"
+              >
                 ✕
               </button>
             </div>
 
+            {/* Vendor Tabs */}
+            <div className="flex p-4 space-x-2 border-b">
+              {(["all", "woolworths", "coles"] as Vendor[]).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setVendorFilter(v)}
+                  className={`px-3 py-1 rounded ${
+                    vendorFilter === v
+                      ? "bg-blue-500 text-white"
+                      : "bg-gray-200 text-gray-700"
+                  }`}
+                >
+                  {v === "all" ? "All Products" : capitalize(v)}
+                </button>
+              ))}
+            </div>
+
+            {/* Cart Items */}
             <div className="flex-1 overflow-y-auto p-4">
-              {cartEntries.length === 0 ? (
-                <p className="text-gray-500">Your cart is empty.</p>
+              {visibleEntries.length === 0 ? (
+                <p className="text-gray-500">No items in this view.</p>
               ) : (
                 <ul className="space-y-4">
-                  {cartEntries.map(([id, sel]) => {
-                    const itemData = getItemData(Number(id));
-                    if (!itemData) return null;
-
-                    const imageUrl = getProductImage(itemData);
+                  {visibleEntries.map(([id, sel]) => {
+                    const numericId = Number(id);
+                    const item = getItemData(numericId);
+                    if (!item) return null;
+                    const imageUrl = getProductImage(item);
                     const lineTotal = (sel.price * sel.quantity).toFixed(2);
 
                     return (
@@ -82,27 +148,33 @@ const SideCart: React.FC<SideCartProps> = ({
                         <div className="relative w-16 h-16 mr-4">
                           <Image
                             src={imageUrl}
-                            alt={itemData.item_name}
+                            alt={item.item_name}
                             fill
                             className="object-contain"
                           />
                         </div>
                         <div className="flex-1">
-                          <p className="font-semibold">{itemData.item_name}</p>
+                          <p className="font-semibold">{item.item_name}</p>
                           <p className="text-sm text-gray-500">
                             ${sel.price.toFixed(2)} each
                           </p>
                           <div className="flex items-center mt-2">
                             <button
-                              onClick={() => onQuantityChange(Number(id), -1, sel.price)}
+                              onClick={() =>
+                                onQuantityChange(numericId, -1, sel.price)
+                              }
                               className="px-2 py-1 bg-gray-200 text-sm mr-2"
                               disabled={sel.quantity <= 0}
                             >
                               -
                             </button>
-                            <span className="w-8 text-center">{sel.quantity}</span>
+                            <span className="w-8 text-center">
+                              {sel.quantity}
+                            </span>
                             <button
-                              onClick={() => onQuantityChange(Number(id), 1, sel.price)}
+                              onClick={() =>
+                                onQuantityChange(numericId, 1, sel.price)
+                              }
                               className="px-2 py-1 bg-gray-200 text-sm ml-2"
                             >
                               +
@@ -119,31 +191,38 @@ const SideCart: React.FC<SideCartProps> = ({
               )}
             </div>
 
-            <div className="p-4 border-t">
-              <div className="flex justify-between mb-4">
-                <span className="font-semibold">Subtotal:</span>
-                <span className="font-bold">${totalPrice.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between mb-4">
+            {/* Footer */}
+            <div className="p-4 border-t flex items-center justify-between">
+              <button
+                onClick={onClearAll}
+                className="bg-red-500 text-white px-4 py-2 rounded"
+              >
+                Clear List
+              </button>
+
+              {vendorFilter === "all" ? (
                 <button
-                  onClick={handleClearAll}
-                  className="bg-red-500 text-white px-4 py-2 rounded"
+                  onClick={sendToBoth}
+                  className="bg-green-600 text-white px-4 py-2 rounded"
                 >
-                  Clear List
+                  Send to Both
                 </button>
+              ) : (
                 <button
-                  onClick={onSendWoolworths}
-                  className="bg-blue-500 text-white px-4 py-2 rounded"
+                  onClick={() => sendToStore(vendorFilter)}
+                  className="bg-blue-600 text-white px-4 py-2 rounded"
                 >
-                  Send to Woolworths
+                  Send to {capitalize(vendorFilter)}
                 </button>
-              </div>
+              )}
             </div>
           </motion.div>
         </>
       )}
     </AnimatePresence>
   );
-};
+}
 
-export default SideCart;
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

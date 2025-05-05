@@ -41,7 +41,7 @@ export default function EnhancedTabsLight({
           {(["groceries", "shop", "comparison"] as TabKey[]).map((tab) => {
             const labels = {
               groceries: "Next Shop",
-              shop: "Woolworths",
+              shop: "Shop Online",
               comparison: "Price Comparison",
             } as const;
             const icons = {

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import ChatWindow from "@/components/ChatWindow";
 import AnimatedLogo from "@/components/AnimatedLogo2";
-import WoolworthsProductsSection, { WoolworthsProduct } from "./WoolworthsProductsSection";
+import ShopProductsSection, { Vendor, ShopProduct } from './ShopProductsSection'
 import GlobalPriceComparisonView from "./GlobalPriceComparisonView";
 import SideCart from "./SideCart";
 import Sidebar from "../components/Sidebar";
@@ -40,7 +40,7 @@ import InvoiceUploader from "../components/invoices/InvoiceUploader";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 const DEBUG_FORCE_LOADING = false;
 const DEBUG_FORCE_NO_INVOICES = false;
-
+const DEBUG_COMPLETE_SETUP = true;
 
 // ==========================
 // Type Definitions & Utilities
@@ -69,10 +69,9 @@ export default function SmartGroceries() {
     const [userId,  setUserId]  = useState<string>('')
 
   const [theme, setTheme] = useState("light"); // "dark" or "light"
-
+  const { selectedItems, setSelectedItems, vendorFilter, setVendorFilter, sendToStore, sendToBoth } = useCart();
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
-  const { selectedItems, setSelectedItems } = useCart();
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null);
@@ -94,34 +93,54 @@ export default function SmartGroceries() {
   const [userName, setUserName] = useState("Your Username");
   const [categories, setCategories] = useState<string[]>([]);
   const [showCart, setShowCart] = useState(false);
-  const [shopProducts, setShopProducts] = useState<WoolworthsProduct[]>([]);
   const toggleCart = () => setShowCart((prev) => !prev);
-  const [extensionInstalled, setExtensionInstalled] = useState(false);
-  const [invoicesUploaded, setInvoicesUploaded] = useState(false);
-  const [onboardingComplete, setOnboardingComplete] = useState(false);
-  const [redirectOnComplete, setRedirectOnComplete] = useState(false);
+  const [extensionInstalled, setExtensionInstalled] = useState(true);
+  const [invoicesUploaded, setInvoicesUploaded] = useState(true);
+  const [onboardingComplete, setOnboardingComplete] = useState(true);
+  const [redirectOnComplete, setRedirectOnComplete] = useState(true);
   const [totalInvoices, setTotalInvoices] = useState(0);
-  const [invoicesLoading , setinvoicesLoading ] = useState(0);
-  const effectiveInvoicesLoading = DEBUG_FORCE_LOADING ? true : invoicesLoading;
+  const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const effectiveInvoicesLoading = invoicesLoading;
   const effectiveTotalInvoices = DEBUG_FORCE_NO_INVOICES ? 0 : totalInvoices;
   const [showUploader, setShowUploader] = useState(false);
+  const [shopVendor, setShopVendor] = useState<"woolworths"|"coles">("woolworths");
+  const [shopProductsByVendor, setShopProductsByVendor] = useState<{
+    woolworths: ShopProduct[];
+    coles:     ShopProduct[];
+  }>({
+    woolworths: [],
+    coles:      [],
+  });
 
-
-    // 1) rehydrate from localStorage once
-    useEffect(() => {
-      const saved = localStorage.getItem("myApp_selectedItems")
-      if (saved) setSelectedItems(JSON.parse(saved))
-      const savedShop = localStorage.getItem("myApp_shopProducts")
-      if (savedShop) setShopProducts(JSON.parse(savedShop))
-    }, [])
+  const effectiveCompleteSetup = DEBUG_COMPLETE_SETUP 
+  ? true 
+  : (extensionInstalled && invoicesUploaded && onboardingComplete);
+  useEffect(() => {
+    const savedShop = localStorage.getItem("myApp_shopProducts")
+    if (!savedShop) return
   
-    // 2) persist whenever cart changes
-    useEffect(() => {
-      localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems))
-    }, [selectedItems])
-    useEffect(() => {
-      localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProducts))
-    }, [shopProducts])
+    const parsed = JSON.parse(savedShop)
+    if (Array.isArray(parsed)) {
+      // old shape — assume it was all Woolworths (or spread however you like)
+      setShopProductsByVendor({
+        woolworths: parsed,
+        coles: [],
+      })
+    } else {
+      // correct shape
+      setShopProductsByVendor(parsed)
+    }
+  }, [])
+  
+
+  useEffect(() => {
+    localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems))
+  }, [selectedItems])
+
+  useEffect(() => {
+    localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProductsByVendor))
+  }, [shopProductsByVendor])
+
 
   useEffect(() => {
     // Fetch the current session once
@@ -155,12 +174,15 @@ export default function SmartGroceries() {
       window.removeEventListener("message", handleExtensionPing);
     };
   }, []);
+
+
   useEffect(() => {
     if (!session || !userId) return;
     const uid = userId;
   
-    // 1) onboarding + invoice count
-    async function checkProfileAndInvoices() {
+
+    // 1) pull profile + invoices
+    const checkProfileAndInvoices = async () => {
       try {
         const { data: prefs, error: pErr } = await supabase
           .from("users")
@@ -168,100 +190,80 @@ export default function SmartGroceries() {
           .eq("user_id", uid)
           .maybeSingle();
         if (pErr) throw pErr;
-        setShowOnboardingReminder(!prefs?.onboarding_complete);
-  
+
         const { count: invoiceCount, error: iErr } = await supabase
-        .from("invoices")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", uid);
-      
-      if (iErr) throw iErr;
-      
-      setTotalInvoices(invoiceCount ?? 0);  // <-- add THIS line
-      const hasInvoices = (invoiceCount ?? 0) > 0;
-      setShowInvoiceReminder(!hasInvoices);
+          .from("invoices")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", uid);
+        if (iErr) throw iErr;
+
+        setTotalInvoices(invoiceCount ?? 0);
+        const hasInvoices = (invoiceCount ?? 0) > 0;
+        setInvoicesUploaded(hasInvoices);
+        setShowInvoiceReminder(!hasInvoices);
+        setShowOnboardingReminder(!prefs?.onboarding_complete);
         setNotificationCount(
           (!prefs?.onboarding_intro_complete ? 1 : 0) +
           (!hasInvoices ? 1 : 0)
         );
       } catch (err: any) {
-        console.error("[ERROR] profile/invoice:", err.message || err);
+        console.error("[ERROR] profile/invoice:", err);
         setShowOnboardingReminder(true);
         setShowInvoiceReminder(true);
       }
-    }
+    };
 
-    
-// 2) fetch + group groceries
-async function fetchGroceries() {
-  try {
-    // load both lists in parallel
-    const [
-      { data: predicted, error: predErr },
-      { data: ordered,   error: ordErr }
-    ] = await Promise.all([
-      supabase
-        .from("predicted_groceries")
-        .select("*")
-        .eq("user_id", uid),
-      supabase
-        .from("grocery_items")
-        .select("*")
-        .eq("user_id", uid),
-    ]);
-    if (predErr) throw predErr;
-    if (ordErr)  throw ordErr;
+    // 2) fetch + group groceries
+    const fetchGroceries = async () => {
+      try {
+        const [{ data: predicted, error: predErr }, { data: ordered, error: ordErr }] =
+          await Promise.all([
+            supabase
+              .from("predicted_groceries")
+              .select("*")
+              .eq("user_id", uid),
+            supabase
+              .from("grocery_items")
+              .select("*")
+              .eq("user_id", uid),
+          ]);
+        if (predErr) throw predErr;
+        if (ordErr) throw ordErr;
 
-    console.log("RAW predicted:", predicted);
-    console.log("RAW ordered: ", ordered);
+        const attachImage = (arr: any[]) =>
+          arr.map(i => ({ ...i, image_url: i.image_url ?? null }));
+        const groupBy = (arr: any[]) =>
+          arr.reduce((acc, i) => {
+            const cat = i.category || "Uncategorized";
+            (acc[cat] ??= []).push(i);
+            return acc;
+          }, {} as Record<string, GroceryItem[]>);
 
-    // ensure image_url is always present
-    const attachImage = (arr: any[]) =>
-      arr.map(item => ({ ...item, image_url: item.image_url ?? null }));
+        const groupedPredicted = groupBy(attachImage(predicted || []));
+        const groupedOrdered = groupBy(attachImage(ordered || []));
 
-    // group by category
-    const groupBy = (arr: any[]) =>
-      arr.reduce((acc, i) => {
-        const cat = i.category || "Uncategorized";
-        (acc[cat] ??= []).push(i);
-        return acc;
-      }, {} as Record<string, GroceryItem[]>);
+        setGroceries(groupedPredicted);
+        setOrderedGroceries(groupedOrdered);
+        if (Object.keys(groupedOrdered).length > 0) {
+          setActiveTab("ordered");
+          setListView("predicted");
+        } else {
+          setActiveTab("predicted");
+          setListView("predicted");
+        }
 
-    const groupedPredicted = groupBy(attachImage(predicted || []));
-    const groupedOrdered   = groupBy(attachImage(ordered   || []));
+        const catSet = new Set<string>(["all", ...Object.keys(groupedPredicted), ...Object.keys(groupedOrdered)]);
+        setCategories(Array.from(catSet));
+        setFilteredCategory("all");
+      } catch (err) {
+        console.error("[ERROR] Fetching groceries failed:", err);
+      }
+    };
 
-    console.log("Grouped predicted:", groupedPredicted);
-    console.log("Grouped ordered:  ", groupedOrdered);
-
-    setGroceries(groupedPredicted);
-    setOrderedGroceries(groupedOrdered);
-
-    if (Object.keys(groupedOrdered).length > 0) {
-      setActiveTab("ordered");   // optional if you want to keep
-      setListView("predicted");       // <-- THIS controls your "Next Shop" tab!!!
-    } else {
-      setActiveTab("predicted"); // optional
-      setListView("predicted");   // fallback to Price Comparison
-    }
-
-    // rebuild categories (always include “all”)
-    const catSet = new Set<string>(["all"]);
-    Object.keys(groupedPredicted).forEach(c => catSet.add(c));
-    Object.keys(groupedOrdered).forEach(c => catSet.add(c));
-    console.log("🏷️ categories:", Array.from(catSet));
-    setCategories(Array.from(catSet));
-
-    // reset filter back to “all” any time categories change
-    setFilteredCategory("all");
-
-  } catch (err) {
-    console.error("[ERROR] Fetching groceries failed:", err);
-  }
-}
-
-checkProfileAndInvoices();
-fetchGroceries();
-}, [session, userId]);
+    // 3) kick off both
+    checkProfileAndInvoices();
+    fetchGroceries();
+  }, [session, userId]);
   
   function selectAllDbItems() {
     if (!orderedGroceries) return;
@@ -282,15 +284,18 @@ fetchGroceries();
     });
   }
   
-const deduplicateItems = (items: GroceryItem[]): GroceryItem[] => {
-  const uniqueItems: { [id: number]: GroceryItem } = {};
-  items.forEach((item) => {
-    if (!uniqueItems[item.id]) {
-      uniqueItems[item.id] = item;
-    }
-  });
-  return Object.values(uniqueItems);
-};
+  const allShopProducts = (["woolworths", "coles"] as Vendor[])
+  .flatMap(v => shopProductsByVendor[v] ?? [])
+
+
+
+  const deduplicateItems = (items: GroceryItem[]): GroceryItem[] => {
+    const unique: Record<number, GroceryItem> = {};
+    items.forEach((i) => {
+      if (!unique[i.id]) unique[i.id] = i;
+    });
+    return Object.values(unique);
+  };
 
 const getGroceryItemById = (
   id: number,
@@ -303,16 +308,14 @@ const getGroceryItemById = (
   return allItems.find((item) => item.id === id);
 };
 
+  
 const allItemsLookup = [
   ...Object.values(groceries ?? {}).flat(),
   ...Object.values(orderedGroceries ?? {}).flat(),
-  ...shopProducts, 
+  ...allShopProducts,      // ← now defined!
 ];
 
 
-
-
-  
   function selectAllItems() {
     if (!groceries) return;
     const allItems = Object.values(groceries).flat();
@@ -371,59 +374,6 @@ const allItemsLookup = [
   // -----------------------
   
 
-  // -----------------------
-  // sendToStore Function
-
-const sendToStore = (store: "woolworths" | "coles") => {
-  const selectedData = Object.entries(selectedItems)
-    .filter(([, item]) => item.quantity > 0)
-    .map(([id, item]) => {
-      const numericId = Number(id);
-
-      // 1) Try your predicted / ordered groceries:
-      const groceryItem = getGroceryItemById(numericId, groceries, orderedGroceries);
-      if (groceryItem) {
-        const vendor_product_code =
-          store === "woolworths"
-            ? groceryItem.woolworths_product_id
-            : groceryItem.coles_product_id;
-        return vendor_product_code
-          ? {
-              item_name: groceryItem.item_name,
-              vendor_product_code,
-              quantity: item.quantity,
-            }
-          : null;
-      }
-
-      // 2) Fallback to any shop‑product you loaded:
-      const shopProduct = shopProducts.find((p) => p.id === numericId);
-      if (shopProduct) {
-        // here p.id *is* your woolworths_product_id (numeric), so just stringify it
-        return {
-          item_name: shopProduct.product_name,
-          vendor_product_code: String(shopProduct.id),
-          quantity: item.quantity,
-        };
-      }
-
-      return null;
-    })
-    .filter((x): x is { item_name: string; vendor_product_code: string; quantity: number } => !!x);
-
-  if (selectedData.length === 0) {
-    alert(`No valid items selected for ${store}!`);
-    return;
-  }
-
-  window.postMessage(
-    {
-      action: `sendTo${store.charAt(0).toUpperCase() + store.slice(1)}`,
-      items: selectedData,
-    },
-    "*"
-  );
-};
 
 
   // -----------------------
@@ -454,33 +404,45 @@ const sendToStore = (store: "woolworths" | "coles") => {
 
   // -----------------------
   // Handle Quantity Change for Items (for both Groceries and Shop Products)
-  const handleQuantityChange = (id: number, change: number, price: number) => {
-    setSelectedItems(prev => {
-      const existing = prev[id] || { quantity: 0, price };
-      const newQuantity = Math.max(0, existing.quantity + change);
-      return {
-        ...prev,
-        [id]: { quantity: newQuantity, price: existing.price }
-      };
-    });
-  };
-  
+  const handleQuantityChange = useCallback(
+    (id: number, change: number, price: number) => {
+      setSelectedItems(prev => {
+        const existing = prev[id] || { quantity: 0, price };
+        const newQuantity = Math.max(0, existing.quantity + change);
+        return {
+          ...prev,
+          [id]: { quantity: newQuantity, price: existing.price }
+        };
+      });
+    },
+    [setSelectedItems]
+  );
+
   const itemsToRender = activeTab
-  ? deduplicateItems([
-      ...Object.entries(activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {})
-        .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
-        .flatMap(([cat, items]) => items.map((item) => ({ ...item, category: cat.trim() }))),
-      ...shopProducts.map((p) => ({
-        id: p.id,
-        item_name: p.product_name,
-        category: "Shop Products",
-        price: p.price?.toString() ?? "0",
-        woolworths_product_id: p.woolworths_product_id,
-        coles_product_id: p.coles_product_id,
-        image_url: p.image_url ?? null
-      })),
-    ])
-  : [];
+    ? deduplicateItems([
+        // predicted vs ordered groceries
+        ...Object.entries(
+          activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {}
+        )
+          .filter(
+            ([cat]) => filteredCategory === "all" || cat === filteredCategory
+          )
+          .flatMap(([cat, items]) =>
+            items.map((item) => ({ ...item, category: cat.trim() }))
+          ),
+
+        // …plus both vendors’ shop products
+        ...allShopProducts.map((p) => ({
+          id: p.id,
+          item_name: p.product_name,
+          category: "Shop Products",
+          price: p.price?.toString() ?? "0",
+          woolworths_product_id: p.woolworths_product_id,
+          coles_product_id: p.coles_product_id,
+          image_url: p.image_url ?? null,
+        })),
+      ])
+    : [];
 
   // Compute selected items for the SideCart
   const selectedGroceryItems = itemsToRender.filter((item) => selectedItems[item.id]?.quantity > 0);
@@ -511,25 +473,36 @@ const sendToStore = (store: "woolworths" | "coles") => {
     </div>
   );
 };
-   // Render for Shop Products view. (WoolworthsProductsSection handles its own UI.)
-   const renderShopView = () => {
-    return (
 
-      <WoolworthsProductsSection
-        selectedItems={selectedItems}
-        onQuantityChange={(productId: number, change: number, price: number) => {
-          setSelectedItems((prev) => {
-            const current = prev[productId]?.quantity || 0;
-            const newQty = Math.max(0, current + change);
-            return { ...prev, [productId]: { quantity: newQty, price } };
-          });
-        }}
-        onShopProductsUpdate={setShopProducts}
-        theme={theme}
-      />
-    );
-  };
+const handleShopProductsUpdate = useCallback(
+  (items: ShopProduct[], vendor: Vendor) => {
+    setShopProductsByVendor(prev => ({
+      ...prev,
+      [vendor]: items,
+    }));
+  },
+  [setShopProductsByVendor] // setX is stable, so this is effectively `[]`
+);
 
+const handleCartVendorFilterChange = useCallback(
+  (vendor: Vendor) => {
+    setVendorFilter(vendor);
+  },
+  [setVendorFilter]
+);
+
+
+// 3) Updated renderShopView
+const renderShopView = () => (
+  <ShopProductsSection
+    vendor={shopVendor}
+    onShopProductsUpdate={handleShopProductsUpdate}      // ← stable now
+    setCartVendorFilter={handleCartVendorFilterChange}  // ← stable now
+    onQuantityChange={handleQuantityChange}             // ← stable now
+    selectedItems={selectedItems}
+    theme={theme}
+  />
+);
 
   // Render for Comparison view
   const renderComparisonView = () => (
@@ -575,191 +548,133 @@ const sendToStore = (store: "woolworths" | "coles") => {
     setSelectedItems(newSelected);
   };
   
-  const onSendWoolworths = () => {
-    sendToStore("woolworths");
-  };
-
+  
   // -----------------------
   // Main Render
-  return (
-    <div
-      className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
-        } relative z-0 min-h-screen overflow-hidden`}
-    >
-      {/* Background Effects (non‑interactive, behind everything) */}
-      <motion.div
-        animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-        transition={{ duration: 10, repeat: Infinity }}
-        className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
-        style={{
-          background:
-            theme === "dark"
-              ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
-              : "linear-gradient(to right, #d1fae5, #cffafe)",
-        }}
-      />
-      <motion.div
-        animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-        transition={{ duration: 8, repeat: Infinity }}
-        className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
-        style={{
-          background:
-            theme === "dark"
-              ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
-              : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
-        }}
-      />
+// ── inside src/app/smart_groceries/page.tsx ──
+return (
+  <div
+    className={`${
+      theme === "dark"
+        ? "bg-gray-900 text-white"
+        : "bg-gray-50 text-gray-900"
+    } relative z-0 min-h-screen overflow-hidden`}
+  >
+    {/* Background Effects */}
+    <motion.div
+      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+      transition={{ duration: 10, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
+            : "linear-gradient(to right, #d1fae5, #cffafe)",
+      }}
+    />
+    <motion.div
+      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+      transition={{ duration: 8, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
+            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
+      }}
+    />
 
-<NavBar
-  theme={theme}
-  toggleTheme={toggleTheme}
-/>
+    <NavBar
+      theme={theme}
+      toggleTheme={toggleTheme}
+      onCartClick={toggleCart}
+      cartCount={Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0)}
+    />
 
-
-
-      {/* Main Layout with Sidebar */}
-      <div className="flex h-screen pt-16">
+    {/* Main Layout with Sidebar */}
+    <div className="flex h-screen pt-16">
       <Sidebar theme={theme} userName={userName} stats={stats} />
-        <main className="flex-1 overflow-y-auto px-4 py-6">
-          <div className="max-w-6xl mx-auto">
-      {/* TABS + ACTIONS */}
-      <EnhancedTabs
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        onSelectAll={selectAllItems}
-        onSelectNone={clearAllItems}
-        
-      />
 
-{viewMode === "shop" && renderShopView()}
-{viewMode === "comparison" && renderComparisonView()}
-{viewMode === "groceries" && (
-  <AnimatePresence mode="wait">
-    {effectiveInvoicesLoading ? (
-      <motion.div
-        key="loading"
-        className="flex flex-col justify-center items-center h-96"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <motion.div
-          className="w-12 h-12 border-4 border-green-400 border-t-transparent rounded-full animate-spin"
-        />
-        <p className="mt-4 text-lg font-semibold text-gray-600">Loading your groceries...</p>
-      </motion.div>
-    ) : effectiveTotalInvoices === 0 ? (
-      <motion.div
-        key="setup"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <SmartSetupSteps
-          extensionInstalled={extensionInstalled}
-          invoicesUploaded={invoicesUploaded}
-          onboardingComplete={onboardingComplete}
-          redirectOnComplete={false}
-          onUploadClick={() => setShowUploader(true)} // ✅ when clicked
-        />
-      </motion.div>
-    ) : (
-      <motion.div
-        key="nextshop"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <NextShopView
-          groceries={groceries}
-          orderedGroceries={orderedGroceries}
-          listView={listView}
-          setListView={setListView}
-          filteredCategory={filteredCategory}
-          setFilteredCategory={setFilteredCategory}
-          selectedItems={selectedItems}
-          setSelectedItems={setSelectedItems}
-          handleQuantityChange={handleQuantityChange}
-          theme={theme}
-        />
-      </motion.div>
-    )}
+      <main className="flex-1 overflow-y-auto px-4 py-6">
+        <div className="max-w-6xl mx-auto">
+          {/* TABS + ACTIONS */}
+          <EnhancedTabs
+            viewMode={viewMode}
+            setViewMode={setViewMode}
+            onSelectAll={selectAllItems}
+            onSelectNone={clearAllItems}
+          />
 
-    {/* 🛑 Always render this small InvoiceUploader modal at the end, OUTSIDE the big conditions */}
-    {showUploader && (
-      <motion.div
-      key="uploader"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.5 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-    >
-      <div className="relative bg-white rounded-2xl shadow-lg p-6 w-[400px]">
-        <button
-          onClick={() => setShowUploader(false)}
-          className="absolute top-2 right-2 text-gray-400 hover:text-red-500"
-          title="Close"
-        >
-          <span className="text-2xl font-bold">&times;</span>
-        </button>
-    
-        <InvoiceUploader
-          onSuccess={() => {
-            setShowUploader(false);
-            router.push("/grocery_unwrapped");
-          }}
-        />
-      </div>
-    </motion.div>
-    
-    
-    )}
-  </AnimatePresence>
-)}
+          {viewMode === "shop" && renderShopView()}
+          {viewMode === "comparison" && renderComparisonView()}
+          {viewMode === "groceries" && (
+            <AnimatePresence mode="wait">
+              {effectiveInvoicesLoading ? (
+                // Loading UI…
+                <motion.div key="loading" /* … */>…</motion.div>
+              ) : !effectiveCompleteSetup ? (
+                // Setup Steps…
+                <motion.div key="setup" /* … */>…</motion.div>
+              ) : (
+                // Next Shop View…
+                <motion.div key="nextshop" /* … */>
+                  <NextShopView
+                    groceries={groceries}
+                    orderedGroceries={orderedGroceries}
+                    listView={listView}
+                    setListView={setListView}
+                    filteredCategory={filteredCategory}
+                    setFilteredCategory={setFilteredCategory}
+                    selectedItems={selectedItems}
+                    setSelectedItems={setSelectedItems}
+                    handleQuantityChange={handleQuantityChange}
+                    theme={theme}
+                  />
+                </motion.div>
+              )}
 
-
-
-
-            
-          </div>
-        </main>
-      </div>
-      
-      <motion.button
-        whileHover={{ scale: 1.1 }}
-        whileTap={{ scale: 0.9 }}
-        onClick={() => setIsChatOpen(true)}
-        className="fixed bottom-20 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
-      >
-        <MessageCircle size={24} />
-      </motion.button>
-      <ChatWindow
-        isOpen={isChatOpen}
-        onClose={() => setIsChatOpen(false)}
-        chatInput={chatInput}
-        setChatInput={setChatInput}
-        chatResponse={chatResponse}
-        chatLoading={chatLoading}
-        handleChatSubmit={handleChatSubmit}
-      />
-      <SideCart
-        isOpen={showCart}
-        onClose={() => setShowCart(false)}
-        selectedItems={selectedItems}
-        // ← combine your “core” items with any shopProducts you’ve searched for
-        groceryItems={[ 
-          ...allItemsLookup, 
-          ...shopProducts 
-        ]}
-        onQuantityChange={handleQuantityChange}
-        onClearAll={onClearAll}
-        onSendWoolworths={onSendWoolworths}
-      />
-
+              {showUploader && (
+                <motion.div key="uploader" /* … */>
+                  <InvoiceUploader /* … */ />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          )}
+        </div>
+      </main>
     </div>
-  );
-}
+
+    <motion.button
+      whileHover={{ scale: 1.1 }}
+      whileTap={{ scale: 0.9 }}
+      onClick={() => setIsChatOpen(true)}
+      className="fixed bottom-20 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
+    >
+      <MessageCircle size={24} />
+    </motion.button>
+
+    <ChatWindow
+      isOpen={isChatOpen}
+      onClose={() => setIsChatOpen(false)}
+      chatInput={chatInput}
+      setChatInput={setChatInput}
+      chatResponse={chatResponse}
+      chatLoading={chatLoading}
+      handleChatSubmit={handleChatSubmit}
+    />
+
+    {/* Your fixed SideCart invocation, with real props: */}
+    <SideCart
+      isOpen={showCart}
+      onClose={toggleCart}
+      selectedItems={selectedItems}
+      groceryItems={itemsToRender}
+      onQuantityChange={handleQuantityChange}
+      onClearAll={clearAllItems}
+      vendorFilter={vendorFilter}
+      setVendorFilter={setVendorFilter}
+      sendToStore={sendToStore}
+      sendToBoth={sendToBoth}
+    />
+  </div>
+);

@@ -5,18 +5,15 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
 import { Bell, Settings, Home, User, Sun, Moon, LogOut, ShoppingCart } from "lucide-react";
-import { useCart } from "@/contexts/CartContext";
 
 interface NavBarProps {
   theme: "light" | "dark";
   toggleTheme: () => void;
-  notificationCount?: number;
+  onCartClick: () => void;
   cartCount?: number;
 }
 
-export default function NavBar({ theme, toggleTheme, onCartClick, notificationCount = 0 }: NavBarProps) {
-  const { selectedItems, toggleCart } = useCart();
-  const cartCount = Object.values(selectedItems).reduce((acc, item) => acc + item.quantity, 0);
+export default function NavBar({ theme, toggleTheme, onCartClick, cartCount = 0, }: NavBarProps) {
   const router = useRouter();
   const [cartBounce, setCartBounce] = React.useState(false);
 
@@ -80,19 +77,6 @@ export default function NavBar({ theme, toggleTheme, onCartClick, notificationCo
             <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
           </motion.button>
 
-          {/* Notifications */}
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            className="relative p-2 rounded-full transition-colors hover:bg-gray-200 dark:hover:bg-gray-700"
-          >
-            <Bell size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-            {notificationCount > 0 && (
-              <span className="absolute top-0 right-0 bg-red-500 text-xs text-white rounded-full px-1.5">
-                {notificationCount}
-              </span>
-            )}
-          </motion.button>
-
  
 
           {/* Profile */}
@@ -107,17 +91,16 @@ export default function NavBar({ theme, toggleTheme, onCartClick, notificationCo
                    {/* Cart Button */}
                    
                    <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    onClick={toggleCart}   // <<< ✅ NOT onCartClick
-                    animate={cartCount > 0 ? { boxShadow: "0 0 10px 2px #22c55e" } : { boxShadow: "none" }}
-                    transition={{ duration: 0.6 }}
-                    className={`relative flex items-center p-2 rounded-full transition-colors ${
-                      cartCount > 0 
-                        ? "bg-green-500 hover:bg-green-600 text-white" 
-                        : "hover:bg-gray-200 dark:hover:bg-gray-700"
-                    }`}
+  whileHover={{ scale: 1.05 }}
+  onClick={onCartClick}   // ← use the prop
+  animate={cartCount > 0 ? { boxShadow: "0 0 10px 2px #22c55e" } : { boxShadow: "none" }}
+  transition={{ duration: 0.6 }}
+  className={`relative flex items-center p-2 rounded-full transition-colors ${
+    cartCount > 0
+      ? "bg-green-500 hover:bg-green-600 text-white"
+      : "hover:bg-gray-200 dark:hover:bg-gray-700"
+  }`}
 >
-
                       <ShoppingCart 
                         size={20} 
                         className={cartCount > 0 

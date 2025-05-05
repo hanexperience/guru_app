@@ -114,7 +114,7 @@ export default function Dashboard() {
   const [userNickname, setUserNickname] = useState<string>('')
   const { selectedItems, setSelectedItems } = useCart();
   const [showCart, setShowCart] = useState(false);
-  const [setupCompleted, setSetupCompleted] = useState(false); // ✅ for switching SmartSetupSteps
+  const [setupCompleted, setSetupCompleted] = useState(true); // ✅ for switching SmartSetupSteps
   
   useEffect(() => {
     if (!session) return;

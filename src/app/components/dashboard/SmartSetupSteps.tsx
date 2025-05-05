@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Chrome, Upload, CheckCircle, Sparkles, BadgeCheck } from "lucide-react";
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { tree } from "next/dist/build/templates/app-page";
 
 interface SmartSetupStepsProps {
   extensionInstalled: boolean;
@@ -17,14 +18,14 @@ export default function SmartSetupSteps({
   extensionInstalled,
   invoicesUploaded,
   onboardingComplete,
-  redirectOnComplete = false,
+  redirectOnComplete = true,
   onUploadClick, // ✅ here
 }: SmartSetupStepsProps) {
   const router = useRouter();
 
   // ✅ Debug toggles for local testing
   const debugOnboardingComplete = false;
-  const debugExtensionInstalled = true;
+  const debugExtensionInstalled = false;
   const debugInvoicesUploaded = false;
 
   // ✅ Apply debug overrides

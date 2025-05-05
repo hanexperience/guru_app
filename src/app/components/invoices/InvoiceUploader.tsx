@@ -32,7 +32,7 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     // ——— QUEUE SETUP —————————————————————————————————————
     const colesQueue = useRef<ColesQueueItem[]>([]);
     const processingColes = useRef(false);
-    
+
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
     if (storedTheme) setTheme(storedTheme);
@@ -47,6 +47,8 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     }
   }, [uploading]);
 
+  
+
   const handleWoolworthsSync = () => {
     setUploading(true);
     window.postMessage({ action: "getFirstInvoice" }, "*");
@@ -57,52 +59,82 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     window.postMessage({ action: "getColesInvoices" }, "*");
   };
   
-  
-const processNextColes = async () => {
+  const processNextColes = async () => {
+    // 1) If already working or nothing to enqueue, bail
     if (processingColes.current || colesQueue.current.length === 0) return;
+  
     processingColes.current = true;
+    setUploading(true);
   
-    const { base64PDF, invoiceId } = colesQueue.current.shift()!;
+    // 2) Enqueue all collected base64 PDFs, one at a time
+    while (colesQueue.current.length > 0) {
+      const { base64PDF, invoiceId } = colesQueue.current.shift()!;
+      try {
+        const syncRes = await fetch(`${API_URL}/sync_coles_invoices`, {
+          method:      "POST",
+          credentials: "include",
+          headers:     { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            invoices: [{ invoice_base64: base64PDF, invoice_id: invoiceId }]
+          })
+        });
+        if (!syncRes.ok) {
+          console.error("[UI] Enqueue failed:", await syncRes.text());
+        } else {
+          console.log(`[UI] Enqueued invoice ${invoiceId}`);
+        }
+      } catch (err) {
+        console.error("[UI] Error enqueuing invoice:", err);
+      }
+    }
   
+    // 3) Process each invoice one at a time
+    let keepGoing = true;
+    while (keepGoing) {
+      try {
+        const procRes = await fetch(`${API_URL}/process_coles_invoices`, {
+          method:      "POST",
+          credentials: "include"
+        });
+        if (!procRes.ok) {
+          console.error("[UI] Processing failed:", await procRes.text());
+          break;
+        }
+        const body = await procRes.json();
+        // no more pending invoices?
+        if (!body.invoice_id) {
+          keepGoing = false;
+          console.log("[UI] All invoices processed.");
+          break;
+        }
+        console.log(
+          `[UI] Processed invoice ${body.invoice_id} — status: ${body.status}`
+        );
+      } catch (err) {
+        console.error("[UI] Error during invoice processing:", err);
+        break;
+      }
+    }
+  
+    // 4) **Once all invoices are done, kick off predictions**
     try {
-      // 1) Enqueue
-      const syncRes = await fetch(`${API_URL}/sync_coles_invoices`, {
-        method: "POST",
-        headers: { "Content-Type":"application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          invoices: [{
-            invoice_base64: base64PDF,
-            invoice_id:     invoiceId
-          }]
-        })
-      });
-      if (!syncRes.ok) {
-        console.error("[UI] Enqueue failed:", await syncRes.text());
-      }
-  
-      // 2) If more remain, keep going
-      if (colesQueue.current.length > 0) {
-        return processNextColes();
-      }
-  
-      // 3) Queue empty → process them all in one batch
-      const procRes = await fetch(`${API_URL}/process_coles_invoices`, {
-        method: "POST",
+      const predRes = await fetch(`${API_URL}/process_coles_predictions`, {
+        method:      "POST",
         credentials: "include"
       });
-      if (!procRes.ok) {
-        console.error("[UI] Processing failed:", await procRes.text());
+      if (!predRes.ok) {
+        console.error("[UI] Predictions failed:", await predRes.text());
       } else {
-        console.log("[UI] All Coles invoices processed!");
-        onSuccess?.();
+        console.log("[UI] Prediction process completed!");
       }
     } catch (err) {
-      console.error("[UI] Error in Coles flow:", err);
-    } finally {
-      processingColes.current = false;
-      setUploading(false);
+      console.error("[UI] Error running predictions:", err);
     }
+  
+    // 5) Cleanup / callback
+    onSuccess?.();
+    processingColes.current = false;
+    setUploading(false);
   };
   
   useEffect(() => {
@@ -115,8 +147,8 @@ const processNextColes = async () => {
       ) {
         if (!uploading) setUploading(true);
         colesQueue.current.push({
-          base64PDF:  event.data.base64PDF,
-          invoiceId:  event.data.invoice_id
+          base64PDF: event.data.base64PDF,
+          invoiceId: event.data.invoice_id
         });
         processNextColes();
       }
@@ -124,6 +156,8 @@ const processNextColes = async () => {
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
   }, [uploading, onSuccess]);
+  
+
   
   useEffect(() => {
     const handleMessage = async (event: MessageEvent) => {
