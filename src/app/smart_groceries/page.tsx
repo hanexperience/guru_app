@@ -99,7 +99,7 @@ export default function SmartGroceries() {
   const [onboardingComplete, setOnboardingComplete] = useState(true);
   const [redirectOnComplete, setRedirectOnComplete] = useState(true);
   const [totalInvoices, setTotalInvoices] = useState(0);
-  const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const [invoicesLoading, setInvoicesLoading] = useState(false);
   const effectiveInvoicesLoading = invoicesLoading;
   const effectiveTotalInvoices = DEBUG_FORCE_NO_INVOICES ? 0 : totalInvoices;
   const [showUploader, setShowUploader] = useState(false);
@@ -178,6 +178,7 @@ export default function SmartGroceries() {
 
   useEffect(() => {
     if (!session || !userId) return;
+    setInvoicesLoading(true);
     const uid = userId;
   
 
@@ -260,10 +261,11 @@ export default function SmartGroceries() {
       }
     };
 
-    // 3) kick off both
-    checkProfileAndInvoices();
-    fetchGroceries();
-  }, [session, userId]);
+       // 3) kick off both and stop loader when done
+       Promise.all([checkProfileAndInvoices(), fetchGroceries()])
+         .catch(err => console.error(err))
+         .finally(() => setInvoicesLoading(false));
+      }, [session, userId]);
   
   function selectAllDbItems() {
     if (!orderedGroceries) return;
@@ -608,39 +610,43 @@ return (
           {viewMode === "shop" && renderShopView()}
           {viewMode === "comparison" && renderComparisonView()}
           {viewMode === "groceries" && (
-            <AnimatePresence mode="wait">
-              {effectiveInvoicesLoading ? (
-                // Loading UI…
-                <motion.div key="loading" /* … */>…</motion.div>
-              ) : !effectiveCompleteSetup ? (
-                // Setup Steps…
-                <motion.div key="setup" /* … */>…</motion.div>
-              ) : (
-                // Next Shop View…
-                <motion.div key="nextshop" /* … */>
-                  <NextShopView
-                    groceries={groceries}
-                    orderedGroceries={orderedGroceries}
-                    listView={listView}
-                    setListView={setListView}
-                    filteredCategory={filteredCategory}
-                    setFilteredCategory={setFilteredCategory}
-                    selectedItems={selectedItems}
-                    setSelectedItems={setSelectedItems}
-                    handleQuantityChange={handleQuantityChange}
-                    theme={theme}
-                  />
-                </motion.div>
-              )}
+  <AnimatePresence mode="wait">
+  {effectiveInvoicesLoading ? (
+    <motion.div key="loading">…Loading UI…</motion.div>
+  ) : !effectiveCompleteSetup ? (
+     <motion.div key="setup">
+       <SmartSetupSteps
+         extensionInstalled={extensionInstalled}
+         invoicesUploaded={invoicesUploaded}
+         onboardingComplete={onboardingComplete}
+         redirectOnComplete={redirectOnComplete}
+         onUploadClick={() => setShowUploader(true)}
+       />
+     </motion.div>
+    ) : (
+      <motion.div key="nextshop">
+        <NextShopView
+          groceries={groceries}
+          orderedGroceries={orderedGroceries}
+          listView={listView}
+          setListView={setListView}
+          filteredCategory={filteredCategory}
+          setFilteredCategory={setFilteredCategory}
+          selectedItems={selectedItems}
+          setSelectedItems={setSelectedItems}
+          handleQuantityChange={handleQuantityChange}
+          theme={theme}
+        />
+      </motion.div>
+    )}
 
-              {showUploader && (
-                <motion.div key="uploader" /* … */>
-                  <InvoiceUploader /* … */ />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          )}
-        </div>
+    {showUploader && (
+      <motion.div key="uploader">
+        <InvoiceUploader /* …props… */ />
+      </motion.div>
+    )}
+  </AnimatePresence>
+)}        </div>
       </main>
     </div>
 

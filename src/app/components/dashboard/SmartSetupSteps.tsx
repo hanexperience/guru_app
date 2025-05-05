@@ -29,9 +29,9 @@ export default function SmartSetupSteps({
   const debugInvoicesUploaded = false;
 
   // ✅ Apply debug overrides
-  const effectiveOnboarding = debugOnboardingComplete ? true : onboardingComplete;
-  const effectiveExtension = debugExtensionInstalled ? true : extensionInstalled;
-  const effectiveInvoices = debugInvoicesUploaded ? true : invoicesUploaded;
+  const effectiveOnboarding = debugOnboardingComplete ? false : onboardingComplete;
+  const effectiveExtension = debugExtensionInstalled ? false : extensionInstalled;
+  const effectiveInvoices = debugInvoicesUploaded ? false : invoicesUploaded;
 
   const [earnedPoints, setEarnedPoints] = useState(0);
   const [showCongrats, setShowCongrats] = useState(false);

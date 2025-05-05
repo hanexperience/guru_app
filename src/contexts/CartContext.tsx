@@ -16,26 +16,25 @@ interface CartContextType {
   setSelectedItems: React.Dispatch<
     React.SetStateAction<Record<number, SelectedItem>>
   >;
-  // your existing toggle
   toggleCart: () => void;
   cartOpen: boolean;
 
-  // new vendor‐filter state
   vendorFilter: Vendor;
   setVendorFilter: (v: Vendor) => void;
 
-  // send‐to‐store helpers
-  sendToStore: (store: Exclude<Vendor, "all">) => void;
-  sendToBoth: () => void;
+  // Updated signatures:
+  sendToStore: (
+    store: Exclude<Vendor, "all">,
+    items: { vendor_product_code: string; quantity: number }[]
+  ) => void;
+  sendToBoth: (items: { vendor_product_code: string; quantity: number }[]) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   // 1) cart contents
-  const [selectedItems, setSelectedItems] = useState<
-    Record<number, SelectedItem>
-  >({});
+  const [selectedItems, setSelectedItems] = useState<Record<number, SelectedItem>>({});
 
   // 2) open/close drawer
   const [cartOpen, setCartOpen] = useState(false);
@@ -54,39 +53,32 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, []);
   useEffect(() => {
-    localStorage.setItem(
-      "myApp_selectedItems",
-      JSON.stringify(selectedItems)
-    );
+    localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems));
   }, [selectedItems]);
 
-  // 5) helpers to send only the right items
-  const sendToStore = (store: Exclude<Vendor, "all">) => {
-    // Build payload: filter out quantity > 0, map to your product‐ID shape
-    const payload = Object.entries(selectedItems)
-      .filter(([, { quantity }]) => quantity > 0)
-      .map(([id, { quantity }]) => {
-        const numericId = Number(id);
-        // TODO: lookup via your existing items list
-        // e.g. const item = getItemById(numericId);
-        // return { quantity, productId: item[store + "_product_id"] }
-        return { id: numericId, quantity };
-      })
-      .filter((x) => !!x);
-
-    if (!payload.length) {
-      alert(`No items selected for ${store}!`);
+  // 5) send‐to‐store helpers now accept a payload built in SideCart
+  const sendToStore = (
+    store: Exclude<Vendor, "all">,
+    items: { vendor_product_code: string; quantity: number }[]
+  ) => {
+    if (!items.length) {
+      alert(`No items to send to ${capitalize(store)}!`);
       return;
     }
     window.postMessage(
-      { action: `sendTo${capitalize(store)}`, items: payload },
+      { action: `sendTo${capitalize(store)}`, items },
       "*"
     );
   };
 
-  const sendToBoth = () => {
-    sendToStore("woolworths");
-    sendToStore("coles");
+  const sendToBoth = (items: { vendor_product_code: string; quantity: number }[]) => {
+    if (!items.length) {
+      alert(`No items to send to stores!`);
+      return;
+    }
+    // Post separate messages for each
+    window.postMessage({ action: "sendToWoolworths", items }, "*");
+    window.postMessage({ action: "sendToColes",       items }, "*");
   };
 
   return (

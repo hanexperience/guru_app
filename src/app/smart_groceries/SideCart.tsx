@@ -1,10 +1,9 @@
-// components/SideCart.tsx
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { GroceryItem } from "./page"; // adjust path as needed
+import { GroceryItem } from "./page"; // adjust path if needed
 
 type Vendor = "all" | "woolworths" | "coles";
 
@@ -17,8 +16,10 @@ interface SideCartProps {
   onClearAll: () => void;
   vendorFilter: Vendor;
   setVendorFilter: (v: Vendor) => void;
-  sendToStore: (store: Exclude<Vendor, "all">) => void;
-  sendToBoth: () => void;
+  sendToStore: (
+    store: Exclude<Vendor, "all">,
+    items: { vendor_product_code: string; quantity: number }[]
+  ) => void;
 }
 
 export default function SideCart({
@@ -31,22 +32,21 @@ export default function SideCart({
   vendorFilter,
   setVendorFilter,
   sendToStore,
-  sendToBoth,
 }: SideCartProps) {
   if (!isOpen) return null;
 
-  React.useEffect(() => {
+  // debug logging
+  useEffect(() => {
     console.group("🔍 SideCart Debug");
     console.log("vendorFilter:", vendorFilter);
     console.log("selectedItems:", selectedItems);
     console.log("groceryItems (all):", groceryItems);
-    // compute these here so we log exactly what you render
-    const cartEntries = Object.entries(selectedItems).filter(([,s]) => s.quantity > 0);
+    const cartEntries = Object.entries(selectedItems).filter(([, s]) => s.quantity > 0);
     console.log("  cartEntries:", cartEntries);
     const visibleEntries = cartEntries.filter(([id]) => {
       const item = groceryItems.find(g => g.id === +id);
       if (!item) return false;
-      if (vendorFilter === "all")       return true;
+      if (vendorFilter === "all") return true;
       if (vendorFilter === "woolworths") return !!item.woolworths_product_id;
       return !!item.coles_product_id;
     });
@@ -54,17 +54,10 @@ export default function SideCart({
     console.groupEnd();
   }, [vendorFilter, selectedItems, groceryItems]);
 
-  
-  // Flatten cart entries with quantity > 0
-  const cartEntries = Object.entries(selectedItems).filter(
-    ([, { quantity }]) => quantity > 0
-  );
+  const cartEntries = Object.entries(selectedItems).filter(([, { quantity }]) => quantity > 0);
 
-  // Helper to find full item data by ID
-  const getItemData = (id: number) =>
-    groceryItems.find((item) => item.id === id);
+  const getItemData = (id: number) => groceryItems.find(item => item.id === id);
 
-  // Construct image URL
   const getProductImage = (item: GroceryItem) =>
     item.image_url
       ? item.image_url
@@ -72,7 +65,6 @@ export default function SideCart({
       ? `https://assets.woolworths.com.au/images/1005/${item.woolworths_product_id}.jpg`
       : "/api/placeholder/200/200";
 
-  // Only show entries matching the active vendorFilter
   const visibleEntries = cartEntries.filter(([id]) => {
     const item = groceryItems.find(g => g.id === +id);
     if (!item) return false;
@@ -105,24 +97,19 @@ export default function SideCart({
             {/* Header */}
             <div className="p-4 border-b flex items-center justify-between">
               <h3 className="text-xl font-bold">Your Cart</h3>
-              <button
-                onClick={onClose}
-                className="text-gray-500 hover:text-gray-700"
-              >
+              <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
                 ✕
               </button>
             </div>
 
             {/* Vendor Tabs */}
             <div className="flex p-4 space-x-2 border-b">
-              {(["all", "woolworths", "coles"] as Vendor[]).map((v) => (
+              {(["all", "woolworths", "coles"] as Vendor[]).map(v => (
                 <button
                   key={v}
                   onClick={() => setVendorFilter(v)}
                   className={`px-3 py-1 rounded ${
-                    vendorFilter === v
-                      ? "bg-blue-500 text-white"
-                      : "bg-gray-200 text-gray-700"
+                    vendorFilter === v ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-700"
                   }`}
                 >
                   {v === "all" ? "All Products" : capitalize(v)}
@@ -146,35 +133,22 @@ export default function SideCart({
                     return (
                       <li key={id} className="flex items-center">
                         <div className="relative w-16 h-16 mr-4">
-                          <Image
-                            src={imageUrl}
-                            alt={item.item_name}
-                            fill
-                            className="object-contain"
-                          />
+                          <Image src={imageUrl} alt={item.item_name} fill className="object-contain" />
                         </div>
                         <div className="flex-1">
                           <p className="font-semibold">{item.item_name}</p>
-                          <p className="text-sm text-gray-500">
-                            ${sel.price.toFixed(2)} each
-                          </p>
+                          <p className="text-sm text-gray-500">${sel.price.toFixed(2)} each</p>
                           <div className="flex items-center mt-2">
                             <button
-                              onClick={() =>
-                                onQuantityChange(numericId, -1, sel.price)
-                              }
+                              onClick={() => onQuantityChange(numericId, -1, sel.price)}
                               className="px-2 py-1 bg-gray-200 text-sm mr-2"
                               disabled={sel.quantity <= 0}
                             >
                               -
                             </button>
-                            <span className="w-8 text-center">
-                              {sel.quantity}
-                            </span>
+                            <span className="w-8 text-center">{sel.quantity}</span>
                             <button
-                              onClick={() =>
-                                onQuantityChange(numericId, 1, sel.price)
-                              }
+                              onClick={() => onQuantityChange(numericId, 1, sel.price)}
                               className="px-2 py-1 bg-gray-200 text-sm ml-2"
                             >
                               +
@@ -193,23 +167,67 @@ export default function SideCart({
 
             {/* Footer */}
             <div className="p-4 border-t flex items-center justify-between">
-              <button
-                onClick={onClearAll}
-                className="bg-red-500 text-white px-4 py-2 rounded"
-              >
+              <button onClick={onClearAll} className="bg-red-500 text-white px-4 py-2 rounded">
                 Clear List
               </button>
 
               {vendorFilter === "all" ? (
                 <button
-                  onClick={sendToBoth}
+                  onClick={() => {
+                    // Only include items that actually have a code for each store:
+                    const payloadW = visibleEntries
+                      .map(([id, sel]) => {
+                        const item = getItemData(+id)!;
+                        return {
+                          vendor_product_code: item.woolworths_product_id,
+                          quantity: sel.quantity,
+                        };
+                      })
+                      .filter(p => !!p.vendor_product_code);
+
+                    const payloadC = visibleEntries
+                      .map(([id, sel]) => {
+                        const item = getItemData(+id)!;
+                        return {
+                          vendor_product_code: item.coles_product_id,
+                          quantity: sel.quantity,
+                        };
+                      })
+                      .filter(p => !!p.vendor_product_code);
+
+                    console.log("[SideCart] sendToBoth woolworths payload:", payloadW);
+                    console.log("[SideCart] sendToBoth   coles payload:", payloadC);
+
+                    if (payloadW.length) sendToStore("woolworths", payloadW);
+                    if (payloadC.length) sendToStore("coles", payloadC);
+                  }}
                   className="bg-green-600 text-white px-4 py-2 rounded"
                 >
                   Send to Both
                 </button>
               ) : (
                 <button
-                  onClick={() => sendToStore(vendorFilter)}
+                  onClick={() => {
+                    const payload = visibleEntries
+                      .map(([id, sel]) => {
+                        const item = getItemData(+id)!;
+                        const codeKey =
+                          vendorFilter === "woolworths"
+                            ? "woolworths_product_id"
+                            : "coles_product_id";
+                        return {
+                          vendor_product_code: (item as any)[codeKey],
+                          quantity: sel.quantity,
+                        };
+                      })
+                      .filter(p => !!p.vendor_product_code);
+
+                    console.log(
+                      `[SideCart] sendToStore("${vendorFilter}") payload:`,
+                      payload
+                    );
+                    sendToStore(vendorFilter, payload);
+                  }}
                   className="bg-blue-600 text-white px-4 py-2 rounded"
                 >
                   Send to {capitalize(vendorFilter)}
