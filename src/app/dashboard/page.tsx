@@ -624,11 +624,6 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
   handleChatSubmit={handleChatSubmit}
 />
 
-<SideCart
-  isOpen={showCart}
-  onClose={() => setShowCart(false)}
-  selectedItems={selectedItems}
-/>
               
       </div>
     </>

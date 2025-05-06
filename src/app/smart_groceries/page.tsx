@@ -33,8 +33,9 @@ import EnhancedTabs from "../components/EnhancedTabs";
 import NextShopView from "./NextShopView";
 import NavBar from "../components/Header";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
-import { useCart } from "@/contexts/CartContext";
 import InvoiceUploader from "../components/invoices/InvoiceUploader";
+import { useCart } from "@/contexts/CartContext";
+
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -104,33 +105,13 @@ export default function SmartGroceries() {
   const effectiveTotalInvoices = DEBUG_FORCE_NO_INVOICES ? 0 : totalInvoices;
   const [showUploader, setShowUploader] = useState(false);
   const [shopVendor, setShopVendor] = useState<"woolworths"|"coles">("woolworths");
-  const [shopProductsByVendor, setShopProductsByVendor] = useState<{
-    woolworths: ShopProduct[];
-    coles:     ShopProduct[];
-  }>({
-    woolworths: [],
-    coles:      [],
-  });
+  const { shopProductsByVendor, handleShopProductsUpdate } = useCart();
+
 
   const effectiveCompleteSetup = DEBUG_COMPLETE_SETUP 
   ? true 
   : (extensionInstalled && invoicesUploaded && onboardingComplete);
-  useEffect(() => {
-    const savedShop = localStorage.getItem("myApp_shopProducts")
-    if (!savedShop) return
-  
-    const parsed = JSON.parse(savedShop)
-    if (Array.isArray(parsed)) {
-      // old shape — assume it was all Woolworths (or spread however you like)
-      setShopProductsByVendor({
-        woolworths: parsed,
-        coles: [],
-      })
-    } else {
-      // correct shape
-      setShopProductsByVendor(parsed)
-    }
-  }, [])
+
   
 
   useEffect(() => {
@@ -289,7 +270,14 @@ export default function SmartGroceries() {
   const allShopProducts = (["woolworths", "coles"] as Vendor[])
   .flatMap(v => shopProductsByVendor[v] ?? [])
 
+  const allDbPredicted  = Object.values(groceries        ?? {}).flat();
+  const allDbOrdered    = Object.values(orderedGroceries ?? {}).flat();
 
+  const allProductsForCart: GroceryItem[] = [
+    ...allDbPredicted,
+    ...allDbOrdered,
+    ...allShopProducts,
+  ];
 
   const deduplicateItems = (items: GroceryItem[]): GroceryItem[] => {
     const unique: Record<number, GroceryItem> = {};
@@ -476,16 +464,6 @@ const allItemsLookup = [
   );
 };
 
-const handleShopProductsUpdate = useCallback(
-  (items: ShopProduct[], vendor: Vendor) => {
-    setShopProductsByVendor(prev => ({
-      ...prev,
-      [vendor]: items,
-    }));
-  },
-  [setShopProductsByVendor] // setX is stable, so this is effectively `[]`
-);
-
 const handleCartVendorFilterChange = useCallback(
   (vendor: Vendor) => {
     setVendorFilter(vendor);
@@ -496,49 +474,42 @@ const handleCartVendorFilterChange = useCallback(
 
 // 3) Updated renderShopView
 const renderShopView = () => (
-  <ShopProductsSection
-    vendor={shopVendor}
-    onShopProductsUpdate={handleShopProductsUpdate}      // ← stable now
-    setCartVendorFilter={handleCartVendorFilterChange}  // ← stable now
-    onQuantityChange={handleQuantityChange}             // ← stable now
-    selectedItems={selectedItems}
+    <ShopProductsSection
+      initialVendor={shopVendor}
+      onShopProductsUpdate={handleShopProductsUpdate}
+      theme={theme}
+      selectedItems={selectedItems}
+      onQuantityChange={handleQuantityChange}
+    />
+);
+
+
+const renderComparisonView = () => (
+  <GlobalPriceComparisonView
+    items={selectedGroceryItems}
+    onBack={() => setViewMode("groceries")}
+    selectedItems={globalSelection}
+    toggleItemSelection={(itemId, store) =>
+      toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
+    }
+    priceComparisons={priceComparisons}
     theme={theme}
   />
 );
 
-  // Render for Comparison view
-  const renderComparisonView = () => (
-    <div>
-      <GlobalPriceComparisonView
-        items={selectedGroceryItems}
-        onBack={() => setViewMode("groceries")}
-        selectedItems={globalSelection}
-        toggleItemSelection={(itemId, store) =>
-          toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
-        }
-        priceComparisons={priceComparisons}
-        theme={theme}
-      />
-    </div>
-  );
-  
-  
-
-  // -----------------------
-  // Initialize global selection for Price Comparison when in that view
-  useEffect(() => {
-    if (viewMode === "comparison") {
-      const initialGlobal: { [id: number]: { woolworths: boolean; coles: boolean } } = { ...globalSelection };
-      selectedGroceryItems.forEach((item) => {
-        if (!initialGlobal[item.id]) {
-          initialGlobal[item.id] = { woolworths: false, coles: false };
-        }
-      });
-      if (JSON.stringify(initialGlobal) !== JSON.stringify(globalSelection)) {
-        setGlobalSelection(initialGlobal);
+// Initialize `globalSelection` when entering comparison mode
+useEffect(() => {
+  if (viewMode === "comparison") {
+    const initial: typeof globalSelection = { ...globalSelection };
+    selectedGroceryItems.forEach(item => {
+      if (!initial[item.id]) {
+        initial[item.id] = { woolworths: false, coles: false };
       }
-    }
-  }, [viewMode, selectedGroceryItems, globalSelection]);
+    });
+    setGlobalSelection(initial);
+  }
+}, [viewMode, selectedGroceryItems]);                          
+
 
   // -----------------------
   // SideCart Drawer functions
@@ -674,7 +645,7 @@ return (
       isOpen={showCart}
       onClose={toggleCart}
       selectedItems={selectedItems}
-      groceryItems={itemsToRender}
+      groceryItems={allProductsForCart}
       onQuantityChange={handleQuantityChange}
       onClearAll={clearAllItems}
       vendorFilter={vendorFilter}
