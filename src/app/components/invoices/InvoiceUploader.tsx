@@ -10,6 +10,8 @@ interface InvoiceUploaderProps {
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+const MAX_COLES_INVOICES = 1; // or however many you want to allow
+const MAX_INVOICES = 1; 
 
 const quotes = [
   "Processing your invoice... 📝",
@@ -146,60 +148,50 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
         event.data.invoice_id
       ) {
         if (!uploading) setUploading(true);
-        colesQueue.current.push({
-          base64PDF: event.data.base64PDF,
-          invoiceId: event.data.invoice_id
-        });
-        processNextColes();
+  
+        // ✅ Only add if under limit
+        if (colesQueue.current.length < MAX_COLES_INVOICES) {
+          colesQueue.current.push({
+            base64PDF: event.data.base64PDF,
+            invoiceId: event.data.invoice_id
+          });
+          processNextColes();
+        } else {
+          console.warn(`[UI] Skipped invoice ${event.data.invoice_id} — max Coles limit reached.`);
+        }
       }
     };
+  
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
   }, [uploading, onSuccess]);
   
-
   
   useEffect(() => {
-    const handleMessage = async (event: MessageEvent) => {
+    const handleMessage = (event: MessageEvent) => {
       if (event.data.action === "invoiceFetched") {
-        try {
-          const payload = {
-            invoices: (event.data.invoices || []).map((inv: any) => ({
-              invoice_url: inv.invoiceURL,
-              cookies: inv.cookies,
-            })),
-          };
+        console.log("[React] Invoice sync completed via content script:", event.data.invoices);
 
-          const response = await fetch(`${API_URL}/sync_woolworths_invoices`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify(payload),
-          });
+        const MAX_INVOICES = 1; // ← Change this to any limit you want
 
-          if (!response.ok) {
-            console.error("[ERROR] syncing invoices:", await response.text());
-            return;
-          }
-
-          console.log("[DEBUG] Invoice sync success");
-
-          if (onSuccess) {
-            setTimeout(() => {
-              onSuccess();
-            }, 1500); // slight delay for UX
-          }
-        } catch (err) {
-          console.error("[ERROR] invoice handling:", err);
-        } finally {
-          setUploading(false);
-        }
+        const limitedInvoices = event.data.invoices.slice(0, MAX_INVOICES);
+  
+        // Call API to sync invoices
+        fetch(`${API_URL}/sync_woolworths_invoices`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invoices: limitedInvoices })
+        });
+  
+        if (onSuccess) setTimeout(onSuccess, 1500);
       }
     };
-
+  
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
   }, [onSuccess]);
+  
 
   const containerClasses =
     theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900";

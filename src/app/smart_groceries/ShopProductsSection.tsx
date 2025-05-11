@@ -94,6 +94,8 @@ export default function ShopProductsSection({
     }
   }, [vendor]);
 
+  
+
   // Fetch products when vendor, category, offset change
   useEffect(() => {
     let isActive = true;

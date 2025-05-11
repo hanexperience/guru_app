@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -41,7 +41,7 @@ import { useCart } from "@/contexts/CartContext";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 const DEBUG_FORCE_LOADING = false;
 const DEBUG_FORCE_NO_INVOICES = false;
-const DEBUG_COMPLETE_SETUP = true;
+const DEBUG_COMPLETE_SETUP = false;
 
 // ==========================
 // Type Definitions & Utilities
@@ -89,7 +89,10 @@ export default function SmartGroceries() {
   const [notificationCount, setNotificationCount] = useState(0);
   const [chatLoading, setChatLoading] = useState(false);
   const [globalSelection, setGlobalSelection] = useState<{ [id: number]: { woolworths: boolean; coles: boolean } }>({});
-  const [priceComparisons, setPriceComparisons] = useState<{ [id: number]: { woolworths?: { price: number }, coles?: { price: number } } }>({});
+  const [priceComparisons, setPriceComparisons] = useState<Record<
+  number,
+  { woolworths: number | null; coles: number | null }
+>>({});
   const [predictedSavings, setPredictedSavings] = useState(0);
   const [userName, setUserName] = useState("Your Username");
   const [categories, setCategories] = useState<string[]>([]);
@@ -106,6 +109,8 @@ export default function SmartGroceries() {
   const [showUploader, setShowUploader] = useState(false);
   const [shopVendor, setShopVendor] = useState<"woolworths"|"coles">("woolworths");
   const { shopProductsByVendor, handleShopProductsUpdate } = useCart();
+  const [storeFilter, setStoreFilter] = useState<'all'|'woolworths'|'coles'>('all');
+  
 
 
   const effectiveCompleteSetup = DEBUG_COMPLETE_SETUP 
@@ -213,7 +218,7 @@ export default function SmartGroceries() {
         if (ordErr) throw ordErr;
 
         const attachImage = (arr: any[]) =>
-          arr.map(i => ({ ...i, image_url: i.image_url ?? null }));
+          arr.map(i => ({ ...i, image_url: i.image_url ?? undefined }));
         const groupBy = (arr: any[]) =>
           arr.reduce((acc, i) => {
             const cat = i.category || "Uncategorized";
@@ -248,6 +253,54 @@ export default function SmartGroceries() {
          .finally(() => setInvoicesLoading(false));
       }, [session, userId]);
   
+
+// 2. Helper to pull grams/kg out of a name
+function parseGrams(name: string): number {
+  const kg = name.match(/(\d+(?:\.\d+)?)\s?kg/i);
+  if (kg) return parseFloat(kg[1]) * 1000;
+  const g = name.match(/(\d+(?:\.\d+)?)\s?g/i);
+  return g ? parseFloat(g[1]) : 0;
+}
+
+// 3. catalog state
+const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+
+/// page.tsx (inside your useEffect for loadCatalog)
+useEffect(() => {
+  if (viewMode !== "comparison") return;
+
+  async function loadCatalog() {
+    const [colesRes, woolRes] = await Promise.all([
+      fetch(`${API_URL}/coles_products`).then((r) => r.json()),
+      fetch(`${API_URL}/woolworths_products`).then((r) => r.json()),
+    ]);
+
+    const merged: CatalogEntry[] = [
+      ...colesRes.map((p: any) => ({
+        fuseId: `c_${p.id}`,
+        store: "coles" as const,
+        id: p.id,
+        name: p.name.toLowerCase().replace(/[^a-z0-9\s]/gi, "").trim(), // 👈 normalized
+        unitSize: parseGrams(p.name),
+        price: p.price,
+      })),
+      ...woolRes.map((p: any) => ({
+        fuseId: `w_${p.id}`,
+        store: "woolworths" as const,
+        id: p.id,
+        name: p.name.toLowerCase().replace(/[^a-z0-9\s]/gi, "").trim(), // 👈 normalized
+        unitSize: parseGrams(p.name),
+        price: p.price,
+      })),
+    ];
+
+    setCatalog(merged);
+  }
+
+  loadCatalog();
+}, [viewMode]);
+
+    
   function selectAllDbItems() {
     if (!orderedGroceries) return;
     // flatten every category into one array
@@ -421,23 +474,27 @@ const allItemsLookup = [
             items.map((item) => ({ ...item, category: cat.trim() }))
           ),
 
-        // …plus both vendors’ shop products
-        ...allShopProducts.map((p) => ({
-          id: p.id,
-          item_name: p.product_name,
-          category: "Shop Products",
-          price: p.price?.toString() ?? "0",
-          woolworths_product_id: p.woolworths_product_id,
-          coles_product_id: p.coles_product_id,
-          image_url: p.image_url ?? null,
-        })),
+          ...allShopProducts.map((p) => ({
+            id: p.id,
+            item_name: p.product_name ?? "",
+            price: p.price?.toString() ?? "0",
+            predicted_quantity: "1",
+            woolworths_product_id: p.woolworths_product_id,
+            coles_product_id: p.coles_product_id,
+            category: p.category_path ?? "Shop Products",
+            image_url: p.image_url ?? null,
+          }))
+          
       ])
     : [];
 
-  // Compute selected items for the SideCart
-  const selectedGroceryItems = itemsToRender.filter((item) => selectedItems[item.id]?.quantity > 0);
+// 1) dedupe the full cart (predicted + ordered + next‑shop)
+const uniqueCart = deduplicateItems(allProductsForCart);
 
-  // -----------------------
+// 2) pick out only the ones the user actually added (quantity > 0)
+const selectedGroceryItems = uniqueCart.filter(
+  item => selectedItems[item.id]?.quantity > 0
+);
  
   const renderGroceriesView = () => {
     // pick the source data based on listView
@@ -449,6 +506,7 @@ const allItemsLookup = [
 
 
   return (
+    
     <div>
     <EnhancedControls
       filteredCategory={filteredCategory}
@@ -483,32 +541,68 @@ const renderShopView = () => (
     />
 );
 
+function toggleItemSelectionHelper(
+  itemId: number,
+  store: "woolworths" | "coles",
+  selection: typeof globalSelection,
+  setSelection: React.Dispatch<React.SetStateAction<typeof globalSelection>>
+) {
+  setSelection((prev) => ({
+    ...prev,
+    [itemId]: {
+      ...prev[itemId],
+      [store]: !prev[itemId]?.[store],
+    },
+  }));
+}
 
-const renderComparisonView = () => (
-  <GlobalPriceComparisonView
-    items={selectedGroceryItems}
-    onBack={() => setViewMode("groceries")}
-    selectedItems={globalSelection}
-    toggleItemSelection={(itemId, store) =>
-      toggleItemSelectionHelper(itemId, store, globalSelection, setGlobalSelection)
-    }
-    priceComparisons={priceComparisons}
-    theme={theme}
-  />
+  // 1) Compute a stable “key” so the effect only fires when the actual IDs change:
+const idsKey = useMemo(
+  () => selectedGroceryItems.map(i => i.id).sort().join(","), 
+  [selectedGroceryItems]
 );
 
-// Initialize `globalSelection` when entering comparison mode
+// 2) Build the effect
 useEffect(() => {
-  if (viewMode === "comparison") {
-    const initial: typeof globalSelection = { ...globalSelection };
-    selectedGroceryItems.forEach(item => {
-      if (!initial[item.id]) {
-        initial[item.id] = { woolworths: false, coles: false };
-      }
-    });
-    setGlobalSelection(initial);
+  // only on Comparison mode…
+  if (viewMode !== "comparison") return;
+  // …and only if there’s actually _something_ selected
+  if (!idsKey) {
+    console.log("⚠️ No side‑cart items to compare:", selectedGroceryItems);
+    return;
   }
-}, [viewMode, selectedGroceryItems]);                          
+
+  // 3) Build a safe payload that falls back if item_name is missing
+  const payload = selectedGroceryItems.map(item => {
+    const isShopProduct = (item as any).product_name && !(item as any).item_name;
+    return {
+      groceryId: item.id,
+      woolworthsId: item.woolworths_product_id ?? (isShopProduct ? (item as any).woolworths_product_id : null),
+      colesId: item.coles_product_id ?? (isShopProduct ? (item as any).coles_product_id : null),
+      itemName: item.item_name ?? (item as any).product_name ?? "",
+    };
+  });
+  
+
+  console.log("▶️ compare_prices payload:", payload);
+
+  fetch(`${API_URL}/compare_prices`, {
+    method:      "POST",
+    credentials: "include",
+    headers:     { "Content-Type": "application/json" },
+    body:        JSON.stringify({ items: payload }),
+  })
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    })
+    .then(data => {
+      console.log("✅ compare_prices response:", data);
+      setPriceComparisons(data);
+    })
+    .catch(err => console.error("❌ compare_prices error:", err));
+}, [viewMode, idsKey]);  // <— note: no `selectedGroceryItems` here
+
 
 
   // -----------------------
@@ -563,63 +657,76 @@ return (
       onCartClick={toggleCart}
       cartCount={Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0)}
     />
+{/* Main Layout with Sidebar */}
+<div className="flex h-screen pt-16">
+  <Sidebar theme={theme} userName={userName} stats={stats} />
 
-    {/* Main Layout with Sidebar */}
-    <div className="flex h-screen pt-16">
-      <Sidebar theme={theme} userName={userName} stats={stats} />
+  <main className="flex-1 overflow-y-auto px-4 py-6">
+    <div className="max-w-6xl mx-auto">
+      {/* TABS + ACTIONS */}
+      <EnhancedTabs
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        onSelectAll={selectAllItems}
+        onSelectNone={clearAllItems}
+      />
 
-      <main className="flex-1 overflow-y-auto px-4 py-6">
-        <div className="max-w-6xl mx-auto">
-          {/* TABS + ACTIONS */}
-          <EnhancedTabs
-            viewMode={viewMode}
-            setViewMode={setViewMode}
-            onSelectAll={selectAllItems}
-            onSelectNone={clearAllItems}
-          />
+      {viewMode === "shop" && renderShopView()}
 
-          {viewMode === "shop" && renderShopView()}
-          {viewMode === "comparison" && renderComparisonView()}
-          {viewMode === "groceries" && (
-  <AnimatePresence mode="wait">
-  {effectiveInvoicesLoading ? (
-    <motion.div key="loading">…Loading UI…</motion.div>
-  ) : !effectiveCompleteSetup ? (
-     <motion.div key="setup">
-       <SmartSetupSteps
-         extensionInstalled={extensionInstalled}
-         invoicesUploaded={invoicesUploaded}
-         onboardingComplete={onboardingComplete}
-         redirectOnComplete={redirectOnComplete}
-         onUploadClick={() => setShowUploader(true)}
-       />
-     </motion.div>
-    ) : (
-      <motion.div key="nextshop">
-        <NextShopView
-          groceries={groceries}
-          orderedGroceries={orderedGroceries}
-          listView={listView}
-          setListView={setListView}
-          filteredCategory={filteredCategory}
-          setFilteredCategory={setFilteredCategory}
-          selectedItems={selectedItems}
-          setSelectedItems={setSelectedItems}
-          handleQuantityChange={handleQuantityChange}
+      {viewMode === "comparison" && (
+        <GlobalPriceComparisonView
+          items={selectedGroceryItems}
+          catalog={catalog}                          // ← here!
+          selectedItems={globalSelection}
+          comparisons={priceComparisons}
+          onToggle={toggleItemSelectionHelper}
           theme={theme}
+          onBack={() => setViewMode("shop")}
         />
-      </motion.div>
-    )}
+      )}
 
-    {showUploader && (
-      <motion.div key="uploader">
-        <InvoiceUploader /* …props… */ />
-      </motion.div>
-    )}
-  </AnimatePresence>
-)}        </div>
-      </main>
+
+      {viewMode === "groceries" && (
+        <AnimatePresence mode="wait">
+          {effectiveInvoicesLoading ? (
+            <motion.div key="loading">…Loading UI…</motion.div>
+          ) : !effectiveCompleteSetup ? (
+            <motion.div key="setup">
+              <SmartSetupSteps
+                extensionInstalled={extensionInstalled}
+                invoicesUploaded={invoicesUploaded}
+                onboardingComplete={onboardingComplete}
+                redirectOnComplete={redirectOnComplete}
+                onUploadClick={() => setShowUploader(true)}
+              />
+            </motion.div>
+          ) : (
+            <motion.div key="nextshop">
+              <NextShopView
+                groceries={groceries}
+                orderedGroceries={orderedGroceries}
+                listView={listView}
+                setListView={setListView}
+                filteredCategory={filteredCategory}
+                setFilteredCategory={setFilteredCategory}
+                selectedItems={selectedItems}
+                setSelectedItems={setSelectedItems}
+                handleQuantityChange={handleQuantityChange}
+                theme={theme}
+              />
+            </motion.div>
+          )}
+
+          {showUploader && (
+            <motion.div key="uploader">
+              <InvoiceUploader /* …props… */ />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
     </div>
+  </main>
+</div>
 
     <motion.button
       whileHover={{ scale: 1.1 }}
