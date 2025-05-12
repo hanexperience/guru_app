@@ -98,7 +98,9 @@ export default function SmartGroceries() {
   const [categories, setCategories] = useState<string[]>([]);
   const [showCart, setShowCart] = useState(false);
   const toggleCart = () => setShowCart((prev) => !prev);
-  const [extensionInstalled, setExtensionInstalled] = useState(true);
+  const [extensionInstalled, setExtensionInstalled] = useState<boolean>(false);
+
+
   const [invoicesUploaded, setInvoicesUploaded] = useState(true);
   const [onboardingComplete, setOnboardingComplete] = useState(true);
   const [redirectOnComplete, setRedirectOnComplete] = useState(true);
@@ -146,21 +148,30 @@ export default function SmartGroceries() {
     };
   }, []);
 
+
   useEffect(() => {
     function handleExtensionPing(event: MessageEvent) {
-      if (typeof event.data === "string" && event.data.includes("Loaded and waiting for messages")) {
-        console.log("[EXTENSION DETECTED] ✅");
+      if (event.source !== window) return;
+  
+      if (
+        typeof event.data === "object" &&
+        event.data?.action === "extensionLoaded"
+      ) {
+        console.log("[EXTENSION DETECTED via object ping] ✅");
         setExtensionInstalled(true);
       }
     }
   
     window.addEventListener("message", handleExtensionPing);
   
+    // now that we’re listening, ping the extension
+    window.postMessage({ action: "pingExtension" }, "*");
+  
     return () => {
       window.removeEventListener("message", handleExtensionPing);
     };
   }, []);
-
+  
 
   useEffect(() => {
     if (!session || !userId) return;

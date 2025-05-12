@@ -43,6 +43,7 @@ export default function SmartSetupSteps({
   const animatedPoints = useSpring(points, { stiffness: 100, damping: 12 });
   const animatedPointsDisplay = useTransform(animatedPoints, (latest) => Math.round(latest));
   const [showUploader, setShowUploader] = useState(false);
+  
 
   useEffect(() => {
     points.set(earnedPoints);
@@ -187,7 +188,7 @@ export default function SmartSetupSteps({
             </div>
           ) : (
             <a
-              href="https://your-extension-link.com"
+              href="https://chrome.google.com/webstore/detail/memhohcbdglbiihnajdhokkpaimcpkob"
               target="_blank"
               rel="noopener noreferrer"
               className="px-5 py-2 bg-green-500 hover:bg-green-600 text-white rounded-full font-semibold shadow transition"

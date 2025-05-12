@@ -2,20 +2,24 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Receipt, ShoppingCart, Loader2, ArrowRight, CheckCircle, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { MAX_COLES_INVOICES, MAX_WOOLWORTHS_INVOICES } from "@/config/invoiceConfig";
 import { toast } from 'react-hot-toast';
-import { supabase } from '@/lib/supabaseClient'
-
+import { supabase } from '@/lib/supabaseClient';
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
+  // New prop to track completion state for each step
+  completedSteps?: {
+    profile?: boolean;
+    goals?: boolean;
+    woolworths?: boolean;
+    coles?: boolean;
+  };
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
-// src/config/invoiceConfig.ts
-
 
 const quotes = [
   "Processing your invoice... 📝",
@@ -27,35 +31,77 @@ const quotes = [
   "Cracking the code of your shopping habits... 🧩",
 ];
 
-export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
+// Define the steps for onboarding
+const onboardingSteps = [
+  { 
+    id: 'profile',
+    title: 'Complete Your Profile',
+    description: 'Tell us about your household and preferences.',
+    icon: <MessageCircle className="w-6 h-6" />,
+    path: '/profile'
+  },
+  { 
+    id: 'goals',
+    title: 'Set Your Goals',
+    description: 'What health or budget goals do you want to achieve?',
+    icon: <MessageCircle className="w-6 h-6" />,
+    path: '/goals'
+  },
+  { 
+    id: 'woolworths',
+    title: 'Connect Woolworths',
+    description: 'Sync your Woolworths purchase history.',
+    icon: <ShoppingCart className="w-6 h-6" />,
+    isStore: true
+  },
+  { 
+    id: 'coles',
+    title: 'Connect Coles',
+    description: 'Sync your Coles purchase history.',
+    icon: <Receipt className="w-6 h-6" />,
+    isStore: true
+  }
+];
+
+export default function InvoiceUploader({ onSuccess, completedSteps = {} }: InvoiceUploaderProps) {
   const router = useRouter();
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [uploading, setUploading] = useState(false);
-  const [session, setSession] = useState<any>(null) 
+  const [uploadingStore, setUploadingStore] = useState<"coles" | "woolworths" | null>(null);
+  const [session, setSession] = useState<any>(null);
   const [currentQuote, setCurrentQuote] = useState(0);
-    type ColesQueueItem = { base64PDF: string; invoiceId: string };
+  const [progress, setProgress] = useState(0);
+  
+  // Find the first incomplete step (or null if all are complete)
+  const currentStep = onboardingSteps.find(
+    step => !completedSteps[step.id as keyof typeof completedSteps]
+  );
+  
+  type ColesQueueItem = { base64PDF: string; invoiceId: string };
 
-    // ——— QUEUE SETUP —————————————————————————————————————
-    const colesQueue = useRef<ColesQueueItem[]>([]);
-    const processingColes = useRef(false);
+  // ——— QUEUE SETUP —————————————————————————————————————
+  const colesQueue = useRef<ColesQueueItem[]>([]);
+  const processingColes = useRef(false);
+  const totalInvoices = useRef(0);
+  const processedInvoices = useRef(0);
 
-    useEffect(() => {
-      supabase.auth.getSession().then(async ({ data: { session } }) => {
-        if (!session) {
-          router.replace('/auth/login')    // your Supabase‐hosted login
-          return;
-        }
-        // 1) Tell Flask who we are:
-        await fetch(`${API_URL}/login`, {
-          method: 'POST',
-          credentials: 'include',                 // <-- so the Set-Cookie comes back
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: session.user.id })
-        })
-        // 2) Now the Flask cookie is set, you can call protected endpoints:
-        setSession(session)
-      })
-    }, [router])
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) {
+        router.replace('/auth/login');
+        return;
+      }
+      // 1) Tell Flask who we are:
+      await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: session.user.id })
+      });
+      // 2) Now the Flask cookie is set, you can call protected endpoints:
+      setSession(session);
+    });
+  }, [router]);
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
@@ -71,16 +117,27 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     }
   }, [uploading]);
 
-  
-
   const handleWoolworthsSync = () => {
     setUploading(true);
+    setUploadingStore("woolworths");
     window.postMessage({ action: "getFirstInvoice" }, "*");
   };
 
   const handleColesSync = () => {
     setUploading(true);
+    setUploadingStore("coles");
+    processedInvoices.current = 0;
     window.postMessage({ action: "getColesInvoices" }, "*");
+  };
+  
+  const handleStepClick = (step: typeof onboardingSteps[0]) => {
+    if (step.path) {
+      router.push(step.path);
+    } else if (step.id === 'woolworths') {
+      handleWoolworthsSync();
+    } else if (step.id === 'coles') {
+      handleColesSync();
+    }
   };
   
   const processNextColes = async () => {
@@ -89,15 +146,17 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
   
     processingColes.current = true;
     setUploading(true);
+    
+    totalInvoices.current = colesQueue.current.length;
   
     // 2) Enqueue all collected base64 PDFs, one at a time
     while (colesQueue.current.length > 0) {
       const { base64PDF, invoiceId } = colesQueue.current.shift()!;
       try {
         const syncRes = await fetch(`${API_URL}/sync_coles_invoices`, {
-          method:      "POST",
+          method: "POST",
           credentials: "include",
-          headers:     { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             invoices: [{ invoice_base64: base64PDF, invoice_id: invoiceId }]
           })
@@ -117,7 +176,7 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     while (keepGoing) {
       try {
         const procRes = await fetch(`${API_URL}/process_coles_invoices`, {
-          method:      "POST",
+          method: "POST",
           credentials: "include"
         });
         if (!procRes.ok) {
@@ -131,6 +190,10 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
           console.log("[UI] All invoices processed.");
           break;
         }
+        
+        processedInvoices.current += 1;
+        setProgress(Math.round((processedInvoices.current / totalInvoices.current) * 100));
+        
         console.log(
           `[UI] Processed invoice ${body.invoice_id} — status: ${body.status}`
         );
@@ -143,7 +206,7 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     // 4) **Once all invoices are done, kick off predictions**
     try {
       const predRes = await fetch(`${API_URL}/process_coles_predictions`, {
-        method:      "POST",
+        method: "POST",
         credentials: "include"
       });
       if (!predRes.ok) {
@@ -159,6 +222,9 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     onSuccess?.();
     processingColes.current = false;
     setUploading(false);
+    setUploadingStore(null);
+    setProgress(0);
+    toast.success("Invoices processed successfully!");
   };
   
   useEffect(() => {
@@ -180,6 +246,7 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
           processNextColes();
         } else {
           console.warn(`[UI] Skipped invoice ${event.data.invoice_id} — max Coles limit reached.`);
+          toast.error(`Invoice limit reached (max: ${MAX_COLES_INVOICES})`);
         }
       }
     };
@@ -188,23 +255,35 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     return () => window.removeEventListener("message", handler);
   }, [uploading, onSuccess]);
   
-  
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (event.data.action === "invoiceFetched") {
         console.log("[React] Invoice sync completed via content script:", event.data.invoices);
 
         const limitedInvoices = event.data.invoices.slice(0, MAX_WOOLWORTHS_INVOICES);
-  
-        // Call API to sync invoices
-        fetch(`${API_URL}/sync_woolworths_invoices`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ invoices: limitedInvoices })
-        });
-  
-        if (onSuccess) setTimeout(onSuccess, 1500);
+        
+        if (limitedInvoices.length > 0) {
+          // Call API to sync invoices
+          fetch(`${API_URL}/sync_woolworths_invoices`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ invoices: limitedInvoices })
+          }).then(() => {
+            toast.success(`${limitedInvoices.length} Woolworths invoices synced!`);
+            if (onSuccess) setTimeout(onSuccess, 1500);
+            setUploading(false);
+            setUploadingStore(null);
+          }).catch(err => {
+            toast.error("Failed to sync invoices");
+            setUploading(false);
+            setUploadingStore(null);
+          });
+        } else {
+          toast.error("No invoices found");
+          setUploading(false);
+          setUploadingStore(null);
+        }
       }
     };
   
@@ -212,30 +291,46 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     return () => window.removeEventListener("message", handleMessage);
   }, [onSuccess]);
   
-  
   useEffect(() => {
     const handler = (event: MessageEvent) => {
       if (event.data?.action === "showMessage" && typeof event.data.message === "string") {
-        toast(event.data.message); // react-hot-toast call
+        toast(event.data.message);
       }
     };
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
   }, []);
   
+  const isDark = theme === "dark";
   
-  const containerClasses =
-    theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900";
-
-  const cardClasses =
-    theme === "dark"
-      ? "relative overflow-hidden rounded-2xl bg-gray-800 border border-gray-700 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300"
-      : "relative overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300";
+  // Calculate how many steps are completed
+  const completedStepCount = Object.values(completedSteps).filter(Boolean).length;
+  const totalSteps = onboardingSteps.length;
+  const progressPercentage = Math.round((completedStepCount / totalSteps) * 100);
+  
 
   return (
-    <div className="flex flex-col items-center justify-center w-full p-4">
+    <div className={`flex flex-col items-center justify-center w-full p-8 ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+      <motion.h1 
+        className="text-3xl font-bold mb-4 text-center"
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        {completedStepCount === totalSteps 
+          ? "All Steps Completed! 🎉" 
+          : "Set Up Your Shopping Assistant"}
+      </motion.h1>
+      <motion.p 
+        className={`text-center mb-10 max-w-xl ${isDark ? 'text-gray-300' : 'text-gray-600'}`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.5, delay: 0.2 }}
+      >
+        Connect your shopping accounts to get personalized insights and recommendations based on your purchase history.
+      </motion.p>
 
-      {/* Uploading Spinner + Quotes */}
+      {/* Uploading Overlay */}
       <AnimatePresence>
         {uploading && (
           <motion.div
@@ -243,44 +338,150 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/50 flex flex-col items-center justify-center text-center"
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center"
+            style={{ backgroundColor: 'rgba(0,0,0,0.85)' }}
           >
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 1 }}
-              className="w-16 h-16 border-4 border-green-400 border-t-transparent rounded-full mb-6"
-            />
-            <p className="text-xl text-white font-semibold">{quotes[currentQuote]}</p>
+            <div className="bg-gray-800 p-10 rounded-2xl max-w-md w-full shadow-2xl border border-gray-700">
+              {uploadingStore && (
+                <motion.img 
+                  src={uploadingStore === "woolworths" ? "/api/placeholder/120/60" : "/api/placeholder/100/60"} 
+                  alt={uploadingStore} 
+                  className="h-12 mx-auto mb-6 object-contain"
+                  initial={{ scale: 0.8 }}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: 0.3 }}
+                />
+              )}
+              
+              <div className="relative mb-8">
+                <div className={`h-2 w-full rounded-full ${isDark ? 'bg-gray-700' : 'bg-gray-200'}`}>
+                  <motion.div 
+                    className="h-full bg-green-500 rounded-full"
+                    initial={{ width: "0%" }}
+                    animate={{ width: uploadingStore === "coles" && progress > 0 ? `${progress}%` : "100%" }}
+                    transition={{ 
+                      duration: uploadingStore === "coles" ? 0.3 : 1.5,
+                      repeat: uploadingStore === "woolworths" ? Infinity : 0,
+                      repeatType: "reverse"
+                    }}
+                  />
+                </div>
+              </div>
+              
+              <motion.div 
+                className="mx-auto mb-6 text-green-400"
+                animate={{ rotate: 360 }}
+                transition={{ repeat: Infinity, duration: 1.5, ease: "linear" }}
+              >
+                <Loader2 size={40} />
+              </motion.div>
+              
+              <motion.p 
+                className="text-xl text-white font-medium"
+                key={currentQuote}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.3 }}
+              >
+                {quotes[currentQuote]}
+              </motion.p>
+              
+              {uploadingStore === "coles" && (
+                <p className="mt-4 text-gray-400">
+                  {processedInvoices.current} of {Math.max(totalInvoices.current, 1)} invoices processed
+                </p>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Upload Buttons */}
-      <div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-6">
-        <motion.div
-          whileHover={{ scale: 1.05 }}
-          className={`${cardClasses} cursor-pointer group`}
+      {/* Store Cards */}
+      <div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8">
+        <StoreCard 
+          title="Woolworths"
+          description="Connect your Woolworths account to access your recent purchase history and receipts."
+          icon={<ShoppingCart className="w-8 h-8 text-green-400" />}
+          color="from-green-400 to-emerald-600"
           onClick={handleWoolworthsSync}
-        >
-          <div className="absolute inset-0 bg-gradient-to-r from-green-300 to-teal-300 opacity-0 group-hover:opacity-30 transition-opacity" />
-          <div className="relative z-10 flex flex-col items-center justify-center h-full text-center">
-            <h2 className="text-2xl font-bold mb-4">Sync with Woolworths</h2>
-            <p className="text-gray-400">Fetch your recent Woolworths receipts automatically.</p>
-          </div>
-        </motion.div>
+          theme={theme}
+        />
 
-        <motion.div
-          whileHover={{ scale: 1.05 }}
-          className={`${cardClasses} cursor-pointer group`}
+        <StoreCard 
+          title="Coles"
+          description="Sync your Coles orders to analyze your shopping patterns and get personalized recommendations."
+          icon={<Receipt className="w-8 h-8 text-blue-400" />}
+          color="from-blue-400 to-indigo-600"
           onClick={handleColesSync}
-        >
-          <div className="absolute inset-0 bg-gradient-to-r from-green-300 to-teal-300 opacity-0 group-hover:opacity-30 transition-opacity" />
-          <div className="relative z-10 flex flex-col items-center justify-center h-full text-center">
-            <h2 className="text-2xl font-bold mb-4">Sync with Coles</h2>
-            <p className="text-gray-400">Fetch your recent Coles orders automatically.</p>
-          </div>
-        </motion.div>
+          theme={theme}
+        />
       </div>
+      
+      <motion.p 
+        className={`mt-12 text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'} text-center max-w-lg`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 0.8 }}
+        transition={{ delay: 0.5 }}
+      >
+        Your data is securely processed and only used to provide you with personalized insights.
+        We never share your shopping information with third parties.
+      </motion.p>
     </div>
+  );
+}
+
+// Extracted Store Card Component
+function StoreCard({ 
+  title, 
+  description, 
+  icon, 
+  color, 
+  onClick, 
+  theme 
+}: { 
+  title: string; 
+  description: string;
+  icon: React.ReactNode;
+  color: string;
+  onClick: () => void;
+  theme: "light" | "dark";
+}) {
+  const isDark = theme === "dark";
+  
+  return (
+    <motion.div
+      whileHover={{ y: -6, scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      className={`relative overflow-hidden rounded-2xl ${
+        isDark 
+          ? 'bg-gray-800 border border-gray-700' 
+          : 'bg-white border border-gray-100'
+      } shadow-lg backdrop-blur-xl transition-all duration-300 cursor-pointer h-64`}
+      onClick={onClick}
+    >
+      {/* Background gradient */}
+      <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-0 hover:opacity-20 transition-opacity duration-300`} />
+      
+      {/* Top decoration line */}
+      <div className={`h-1 w-full bg-gradient-to-r ${color}`} />
+      
+      <div className="p-8 flex flex-col h-full">
+        <div className="mb-4">
+          {icon}
+        </div>
+        
+        <h2 className="text-2xl font-bold mb-3">{title}</h2>
+        
+        <p className={`${isDark ? 'text-gray-300' : 'text-gray-600'} mb-6 flex-grow`}>
+          {description}
+        </p>
+        
+        <div className={`flex items-center mt-auto ${isDark ? 'text-green-400' : 'text-green-600'} font-medium`}>
+          <span>Connect Now</span>
+          <ArrowRight className="ml-2 w-5 h-5" />
+        </div>
+      </div>
+    </motion.div>
   );
 }
