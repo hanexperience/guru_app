@@ -6,6 +6,7 @@ import { MessageCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { MAX_COLES_INVOICES, MAX_WOOLWORTHS_INVOICES } from "@/config/invoiceConfig";
 import { toast } from 'react-hot-toast';
+import { supabase } from '@/lib/supabaseClient'
 
 
 interface InvoiceUploaderProps {
@@ -30,13 +31,31 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
   const router = useRouter();
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [uploading, setUploading] = useState(false);
+  const [session, setSession] = useState<any>(null) 
   const [currentQuote, setCurrentQuote] = useState(0);
-
     type ColesQueueItem = { base64PDF: string; invoiceId: string };
 
     // ——— QUEUE SETUP —————————————————————————————————————
     const colesQueue = useRef<ColesQueueItem[]>([]);
     const processingColes = useRef(false);
+
+    useEffect(() => {
+      supabase.auth.getSession().then(async ({ data: { session } }) => {
+        if (!session) {
+          router.replace('/auth/login')    // your Supabase‐hosted login
+          return;
+        }
+        // 1) Tell Flask who we are:
+        await fetch(`${API_URL}/login`, {
+          method: 'POST',
+          credentials: 'include',                 // <-- so the Set-Cookie comes back
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: session.user.id })
+        })
+        // 2) Now the Flask cookie is set, you can call protected endpoints:
+        setSession(session)
+      })
+    }, [router])
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
