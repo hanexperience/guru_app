@@ -15,6 +15,7 @@ import {
   ShoppingCart,
   MessageCircle,
   Bell,
+  Loader, 
   Check,
   Sun,
   Moon,
@@ -98,26 +99,26 @@ export default function SmartGroceries() {
   const [categories, setCategories] = useState<string[]>([]);
   const [showCart, setShowCart] = useState(false);
   const toggleCart = () => setShowCart((prev) => !prev);
-  const [extensionInstalled, setExtensionInstalled] = useState<boolean>(false);
 
 
-  const [invoicesUploaded, setInvoicesUploaded] = useState(true);
-  const [onboardingComplete, setOnboardingComplete] = useState(true);
   const [redirectOnComplete, setRedirectOnComplete] = useState(true);
-  const [totalInvoices, setTotalInvoices] = useState(0);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
   const effectiveInvoicesLoading = invoicesLoading;
-  const effectiveTotalInvoices = DEBUG_FORCE_NO_INVOICES ? 0 : totalInvoices;
   const [showUploader, setShowUploader] = useState(false);
   const [shopVendor, setShopVendor] = useState<"woolworths"|"coles">("woolworths");
   const { shopProductsByVendor, handleShopProductsUpdate } = useCart();
   const [storeFilter, setStoreFilter] = useState<'all'|'woolworths'|'coles'>('all');
   
+    // Setup state
+    const [extensionInstalled, setExtensionInstalled] = useState(false);
+    const [onboardingComplete, setOnboardingComplete] = useState(false);
+    const [invoicesUploaded,   setInvoicesUploaded]   = useState(true);
+    const [totalInvoices,      setTotalInvoices]      = useState(0);
+    const [isSetupLoading,     setIsSetupLoading]     = useState(true);
 
-
-  const effectiveCompleteSetup = DEBUG_COMPLETE_SETUP 
-  ? true 
-  : (extensionInstalled && invoicesUploaded && onboardingComplete);
+    const effectiveCompleteSetup = DEBUG_COMPLETE_SETUP
+    ? true
+    : (extensionInstalled && invoicesUploaded && onboardingComplete);
 
   
 
@@ -148,121 +149,99 @@ export default function SmartGroceries() {
     };
   }, []);
 
-
-  useEffect(() => {
-    function handleExtensionPing(event: MessageEvent) {
-      if (event.source !== window) return;
-  
-      if (
-        typeof event.data === "object" &&
-        event.data?.action === "extensionLoaded"
-      ) {
-        console.log("[EXTENSION DETECTED via object ping] ✅");
-        setExtensionInstalled(true);
-      }
-    }
-  
-    window.addEventListener("message", handleExtensionPing);
-  
-    // now that we’re listening, ping the extension
-    window.postMessage({ action: "pingExtension" }, "*");
-  
-    return () => {
-      window.removeEventListener("message", handleExtensionPing);
-    };
-  }, []);
-  
-
   useEffect(() => {
     if (!session || !userId) return;
-    setInvoicesLoading(true);
-    const uid = userId;
   
-
-    // 1) pull profile + invoices
-    const checkProfileAndInvoices = async () => {
-      try {
-        const { data: prefs, error: pErr } = await supabase
-          .from("users")
-          .select("onboarding_complete,onboarding_intro_complete")
-          .eq("user_id", uid)
-          .maybeSingle();
-        if (pErr) throw pErr;
-
-        const { count: invoiceCount, error: iErr } = await supabase
-          .from("invoices")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", uid);
-        if (iErr) throw iErr;
-
-        setTotalInvoices(invoiceCount ?? 0);
-        const hasInvoices = (invoiceCount ?? 0) > 0;
-        setInvoicesUploaded(hasInvoices);
-        setShowInvoiceReminder(!hasInvoices);
-        setShowOnboardingReminder(!prefs?.onboarding_complete);
-        setNotificationCount(
-          (!prefs?.onboarding_intro_complete ? 1 : 0) +
-          (!hasInvoices ? 1 : 0)
-        );
-      } catch (err: any) {
-        console.error("[ERROR] profile/invoice:", err);
-        setShowOnboardingReminder(true);
-        setShowInvoiceReminder(true);
-      }
-    };
-
-    // 2) fetch + group groceries
-    const fetchGroceries = async () => {
-      try {
-        const [{ data: predicted, error: predErr }, { data: ordered, error: ordErr }] =
-          await Promise.all([
-            supabase
-              .from("predicted_groceries")
-              .select("*")
-              .eq("user_id", uid),
-            supabase
-              .from("grocery_items")
-              .select("*")
-              .eq("user_id", uid),
-          ]);
-        if (predErr) throw predErr;
-        if (ordErr) throw ordErr;
-
-        const attachImage = (arr: any[]) =>
-          arr.map(i => ({ ...i, image_url: i.image_url ?? undefined }));
-        const groupBy = (arr: any[]) =>
-          arr.reduce((acc, i) => {
-            const cat = i.category || "Uncategorized";
-            (acc[cat] ??= []).push(i);
-            return acc;
-          }, {} as Record<string, GroceryItem[]>);
-
-        const groupedPredicted = groupBy(attachImage(predicted || []));
-        const groupedOrdered = groupBy(attachImage(ordered || []));
-
-        setGroceries(groupedPredicted);
-        setOrderedGroceries(groupedOrdered);
-        if (Object.keys(groupedOrdered).length > 0) {
-          setActiveTab("ordered");
-          setListView("predicted");
-        } else {
-          setActiveTab("predicted");
-          setListView("predicted");
+    async function bootstrap() {
+      // A) ping the extension
+      const ext = await new Promise<boolean>(resolve => {
+        function onMsg(e: MessageEvent) {
+          if (e.source === window && e.data?.action === "extensionLoaded") {
+            window.removeEventListener("message", onMsg);
+            resolve(true);
+          }
         }
-
-        const catSet = new Set<string>(["all", ...Object.keys(groupedPredicted), ...Object.keys(groupedOrdered)]);
-        setCategories(Array.from(catSet));
-        setFilteredCategory("all");
-      } catch (err) {
-        console.error("[ERROR] Fetching groceries failed:", err);
+        window.addEventListener("message", onMsg);
+        window.postMessage({ action: "pingExtension" }, "*");
+        setTimeout(() => {
+          window.removeEventListener("message", onMsg);
+          resolve(false);
+        }, 500);
+      });
+      setExtensionInstalled(ext);
+  
+      // B) pull onboarding flag + invoice count
+      const [{ data: prefs, error: pErr }, { count = 0, error: iErr }] =
+        await Promise.all([
+          supabase
+            .from("users")
+            .select("onboarding_complete,onboarding_intro_complete")
+            .eq("user_id", userId)
+            .maybeSingle(),
+          supabase
+            .from("invoices")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId),
+        ]);
+  
+      if (!pErr) {
+        const hasOnboarded = !!prefs?.onboarding_complete;
+        setOnboardingComplete(hasOnboarded);
+        setShowOnboardingReminder(!hasOnboarded);
       }
-    };
+      if (!iErr) {
+        setTotalInvoices(count);
+        const hasInv = count > 0;
+        setInvoicesUploaded(hasInv);
+        setShowInvoiceReminder(!hasInv);
+      }
+  
+      // C) done
+      setIsSetupLoading(false);
+    }
+  
+    bootstrap();
+  }, [session, userId]);
+  
+  
+    // define this once, outside any useEffect:
+async function fetchGroceries() {
+  try {
+    const [{ data: predicted }, { data: ordered }] = await Promise.all([
+      supabase.from("predicted_groceries").select("*").eq("user_id", userId),
+      supabase.from("grocery_items").select("*").eq("user_id", userId),
+    ]);
 
-       // 3) kick off both and stop loader when done
-       Promise.all([checkProfileAndInvoices(), fetchGroceries()])
-         .catch(err => console.error(err))
-         .finally(() => setInvoicesLoading(false));
-      }, [session, userId]);
+    const attachImage = (arr = []) => arr.map(i => ({ ...i, image_url: i.image_url || undefined }));
+    const groupBy = (arr = []) =>
+      arr.reduce((acc, i) => {
+        const cat = i.category || "Uncategorized";
+        (acc[cat] ??= []).push(i);
+        return acc;
+      }, {} as Record<string, GroceryItem[]>);
+
+    const gp = groupBy(attachImage(predicted));
+    const go = groupBy(attachImage(ordered));
+
+    setGroceries(gp);
+    setOrderedGroceries(go);
+    setActiveTab(Object.keys(go).length ? "ordered" : "predicted");
+    setListView("predicted");
+    setCategories(["all", ...Object.keys(gp), ...Object.keys(go)]);
+    setFilteredCategory("all");
+  } catch (err) {
+    console.error("[ERROR] Fetching groceries failed:", err);
+  }
+}
+
+useEffect(() => {
+  if (!session || !userId) return;
+  setInvoicesLoading(true);
+  fetchGroceries()
+    .catch(console.error)
+    .finally(() => setInvoicesLoading(false));
+}, [session, userId]);
+
   
 
 // 2. Helper to pull grams/kg out of a name
@@ -514,8 +493,6 @@ const selectedGroceryItems = uniqueCart.filter(
         ? groceries ?? {}
         : orderedGroceries ?? {};
 
-
-
   return (
     
     <div>
@@ -627,9 +604,57 @@ useEffect(() => {
   };
   
   
-  // -----------------------
-  // Main Render
-// ── inside src/app/smart_groceries/page.tsx ──
+  // 1) Early‐return “loader in your shell” while we’re waiting
+  if (isSetupLoading) {
+    return (
+      <div className={`${
+        theme === "dark"
+          ? "bg-gray-900 text-white"
+          : "bg-gray-50 text-gray-900"
+      } relative z-0 min-h-screen overflow-hidden`}>
+    {/* Background Effects */}
+    <motion.div
+      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+      transition={{ duration: 10, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
+            : "linear-gradient(to right, #d1fae5, #cffafe)",
+      }}
+    />
+    <motion.div
+      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+      transition={{ duration: 8, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
+            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
+      }}
+    />
+
+    <NavBar
+          theme={theme}
+          toggleTheme={toggleTheme}
+          onCartClick={toggleCart}
+          cartCount={Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0)}
+        />
+
+        <div className="flex h-screen pt-16">
+          <Sidebar theme={theme} userName={userName} stats={stats} />
+
+          {/* Spinner in the <main> slot */}
+          <main className="flex-1 flex items-center justify-center">
+            <Loader size={48} className="animate-spin text-emerald-500" />
+          </main>
+        </div>
+      </div>
+    );  
+  }   
+
 return (
   <div
     className={`${

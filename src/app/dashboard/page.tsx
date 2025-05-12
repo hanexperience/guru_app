@@ -108,51 +108,80 @@ export default function Dashboard() {
   const [chatResponse, setChatResponse] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [groceries, setGroceries] = useState(null);
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [totalInvoices, setTotalInvoices] = useState(0);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
   const [userNickname, setUserNickname] = useState<string>('')
   const { selectedItems, setSelectedItems } = useCart();
   const [showCart, setShowCart] = useState(false);
-  const [setupCompleted, setSetupCompleted] = useState(false); // ✅ for switching SmartSetupSteps
-  
-  useEffect(() => {
-    if (!session) return;
-  
-    async function checkIfSetupComplete() {
-      const { data: prefs } = await supabase
+
+  const [extensionInstalled, setExtensionInstalled] = useState(false);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [totalInvoices, setTotalInvoices] = useState(0);
+  const [isSetupLoading, setIsSetupLoading] = useState(true);
+  const setupCompleted = extensionInstalled && onboardingComplete && totalInvoices > 0;
+
+useEffect(() => {
+  supabase.auth.getSession().then(({ data }) => {
+    if (!data.session) {
+      router.replace('/auth/login')
+    } else {
+      setSession(data.session)
+    }
+  })
+}, [router])
+
+useEffect(() => {
+  if (!session) return;  // wait until we know who the user is
+
+  async function bootstrapSetup() {
+    // ── A) ping the extension and await a reply (or timeout) ──
+    const extensionPromise = new Promise<boolean>(resolve => {
+      function onMessage(e: MessageEvent) {
+        if (e.source === window && e.data?.action === "extensionLoaded") {
+          window.removeEventListener("message", onMessage);
+          resolve(true);
+        }
+      }
+      window.addEventListener("message", onMessage);
+      // send our ping
+      window.postMessage({ action: "pingExtension" }, "*");
+      // after 500ms assume “no extension”
+      setTimeout(() => {
+        window.removeEventListener("message", onMessage);
+        resolve(false);
+      }, 500);
+    });
+
+    // ── B) fetch onboarding flag & invoice count in parallel ──
+    const [{ data: u }, { count, error: iErr }] = await Promise.all([
+      supabase
         .from("users")
         .select("onboarding_complete")
         .eq("user_id", session.user.id)
-        .maybeSingle();
-  
-      const { count: invoiceCount } = await supabase
-        .from('invoices')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', session.user.id);
-  
-      const onboardingComplete = prefs?.onboarding_complete ?? false;
-      const hasInvoices = (invoiceCount ?? 0) > 0;
-      const extensionInstalled = true; // Assume extension installed ✅
-  
-      if (onboardingComplete && extensionInstalled && hasInvoices) {
-        setSetupCompleted(true);
-      }
+        .maybeSingle(),
+      supabase
+        .from("invoices")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", session.user.id),
+    ]);
+
+    if (iErr) {
+      console.error("loading invoices:", iErr.message);
     }
-  
-    checkIfSetupComplete();
-  }, [session]);
 
+    // ── C) await the extension check ──
+    const extInstalled = await extensionPromise;
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        router.replace('/auth/login')
-      } else {
-        setSession(data.session)
-      }
-    })
-  }, [router])
+    // ── D) update all your flags once ──
+    setExtensionInstalled(extInstalled);
+    setOnboardingComplete(!!u?.onboarding_complete);
+    setTotalInvoices(count ?? 0);
+
+    // ── E) we’re done loading setup — hide the loader ──
+    setIsSetupLoading(false);
+  }
+
+  bootstrapSetup();
+}, [session]);
 
 
   // Load theme preference from localStorage if available
@@ -170,52 +199,7 @@ export default function Dashboard() {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
   
-  useEffect(() => {
-    if (!session) return;       // don’t run until session is ready
-    const user_id = session.user.id;
   
-    async function loadPrefs() {
-      // 1) Load onboarding flags
-      const { data: u, error: uErr } = await supabase
-        .from('users')
-        .select('onboarding_complete,onboarding_intro_complete')
-        .eq('user_id', user_id)
-        .maybeSingle();
-  
-      if (uErr) {
-        console.error('Error loading onboarding flags:', uErr.message);
-        return;
-      }
-  
-      
-      const onboardingComplete       = u?.onboarding_complete       ?? false;
-      const introComplete            = u?.onboarding_intro_complete ?? false;
-  
-      // 2) Load the invoice count
-      const { count: invoiceCount, error: iErr } = await supabase
-        .from('invoices')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user_id);
-  
-      if (iErr) {
-        console.error('Error loading invoice count:', iErr.message);
-        return;
-      }
-  
-      // **Declare hasInvoices before you use it!**
-      const hasInvoices = (invoiceCount ?? 0) > 0;
-  
-      // 3) Now update your state in one place
-      setShowOnboardingPrompt(!onboardingComplete);
-      setShowInvoiceReminder(!hasInvoices);
-      setNotificationCount(
-        (introComplete ? 0 : 1) +
-        (hasInvoices   ? 0 : 1)
-      );
-    }
-  
-    loadPrefs();
-  }, [session]);
   
   
   useEffect(() => {
@@ -348,33 +332,34 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
       ? "bg-gray-900 text-white"
       : "bg-gray-50 text-gray-900";
 
-      useEffect(() => {
-        if (!session) return
-      
-        async function checkOnboardingStatus() {
-          const { data: prefs, error } = await supabase
-            .from('users')
-            .select('onboarding_complete')
-            .eq('user_id', session.user.id)
-            .maybeSingle()
-      
-          if (error) {
-            console.error('[ERROR] loading onboarding status:', error.message)
-          } else {
-            // show the tour if they haven’t completed onboarding
-            setShowOnboarding(!prefs?.onboarding_complete)
-          }
-        }
-      
-        checkOnboardingStatus()
-      }, [session])
-      
 
   if (!session) return null  // or a loading spinner
-  
+
+  if (isSetupLoading) {
+    return (
+      <div className={`${theme === "dark" ? "bg-gray-900" : "bg-gray-50"} min-h-screen`}>
+        {/* keep your BG effects */}
+        <motion.div /* …existing background shapes… */ />
+        <motion.div /* …other bg shape… */ />
+
+        {/* always show your NavBar & Sidebar */}
+        <NavBar theme={theme} toggleTheme={toggleTheme} /* … */ />
+
+        <div className="flex h-screen pt-16">
+          <Sidebar theme={theme} userName={userNickname} />
+
+          {/* Main content area now shows spinner */}
+          <main className="flex-1 flex items-center justify-center">
+            <Loader size={48} className="animate-spin text-emerald-500" />
+          </main>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
-      {showOnboarding && (
+        {!onboardingComplete && (
         <GuidedTour
           steps={[
             {
@@ -492,9 +477,9 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
           className="flex flex-col items-center justify-center py-20"
         >
           <SmartSetupSteps
-            extensionInstalled={false}
+            extensionInstalled={extensionInstalled}
             invoicesUploaded={totalInvoices > 0}
-            onboardingComplete={false}
+            onboardingComplete={onboardingComplete}
             redirectOnComplete={false}
           />
         </motion.div>
