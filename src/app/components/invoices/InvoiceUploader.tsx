@@ -4,14 +4,17 @@ import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { MAX_COLES_INVOICES, MAX_WOOLWORTHS_INVOICES } from "@/config/invoiceConfig";
+import { toast } from 'react-hot-toast';
+
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
-const MAX_COLES_INVOICES = 1; // or however many you want to allow
-const MAX_INVOICES = 1; 
+// src/config/invoiceConfig.ts
+
 
 const quotes = [
   "Processing your invoice... 📝",
@@ -172,9 +175,7 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
       if (event.data.action === "invoiceFetched") {
         console.log("[React] Invoice sync completed via content script:", event.data.invoices);
 
-        const MAX_INVOICES = 1; // ← Change this to any limit you want
-
-        const limitedInvoices = event.data.invoices.slice(0, MAX_INVOICES);
+        const limitedInvoices = event.data.invoices.slice(0, MAX_WOOLWORTHS_INVOICES);
   
         // Call API to sync invoices
         fetch(`${API_URL}/sync_woolworths_invoices`, {
@@ -192,7 +193,18 @@ export default function InvoiceUploader({ onSuccess }: InvoiceUploaderProps) {
     return () => window.removeEventListener("message", handleMessage);
   }, [onSuccess]);
   
-
+  
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      if (event.data?.action === "showMessage" && typeof event.data.message === "string") {
+        toast(event.data.message); // react-hot-toast call
+      }
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, []);
+  
+  
   const containerClasses =
     theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900";
 

@@ -6,7 +6,10 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "prepare:extension:dev": "NODE_ENV=development node extension/prepare-extension.js",
+    "prepare:extension:prod": "NODE_ENV=production node extension/prepare-extension.js",
+    "build:extension": "npm run prepare:extension:prod && zip -r extension.zip extension"
   },
   "dependencies": {
     "@radix-ui/react-icons": "^1.3.2",
@@ -15,6 +18,7 @@
     "autoprefixer": "^10.4.20",
     "axios": "^1.7.9",
     "framer-motion": "^12.4.7",
+    "fuse.js": "^7.1.0",
     "lodash": "^4.17.21",
     "lucide-react": "^0.475.0",
     "next": "^15.1.6",
@@ -22,7 +26,8 @@
     "react": "^19.0.0",
     "react-calendar": "^5.1.0",
     "react-confetti": "^6.4.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-hot-toast": "^2.5.2"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
