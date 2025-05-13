@@ -360,8 +360,8 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
             <img
               src={
                 uploadingStore === "woolworths"
-                  ? "/api/placeholder/120/60"
-                  : "/api/placeholder/100/60"
+                  ? "/logos/woolworths.svg"
+                  : "/logos/coles.svg"
               }
               alt={uploadingStore}
               className="h-10 object-contain"

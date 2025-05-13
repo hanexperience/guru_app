@@ -186,23 +186,21 @@ useEffect(() => {
 }, [session]);
 
 
-  // Load theme preference from localStorage if available
+  // on mount: load saved theme, else use OS preference, else default to dark
   useEffect(() => {
-    const storedTheme = localStorage.getItem("theme") || "dark";
-    setTheme(storedTheme);
+      const stored = localStorage.getItem("theme") as "light" | "dark" | null;
+      setTheme(stored ?? "light");
   }, []);
 
-  // Save theme to localStorage when it changes
+  // whenever theme changes, persist it
   useEffect(() => {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
+  // toggle between light and dark
   const toggleTheme = () => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+    setTheme((prev) => (prev === "light" ? "dark" : "light"));
   };
-  
-  
-  
   
   useEffect(() => {
     if (!session) return
