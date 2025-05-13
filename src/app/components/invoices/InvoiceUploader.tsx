@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageCircle, Receipt, ShoppingCart, Loader2, ArrowRight, CheckCircle, ChevronRight } from "lucide-react";
+import { MessageCircle, Receipt, ShoppingCart, ArrowRight, X, Loader2, CheckCircle, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { MAX_COLES_INVOICES, MAX_WOOLWORTHS_INVOICES } from "@/config/invoiceConfig";
 import { toast } from 'react-hot-toast';
@@ -10,13 +10,13 @@ import { supabase } from '@/lib/supabaseClient';
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
-  // New prop to track completion state for each step
   completedSteps?: {
     profile?: boolean;
     goals?: boolean;
     woolworths?: boolean;
     coles?: boolean;
   };
+  extensionInstalled: boolean;    // ← new!
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -63,7 +63,7 @@ const onboardingSteps = [
   }
 ];
 
-export default function InvoiceUploader({ onSuccess, completedSteps = {} }: InvoiceUploaderProps) {
+export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: InvoiceUploaderProps) {
   const router = useRouter();
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [uploading, setUploading] = useState(false);
@@ -332,70 +332,92 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {} }: Invo
 
       {/* Uploading Overlay */}
       <AnimatePresence>
-        {uploading && (
-          <motion.div
-            key="uploading"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center"
-            style={{ backgroundColor: 'rgba(0,0,0,0.85)' }}
-          >
-            <div className="bg-gray-800 p-10 rounded-2xl max-w-md w-full shadow-2xl border border-gray-700">
-              {uploadingStore && (
-                <motion.img 
-                  src={uploadingStore === "woolworths" ? "/api/placeholder/120/60" : "/api/placeholder/100/60"} 
-                  alt={uploadingStore} 
-                  className="h-12 mx-auto mb-6 object-contain"
-                  initial={{ scale: 0.8 }}
-                  animate={{ scale: 1 }}
-                  transition={{ duration: 0.3 }}
-                />
-              )}
-              
-              <div className="relative mb-8">
-                <div className={`h-2 w-full rounded-full ${isDark ? 'bg-gray-700' : 'bg-gray-200'}`}>
-                  <motion.div 
-                    className="h-full bg-green-500 rounded-full"
-                    initial={{ width: "0%" }}
-                    animate={{ width: uploadingStore === "coles" && progress > 0 ? `${progress}%` : "100%" }}
-                    transition={{ 
-                      duration: uploadingStore === "coles" ? 0.3 : 1.5,
-                      repeat: uploadingStore === "woolworths" ? Infinity : 0,
-                      repeatType: "reverse"
-                    }}
-                  />
-                </div>
-              </div>
-              
-              <motion.div 
-                className="mx-auto mb-6 text-green-400"
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 1.5, ease: "linear" }}
-              >
-                <Loader2 size={40} />
-              </motion.div>
-              
-              <motion.p 
-                className="text-xl text-white font-medium"
-                key={currentQuote}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.3 }}
-              >
-                {quotes[currentQuote]}
-              </motion.p>
-              
-              {uploadingStore === "coles" && (
-                <p className="mt-4 text-gray-400">
-                  {processedInvoices.current} of {Math.max(totalInvoices.current, 1)} invoices processed
-                </p>
-              )}
-            </div>
-          </motion.div>
+  {uploading && (
+    <motion.div
+      key="uploading"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
+    >
+      {/* Backdrop blur + modal container */}
+      <div className="relative bg-white dark:bg-gray-800 bg-opacity-90 backdrop-blur-md p-6 rounded-2xl shadow-2xl w-full max-w-sm mx-4">
+        {/* Close button */}
+        <button
+          onClick={() => {
+            setUploading(false);
+            setUploadingStore(null);
+          }}
+          className="absolute top-3 right-3 text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        {/* Store Logo */}
+        {uploadingStore && (
+          <div className="flex justify-center mb-4">
+            <img
+              src={
+                uploadingStore === "woolworths"
+                  ? "/api/placeholder/120/60"
+                  : "/api/placeholder/100/60"
+              }
+              alt={uploadingStore}
+              className="h-10 object-contain"
+            />
+          </div>
         )}
-      </AnimatePresence>
+
+        {/* Progress Bar */}
+        <div className="mb-4">
+          <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+            <motion.div
+              className="h-full bg-green-500"
+              initial={{ width: "0%" }}
+              animate={{
+                width:
+                  uploadingStore === "coles" && progress > 0
+                    ? `${progress}%`
+                    : "100%",
+              }}
+              transition={{
+                duration: uploadingStore === "coles" ? 0.3 : 1.5,
+                repeat: uploadingStore === "woolworths" ? Infinity : 0,
+                repeatType: "reverse",
+              }}
+            />
+          </div>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 text-center">
+            {uploadingStore === "coles"
+              ? `${processedInvoices.current} / ${Math.max(
+                  totalInvoices.current,
+                  1
+                )} invoices processed`
+              : "Syncing your Woolworths invoices…"}
+          </p>
+        </div>
+
+        {/* Spinner */}
+        <div className="flex justify-center mb-4">
+          <Loader2 className="w-8 h-8 text-green-500 animate-spin" />
+        </div>
+
+        {/* Rotating Quotes */}
+        <motion.p
+          className="text-center text-lg font-medium text-gray-800 dark:text-gray-100"
+          key={currentQuote}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.3 }}
+        >
+          {quotes[currentQuote]}
+        </motion.p>
+      </div>
+    </motion.div>
+  )}
+</AnimatePresence>
 
       {/* Store Cards */}
       <div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8">

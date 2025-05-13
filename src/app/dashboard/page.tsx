@@ -45,6 +45,7 @@ import { ProfileProgressSection } from "../components/dashboard/ProfileProgressS
 import { UpcomingTripCard } from "../components/dashboard/UpcomingTripCard";
 import RewardsTabs from "../components/rewards/RewardsTabs";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
+import InvoiceUploader   from "../components/invoices/InvoiceUploader";
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -112,6 +113,7 @@ export default function Dashboard() {
   const [userNickname, setUserNickname] = useState<string>('')
   const { selectedItems, setSelectedItems } = useCart();
   const [showCart, setShowCart] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(true);
 
   const [extensionInstalled, setExtensionInstalled] = useState(false);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
@@ -337,10 +339,33 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
 
   if (isSetupLoading) {
     return (
-      <div className={`${theme === "dark" ? "bg-gray-900" : "bg-gray-50"} min-h-screen`}>
-        {/* keep your BG effects */}
-        <motion.div /* …existing background shapes… */ />
-        <motion.div /* …other bg shape… */ />
+      <div className={`${
+        theme === "dark"
+          ? "bg-gray-900 text-white"
+          : "bg-gray-50 text-gray-900"
+      } relative z-0 min-h-screen overflow-hidden`}>
+<motion.div
+      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+      transition={{ duration: 10, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
+            : "linear-gradient(to right, #d1fae5, #cffafe)",
+      }}
+    />
+    <motion.div
+      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+      transition={{ duration: 8, repeat: Infinity }}
+      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+      style={{
+        background:
+          theme === "dark"
+            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
+            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
+      }}
+    />
 
         {/* always show your NavBar & Sidebar */}
         <NavBar theme={theme} toggleTheme={toggleTheme} /* … */ />
@@ -359,74 +384,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
 
   return (
     <>
-        {!onboardingComplete && (
-        <GuidedTour
-          steps={[
-            {
-              title: "Welcome to your Dashboard!",
-              description:
-                "This is your personal dashboard where you can track your groceries, meals, and much more to come!. Let's take a quick tour to get you started.",
-              targetSelector: ".dashboard-heading",
-              position: "bottom",
-            },
-            {
-              title: "Complete your Profile",
-              description:
-                "Start by completing your profile to get personalized recommendations and insights.",
-              targetSelector: ".notification-banner",
-              position: "bottom",
-            },
-            {
-              title: "Upload your Invoices",
-              description:
-                "Our easy one step process connects to Woolworths and Coles and analyze and predict your shopping patterns to save you money and make shopping easier.",
-              targetSelector: ".invoice-section",
-              position: "bottom",
-            },
-            {
-              title: "Smart Grocery Planning",
-              description:
-                "Our aim is to make your shopping experience fit your goals, with less waste, and more savings",
-              targetSelector: ".feature-smart-grocery",
-              position: "top",
-            },
-            {
-              title: "Meal Recommendations",
-              description:
-                "Get meal recommendations based on what's in your pantry with your preferences and nutritional goals.",
-              targetSelector: ".feature-meal-hub",
-              position: "top",
-            }
-          ]}
-          onFinish={() => {
-            // Update the onboarding_intro_complete flag in the backend
-            fetch(`${API_URL}/update_onboarding_intro`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({ onboarding_intro_complete: true }),
-            })
-              .then((res) => {
-                if (!res.ok) {
-                  throw new Error("Failed to update onboarding status");
-                }
-                return res.json();
-              })
-              .then(() => {
-                setShowOnboarding(false);
-                router.push("/grocery-onboarding");
-              })
-              .catch((error) => {
-                console.error("[ERROR] Updating onboarding_intro_complete:", error);
-              });
-            
-            
-          }}
-          
-                   
-          onSkip={() => setShowOnboarding(false)}
-        />
-      )}
+
   
   <div
     className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
@@ -461,29 +419,55 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
   theme={theme}
   toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
 />
-        {/* Main layout with sidebar */}
-       <div className="flex h-screen pt-16">
-  <Sidebar theme={theme} userName={userNickname} />
+        /* Main layout with sidebar */}
+          <div className="flex h-screen pt-16">
+          <Sidebar theme={theme} userName={userNickname} />
 
-  <main className="flex-1 overflow-y-auto">
-    <AnimatePresence mode="wait">
-      {!setupCompleted ? (
-        <motion.div
-          key="setup"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.6 }}
-          className="flex flex-col items-center justify-center py-20"
-        >
-          <SmartSetupSteps
+          <main className="flex-1 overflow-y-auto">
+              <AnimatePresence mode="wait">
+           {(!extensionInstalled || !onboardingComplete) ? (
+             // Steps 1 & 2: full setup UI
+             <motion.div key="setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }} className="flex flex-col items-center justify-center py-20">
+               <SmartSetupSteps
             extensionInstalled={extensionInstalled}
             invoicesUploaded={totalInvoices > 0}
             onboardingComplete={onboardingComplete}
             redirectOnComplete={false}
-          />
-        </motion.div>
-      ) : (
+               />
+             </motion.div>
+
+          ) : totalInvoices === 0 ? (
+            <motion.div
+              key="invoice-uploader"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.6 }}
+              className="max-w-6xl mx-auto px-4 py-12"
+            >
+               <SmartSetupSteps
+            extensionInstalled={extensionInstalled}
+            invoicesUploaded={totalInvoices > 0}
+            onboardingComplete={onboardingComplete}
+            redirectOnComplete={false}
+            headerOnly
+               />
+
+               {/* invoice uploader below it */}
+               <div className="mt-6 w-full bg-white rounded-xl shadow p-6">
+            <InvoiceUploader
+              extensionInstalled={extensionInstalled}
+              onSuccess={async () => {
+                const { count } = await supabase
+                  .from("invoices")
+                  .select("id", { count: "exact", head: true })
+                  .eq("user_id", session.user.id);
+                setTotalInvoices(count ?? 0);
+              }}
+            />
+               </div>
+             </motion.div>
+              ) : (
         <motion.div
           key="dashboard"
           initial={{ opacity: 0 }}

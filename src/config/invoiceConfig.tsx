@@ -1,2 +1,2 @@
-export const MAX_COLES_INVOICES = Number(process.env.NEXT_PUBLIC_MAX_COLES_INVOICES || 3);
-export const MAX_WOOLWORTHS_INVOICES = Number(process.env.NEXT_PUBLIC_MAX_WOOLWORTHS_INVOICES || 3);
+export const MAX_COLES_INVOICES = Number(process.env.NEXT_PUBLIC_MAX_COLES_INVOICES || 6);
+export const MAX_WOOLWORTHS_INVOICES = Number(process.env.NEXT_PUBLIC_MAX_WOOLWORTHS_INVOICES || 6);

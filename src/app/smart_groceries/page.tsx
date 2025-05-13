@@ -120,7 +120,19 @@ export default function SmartGroceries() {
     ? true
     : (extensionInstalled && invoicesUploaded && onboardingComplete);
 
-  
+  // … inside SmartGroceries(), *before* any session‐dependent effects:
+useEffect(() => {
+  function handleExt(e: MessageEvent) {
+    if (e.source === window && e.data?.action === "extensionLoaded") {
+      setExtensionInstalled(true);
+    }
+  }
+  window.addEventListener("message", handleExt);
+  // ping once immediately
+  window.postMessage({ action: "pingExtension" }, "*");
+  return () => window.removeEventListener("message", handleExt);
+}, []);
+
 
   useEffect(() => {
     localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems))
@@ -203,31 +215,48 @@ export default function SmartGroceries() {
     bootstrap();
   }, [session, userId]);
   
-  
-    // define this once, outside any useEffect:
-async function fetchGroceries() {
+ // inside SmartGroceries component, after your session/userId hooks:
+ async function fetchGroceries() {
   try {
-    const [{ data: predicted }, { data: ordered }] = await Promise.all([
+    // pull both lists
+    const [
+      { data: predicted = [], error: pErr },
+      { data: ordered   = [], error: oErr },
+    ] = await Promise.all([
       supabase.from("predicted_groceries").select("*").eq("user_id", userId),
       supabase.from("grocery_items").select("*").eq("user_id", userId),
     ]);
+    if (pErr) throw pErr;
+    if (oErr) throw oErr;
 
-    const attachImage = (arr = []) => arr.map(i => ({ ...i, image_url: i.image_url || undefined }));
-    const groupBy = (arr = []) =>
-      arr.reduce((acc, i) => {
-        const cat = i.category || "Uncategorized";
-        (acc[cat] ??= []).push(i);
+    // normalize & group
+    const attachImage = (arr: any[]) =>
+      arr.map(i => ({ ...i, image_url: i.image_url ?? undefined }));
+    const groupBy = (arr: any[]) =>
+      arr.reduce((acc, item) => {
+        const cat = item.category || "Uncategorized";
+        (acc[cat] ??= []).push(item);
         return acc;
       }, {} as Record<string, GroceryItem[]>);
 
-    const gp = groupBy(attachImage(predicted));
-    const go = groupBy(attachImage(ordered));
+    const groupedPredicted = groupBy(attachImage(predicted));
+    const groupedOrdered   = groupBy(attachImage(ordered));
 
-    setGroceries(gp);
-    setOrderedGroceries(go);
-    setActiveTab(Object.keys(go).length ? "ordered" : "predicted");
-    setListView("predicted");
-    setCategories(["all", ...Object.keys(gp), ...Object.keys(go)]);
+    // update state
+    setGroceries(groupedPredicted);
+    setOrderedGroceries(groupedOrdered);
+
+    // default your LIST VIEW (not activeTab!) based on whether you have any predictions
+    const flatPredicted = Object.values(groupedPredicted).flat();
+    setListView(flatPredicted.length > 0 ? "predicted" : "saved");
+
+    // rebuild categories
+    const cats = new Set<string>([
+      "all",
+      ...Object.keys(groupedPredicted),
+      ...Object.keys(groupedOrdered),
+    ]);
+    setCategories(Array.from(cats));
     setFilteredCategory("all");
   } catch (err) {
     console.error("[ERROR] Fetching groceries failed:", err);
@@ -236,11 +265,9 @@ async function fetchGroceries() {
 
 useEffect(() => {
   if (!session || !userId) return;
-  setInvoicesLoading(true);
-  fetchGroceries()
-    .catch(console.error)
-    .finally(() => setInvoicesLoading(false));
+  fetchGroceries();
 }, [session, userId]);
+
 
   
 
@@ -485,30 +512,60 @@ const uniqueCart = deduplicateItems(allProductsForCart);
 const selectedGroceryItems = uniqueCart.filter(
   item => selectedItems[item.id]?.quantity > 0
 );
- 
-  const renderGroceriesView = () => {
-    // pick the source data based on listView
-    const source =
-      listView === "predicted"
-        ? groceries ?? {}
-        : orderedGroceries ?? {};
+// 2) Then, inside your SmartGroceries component, add this helper *below* your hooks:
+function renderGroceriesView() {
+  const predictedItems = Object.values(groceries ?? {}).flat();
+  const orderedItems   = Object.values(orderedGroceries ?? {}).flat();
 
+  const showingPredicted = listView === "predicted";
   return (
-    
     <div>
-    <EnhancedControls
-      filteredCategory={filteredCategory}
-      setFilteredCategory={setFilteredCategory}
-      categories={categories}              // ← pass your categories state here
-      listView={listView}
-      setListView={setListView}
-      handleSelectAll={handleSelectAll}
-      handleSelectNone={handleSelectNone}
-    />
+      {/* 1) If we’re on Predicted and _there are no_ predictedItems, show the inline uploader */}
+      {showingPredicted && predictedItems.length === 0 && (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
+          <div className="p-6 bg-black/30 border border-white/10 rounded-xl backdrop-blur-md">
+            <h3 className="text-lg font-semibold mb-2 text-white">
+              No Predictions Yet
+            </h3>
+            <p className="mb-4 text-gray-200">
+              Upload your past invoices so we can generate your grocery predictions.
+            </p>
+            <InvoiceUploader
+              extensionInstalled={extensionInstalled}
+              onSuccess={() => {
+                setInvoicesUploaded(true);
+                fetchGroceries();
+              }}
+            />
+          </div>
+        </motion.div>
+      )}
 
+      {/* 2) Your existing controls */}
+      <EnhancedControls
+        filteredCategory={filteredCategory}
+        setFilteredCategory={setFilteredCategory}
+        categories={categories}
+        listView={listView}
+        setListView={setListView}
+        handleSelectAll={selectAllItems}
+        handleSelectNone={clearAllItems}
+      />
+
+      {/* 3) The grid: if showingPredicted use predictedItems else use orderedItems */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
+        {(showingPredicted ? predictedItems : orderedItems).map(item => (
+          <ProductCard
+            key={item.id}
+            item={item}
+            quantity={selectedItems[item.id]?.quantity || 0}
+            onQuantityChange={q => handleQuantityChange(item.id, q, parseFloat(item.price))}
+          />
+        ))}
+      </div>
     </div>
   );
-};
+}
 
 const handleCartVendorFilterChange = useCallback(
   (vendor: Vendor) => {
@@ -722,44 +779,110 @@ return (
       )}
 
 
-      {viewMode === "groceries" && (
-        <AnimatePresence mode="wait">
-          {effectiveInvoicesLoading ? (
-            <motion.div key="loading">…Loading UI…</motion.div>
-          ) : !effectiveCompleteSetup ? (
-            <motion.div key="setup">
-              <SmartSetupSteps
-                extensionInstalled={extensionInstalled}
-                invoicesUploaded={invoicesUploaded}
-                onboardingComplete={onboardingComplete}
-                redirectOnComplete={redirectOnComplete}
-                onUploadClick={() => setShowUploader(true)}
-              />
-            </motion.div>
-          ) : (
+          {viewMode === "groceries" && (
+            <AnimatePresence mode="wait">
+              {effectiveInvoicesLoading ? (
+                <motion.div key="loading">…Loading UI…</motion.div>
+              ) : !onboardingComplete || !extensionInstalled ? (
+                // Steps 1 & 2: onboarding + extension
+                <motion.div key="setup">
+                  <SmartSetupSteps
+                    extensionInstalled={extensionInstalled}
+                    invoicesUploaded={invoicesUploaded}
+                    onboardingComplete={onboardingComplete}
+                    redirectOnComplete={redirectOnComplete}
+                  />
+                </motion.div>
+              ) : !invoicesUploaded ? (
+                // Compact header + points, then uploader
+                <motion.div key="uploader-compact" className="max-w-6xl mx-auto px-4">
+                  {/* Only header + points */}
+                  <SmartSetupSteps
+                    extensionInstalled={extensionInstalled}
+                    invoicesUploaded={invoicesUploaded}
+                    onboardingComplete={onboardingComplete}
+                    redirectOnComplete={redirectOnComplete}
+                    headerOnly
+                  />
+
+                  {/* Invoice uploader underneath */}
+                  <div className="mt-6 bg-white rounded-xl shadow p-6">
+                    <InvoiceUploader
+                      extensionInstalled={extensionInstalled}
+                      onSuccess={() => {
+                        setInvoicesUploaded(true);
+                        fetchGroceries(); // reload predictions right away
+                      }}
+                    />
+                  </div>
+                </motion.div>
+              ) : (            // Step 4: show grocery list / predictions + category filter
             <motion.div key="nextshop">
-              <NextShopView
-                groceries={groceries}
-                orderedGroceries={orderedGroceries}
-                listView={listView}
-                setListView={setListView}
+              {/* controls + category tabs */}
+              <EnhancedControls
                 filteredCategory={filteredCategory}
                 setFilteredCategory={setFilteredCategory}
-                selectedItems={selectedItems}
-                setSelectedItems={setSelectedItems}
-                handleQuantityChange={handleQuantityChange}
-                theme={theme}
+                categories={categories}
+                listView={listView}
+                setListView={setListView}
+                handleSelectAll={selectAllItems}
+                handleSelectNone={clearAllItems}
               />
-            </motion.div>
-          )}
 
-          {showUploader && (
-            <motion.div key="uploader">
-              <InvoiceUploader /* …props… */ />
+              {/* inline uploader banner for empty Predicted tab */}
+              {listView === "predicted" &&
+                Object.values(groceries ?? {}).flat().length === 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mb-8"
+                  >
+                    <div className="p-6 bg-white rounded-xl">
+                      <h3 className="text-lg font-semibold mb-2 text-gray-800">
+                        Sync Invoices
+                      </h3>
+                      <p className="mb-4 text-gray-700">
+                        We need 5 past invoices to generate your grocery predictions.
+                      </p>
+                      <InvoiceUploader
+                      extensionInstalled={extensionInstalled}
+                      onSuccess={() => {
+                        setInvoicesUploaded(true);
+                        fetchGroceries();
+                      }}
+/>
+                    </div>
+                  </motion.div>
+                )}
+
+              {/* the grid, filtered by category */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
+                {(() => {
+                  const predictedItems = Object.values(groceries ?? {}).flat();
+                  const orderedItems   = Object.values(orderedGroceries ?? {}).flat();
+                  const items =
+                    listView === "predicted" ? predictedItems : orderedItems;
+                  const filteredItems =
+                    filteredCategory === "all"
+                      ? items
+                      : items.filter(item => item.category === filteredCategory);
+                  return filteredItems.map(item => (
+                    <ProductCard
+                      key={item.id}
+                      item={item}
+                      quantity={selectedItems[item.id]?.quantity || 0}
+                      onQuantityChange={chg =>
+                        handleQuantityChange(item.id, chg, parseFloat(item.price))
+                      }
+                    />
+                  ));
+                })()}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
       )}
+
     </div>
   </main>
 </div>

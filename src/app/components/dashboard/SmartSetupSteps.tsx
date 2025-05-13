@@ -11,7 +11,8 @@ interface SmartSetupStepsProps {
   invoicesUploaded: boolean;
   onboardingComplete: boolean;
   redirectOnComplete?: boolean;
-  onUploadClick?: () => void; // ✅ optional upload button handler
+  onUploadClick?: () => void; 
+  headerOnly?: boolean; // ✅ optional upload button handler
 }
 
 export default function SmartSetupSteps({
@@ -19,7 +20,8 @@ export default function SmartSetupSteps({
   invoicesUploaded,
   onboardingComplete,
   redirectOnComplete = true,
-  onUploadClick, // ✅ here
+  onUploadClick,
+  headerOnly = false, 
 }: SmartSetupStepsProps) {
   const router = useRouter();
 
@@ -100,10 +102,26 @@ export default function SmartSetupSteps({
     audio.play();
   };
 
+
+    if (headerOnly) {
+      return (
+        <div className="w-full max-w-md mx-auto text-center py-4 px-4 bg-white rounded-xl shadow-sm">
+          <h1 className="text-2xl font-bold text-gray-800">
+            Start your journey in <span className="text-green-600">three easy steps</span>+        
+          </h1>
+          {earnedPoints > 0 && (
+            <motion.div className="text-lg text-green-700 font-semibold mt-2">
+              🌟 <motion.span>{animatedPointsDisplay}</motion.span> Points Earned
+            </motion.div>
+          )}
+        </div>
+      );
+    }
+
   return (
     <motion.div
-      className="min-h-[70vh] flex flex-col justify-center items-center bg-gradient-to-tr from-green-50 to-white py-12 px-6 relative"
-      animate={backgroundPulse ? { backgroundColor: "#bbf7d0" } : { backgroundColor: "#f0fdf4" }}
+    className="min-h-[70vh] flex flex-col justify-center items-center bg-gradient-to-tr from-green-50 to-white py-12 px-6 relative"
+    animate={backgroundPulse ? { backgroundColor: "#bbf7d0" } : { backgroundColor: "#f0fdf4" }}
       transition={{ duration: 1.5 }}
     >
       <AnimatePresence>
@@ -142,6 +160,9 @@ export default function SmartSetupSteps({
             🌟 <motion.span>{animatedPointsDisplay}</motion.span> Points Earned
           </motion.div>
         )}
+
+{!headerOnly && (
+  <>
 
         {/* Step 1: Onboarding */}
         <motion.div className="bg-white rounded-xl shadow p-6 mb-6 flex items-center justify-between gap-6">
@@ -208,7 +229,7 @@ export default function SmartSetupSteps({
               <h3 className="text-xl font-semibold text-gray-800 mb-1">
                 3. Sync Past Invoices
               </h3>
-              <p className="text-gray-600 text-sm">Boost your predictions by uploading invoices.</p>
+              <p className="text-gray-600 text-sm">Boost your predictions by syncing invoices.</p>
             </div>
           </div>
           {effectiveInvoices ? (
@@ -220,7 +241,7 @@ export default function SmartSetupSteps({
           onClick={onUploadClick || (() => router.push("/upload"))}
           className="px-5 py-2 bg-green-500 hover:bg-green-600 text-white rounded-full font-semibold shadow transition"
         >
-          Upload
+          Sync
         </button>
       ) : (
         <div className="relative flex flex-col items-center group">
@@ -241,11 +262,14 @@ export default function SmartSetupSteps({
           >
             Install the Extension first to enable uploading invoices.
           </motion.div>
+          
         </div>
       )}
 
 
         </motion.div>
+        </>
+        )}
       </div>
     </motion.div>
   );
