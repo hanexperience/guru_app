@@ -217,16 +217,16 @@ export default function HealthNutritionDashboard() {
         setLoadingSession(false);
       });
       // also subscribe to changes (e.g. if they log out in another tab)
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (!session) {
-          router.replace("/auth/login");
-        } else {
-          setSession(session);
-          setUserId(session.user.id);
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(
+        (event, session) => {
+          if (event === 'SIGNED_OUT') {
+            router.replace("/auth/login");
+          }
         }
-      });
+      );
+    
       return () => {
-        listener.subscription.unsubscribe();
+        subscription.unsubscribe();
       };
     }, [router]);
   
