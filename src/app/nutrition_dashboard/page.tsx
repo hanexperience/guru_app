@@ -37,6 +37,8 @@ import PantryAndMealPlanner from './PantryAndMealPlanner';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
+
+
 // Chat window component
 const ChatWindow = ({ isOpen, onClose, chatInput, setChatInput, chatResponse, chatLoading, handleChatSubmit }) => {
   const chatBoxRef = React.useRef(null);
