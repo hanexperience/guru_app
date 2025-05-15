@@ -28,7 +28,6 @@ import GlobalPriceComparisonView from "./GlobalPriceComparisonView";
 import SideCart from "./SideCart";
 import Sidebar from "../components/Sidebar";
 import { supabase } from '@/lib/supabaseClient'
-import ProductCard from "../components/ProductCard";
 import EnhancedControls from "../components/EnhancedControls";
 import EnhancedTabs from "../components/EnhancedTabs";
 import NextShopView from "./NextShopView";
@@ -36,6 +35,7 @@ import NavBar from "../components/Header";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import InvoiceUploader from "../components/invoices/InvoiceUploader";
 import { useCart } from "@/contexts/CartContext";
+import ShopProductCard from '../components/ShopProductCard';
 
 
 // Define your API endpoint
@@ -51,6 +51,7 @@ export type GroceryItem = {
   item_name: string;
   price: string;
   predicted_quantity?: string;
+  estimated_next_purchase?: string;   // ← add this
   woolworths_product_id?: string;
   coles_product_id?: string;
   category: string;
@@ -99,7 +100,6 @@ export default function SmartGroceries() {
   const [categories, setCategories] = useState<string[]>([]);
   const [showCart, setShowCart] = useState(false);
   const toggleCart = () => setShowCart((prev) => !prev);
-
 
   const [redirectOnComplete, setRedirectOnComplete] = useState(true);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
@@ -214,43 +214,73 @@ useEffect(() => {
   
     bootstrap();
   }, [session, userId]);
-  
- // inside SmartGroceries component, after your session/userId hooks:
- async function fetchGroceries() {
+
+
+// inside your SmartGroceries component, after you’ve initialized session and userId:
+// inside SmartGroceries, after your session + userId setup:
+
+async function fetchGroceries() {
   try {
-    // pull both lists
+    // 1) Pull both predicted & ordered lists in parallel
     const [
       { data: predicted = [], error: pErr },
       { data: ordered   = [], error: oErr },
     ] = await Promise.all([
-      supabase.from("predicted_groceries").select("*").eq("user_id", userId),
-      supabase.from("grocery_items").select("*").eq("user_id", userId),
+      supabase
+        .from("predicted_groceries")
+        .select("*")
+        .eq("user_id", userId),
+      supabase
+        .from("grocery_items")
+        .select("*")
+        .eq("user_id", userId),
     ]);
     if (pErr) throw pErr;
     if (oErr) throw oErr;
 
-    // normalize & group
-    const attachImage = (arr: any[]) =>
-      arr.map(i => ({ ...i, image_url: i.image_url ?? undefined }));
+    // 2) Build lookup: item_name → { next purchase, qty }
+    const predMap = new Map<
+      string,
+      { estimated_next_purchase: string; predicted_quantity: number }
+    >();
+    predicted.forEach((p: any) => {
+      predMap.set(p.item_name, {
+        estimated_next_purchase: p.estimated_next_purchase,
+        predicted_quantity:      p.predicted_quantity,
+      });
+    });
+
+    // 3) Normalize any array by attaching image + prediction fields
+    const normalize = (arr: any[]) =>
+      arr.map(i => ({
+        ...i,
+        image_url:               i.image_url ?? undefined,
+        estimated_next_purchase: predMap.get(i.item_name)?.estimated_next_purchase,
+        predicted_quantity:      predMap.get(i.item_name)
+                                  ?.predicted_quantity
+                                  .toString(),
+      }));
+
+    // 4) Group by category
     const groupBy = (arr: any[]) =>
       arr.reduce((acc, item) => {
         const cat = item.category || "Uncategorized";
-        (acc[cat] ??= []).push(item);
+        ;(acc[cat] ??= []).push(item);
         return acc;
       }, {} as Record<string, GroceryItem[]>);
 
-    const groupedPredicted = groupBy(attachImage(predicted));
-    const groupedOrdered   = groupBy(attachImage(ordered));
+    const groupedPredicted = groupBy(normalize(predicted));
+    const groupedOrdered   = groupBy(normalize(ordered));
 
-    // update state
+    // 5) Update React state
     setGroceries(groupedPredicted);
     setOrderedGroceries(groupedOrdered);
 
-    // default your LIST VIEW (not activeTab!) based on whether you have any predictions
-    const flatPredicted = Object.values(groupedPredicted).flat();
-    setListView(flatPredicted.length > 0 ? "predicted" : "saved");
+    // Pick default tab based on whether we actually have any predictions
+    const hasAnyPrediction = Object.values(groupedPredicted).flat().length > 0;
+    setListView(hasAnyPrediction ? "predicted" : "saved");
 
-    // rebuild categories
+    // Rebuild the category filter list
     const cats = new Set<string>([
       "all",
       ...Object.keys(groupedPredicted),
@@ -263,6 +293,7 @@ useEffect(() => {
   }
 }
 
+// Trigger fetchGroceries whenever session + userId are ready
 useEffect(() => {
   if (!session || !userId) return;
   fetchGroceries();
@@ -552,14 +583,25 @@ function renderGroceriesView() {
         handleSelectNone={clearAllItems}
       />
 
-      {/* 3) The grid: if showingPredicted use predictedItems else use orderedItems */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
+{/* 3) The grid: if showingPredicted use predictedItems else use orderedItems */}
+<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
         {(showingPredicted ? predictedItems : orderedItems).map(item => (
-          <ProductCard
+          <ShopProductCard
             key={item.id}
-            item={item}
-            quantity={selectedItems[item.id]?.quantity || 0}
-            onQuantityChange={q => handleQuantityChange(item.id, q, parseFloat(item.price))}
+            id={item.id}
+            image_url={item.image_url}
+            product_name={item.product_name}
+            price={parseFloat(item.price as string) || 0}
+            was_price={item.was_price}
+            save_amount={item.save_amount}
+            category={item.category_path}
+            selectedQuantity={selectedItems[item.id]?.quantity || 0}
+            onQuantityChange={handleQuantityChange}
+            theme={theme}
+            woolworths={!!item.woolworths_product_id}
+            coles={!!item.coles_product_id}
+            estimated_next_purchase={item.estimated_next_purchase}
+            predicted_quantity={Math.ceil(Number(item.predicted_quantity) || 0)}
           />
         ))}
       </div>
@@ -861,25 +903,41 @@ return (
                   const predictedItems = Object.values(groceries ?? {}).flat();
                   const orderedItems   = Object.values(orderedGroceries ?? {}).flat();
                   const items =
-                    listView === "predicted" ? predictedItems : orderedItems;
+                  listView === "predicted" ? predictedItems : orderedItems;
                   const filteredItems =
-                    filteredCategory === "all"
-                      ? items
-                      : items.filter(item => item.category === filteredCategory);
-                  return filteredItems.map(item => (
-                    <ProductCard
-                      key={item.id}
-                      item={item}
-                      quantity={selectedItems[item.id]?.quantity || 0}
-                      onQuantityChange={chg =>
-                        handleQuantityChange(item.id, chg, parseFloat(item.price))
-                      }
+                  filteredCategory === "all"
+                    ? items
+                    : items.filter(item => item.category === filteredCategory);
+
+                  return filteredItems.map(item => {
+                  // ✅ compute priceNum *here*, inside the map
+                  const priceNum = parseFloat(item.price as string) || 0;
+
+                  return (
+                    <ShopProductCard
+                    key={item.id}
+                    id={item.id}
+                    image_url={item.image_url}
+                    product_name={item.item_name}
+                    price={priceNum}
+                    category={item.category}
+                    selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                    onQuantityChange={(id, delta) =>
+                      handleQuantityChange(id, delta, priceNum)
+                    }
+                    theme={theme}
+                    woolworths={!!item.woolworths_product_id}
+                    coles={!!item.coles_product_id}
+                    estimated_next_purchase={item.estimated_next_purchase}
+                    predicted_quantity={Math.ceil(Number(item.predicted_quantity) || 0)}
                     />
-                  ));
+                  );
+                  });
                 })()}
-              </div>
-            </motion.div>
-          )}
+                </div>
+
+              </motion.div>
+              )}
         </AnimatePresence>
       )}
 

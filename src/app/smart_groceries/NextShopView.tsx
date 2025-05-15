@@ -3,6 +3,7 @@
 import React from "react";
 import ProductCard from "../components/ProductCard";
 import EnhancedControls from "../components/dashboard/EnhancedControls";
+import ShopProductCard from "../components/ShopProductCard";
 
 // Types
 import { GroceryItem, GroceriesData, SelectedItem } from "./SmartGroceries";
@@ -91,19 +92,30 @@ const NextShopView: React.FC<NextShopViewProps> = ({
       />
 
       {itemsToRender.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-          {itemsToRender.map((item) => (
-            <ProductCard
-              key={item.id}
-              item={item}
-              category={item.category}
-              theme={theme}
-              selectedQuantity={selectedItems[item.id]?.quantity || 0}
-              onQuantityChange={handleQuantityChange}
-            />
-          ))}
-        </div>
-      ) : (
+        <div className="grid …">
+          
+          {itemsToRender.map(item => (
+            
+          <ShopProductCard
+          
+            key={item.id}
+            id={item.id}
+            image_url={item.image_url}
+            product_name={item.product_name}
+            price={parseFloat(item.price as string) || 0}
+            category={item.category}
+            selectedQuantity={selectedItems[item.id]?.quantity || 0}
+            onQuantityChange={(id, delta) =>
+              handleQuantityChange(id, delta)
+            }
+            theme={theme}
+            woolworths={!!item.woolworths_product_id}
+            coles={!!item.coles_product_id}
+            estimated_next_purchase={item.estimated_next_purchase}
+            predicted_quantity={Math.ceil(Number(item.predicted_quantity) || 0)}
+          />
+        ))}
+        </div>      ) : (
         <div className="text-center text-gray-400 mt-10">
           No items found in this category.
         </div>

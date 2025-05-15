@@ -1,297 +1,250 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { RefreshCw, Flame, Heart, Utensils, X, AlertCircle, CheckCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat } from 'lucide-react';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
 
-const EnhancedMealCard = ({
+interface Ingredient {
+  name: string;
+  unused?: boolean;
+}
+
+interface Meal {
+  id: string;
+  name: string;
+  image?: string;
+  calories: number;
+  protein: number;
+  carbs?: number;
+  fats?: number;
+  instructions?: string;
+  ingredients: Ingredient[];
+}
+
+interface Props {
+  meal: Meal | null;
+  mealType: string;
+  userId: string;
+  onGenerate: (mealType: string) => void;
+  onIngredientRemove: (ing: Ingredient) => void;
+}
+
+export default function EnhancedMealCard({
   meal,
   mealType,
   userId,
-  onSwap,
-  onRemoveIngredient, // For any additional side effects
-  onRegenerateWithUnused,
-  unusedIngredients,
-  updateUnusedIngredients,
-  onMealUpdate // Callback to trigger a refetch of the meal plan from DB
-}) => {
-  const [currentMeal, setCurrentMeal] = useState(meal);
-  const [showIngredients, setShowIngredients] = useState(false);
-  const [isRegenerating, setIsRegenerating] = useState(false);
-  // Track ingredients that are removed locally but not yet confirmed
-  const [pendingRemovedIngredients, setPendingRemovedIngredients] = useState([]);
+  onGenerate,
+  onIngredientRemove
+}: Props) {
+  const [currentMeal, setCurrentMeal] = useState<Meal | null>(meal);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   useEffect(() => {
-    console.log("[DEBUG] Meal prop changed, updating currentMeal:", meal);
     setCurrentMeal(meal);
-    // Reset pending removals when a new meal is loaded.
-    setPendingRemovedIngredients([]);
-    // Do not force editing mode off, so that if we're editing, it stays open.
   }, [meal]);
 
-  // When an ingredient is removed, update the meal locally and add it to pending removals.
-  const handleRemoveIngredientLocal = (ingredient) => {
-    const ingObj =
-      typeof ingredient === "object" && ingredient !== null
-        ? ingredient
-        : { name: ingredient, unused: false };
-    console.log(`[DEBUG] Removing ingredient: ${ingObj.name}`);
-
-    // Remove the ingredient from the meal's ingredient list
-    const updatedIngredients = (currentMeal.ingredients || []).filter(ing => {
-      const ingName = typeof ing === 'string' ? ing : ing.name;
-      return ingName !== ingObj.name;
-    });
-    const updatedMeal = { ...currentMeal, ingredients: updatedIngredients };
-    setCurrentMeal(updatedMeal);
-
-    // Add to pending removals if not already present
-    setPendingRemovedIngredients(prev => {
-      if (!prev.includes(ingObj.name)) {
-        return [...prev, ingObj.name];
-      }
-      return prev;
-    });
-
-    // Optionally call the parent's onRemoveIngredient for side effects.
-    onRemoveIngredient && onRemoveIngredient(mealType, currentMeal, ingObj);
-  };
-
-  // Regeneration function (includes current meal id)
-  const handleRegenerateRequest = () => {
-    if (!unusedIngredients || unusedIngredients.length === 0) {
-      console.warn("No unused ingredients found.");
-      return;
+  // Pastel gradients
+  const getGradient = () => {
+    switch (mealType.toLowerCase()) {
+      case 'breakfast': return 'from-yellow-200 to-pink-200';
+      case 'lunch':     return 'from-blue-200 to-green-200';
+      case 'dinner':    return 'from-purple-200 to-pink-200';
+      case 'snacks':    return 'from-green-200 to-yellow-200';
+      default:          return 'from-gray-200 to-gray-300';
     }
-
-    setIsRegenerating(true);
-    const unusedIngredientsQuery = encodeURIComponent(JSON.stringify(unusedIngredients));
-    const mealId = currentMeal.id ? currentMeal.id : "";
-
-    fetch(`${API_URL}/revise_meal_plan?user_id=${userId}&unused_ingredients=${unusedIngredientsQuery}&meal_id=${mealId}`, {
-      method: "GET"
-    })
-      .then(response => response.json())
-      .then(newMeal => {
-        console.log("[DEBUG] New Meal generated:", newMeal);
-        setIsRegenerating(false);
-        if (newMeal && newMeal.id && newMeal.name) {
-          setCurrentMeal(newMeal);
-          // Reset pending removals when a new meal is generated.
-          setPendingRemovedIngredients([]);
-          onRegenerateWithUnused(mealType, newMeal.id, newMeal);
-        } else {
-          console.warn("[WARNING] Invalid meal structure received.");
-        }
-      })
-      .catch(error => {
-        console.error("[ERROR] Failed to regenerate meal plan:", error);
-        setIsRegenerating(false);
-      });
   };
 
-  const handleConfirmMealItem = () => {
-    fetch(`${API_URL}/confirm_meal_item`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ 
-        meal_item: currentMeal,
-        meal_type: mealType
-      })
-    })
-      .then(response => response.json())
-      .then(data => {
-        console.log("[DEBUG] Meal item confirmed and saved:", data);
-        setShowIngredients(false);
-        // Merge pending removals into the global unused list,
-        // but filter out any that are still present in the confirmed meal.
-        if (pendingRemovedIngredients.length > 0 && updateUnusedIngredients) {
-          updateUnusedIngredients((prevUnused) => {
-            // Ensure prevUnused is an array.
-            const merged = Array.isArray(prevUnused) ? [...prevUnused] : [];
-            // Merge in pending removals if they aren't already in merged.
-            pendingRemovedIngredients.forEach((ing) => {
-              if (!merged.includes(ing)) {
-                merged.push(ing);
-              }
-            });
-            // Compute ingredients still used in the confirmed meal.
-            const confirmedUsed = (currentMeal.ingredients || []).map(ing =>
-              typeof ing === 'string' ? ing : ing.name
-            );
-            // Remove any that are still in the confirmed meal.
-            return merged.filter(ing => !confirmedUsed.includes(ing));
-          });
-        }
-        // Clear pending removals.
-        setPendingRemovedIngredients([]);
-        // Optionally trigger a refetch of the meal plan from the DB.
-        if (onMealUpdate) {
-          onMealUpdate();
-        }
-      })
-      .catch(error => {
-        console.error("[ERROR] Failed to confirm meal item:", error);
-      });
+  const getMealIcon = () => {
+    switch (mealType.toLowerCase()) {
+      case 'breakfast': return <ChefHat size={20} className="text-yellow-500" />;
+      case 'lunch':     return <Utensils size={20} className="text-blue-500" />;
+      case 'dinner':    return <Utensils size={20} className="text-purple-500" />;
+      case 'snacks':    return <Clock size={20} className="text-green-500" />;
+      default:          return <Utensils size={20} className="text-gray-500" />;
+    }
   };
-  
+
+  const handleSwapMeal = async () => {
+    if (!currentMeal) return;
+    const unused = currentMeal.ingredients
+      .filter(i => i.unused)
+      .map(i => i.name);
+
+    setIsLoading(true);
+    if (unused.length === 0) {
+      onGenerate(mealType);
+    } else {
+      try {
+        const res = await fetch(`${API_URL}/revise_meal_plan`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: userId,
+            meal_id: currentMeal.id,
+            unused_ingredients: unused
+          })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || `Status ${res.status}`);
+        setCurrentMeal(json);
+      } catch (e) {
+        console.error('Revise failed:', e);
+        alert(`Could not revise meal: ${e}`);
+      }
+    }
+    setIsLoading(false);
+  };
+
+  const removeIngredient = (ing: Ingredient) => {
+    onIngredientRemove(ing);
+  };
+
+  // 1) If we haven’t generated a meal, render a full skeleton-card:
+  if (!currentMeal) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden flex flex-col h-full relative"
+      >
+        {/* Gradient header with icon */}
+        <div className={`h-48 bg-gradient-to-r ${getGradient()} flex items-center justify-center`}>
+          <div className="flex flex-col items-center gap-2 text-white/90">
+            {getMealIcon()}
+            <span className="font-medium">{mealType}</span>
+          </div>
+        </div>
+
+        {/* Body with placeholder text & Generate button */}
+        <div className="p-4 flex-grow flex flex-col justify-center items-center text-gray-500">
+          <p className="mb-4">No {mealType} meal available.</p>
+          <button
+            className="px-4 py-2 bg-gradient-to-r from-blue-300 to-purple-300 text-white rounded-lg shadow"
+            onClick={() => onGenerate(mealType)}
+          >
+            Generate {mealType}
+          </button>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // 2) Otherwise render the real meal card:
+  const unusedCount = currentMeal.ingredients.filter(i => i.unused).length;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -5 }}
-      className="bg-gradient-to-br from-emerald-500/20 border border-white/10 backdrop-blur-md rounded-xl overflow-hidden relative"
+      className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden flex flex-col h-full relative"
     >
-      {isRegenerating && (
-        <div className="absolute inset-0 bg-black/70 z-20 flex flex-col items-center justify-center">
-          <motion.div
-            animate={{ rotate: 360, transition: { duration: 2, repeat: Infinity, ease: "linear" } }}
-          >
-            <RefreshCw size={32} className="text-blue-400" />
-          </motion.div>
-          <p className="mt-4 text-blue-300">Creating new recipe...</p>
+      {isLoading && (
+        <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-10">
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500 mb-2"></div>
+            <p className="text-gray-700">Updating…</p>
+          </div>
         </div>
       )}
 
-<div className="
-    h-36
-    bg-gradient-to-br
-    from-emerald-500/20 to-teal-300/20
-    dark:from-blue-900/30 dark:to-purple-900/30
-    relative
-  ">
-        {currentMeal.image ? (
+      {/* Header */}
+      <div className={`h-48 bg-gradient-to-r ${getGradient()} relative`}>
+        {currentMeal.image && (
           <img
             src={currentMeal.image}
             alt={currentMeal.name}
-            className="object-cover w-full h-full mix-blend-overlay opacity-60"
+            className="object-cover w-full h-full"
           />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center opacity-20">
-            <Utensils size={48} />
-          </div>
         )}
-        <div className="absolute top-3 right-3 flex space-x-2">
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => {
-              if (showIngredients) {
-                // If in edit mode, confirm the meal item.
-                handleConfirmMealItem();
-              } else {
-                // Otherwise, enable editing.
-                setShowIngredients(true);
-              }
-            }}
-            className="bg-black/40 rounded-full p-1.5 text-white/70 hover:text-white transition-colors"
-          >
-            {showIngredients ? <CheckCircle size={16} /> : <Utensils size={16} />}
-          </motion.button>
-          <motion.button
-            whileHover={{ rotate: 180, scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={handleRegenerateRequest}
-            className="bg-black/40 rounded-full p-1.5 text-white/70 hover:text-white transition-colors"
+        <div className="absolute top-0 left-0 w-full p-4 flex justify-between items-center">
+          <div className="flex items-center gap-2 text-white">
+            {getMealIcon()}
+            <span className="font-medium">{mealType}</span>
+          </div>
+          <button
+            onClick={handleSwapMeal}
+            className="bg-white/80 p-2 rounded-full text-gray-700 shadow hover:bg-white transition"
+            title="Regenerate"
           >
             <RefreshCw size={16} />
-          </motion.button>
+          </button>
+        </div>
+        <div className="absolute bottom-0 left-0 w-full p-4 bg-white/60">
+          <h3 className="font-semibold text-lg text-gray-800 line-clamp-2">
+            {currentMeal.name}
+          </h3>
         </div>
       </div>
 
-      <div className="p-4">
-        <h3 className="font-semibold text-lg mb-1">{currentMeal.name || "Unnamed Meal"}</h3>
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center text-sm text-black-400">
-            <Flame size={14} className="mr-1" />
-            <span>{currentMeal.calories || "N/A"} cal</span>
-          </div>
-          <div className="flex items-center text-sm text-gray-400">
-            <Heart size={14} className="mr-1" />
-            <span>{currentMeal.protein || "N/A"}g protein</span>
+      {/* Body */}
+      <div className="p-4 flex-grow flex flex-col">
+        <div className="flex items-center gap-3 mb-2 text-sm">
+          <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
+            <Flame size={14} className="text-orange-400" />
+            <span className="text-gray-600">{currentMeal.calories} kcal</span>
+          </span>
+          <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
+            <Heart size={14} className="text-red-400" />
+            <span className="text-gray-600">{currentMeal.protein}g protein</span>
+          </span>
+        </div>
+
+        <div className="mt-3">
+          <h4 className="text-sm font-semibold text-gray-700 mb-2">Ingredients:</h4>
+          <div className="flex flex-wrap gap-2 mb-4">
+            {currentMeal.ingredients
+              .filter(i => !i.unused)
+              .map(i => (
+                <div
+                  key={i.name}
+                  className="flex items-center bg-gray-100 border border-gray-200 rounded-full pl-3 pr-1 py-1"
+                >
+                  <span className="text-xs text-gray-700 mr-1">{i.name}</span>
+                  <button
+                    onClick={() => removeIngredient(i)}
+                    className="w-5 h-5 bg-red-100 rounded-full flex items-center justify-center hover:bg-red-200 transition"
+                  >
+                    <X size={12} className="text-red-500" />
+                  </button>
+                </div>
+              ))}
           </div>
         </div>
 
-        <AnimatePresence>
-          {showIngredients && currentMeal.ingredients && currentMeal.ingredients.length > 0 ? (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mb-3"
-            >
-              <p className="text-xs text-gray-300 mb-2">Ingredients:</p>
-              <div className="flex flex-wrap gap-2">
-                {(currentMeal.ingredients || [])
-                  .filter(ing => ing != null && !(typeof ing === 'object' && ing.unused))
-                  .map((ingredient, idx) => (
-                    <motion.div
-                      key={idx}
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      className="text-xs px-2 py-1 rounded-full bg-gray-700/50 text-white/90 flex items-center"
-                    >
-                      {typeof ingredient === 'string' ? ingredient : ingredient.name}
-                      <button
-                        onClick={() => handleRemoveIngredientLocal(ingredient)}
-                        className="ml-1 text-gray-400 hover:text-white"
-                      >
-                        <X size={12} />
-                      </button>
-                    </motion.div>
-                  ))
-                }
-              </div>
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleRegenerateRequest}
-                className="mt-3 w-full py-1.5 px-3 bg-gradient-to-r from-blue-500/30 to-purple-500/30 rounded-lg text-sm text-blue-300 hover:text-white border border-blue-500/30 transition-colors flex items-center justify-center"
+        <div className="mt-auto">
+          {unusedCount > 0 && (
+            <div className="mb-3 p-2 bg-yellow-100 border border-yellow-200 rounded-lg text-xs text-yellow-800">
+              {unusedCount} ingredient{unusedCount > 1 ? 's' : ''} removed.
+              <button
+                onClick={handleSwapMeal}
+                className="ml-1 underline hover:text-yellow-600 transition"
               >
-                <RefreshCw size={14} className="mr-2" />
-                Regenerate with unused ingredients
-              </motion.button>
-            </motion.div>
-          ) : showIngredients && (!currentMeal.ingredients || currentMeal.ingredients.length === 0) ? (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex items-center justify-center py-2 text-sm text-amber-300"
-            >
-              <AlertCircle size={16} className="mr-2" />
-              No ingredients listed
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+                Regenerate meal
+              </button>
+            </div>
+          )}
 
-        {!showIngredients && (
-          <div className="text-xs text-gray-400 line-clamp-2 mb-2">
-            {currentMeal.ingredients
-              ? currentMeal.ingredients
-                  .filter(ing => !(typeof ing === 'object' && ing.unused))
-                  .map(ing => (typeof ing === 'string' ? ing : ing.name))
-                  .join(", ")
-              : "No ingredients listed"}
+          <div className="border-t border-gray-200 pt-3">
+            <button
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="text-sm text-teal-600 hover:text-teal-500 transition"
+            >
+              {isExpanded ? 'Hide' : 'Show'} cooking instructions
+            </button>
+            {isExpanded && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                className="mt-2 text-sm text-gray-700 bg-gray-50 p-3 rounded-lg"
+              >
+                {currentMeal.instructions || 'No instructions available.'}
+              </motion.div>
+            )}
           </div>
-        )}
-
-        <div className="flex flex-wrap gap-2 mt-2">
-          {currentMeal.tags && currentMeal.tags.map((tag, idx) => (
-            <span
-              key={idx}
-              className="text-xs px-2 py-1 rounded-full bg-white/10 text-white/70"
-            >
-              {tag}
-            </span>
-          ))}
         </div>
       </div>
     </motion.div>
   );
-};
-
-export default EnhancedMealCard;
+}

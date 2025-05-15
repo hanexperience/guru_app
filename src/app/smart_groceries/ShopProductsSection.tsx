@@ -8,6 +8,8 @@ import { supabase } from "@/lib/supabaseClient";
 import GrocerySearch, { SearchResult } from "../components/groceries/GrocerySearch";
 import { SelectedItem } from "@/contexts/CartContext";
 export type Vendor = "woolworths" | "coles";
+import ShopProductCard from '../components/ShopProductCard';
+
 
 export interface ShopProduct {
   id: number;
@@ -276,10 +278,30 @@ export default function ShopProductsSection({
         </select>
       </div>
 
-      {/* Products Grid */}
-      {loading ? (<p className="text-center">Loading products…</p>) :(
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">{products.map(p=><ProductCard key={p.id} product={p}/> )}</div>
-      )}
+        {/* Products Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {products.map(p => (
+            <ShopProductCard
+              key={p.id}
+              id={p.id}
+              image_url={p.image_url ?? undefined}
+              product_name={p.product_name}
+              price={p.price  ?? 0}
+              was_price={p.was_price ?? undefined}
+              save_amount={p.save_amount ?? undefined}
+              category={p.category_path ?? ''}
+              selectedQuantity={selectedItems[p.id]?.quantity || 0}
+              onQuantityChange={(id, delta) =>
+                onQuantityChange(id, delta, p.price ?? 0)
+              }
+              theme={theme}
+              woolworths={!!p.woolworths_product_id}
+              coles={!!p.coles_product_id}
+            />
+          ))}
+        </div>
+
+
 
       {/* Load More */}
       <div className="mt-4 flex justify-center"><button onClick={()=>setOffset(offset+limit)} className="px-6 py-2 bg-gray-600 text-white rounded-lg shadow hover:bg-gray-500 transition">Load More</button></div>

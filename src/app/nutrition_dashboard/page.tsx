@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
+import PantryManager from "../components/PantryManager";
+import PantryAndMealPlanner from './PantryAndMealPlanner';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -68,50 +70,7 @@ const ChatWindow = ({ isOpen, onClose, chatInput, setChatInput, chatResponse, ch
             </button>
           </div>
 
-          <div className="h-96 overflow-y-auto p-4 space-y-4" ref={chatBoxRef}>
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-blue-500/10 rounded-lg p-4"
-            >
-              <p className="text-gray-300">
-                👋 Hi! I'm your AI assistant. I can help you with meal planning, nutrition advice, and more. What would you like to know?
-              </p>
-            </motion.div>
 
-            {chatResponse && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-purple-500/10 rounded-lg p-4"
-              >
-                <p className="text-gray-300">{chatResponse}</p>
-              </motion.div>
-            )}
-          </div>
-
-          <form onSubmit={handleSubmit} className="p-4 border-t border-white/10">
-            <div className="flex space-x-2">
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ask me anything..."
-                className="flex-1 bg-black/30 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <button
-                type="submit"
-                disabled={chatLoading}
-                className="bg-blue-500 hover:bg-blue-600 text-white rounded-lg px-4 py-2 transition-colors flex items-center justify-center w-12"
-              >
-                {chatLoading ? (
-                  <Loader className="animate-spin" size={18} />
-                ) : (
-                  <Send size={18} />
-                )}
-              </button>
-            </div>
-          </form>
         </motion.div>
       )}
     </AnimatePresence>
@@ -219,6 +178,7 @@ export default function HealthNutritionDashboard() {
   const [chatResponse, setChatResponse] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light")
   const [chatLoading, setChatLoading] = useState(false);
+  const [days, setDays] = useState<number>(1);
   const [nutritionStats, setNutritionStats] = useState({
     totalCalories: 0,
     totalProtein: 0,
@@ -236,7 +196,6 @@ export default function HealthNutritionDashboard() {
       setTheme((prev) => (prev === "dark" ? "light" : "dark"));
     };
 
-  // Fetch user session
 // Fetch user session and get the user ID.
 useEffect(() => {
   async function fetchUserId() {
@@ -299,40 +258,6 @@ useEffect(() => {
   checkProfileAndInvoices();
 }, []);
 
-   // Fetch meal plan from API
-   useEffect(() => {
-    async function fetchMealPlan() {
-      if (!userId) return;
-  
-      try {
-        setLoadingStep("Analyzing Grocery Needs...");
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-  
-        setLoadingStep("Creating Personalized Meal Plan...");
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-  
-        const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}`);
-  
-        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-  
-        const data = await response.json();
-        console.log("[DEBUG] Meal Plan Data:", data);
-        
-        // Set meal plan with the fetched data
-        setMealPlan(data.meals || {});
-        
-        // Calculate nutrition totals from the received meal plan
-        calculateNutritionTotals(data.meals);
-        
-        // NEW: Initialize the list of all available ingredients
-        collectAllIngredients(data.meals);
-      } catch (error) {
-        console.error("[ERROR] Fetching Meal Plan:", error);
-      }
-    }
-  
-    fetchMealPlan();
-  }, [userId]);
 
 
   useEffect(() => {
@@ -532,7 +457,7 @@ const standardizeMealData = (meals) => {
   
   const refetchMealPlan = async () => {
     try {
-      const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}`);
+      const response = await fetch(`${API_URL}/generate_meal?user_id=${userId}`);
       if (response.ok) {
         const data = await response.json();
         console.log("[DEBUG] Refetched Meal Plan Data:", data);
@@ -699,7 +624,23 @@ const standardizeMealData = (meals) => {
       }}
     />
     
-  
+  {/* Plan-horizon selector */}
+<div className="flex space-x-2 mb-4 px-4">
+  {[1, 3, 7].map((n) => (
+    <button
+      key={n}
+      onClick={() => setDays(n)}
+      className={`px-3 py-1 rounded ${
+        days === n
+          ? "bg-green-600 text-white"
+          : "bg-gray-200 text-gray-800"
+      }`}
+    >
+      {n === 1 ? "Today" : `${n}-Day`}
+    </button>
+  ))}
+</div>
+
     <NavBar
   theme={theme}
   toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
@@ -709,7 +650,7 @@ const standardizeMealData = (meals) => {
       <div className="flex h-screen pt-16">
        {/* Sidebar */}
        <Sidebar theme={theme} userName={userName} />
-  
+       
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
           {/* Notification Banners */}
@@ -744,7 +685,10 @@ const standardizeMealData = (meals) => {
               </button>
             </motion.div>
           )}
-  
+
+
+          
+
           {/* Nutrition Stats Cards */}
           {mealPlan && (
             <motion.div 
@@ -785,6 +729,9 @@ const standardizeMealData = (meals) => {
               ))}
             </motion.div>
           )}
+          <PantryAndMealPlanner userId={userId} />
+        
+      
   
           {/* NEW: Unused Ingredients Panel */}
           <AnimatePresence>
@@ -834,47 +781,7 @@ const standardizeMealData = (meals) => {
             )}
           </AnimatePresence>
   
-          {/* Meal Plan (updated to use new EnhancedMealCard) */}
-          {mealPlan ? (
-            <div className="space-y-12">
-              {Object.entries(mealPlan).map(([mealType, meals]) => (
-                <motion.section 
-                  key={mealType}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="space-y-6"
-                >
-                  <div className="flex items-center space-x-3">
-                    <span className="text-2xl">
-                      {mealType === "breakfast" ? "🍳" : mealType === "lunch" ? "🍱" : "🍲"}
-                    </span>
-                    <h2 className="text-2xl font-semibold capitalize">
-                      {mealType}
-                    </h2>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {meals.map((meal, index) => (
-                      <EnhancedMealCard
-                        key={meal.id || `meal-${index}`}
-                        meal={meal}
-                        mealType={mealType}
-                        userId={userId}
-                        onSwap={handleMealSwap}
-                        onRemoveIngredient={handleRemoveIngredient}
-                        onRegenerateWithUnused={handleRegenerateWithUnused}
-                        unusedIngredients={unusedIngredients}
-                        updateUnusedIngredients={updateUnusedIngredients}
-                        onMealUpdate={refetchMealPlan}
-                      />
-                    ))}
-                  </div>
-                </motion.section>
-              ))}
-            </div>
-          ) : (
-            <LoadingSpinner loadingStep={loadingStep} />
-          )}
+      
         </main>
       </div>
   

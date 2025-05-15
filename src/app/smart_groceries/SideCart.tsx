@@ -33,7 +33,7 @@ export default function SideCart({
   setVendorFilter,
   sendToStore,
 }: SideCartProps) {
-  if (!isOpen) return null;
+
 
   // debug logging
   useEffect(() => {
@@ -54,6 +54,7 @@ export default function SideCart({
     console.groupEnd();
   }, [vendorFilter, selectedItems, groceryItems]);
 
+  if (!isOpen) return null;
   const cartEntries = Object.entries(selectedItems).filter(([, { quantity }]) => quantity > 0);
 
   const getItemData = (id: number) => groceryItems.find(item => item.id === id);
@@ -137,7 +138,7 @@ export default function SideCart({
                         </div>
                         <div className="flex-1">
                           <p className="font-semibold">{item.item_name}</p>
-                          <p className="text-sm text-gray-500">${sel.price.toFixed(2)} each</p>
+                          <p className="text-sm text-gray-500">${(sel.price ?? 0).toFixed(2)} each</p>
                           <div className="flex items-center mt-2">
                             <button
                               onClick={() => onQuantityChange(numericId, -1, sel.price)}
