@@ -34,6 +34,7 @@ import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
 import PantryManager from "../components/PantryManager";
 import PantryAndMealPlanner from './PantryAndMealPlanner';
+import { supabase } from '@/lib/supabaseClient'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -198,31 +199,24 @@ export default function HealthNutritionDashboard() {
       setTheme((prev) => (prev === "dark" ? "light" : "dark"));
     };
 
-// Fetch user session and get the user ID.
-useEffect(() => {
-  async function fetchUserId() {
-    try {
-      console.log("[DEBUG] Fetching user ID...");
-      const response = await fetch(`${API_URL}/check_session`, {
-        method: "GET",
-        credentials: "include",
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        console.log("[DEBUG] User Logged In:", data.user_id);
-        setUserId(data.user_id);
-      } else {
-        console.warn("[WARNING] No active session, redirecting to login...");
-        router.push("/login");
-      }
-    } catch (error) {
-      console.error("[ERROR] Fetching User ID:", error);
-    }
-  }
-
-  fetchUserId();
-}, [router]);
+    
+      useEffect(() => {
+        // Fetch the current session once
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          setSession(session);
+          setUserId(session?.user?.id ?? '');
+        });
+      
+        // Also listen for changes (e.g. on login/logout)
+        const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+          setSession(session);
+          setUserId(session?.user?.id ?? '');
+        });
+      
+        return () => {
+          listener?.subscription.unsubscribe();
+        };
+      }, []);
 
 // Check onboarding status and invoice availability.
 useEffect(() => {
