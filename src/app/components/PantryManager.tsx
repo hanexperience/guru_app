@@ -4,6 +4,8 @@ import { format, parseISO, isBefore, addDays } from "date-fns";
 import { motion } from 'framer-motion';
 import { Check, Edit2, Trash2, AlertTriangle, Plus } from 'lucide-react';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 type PantryItem = {
   name: string;
   expiration_date: string | null;
@@ -31,7 +33,7 @@ export default function PantryManager({ userId }: PantryManagerProps) {
     }
 
     setLoading(true);
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/get_ordered_groceries`, {
+    fetch(`${API_URL}/get_ordered_groceries`, {
       credentials: 'include'
     })
     .then(async res => {
@@ -54,7 +56,7 @@ export default function PantryManager({ userId }: PantryManagerProps) {
   const updateItemExpiration = () => {
     if (!editing) return;
     
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/update_pantry_item`, {
+    fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -80,7 +82,7 @@ export default function PantryManager({ userId }: PantryManagerProps) {
   const addNewItem = () => {
     if (!newItemName.trim()) return;
     
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/update_pantry_item`, {
+    fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -103,7 +105,7 @@ export default function PantryManager({ userId }: PantryManagerProps) {
   };
 
   const removeItem = (name: string) => {
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/update_pantry_item`, {
+    fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },

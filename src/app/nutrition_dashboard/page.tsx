@@ -169,8 +169,7 @@ const LoadingSpinner = ({ loadingStep }) => {
 // Main component
 export default function HealthNutritionDashboard() {
   const router = useRouter();
-  const [session, setSession]       = useState(null);
-
+  const [session, setSession] = useState(null);
   const [loadingSession, setLoadingSession] = useState(true);
   const [mealPlan, setMealPlan] = useState(null);
   const [loadingStep, setLoadingStep] = useState("Analyzing Your Data");
@@ -204,40 +203,38 @@ export default function HealthNutritionDashboard() {
       setTheme((prev) => (prev === "dark" ? "light" : "dark"));
     };
 
-    
-    useEffect(() => {
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        if (!session) {
-          // not logged in → send to your login
-          router.replace("/auth/login");
-        } else {
-          setSession(session);
-          setUserId(session.user.id);
+   
+  useEffect(() => {
+    // 1) initial session check
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) {
+        router.replace('/auth/login');
+      } else {
+        setSession(session);
+        setUserId(session.user.id);
+      }
+      setLoadingSession(false);
+    });
+
+    // 2) listen only for real sign‐out events
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === 'SIGNED_OUT') {
+          router.replace('/auth/login');
         }
-        setLoadingSession(false);
-      });
-      // also subscribe to changes (e.g. if they log out in another tab)
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(
-        (event, session) => {
-          if (event === 'SIGNED_OUT') {
-            router.replace("/auth/login");
-          }
-        }
-      );
-    
-      return () => {
-        subscription.unsubscribe();
-      };
-    }, [router]);
-  
-    // 3. While we’re still checking “are they in or out?”, show spinner
-    if (loadingSession) {
-      return (
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin h-12 w-12 rounded-full border-4 border-t-blue-500"></div>
-        </div>
-      );
-    }
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, [router]);
+
+  if (loadingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin h-12 w-12 rounded-full border-4 border-t-blue-500" />
+      </div>
+    );
+  }
   
   const collectAllIngredients = (mealPlanData) => {
     if (!mealPlanData) return;
