@@ -17,10 +17,10 @@ import { supabase } from '@/lib/supabaseClient'
 
 const navItems = [
   { icon: <LayoutDashboard size={18} />, label: "Dashboard", href: "/dashboard" },
-  { icon: <ShoppingCart size={18} />, label: "Groceries", href: "/smart_groceries" },
+  { icon: <ShoppingCart size={18} />, label: "My Grocery Hub", href: "/smart_groceries" },
+  { icon: <Heart size={18} />,        label: "Prep & Plate",     href: "/nutrition_dashboard" },
   { icon: <Gift size={18} />,         label: "Rewards",   href: "/rewards" },
-  { icon: <Heart size={18} />,        label: "Meals",     href: "/nutrition_dashboard" },
-  { icon: <CalendarIcon size={18} />, label: "Calendar",  href: "/calendar" },
+
   { icon: <Receipt size={18} />,      label: "Invoices",  href: "/invoices" }
 ];
 
