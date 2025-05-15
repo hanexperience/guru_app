@@ -33,21 +33,16 @@ export default function PantryManager({ userId }: PantryManagerProps) {
     }
 
     setLoading(true);
-    fetch(`${API_URL}/get_ordered_groceries`, {
-      credentials: 'include'
-    })
+    fetch(`${API_URL}/get_ordered_groceries?user_id=${encodeURIComponent(userId)}`)
+
     .then(async res => {
-      if (!res.ok) {
-        throw new Error(`API Error: ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`API Error: ${res.status}`);
       const data = await res.json();
       setItems(data.ordered_groceries || []);
-      setLoading(false);
     })
-    .catch(err => {
-      setError(err.message);
-      setLoading(false);
-    });
+    .catch(err => setError(err.message))
+    .finally(() => setLoading(false));
+  
   }, [userId]);
 
   const today = new Date();
