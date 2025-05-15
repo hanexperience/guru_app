@@ -9,36 +9,14 @@ import { RefreshCw, ChevronLeft, ChevronRight, Calendar, ShoppingBag, Utensils }
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 const tabs = ['Pantry Manager', 'Meal Plan'];
 
-export default function PantryAndMealPlanner() {
+interface Props {
+  userId: string;
+}
+
+export default function PantryAndMealPlanner({ userId }: Props) {
   const [activeTab, setActiveTab] = useState('Pantry Manager');
-  const [userId, setUserId] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const router = useRouter();
 
-  useEffect(() => {
-    fetch(`${API_URL}/check_session`, {
-      credentials: 'include'
-    })
-    .then(async res => {
-      if (!res.ok) {
-        router.push('/login');
-        return;
-      }
-      const data = await res.json();
-      setUserId(data.user_id);
-      setLoading(false);
-    })
-    .catch(() => router.push('/login'));
-  }, [router]);
-
-  if (loading || !userId) {
-    return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-blue-500"></div>
-      </div>
-    );
-  }
-
+  
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 px-4 py-6 max-w-6xl mx-auto">
       <div className="flex gap-3 justify-center mb-8">
