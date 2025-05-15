@@ -169,6 +169,9 @@ const LoadingSpinner = ({ loadingStep }) => {
 // Main component
 export default function HealthNutritionDashboard() {
   const router = useRouter();
+  const [session, setSession]       = useState(null);
+
+  const [loadingSession, setLoadingSession] = useState(true);
   const [mealPlan, setMealPlan] = useState(null);
   const [loadingStep, setLoadingStep] = useState("Analyzing Your Data");
   const [userId, setUserId] = useState(null);
@@ -189,6 +192,8 @@ export default function HealthNutritionDashboard() {
     totalFat: 0
   });
 
+  
+
     // NEW STATE: For tracking unused ingredients
     const [unusedIngredients, setUnusedIngredients] = useState<{name: string, category: string}[]>([]);
 
@@ -200,70 +205,40 @@ export default function HealthNutritionDashboard() {
     };
 
     
-      useEffect(() => {
-        // Fetch the current session once
-        supabase.auth.getSession().then(({ data: { session } }) => {
+    useEffect(() => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session) {
+          // not logged in → send to your login
+          router.replace("/auth/login");
+        } else {
           setSession(session);
-          setUserId(session?.user?.id ?? '');
-        });
-      
-        // Also listen for changes (e.g. on login/logout)
-        const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-          setSession(session);
-          setUserId(session?.user?.id ?? '');
-        });
-      
-        return () => {
-          listener?.subscription.unsubscribe();
-        };
-      }, []);
-
-// Check onboarding status and invoice availability.
-useEffect(() => {
-  async function checkProfileAndInvoices() {
-    try {
-      const response = await fetch(`${API_URL}/check_session`, {
-        method: "GET",
-        credentials: "include",
+          setUserId(session.user.id);
+        }
+        setLoadingSession(false);
       });
-
-      if (response.ok) {
-        const userData = await response.json();
-        console.log("[DEBUG] Session Data:", userData);
-
-        // Read the official onboarding complete flag from the backend.
-        const onboardingComplete = userData.onboarding_complete;
-        const hasInvoices = userData.has_invoices;
-
-        // Update state based on the fetched data.
-        setShowOnboardingReminder(!onboardingComplete);
-        setShowInvoiceReminder(!hasInvoices);
-
-        // Set notification count based on these two flags.
-        setNotificationCount(
-          (!onboardingComplete ? 1 : 0) + (!hasInvoices ? 1 : 0)
-        );
-      } else {
-        console.error("[ERROR] Failed to fetch session");
-      }
-    } catch (error) {
-      console.error("[ERROR] Failed to check profile or invoices:", error);
+      // also subscribe to changes (e.g. if they log out in another tab)
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!session) {
+          router.replace("/auth/login");
+        } else {
+          setSession(session);
+          setUserId(session.user.id);
+        }
+      });
+      return () => {
+        listener.subscription.unsubscribe();
+      };
+    }, [router]);
+  
+    // 3. While we’re still checking “are they in or out?”, show spinner
+    if (loadingSession) {
+      return (
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-spin h-12 w-12 rounded-full border-4 border-t-blue-500"></div>
+        </div>
+      );
     }
-  }
-
-  checkProfileAndInvoices();
-}, []);
-
-
-
-  useEffect(() => {
-    const saved = localStorage.getItem("theme");
-    if (saved === "dark" || saved === "light") {
-      setTheme(saved);
-    }
-  }, []);
-
-
+  
   const collectAllIngredients = (mealPlanData) => {
     if (!mealPlanData) return;
     
