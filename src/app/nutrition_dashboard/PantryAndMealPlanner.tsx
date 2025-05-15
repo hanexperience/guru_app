@@ -16,7 +16,7 @@ interface Props {
 export default function PantryAndMealPlanner({ userId }: Props) {
   const [activeTab, setActiveTab] = useState('Pantry Manager');
 
-  
+
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 px-4 py-6 max-w-6xl mx-auto">
       <div className="flex gap-3 justify-center mb-8">
@@ -227,6 +227,7 @@ function MealPlanTab({ userId }) {
           </div>
         )}
       </div>
+      
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         {mealTypes.map(type => (
