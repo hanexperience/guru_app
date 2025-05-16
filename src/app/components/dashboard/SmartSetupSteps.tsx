@@ -6,16 +6,21 @@ import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from
 import { useRouter } from "next/navigation";
 import { tree } from "next/dist/build/templates/app-page";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
+
+
 interface SmartSetupStepsProps {
+  userId: string;
   extensionInstalled: boolean;
   invoicesUploaded: boolean;
   onboardingComplete: boolean;
   redirectOnComplete?: boolean;
   onUploadClick?: () => void; 
-  headerOnly?: boolean; // ✅ optional upload button handler
+  headerOnly?: boolean;
 }
 
 export default function SmartSetupSteps({
+  userId,
   extensionInstalled,
   invoicesUploaded,
   onboardingComplete,
@@ -52,25 +57,92 @@ export default function SmartSetupSteps({
   }, [earnedPoints, points]);
 
   useEffect(() => {
-    if (effectiveOnboarding) {
-      setEarnedPoints((prev) => prev + 50);
-      triggerCongrats();
-    }
-  }, [effectiveOnboarding]);
+    if (!effectiveOnboarding || !userId) return;    // ← added `!userId` guard
+  
+    const award = async () => {
+      const payload = { user_id: userId, points: 50, reason: "Completed onboarding" };
+      console.log("Awarding points with payload:", payload);
+  
+      const res = await fetch(`${API_URL}/points/add`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+  
+      const json = await res.json();
+      if (res.ok) {
+        setEarnedPoints(json.points);
+      } else {
+        console.error("Award points failed:", json.error);
+      }
+    };
+  
+    award();
+    triggerCongrats();
+  }, [effectiveOnboarding, userId]);  // ← add `userId` to deps
+  
+
 
   useEffect(() => {
-    if (effectiveExtension) {
-      setEarnedPoints((prev) => prev + 50);
-      triggerCongrats();
-    }
+    if (!effectiveExtension) return;
+  
+    const award = async () => {
+      try {
+        const res = await fetch(`${API_URL}/points/add`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: userId,
+            points: 50,
+            reason: "Completed onboarding"
+          })
+        });
+        const json = await res.json();
+        if (res.ok) {
+          setEarnedPoints(json.points);
+        } else {
+          console.error("Award points failed:", json.error);
+        }
+      } catch (err) {
+        console.error("Network error awarding points:", err);
+      }
+    };
+  
+    award();
+    triggerCongrats();
   }, [effectiveExtension]);
 
+
+
   useEffect(() => {
-    if (effectiveInvoices) {
-      setEarnedPoints((prev) => prev + 50);
-      triggerCongrats();
-    }
+    if (!effectiveInvoices) return;
+  
+    const award = async () => {
+      try {
+        const res = await fetch(`${API_URL}/points/add`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: userId,
+            points: 50,
+            reason: "Completed onboarding"
+          })
+        });
+        const json = await res.json();
+        if (res.ok) {
+          setEarnedPoints(json.points);
+        } else {
+          console.error("Award points failed:", json.error);
+        }
+      } catch (err) {
+        console.error("Network error awarding points:", err);
+      }
+    };
+  
+    award();
+    triggerCongrats();
   }, [effectiveInvoices]);
+
 
   useEffect(() => {
     const allComplete = effectiveOnboarding && effectiveExtension && effectiveInvoices;

@@ -111,7 +111,6 @@ export default function GroceryOnboarding() {
     // assemble your upsert payload
     const onboardingData = {
       user_id: session.user.id,
-      email: session.user.email,
       diet_type: formData.diet,
       user_nickname: formData.user_nickname,
       goals: formData.goals,

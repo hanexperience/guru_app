@@ -828,23 +828,26 @@ return (
               ) : !onboardingComplete || !extensionInstalled ? (
                 // Steps 1 & 2: onboarding + extension
                 <motion.div key="setup">
-                  <SmartSetupSteps
-                    extensionInstalled={extensionInstalled}
-                    invoicesUploaded={invoicesUploaded}
-                    onboardingComplete={onboardingComplete}
-                    redirectOnComplete={redirectOnComplete}
-                  />
+                <SmartSetupSteps
+                  userId={userId}
+                  extensionInstalled={extensionInstalled}
+                  invoicesUploaded={invoicesUploaded}
+                  onboardingComplete={onboardingComplete}
+                  redirectOnComplete={redirectOnComplete}
+                  onUploadClick={() => {}}
+                />
                 </motion.div>
               ) : !invoicesUploaded ? (
                 // Compact header + points, then uploader
                 <motion.div key="uploader-compact" className="max-w-6xl mx-auto px-4">
                   {/* Only header + points */}
                   <SmartSetupSteps
+                    userId={userId}
                     extensionInstalled={extensionInstalled}
                     invoicesUploaded={invoicesUploaded}
                     onboardingComplete={onboardingComplete}
                     redirectOnComplete={redirectOnComplete}
-                    headerOnly
+                    onUploadClick={() => {}}
                   />
 
                   {/* Invoice uploader underneath */}

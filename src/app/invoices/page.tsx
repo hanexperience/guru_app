@@ -7,7 +7,7 @@ import { Sun, Moon } from "lucide-react";
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import InvoiceUploader from "../components/invoices/InvoiceUploader";
-
+import Leaderboard from '../components/LeaderBoard';
 import { supabase } from '@/lib/supabaseClient'
 
 interface Invoice {
@@ -99,12 +99,13 @@ export default function InvoicesPage() {
               ? "Your Invoices"
               : "No Invoices Found"}
           </h1>
-
+          <Leaderboard limit={5} />
           {loading ? (
             <div className="animate-pulse text-center">Just a sec…</div>
           ) : invoices.length === 0 ? (
             // Show uploader when no invoices exist
             <InvoiceUploader onSuccess={handleUploadSuccess} />
+            
           ) : (
             // List existing invoices
             <div className="space-y-4">

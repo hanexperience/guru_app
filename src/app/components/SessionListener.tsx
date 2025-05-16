@@ -1,34 +1,43 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 
 export default function SessionListener() {
-  const router = useRouter()
-
   useEffect(() => {
-    const hash = window.location.hash
-    if (hash.includes('access_token')) {
-      const params = new URLSearchParams(hash.slice(1))  // remove leading '#'
-      const access_token  = params.get('access_token')
-      const refresh_token = params.get('refresh_token')
+    console.log('[SessionListener] mounted')
 
-      if (access_token && refresh_token) {
-        supabase.auth
-          .setSession({ access_token, refresh_token })
-          .then(({ error }) => {
-            if (error) {
-              console.error('Session set error:', error.message)
-            } else {
-              // remove the hash so you don’t keep parsing it on reload
-              window.history.replaceState(null, '', window.location.pathname)
-              router.replace('/dashboard')
-            }
-          })
+    // 1️⃣ On initial load, check for an existing session
+    supabase.auth.getSession().then(({ data }) => {
+      console.log('[SessionListener] getSession →', data)
+      if (data.session?.user) {
+        upsertUser(data.session.user)
       }
+    })
+
+    // 2️⃣ Subscribe to EVERY auth‐state change
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        console.log('[SessionListener] onAuthStateChange →', event, session)
+        if (event === 'SIGNED_IN' && session?.user) {
+          upsertUser(session.user)
+        }
+      }
+    )
+
+    return () => {
+      console.log('[SessionListener] unsubscribing')
+      sub?.unsubscribe()
     }
-  }, [router])
+  }, [])
+
+  async function upsertUser(u: { id: string; email: string | null }) {
+    console.log('[SessionListener] upsertUser start →', u.id, u.email)
+    const { data, error } = await supabase
+      .from('users')
+      .upsert({ user_id: u.id, email: u.email })
+    console.log('[SessionListener] upsertUser result →', { data, error })
+  }
 
   return null
 }
