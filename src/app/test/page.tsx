@@ -1,39 +1,48 @@
-"use client";
+'use client'
 
-import React, { useState } from "react";
-import axios from "axios";
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'  // or just use <button>
 
-const PredictionTester = () => {
-  const [predictions, setPredictions] = useState([]);
-  const [error, setError] = useState("");
+const API_URL = process.env.NEXT_PUBLIC_API_URL
 
-  const handlePredict = async () => {
-    console.log("[DEBUG] Predict button clicked. Calling /test_predictions endpoint...");
+export default function PredictionsPage() {
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const runPredictions = async () => {
+    setLoading(true)
+    setMessage(null)
     try {
-      const response = await axios.get("http://127.0.0.1:5000/test_predictions", { withCredentials: true });
-      console.log("[DEBUG] Received response:", response.data);
-      setPredictions(response.data.predictions);
-      setError("");
-    } catch (err) {
-      console.error("Prediction error:", err);
-      setError("Failed to fetch predictions.");
+      const res = await fetch(`${API_URL}/predictions/run`, {
+        method: 'POST',
+        credentials: 'include',           // include your session cookie
+        headers: { 'Content-Type': 'application/json' },
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Unknown error')
+      setMessage(data.message)
+    } catch (err: any) {
+      setMessage(err.message)
+    } finally {
+      setLoading(false)
     }
-  };
-  
-  return (
-    <div>
-      <h1>Test Prediction Model</h1>
-    <button onClick={handlePredict} style={{ backgroundColor: "red", color: "white" }}>Predict</button>
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      <ul>
-        {predictions.map((p, index) => (
-          <li key={index} style={{ color: "white" }}>
-            <strong>Item:</strong> {p.item_name} | <strong>Last Purchased:</strong> {p.last_purchased} | <strong>Predicted Next Purchase:</strong> {p.predicted_next_purchase}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-};
+  }
 
-export default PredictionTester;
+  return (
+    <div className="p-6 max-w-md mx-auto space-y-4">
+      <h1 className="text-2xl font-bold">Run Grocery Predictions</h1>
+      <button
+  onClick={runPredictions}
+  disabled={loading}
+  className="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-50"
+>
+  {loading ? 'Running…' : 'Run Predictions'}
+</button>
+      {message && (
+        <div className="mt-4 p-3 bg-gray-100 rounded">
+          {message}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import RewardsTabs from "../components/rewards/RewardsTabs";
+import Leaderboard from '../components/LeaderBoard';
 
 export default function RewardsPage() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -20,8 +21,9 @@ export default function RewardsPage() {
       <NavBar theme={theme} toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))} />
       <div className="flex pt-16">
         <Sidebar theme={theme} userName="Guest" />
-        <main className="flex-1 p-6">
+        <main className="flex-1 p-6 space-y-32">
           <RewardsTabs availableExperiences={availableExperiences} userPoints={userPoints} />
+          <Leaderboard limit={5} />
         </main>
       </div>
     </div>

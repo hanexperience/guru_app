@@ -539,10 +539,11 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
           <FeaturesGrid features={features} router={router} theme={theme} />
 
           {/* Upcoming Shopping Trip Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-            <UpcomingTripCard UpcomingTripCard={UpcomingTripCard} router={router} theme={theme} />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          <UpcomingTripCard UpcomingTripCard={UpcomingTripCard} router={router} theme={theme} />
             <PriceAlerts theme={theme} />
-          </div>
+             {/* <Leaderboard limit={5} /> */}
+            </div>
 
           {/* Rewards Section */}
           <section className="p-6">
