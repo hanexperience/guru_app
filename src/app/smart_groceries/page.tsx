@@ -97,7 +97,6 @@ export default function SmartGroceries() {
 >>({});
   const [predictedSavings, setPredictedSavings] = useState(0);
   const [userName, setUserName] = useState("Your Username");
-  const [categories, setCategories] = useState<string[]>([]);
   const [showCart, setShowCart] = useState(false);
   const toggleCart = () => setShowCart((prev) => !prev);
 
@@ -120,6 +119,44 @@ export default function SmartGroceries() {
     ? true
     : (extensionInstalled && invoicesUploaded && onboardingComplete);
 
+
+    // 1. flatten the two sources
+const predictedItemsFlat = useMemo(
+  () => Object.values(groceries ?? {}).flat(),
+  [groceries]
+);
+const orderedItemsFlat = useMemo(
+  () => Object.values(orderedGroceries ?? {}).flat(),
+  [orderedGroceries]
+);
+
+// 2. pick which source we’re showing
+const itemsToList = listView === "predicted"
+  ? predictedItemsFlat
+  : orderedItemsFlat;
+
+// 3. filter by the selected category
+const filteredItems = useMemo(() => {
+  return filteredCategory === "all"
+    ? itemsToList
+    : itemsToList.filter(item => item.category === filteredCategory);
+}, [itemsToList, filteredCategory]);
+
+// 4. group into buckets by `item.category`
+const groupedItems = useMemo(() => {
+  return filteredItems.reduce((acc, item) => {
+    const cat = item.category || "Uncategorized";
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(item);
+    return acc;
+  }, {} as Record<string, typeof filteredItems>);
+}, [filteredItems]);
+
+// 5. rebuild your category list for the dropdown
+const categories = useMemo(
+  () => ["all", ...Object.keys(groupedItems)],
+  [groupedItems]
+);
   // … inside SmartGroceries(), *before* any session‐dependent effects:
 useEffect(() => {
   function handleExt(e: MessageEvent) {
@@ -867,7 +904,7 @@ return (
               <EnhancedControls
                 filteredCategory={filteredCategory}
                 setFilteredCategory={setFilteredCategory}
-                categories={categories}
+                categories={categories}      // ← new memo’d list
                 listView={listView}
                 setListView={setListView}
                 handleSelectAll={selectAllItems}
@@ -901,42 +938,40 @@ return (
                 )}
 
               {/* the grid, filtered by category */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-                {(() => {
-                  const predictedItems = Object.values(groceries ?? {}).flat();
-                  const orderedItems   = Object.values(orderedGroceries ?? {}).flat();
-                  const items =
-                  listView === "predicted" ? predictedItems : orderedItems;
-                  const filteredItems =
-                  filteredCategory === "all"
-                    ? items
-                    : items.filter(item => item.category === filteredCategory);
-
-                  return filteredItems.map(item => {
-                  // ✅ compute priceNum *here*, inside the map
-                  const priceNum = parseFloat(item.price as string) || 0;
-
-                  return (
-                    <ShopProductCard
-                    key={item.id}
-                    id={item.id}
-                    image_url={item.image_url}
-                    product_name={item.item_name}
-                    price={priceNum}
-                    category={item.category}
-                    selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                    onQuantityChange={(id, delta) =>
-                      handleQuantityChange(id, delta, priceNum)
-                    }
-                    theme={theme}
-                    woolworths={!!item.woolworths_product_id}
-                    coles={!!item.coles_product_id}
-                    estimated_next_purchase={item.estimated_next_purchase}
-                    predicted_quantity={Math.ceil(Number(item.predicted_quantity) || 0)}
-                    />
-                  );
-                  });
-                })()}
+              <div className="mt-4">
+              {Object.entries(groupedItems).map(([category, items]) => (
+  <section key={category} className="mt-8">
+    <h2 className="text-lg font-semibold mb-4">
+      {category.charAt(0).toUpperCase() + category.slice(1)}
+    </h2>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      {items.map(item => {
+        const priceNum = parseFloat(item.price as string) || 0;
+        return (
+          <ShopProductCard
+            key={item.id}
+            id={item.id}
+            image_url={item.image_url}
+            product_name={item.item_name}
+            price={priceNum}
+            category={item.category}
+            selectedQuantity={selectedItems[item.id]?.quantity || 0}
+            onQuantityChange={(id, delta) =>
+              handleQuantityChange(id, delta, priceNum)
+            }
+            theme={theme}
+            woolworths={!!item.woolworths_product_id}
+            coles={!!item.coles_product_id}
+            estimated_next_purchase={item.estimated_next_purchase}
+            predicted_quantity={Math.ceil(
+              Number(item.predicted_quantity) || 0
+            )}
+          />
+        );
+      })}
+    </div>
+  </section>
+))}
                 </div>
 
               </motion.div>
