@@ -21,7 +21,7 @@ export default function RewardsPage() {
       <NavBar theme={theme} toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))} />
       <div className="flex pt-16">
         <Sidebar theme={theme} userName="Guest" />
-        <main className="flex-1 p-6 space-y-32">
+        <main className="flex-1 p-6 space-y-2">
           <RewardsTabs availableExperiences={availableExperiences} userPoints={userPoints} />
           <Leaderboard limit={5} />
         </main>
