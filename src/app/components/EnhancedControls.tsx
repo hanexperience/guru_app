@@ -67,7 +67,7 @@ export default function EnhancedControls({
             <Toggle
               options={[
                 { value: "predicted", label: "Predicted" },
-                { value: "saved", label: "Saved Items" },
+                { value: "saved", label: "History" },
               ]}
               value={listView}
               onChange={(v) => {
