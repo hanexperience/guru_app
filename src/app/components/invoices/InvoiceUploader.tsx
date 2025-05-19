@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { MAX_COLES_INVOICES, MAX_WOOLWORTHS_INVOICES } from "@/config/invoiceConfig";
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
+import ActionPrompt from './ActionPrompt';
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
@@ -71,6 +72,12 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
   const [session, setSession] = useState<any>(null);
   const [currentQuote, setCurrentQuote] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [promptConfig, setPromptConfig] = useState<{
+    title: string;
+    message: React.ReactNode;
+    gradientClass?: string;
+    onConfirm: () => void;
+  } | null>(null);
   
   // Find the first incomplete step (or null if all are complete)
   const currentStep = onboardingSteps.find(
@@ -138,6 +145,39 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
     } else if (step.id === 'coles') {
       handleColesSync();
     }
+  };
+  const startWoolworths = () => {
+    setPromptConfig({
+      title: 'Sync Woolworths Invoices',
+      message: (
+        <>
+          We’re about to launch the extension to fetch your Woolworths purchase history.<br/>
+          This may take a minute or two—feel free to navigate away and we’ll notify you when it’s done!
+        </>
+      ),
+      gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
+      onConfirm: () => {
+        setPromptConfig(null);
+        handleWoolworthsSync();
+      },
+    });
+  };
+  
+  const startColes = () => {
+    setPromptConfig({
+      title: 'Sync Coles Invoices',
+      message: (
+        <>
+          We’re about to launch the extension to fetch your Coles purchase history.<br/>
+          This may take a minute or two—feel free to navigate away and we’ll notify you when it’s done!
+        </>
+      ),
+      gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
+      onConfirm: () => {
+        setPromptConfig(null);
+        handleColesSync();
+      },
+    });
   };
   
   const processNextColes = async () => {
@@ -310,6 +350,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
   
 
   return (
+    
     <div className={`flex flex-col items-center justify-center w-full p-8 ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
       <motion.h1 
         className="text-3xl font-bold mb-4 text-center"
@@ -329,6 +370,16 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
       >
         Connect your shopping accounts to get personalized insights and recommendations based on your purchase history.
       </motion.p>
+
+      {promptConfig && (
+  <ActionPrompt
+    title={promptConfig.title}
+    message={promptConfig.message}
+    gradientClass={promptConfig.gradientClass}
+    onConfirm={promptConfig.onConfirm}
+    onCancel={() => setPromptConfig(null)}
+  />
+)}
 
       {/* Uploading Overlay */}
       <AnimatePresence>
@@ -426,7 +477,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
           description="Connect your Woolworths account to access your recent purchase history and receipts."
           icon={<ShoppingCart className="w-8 h-8 text-green-400" />}
           color="from-green-400 to-emerald-600"
-          onClick={handleWoolworthsSync}
+          onClick={startWoolworths}   // ← here
           theme={theme}
         />
 
@@ -435,11 +486,11 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
           description="Sync your Coles orders to analyze your shopping patterns and get personalized recommendations."
           icon={<Receipt className="w-8 h-8 text-blue-400" />}
           color="from-blue-400 to-indigo-600"
-          onClick={handleColesSync}
+          onClick={startColes}         // ← and here
           theme={theme}
         />
       </div>
-      
+            
       <motion.p 
         className={`mt-12 text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'} text-center max-w-lg`}
         initial={{ opacity: 0 }}
