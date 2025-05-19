@@ -152,6 +152,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
       message: (
         <>
           We’re about to launch the extension to fetch your Woolworths purchase history.<br/>
+          Please make sure you are logged in to Woolworths on another tab before you proceed<br/>
           This may take a minute or two—feel free to navigate away and we’ll notify you when it’s done!
         </>
       ),
@@ -169,6 +170,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {},  }: In
       message: (
         <>
           We’re about to launch the extension to fetch your Coles purchase history.<br/>
+          Please make sure you are logged in to Coles on another tab before you proceed<br/>
           This may take a minute or two—feel free to navigate away and we’ll notify you when it’s done!
         </>
       ),
