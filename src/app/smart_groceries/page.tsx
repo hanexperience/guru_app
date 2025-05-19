@@ -36,6 +36,7 @@ import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import InvoiceUploader from "../components/invoices/InvoiceUploader";
 import { useCart } from "@/contexts/CartContext";
 import ShopProductCard from '../components/ShopProductCard';
+import PersonalizedAdvisor from '../components/PersonalizedAdvisor';
 
 
 // Define your API endpoint
@@ -832,6 +833,12 @@ return (
 {/* Main Layout with Sidebar */}
 <div className="flex h-screen pt-16">
   <Sidebar theme={theme} userName={userName} stats={stats} />
+
+
+      {/* Integrate Advisor 
+      <div className="mt-8">
+        <PersonalizedAdvisor />
+      </div>*/}
 
   <main className="flex-1 overflow-y-auto px-4 py-6">
     <div className="max-w-6xl mx-auto">

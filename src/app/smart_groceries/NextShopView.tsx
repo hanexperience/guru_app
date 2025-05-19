@@ -1,12 +1,10 @@
-"use client";
-
 import React from "react";
-import ProductCard from "../components/ProductCard";
 import EnhancedControls from "../components/dashboard/EnhancedControls";
 import ShopProductCard from "../components/ShopProductCard";
+import { motion } from "framer-motion";
 
 // Types
-import { GroceryItem, GroceriesData, SelectedItem } from "./SmartGroceries";
+import { GroceryItem, GroceriesData, SelectedItem } from "./smart_groceries";
 
 interface NextShopViewProps {
   groceries: GroceriesData | null;
@@ -17,20 +15,20 @@ interface NextShopViewProps {
   setFilteredCategory: (cat: string) => void;
   selectedItems: { [key: number]: SelectedItem };
   setSelectedItems: React.Dispatch<React.SetStateAction<{ [key: number]: SelectedItem }>>;
-  handleQuantityChange: (id: number, change: number, price: number) => void;
+  handleQuantityChange: (id: number, change: number, price?: number) => void;
   theme: "light" | "dark";
 }
 
-
 const deduplicateItems = (items: any[]): any[] => {
-    const uniqueItems: { [id: number]: any } = {};
-    items.forEach((item) => {
-      if (!uniqueItems[item.id]) {
-        uniqueItems[item.id] = item;
-      }
-    });
-    return Object.values(uniqueItems);
-  };
+  const uniqueItems: { [id: number]: any } = {};
+  items.forEach((item) => {
+    if (!uniqueItems[item.id]) {
+      uniqueItems[item.id] = item;
+    }
+  });
+  return Object.values(uniqueItems);
+};
+
 const NextShopView: React.FC<NextShopViewProps> = ({
   groceries,
   orderedGroceries,
@@ -44,6 +42,7 @@ const NextShopView: React.FC<NextShopViewProps> = ({
   theme,
 }) => {
   const source = listView === "predicted" ? groceries ?? {} : orderedGroceries ?? {};
+  const isDark = theme === 'dark';
 
   const itemsToRender = deduplicateItems(
     Object.entries(source)
@@ -52,9 +51,6 @@ const NextShopView: React.FC<NextShopViewProps> = ({
         items.map((item) => ({ ...item, category: cat.trim() }))
       )
   );
-
-
-
   
   const handleSelectAll = () => {
     if (!groceries) return;
@@ -79,8 +75,30 @@ const NextShopView: React.FC<NextShopViewProps> = ({
     setSelectedItems(updated);
   };
 
+  // Calculate total selected items and total cost
+  const totalItems = Object.values(selectedItems).reduce((sum, item) => sum + item.quantity, 0);
+  const totalCost = Object.values(selectedItems).reduce(
+    (sum, item) => sum + item.quantity * item.price, 
+    0
+  );
+
+  const container = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.05,
+      }
+    }
+  };
+
+  const item = {
+    hidden: { opacity: 0, y: 20 },
+    show: { opacity: 1, y: 0 }
+  };
+
   return (
-    <div>
+    <div className={`${isDark ? 'bg-gray-900' : 'bg-gray-50'} p-4 rounded-lg`}>
       <EnhancedControls
         filteredCategory={filteredCategory}
         setFilteredCategory={setFilteredCategory}
@@ -91,34 +109,62 @@ const NextShopView: React.FC<NextShopViewProps> = ({
         handleSelectNone={handleSelectNone}
       />
 
+      {/* Summary section */}
+      {totalItems > 0 && (
+        <motion.div 
+          className={`mb-6 p-4 rounded-lg shadow-md ${isDark ? 'bg-gray-800 text-white' : 'bg-white'} flex justify-between items-center`}
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <div>
+            <h3 className="font-medium">Your selection</h3>
+            <p className="text-sm text-gray-500">{totalItems} items</p>
+          </div>
+          <div className="text-right">
+            <p className="text-sm text-gray-500">Total</p>
+            <p className="text-xl font-bold">${totalCost.toFixed(2)}</p>
+          </div>
+        </motion.div>
+      )}
+
       {itemsToRender.length > 0 ? (
-        <div className="grid …">
-          
-          {itemsToRender.map(item => (
-            
-          <ShopProductCard
-          
-            key={item.id}
-            id={item.id}
-            image_url={item.image_url}
-            product_name={item.product_name}
-            price={parseFloat(item.price as string) || 0}
-            category={item.category}
-            selectedQuantity={selectedItems[item.id]?.quantity || 0}
-            onQuantityChange={(id, delta) =>
-              handleQuantityChange(id, delta)
-            }
-            theme={theme}
-            woolworths={!!item.woolworths_product_id}
-            coles={!!item.coles_product_id}
-            estimated_next_purchase={item.estimated_next_purchase}
-            predicted_quantity={Math.ceil(Number(item.predicted_quantity) || 0)}
-          />
-        ))}
-        </div>      ) : (
-        <div className="text-center text-gray-400 mt-10">
-          No items found in this category.
-        </div>
+        <motion.div 
+          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+          variants={container}
+          initial="hidden"
+          animate="show"
+        >
+          {itemsToRender.map((item, index) => (
+            <motion.div key={item.id} variants={item}>
+              <ShopProductCard
+                id={item.id}
+                image_url={item.image_url}
+                product_name={item.product_name}
+                price={parseFloat(item.price as string) || 0}
+                was_price={item.was_price}
+                save_amount={item.save_amount}
+                category={item.category}
+                selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                onQuantityChange={handleQuantityChange}
+                theme={theme}
+                woolworths={!!item.woolworths_product_id}
+                coles={!!item.coles_product_id}
+                estimated_next_purchase={item.estimated_next_purchase}
+                predicted_quantity={Math.ceil(Number(item.predicted_quantity) || 0)}
+              />
+            </motion.div>
+          ))}
+        </motion.div>
+      ) : (
+        <motion.div 
+          className={`text-center ${isDark ? 'text-gray-300' : 'text-gray-500'} py-16 rounded-lg border-2 border-dashed ${isDark ? 'border-gray-700' : 'border-gray-200'}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.2 }}
+        >
+          <p className="text-xl font-medium mb-2">No items found in this category</p>
+          <p className="text-sm">Try selecting a different category or view</p>
+        </motion.div>
       )}
     </div>
   );
