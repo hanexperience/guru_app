@@ -40,7 +40,7 @@ export default function RewardsTabs({ availableExperiences, userPoints }: Reward
   return (
     <div className="mt-8">
       {/* Tabs */}
-      <div className="flex border-b border-gray-300 mb-6">
+      <div className="flex border-b border-gray-300 mb-4">
         {[
           { label: "Available Experiences", value: "available" },
           { label: "Points Progress", value: "progress" },
@@ -61,7 +61,7 @@ export default function RewardsTabs({ availableExperiences, userPoints }: Reward
       </div>
 
       {/* Animated Tab Content */}
-      <div className="relative min-h-[200px]">
+      <div className="min-h-[200px]">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -69,7 +69,7 @@ export default function RewardsTabs({ availableExperiences, userPoints }: Reward
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
-            className="absolute inset-0"
+            className=""
           >
             {tabContent()}
           </motion.div>

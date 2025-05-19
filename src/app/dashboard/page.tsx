@@ -616,32 +616,41 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                    />
                  </div>
 
-                 <section className="p-6">
-                   <div className="p-6 bg-white rounded-lg shadow">
-                     <div className="flex items-center justify-between mb-6">
-                       <h2 className="text-2xl font-bold text-gray-800">
-                         Reward Experiences
-                       </h2>
-                       <div className="flex items-center">
-                         <div className="flex items-center mr-4 bg-green-100 px-3 py-2 rounded-lg">
-                           <Award size={20} className="text-green-600 mr-2" />
-                           <span className="font-medium text-green-600">
-                             100 Points Available
-                           </span>
-                         </div>
-                         <button className="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg flex items-center">
-                           <TrendingUp size={18} className="mr-2" />
-                           <span>Boost Savings</span>
-                         </button>
-                       </div>
-                     </div>
-                   </div>
-                 </section>
-               </motion.div>
-             )}
-           </AnimatePresence>
-         </main>
-       </div>
+      {/* Rewards Section */}
+      <section className="p-6">
+      <div className="p-6 bg-white rounded-lg shadow">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold text-gray-800">Reward Experiences</h2>
+            <div className="flex items-center">
+              <div className="flex items-center mr-4 bg-green-100 px-3 py-2 rounded-lg">
+                <Award className="text-green-600 mr-2" size={20} />
+                <span className="font-medium text-green-600">
+                  {loadingPoints
+                    ? '…'
+                    : rewardPoints != null
+                      ? `${rewardPoints} Points Available`
+                      : '0 Points Available'}
+                </span>
+              </div>
+              <button className="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg flex items-center">
+                <TrendingUp size={18} className="mr-2" />
+                <span>Boost Savings</span>
+              </button>
+            </div>
+          </div>
+              {/* Rewards Tabs */}
+              <div className="mt-4"></div>
+              <RewardsTabs 
+                userPoints={rewardPoints ?? 0} 
+                availableExperiences={[]} // Pass an empty array or fetch actual experiences
+              />
+            </div>
+          </section>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  </main>
+</div>
 
        {/* Chat & SideCart */}
        <motion.button
