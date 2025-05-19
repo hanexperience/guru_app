@@ -37,7 +37,7 @@ export default function SmartSetupSteps({
 
   // ✅ Apply debug overrides
   const effectiveOnboarding = debugOnboardingComplete ? false : onboardingComplete;
-  const effectiveExtension = debugExtensionInstalled ? false : extensionInstalled;
+  const effectiveExtension = debugExtensionInstalled ? true : extensionInstalled;
   const effectiveInvoices = debugInvoicesUploaded ? false : invoicesUploaded;
 
   const [earnedPoints, setEarnedPoints] = useState(0);
@@ -60,21 +60,25 @@ export default function SmartSetupSteps({
     if (!effectiveOnboarding || !userId) return;    // ← added `!userId` guard
   
     const award = async () => {
-      const payload = { user_id: userId, points: 50, reason: "Completed onboarding" };
-      console.log("Awarding points with payload:", payload);
-  
-      const res = await fetch(`${API_URL}/points/add`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-  
-      const json = await res.json();
-      if (res.ok) {
-        setEarnedPoints(json.points);
-      } else {
-        console.error("Award points failed:", json.error);
-      }
+          try {
+              const res = await fetch(`${API_URL}/points/add`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  user_id: userId,
+                  points: 50,
+                  reason: "Completed onboarding"
+                })
+              });
+              const json = await res.json();
+              if (res.ok) {
+                setEarnedPoints(json.points);
+              } else {
+                console.error("Award points failed:", json.error);
+              }
+            } catch (err) {
+            console.error("Network error awarding points:", err);
+            }
     };
   
     award();
@@ -94,7 +98,7 @@ export default function SmartSetupSteps({
           body: JSON.stringify({
             user_id: userId,
             points: 50,
-            reason: "Completed onboarding"
+            reason: "Installed Extension"
           })
         });
         const json = await res.json();
@@ -125,7 +129,7 @@ export default function SmartSetupSteps({
           body: JSON.stringify({
             user_id: userId,
             points: 50,
-            reason: "Completed onboarding"
+            reason: "Synced Invoices"
           })
         });
         const json = await res.json();

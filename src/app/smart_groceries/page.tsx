@@ -937,15 +937,13 @@ return (
                   </motion.div>
                 )}
 
-              {/* the grid, filtered by category */}
-              <div className="mt-4">
-              {Object.entries(groupedItems).map(([category, items]) => (
-  <section key={category} className="mt-8">
-    <h2 className="text-lg font-semibold mb-4">
-      {category.charAt(0).toUpperCase() + category.slice(1)}
-    </h2>
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-      {items.map(item => {
+    {Object.entries(groupedItems).map(([category, items]) => (
+      <section key={category} className="mb-8">
+        <h2 className="text-lg font-semibold mb-4">
+          {category}
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        {items.map(item => {
         const priceNum = parseFloat(item.price as string) || 0;
         return (
           <ShopProductCard
@@ -972,7 +970,6 @@ return (
     </div>
   </section>
 ))}
-                </div>
 
               </motion.div>
               )}

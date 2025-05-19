@@ -1,90 +1,81 @@
 // components/Sidebar.tsx
-"use client";
+'use client'
 
-import React, { useState, useEffect } from "react"
-import { motion } from "framer-motion";
-import { useRouter, usePathname } from "next/navigation";
+import React, { useState, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import { useRouter, usePathname } from 'next/navigation'
 import {
   User,
   LayoutDashboard,
   ShoppingCart,
   Heart,
   Receipt,
-  Calendar as CalendarIcon,
-  Gift
-} from "lucide-react";
+  Gift,
+  Lock
+} from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 
-const navItems = [
-  { icon: <LayoutDashboard size={18} />, label: "Dashboard", href: "/dashboard" },
-  { icon: <ShoppingCart size={18} />, label: "My Grocery Hub", href: "/smart_groceries" },
-  { icon: <Heart size={18} />,        label: "Prep & Plate",     href: "/nutrition_dashboard" },
-  { icon: <Gift size={18} />,         label: "Rewards",   href: "/rewards" },
-
-  { icon: <Receipt size={18} />,      label: "Invoices",  href: "/invoices" }
-];
-
 export interface SidebarStats {
-  totalItems: number;
-  totalPrice: number;
-  predictedSavings: number;
+  totalItems: number
+  totalPrice: number
+  predictedSavings: number
 }
 
 interface SidebarProps {
-  theme: "dark" | "light";
-  userName: string;
-  /** If provided, renders the stats block */
-  stats?: SidebarStats;
+  theme: 'dark' | 'light'
+  userName: string
+  stats?: SidebarStats
 }
 
-export default function Sidebar({ theme, userName, stats }: SidebarProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [nickname, setNickname] = useState<string>('')
-  
-  useEffect(() => {
-    async function loadNickname() {
-      const {
-        data: { session },
-        error: sessErr
-      } = await supabase.auth.getSession()
+const navItems = [
+  { icon: <LayoutDashboard size={18} />, label: 'Dashboard', href: '/dashboard' },
+  { icon: <ShoppingCart size={18} />,    label: 'My Grocery Hub', href: '/smart_groceries' },
+  { icon: <Heart size={18} />,           label: 'Prep & Plate',     href: '/nutrition_dashboard' },
+  { icon: <Gift size={18} />,            label: 'Rewards',          href: '/rewards' },
+  { icon: <Receipt size={18} />,         label: 'Invoices',         href: '/invoices' },
+]
 
-      if (sessErr || !session) {
-        console.error('No session:', sessErr)
-        return
-      }
+export default function Sidebar({
+  theme,
+  userName,
+  stats,
+}: SidebarProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+
+  // local state for onboarding flag
+  const [onboardingComplete, setOnboardingComplete] = useState(false)
+  const [nickname, setNickname] = useState('')
+
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) return
 
       const userId = session.user.id
 
-      const { data: profile, error: profileErr } = await supabase
-        .from('users')
-        .select('user_nickname')
-        .eq('user_id', userId)
-        .maybeSingle()
+      // fetch nickname
+      const [{ data: userInfo }, { data: userPref }] = await Promise.all([
+        supabase
+          .from('users')
+          .select('user_nickname')
+          .eq('user_id', userId)
+          .maybeSingle(),
+        supabase
+          .from('users')
+          .select('onboarding_complete')
+          .eq('user_id', userId)
+          .maybeSingle(),
+      ])
 
-      if (profileErr) {
-        console.error('Failed to load nickname:', profileErr.message)
-        return
-      }
-
-      setNickname(profile?.user_nickname ?? '')
-    }
-
-    loadNickname()
+      setNickname(userInfo?.user_nickname ?? '')
+      setOnboardingComplete(!!userPref?.onboarding_complete)
+    })
   }, [])
 
-
-  const statCardClasses = theme === "dark"
-    ? "bg-black/30 rounded-lg p-3"
-    : "bg-gradient-to-br from-emerald-500/30 to-green-400/20 border border-emerald-200 shadow-sm rounded-lg p-3";
-
-  const statLabelClasses = theme === "dark"
-    ? "text-sm text-gray-400"
-    : "text-sm text-gray-600";
-
-  const statValueClasses = theme === "dark"
-    ? "text-xl font-bold text-white"
-    : "text-xl font-bold text-gray-900";
+  // styling helpers
+  const statCardClasses  = 'bg-black/30 rounded-lg p-3'
+  const statLabelClasses = 'text-sm text-gray-400'
+  const statValueClasses = 'text-xl font-bold'
 
   return (
     <motion.div
@@ -92,85 +83,94 @@ export default function Sidebar({ theme, userName, stats }: SidebarProps) {
       animate={{ x: 0, opacity: 1 }}
       className="hidden lg:block w-64 h-full backdrop-blur-md border-r"
       style={{
-        backgroundColor: theme === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255,255,255,0.7)",
-        borderColor: theme === "dark" ? "#374151" : "#e5e7eb",
+        backgroundColor:
+          theme === 'dark'
+            ? 'rgba(17, 24, 39, 0.7)'
+            : 'rgba(255,255,255,0.7)',
       }}
     >
       <div className="p-4">
-        {/* User Profile */}
-        <div className="flex items-center space-x-3 mb-8 p-2">
-          <div
-            className="w-10 h-10 rounded-full flex items-center justify-center"
-            style={{
-              background:
-                theme === "dark"
-                  ? "linear-gradient(to right, #3b82f6, #8b5cf6)"
-                  : "linear-gradient(to right, #86efac, #6ee7b7)",
-            }}
-          >
-            <User size={24} className={theme === "dark" ? "text-white" : "text-gray-900"} />
+        <div className="flex items-center space-x-3 mb-8">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center">
+        <User size={24} />
           </div>
           <div>
-            <p className="font-medium">{nickname}</p>
-            <p className="text-xs">{theme === "dark" ? "Premium Member" : "Member"}</p>
+        <p className="font-medium">{userName}</p>
+        <p className="text-xs text-gray-400">{nickname}</p>
           </div>
         </div>
 
-        {/* Navigation Links */}
         <nav className="space-y-1">
           {navItems.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== "/" && pathname.startsWith(item.href));
+        const isActive =
+          pathname === item.href ||
+          (item.href !== '/' && pathname.startsWith(item.href))
 
-            return (
-              <motion.a
-                key={item.href}
-                whileHover={{ x: 5 }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  router.push(item.href);
-                }}
-                href={item.href}
-                className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                  isActive
-                    ? theme === "dark"
-                      ? "bg-gray-700 text-white"
-                      : "bg-gradient-to-br from-emerald-500/30 to-green-400/20"
-                    : theme === "dark"
-                    ? "hover:bg-gradient-to-br from-emerald-500"
-                    : "hover:bg-gradient-to-br from-emerald-200/30 to-green-400/20"
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </motion.a>
-            )
+        // disable until onboarded—always allow Invoices
+        const disabled = item.href !== '/dashboard' && !onboardingComplete
+
+        return (
+          <div key={item.href} className="relative">
+            <motion.div
+          whileHover={disabled ? {} : { x: 5 }}
+          onClick={(e) => {
+            if (disabled) {
+              e.preventDefault()
+            } else {
+              router.push(item.href)
+            }
+          }}
+          className={`
+            flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors
+            ${isActive
+              ? theme === 'dark'
+            ? 'bg-gray-700 text-white'
+            : 'bg-gradient-to-br from-emerald-500/30 to-green-400/20'
+              : theme === 'dark'
+            ? 'hover:bg-gray-700 text-gray-300'
+            : 'hover:bg-gradient-to-br from-emerald-200/30 to-green-400/20 text-gray-700'
+            }
+            ${disabled
+              ? 'opacity-50 pointer-events-none cursor-not-allowed'
+              : 'cursor-pointer'
+            }
+          `}
+          title={
+            disabled
+              ? 'Sync your invoices to unlock this section'
+              : item.label
+          }
+            >
+          {item.icon}
+          <span className="flex-1">{item.label}</span>
+          {disabled && <Lock size={16} className="text-gray-400" />}
+            </motion.div>
+          </div>
+        )
           })}
         </nav>
 
-        {/* Optional Stats Section */}
-        {stats && (
-          <div className="mt-8 p-3">
-            <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
-            <div className="space-y-3">
-              <div className={statCardClasses}>
-                <p className={statLabelClasses}>Total Items</p>
-                <p className={statValueClasses}>{stats.totalItems}</p>
-              </div>
-              <div className={statCardClasses}>
-                <p className={statLabelClasses}>Total Price</p>
-                <p className={`${statValueClasses} text-green-400`}>
-                  ${stats.totalPrice.toFixed(2)}
-                </p>
-              </div>
-              <div className={statCardClasses}>
-                <p className={statLabelClasses}>Predicted Savings</p>
-                <p className={`${statValueClasses} text-blue-400`}>
-                  ${stats.predictedSavings.toFixed(2)}
-                </p>
-              </div>
-            </div>
+        {pathname === '/smart_groceries' && stats && (
+          <div className="mt-8 p-3 ">
+        <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
+        <div className="space-y-3">
+          <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
+            <p className={`${statLabelClasses} text-gray-700`}>Total Items</p>
+            <p className={statValueClasses}>{stats.totalItems}</p>
+          </div>
+          <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
+            <p className={`${statLabelClasses} text-gray-700`}>Total Price</p>
+            <p className={`${statValueClasses} text-green-400 `}>
+          ${stats.totalPrice.toFixed(2)}
+            </p>
+          </div>
+          <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
+            <p className={`${statLabelClasses} text-gray-700`}>Predicted Savings</p>
+            <p className={`${statValueClasses} text-blue-400`}>
+          ${stats.predictedSavings.toFixed(2)}
+            </p>
+          </div>
+        </div>
           </div>
         )}
       </div>

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -46,16 +46,16 @@ import { UpcomingTripCard } from "../components/dashboard/UpcomingTripCard";
 import RewardsTabs from "../components/rewards/RewardsTabs";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import InvoiceUploader   from "../components/invoices/InvoiceUploader";
-
+import StatsSection from '../components/dashboard/StatsSection';
+import type { GroceryItem } from '@/components/types'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 
-
 const features = [
   {
-    title: "Smart Grocery",
-    description: "AI-powered meal planning and grocery lists",
+    title: "My Grocery Hub",
+    description: "Grocery predictions & shopping",
     icon: "🥗",
     color: "from-emerald-300 to-teal-200",
     action: async (router) => {
@@ -91,6 +91,44 @@ const features = [
       }
     }
   },
+  {
+    title: "Prep & Plate",
+    description: "Plan meals and prep ingredients",
+    icon: "🍽️",
+    color: "from-emerald-300 to-teal-200",
+    action: async (router) => {
+      // 1) make sure there’s a logged-in session
+      const {
+        data: { session },
+        error: authErr
+      } = await supabase.auth.getSession()
+
+      if (authErr || !session) {
+        console.warn("[WARN] Not signed in—redirecting to login")
+        router.push("/auth/login")
+        return
+      }
+
+      // 2) check if they completed onboarding
+      const { data: prefs, error } = await supabase
+        .from("users")
+        .select("onboarding_complete")
+        .eq("user_id", session.user.id)
+        .maybeSingle()
+
+      if (error) {
+        console.error("[ERROR] loading onboarding status:", error.message)
+        return
+      }
+
+      // 3) route on that flag
+      if (prefs?.onboarding_complete) {
+        router.push("/nutrition_dashboard")
+      } else {
+        router.push("/nutrition_dashboard")
+      }
+    }
+  }
   // …other features…
 ]
 
@@ -101,6 +139,7 @@ export default function Dashboard() {
 
   const [theme, setTheme] = useState("light"); // "dark" or "light"
   const [userName, setUserName] = useState('')
+  const [userId, setUserId] = useState<string | null>(null);
   const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
@@ -111,16 +150,49 @@ export default function Dashboard() {
   const [groceries, setGroceries] = useState(null);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
   const [userNickname, setUserNickname] = useState<string>('')
-  const { selectedItems, setSelectedItems } = useCart();
   const [showCart, setShowCart] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(true);
+  const [totalInvoices, setTotalInvoices] = useState(0)
+  const invoicesUploaded = totalInvoices > 0
+  const [extensionInstalled, setExtensionInstalled] = useState(false)
+  const [onboardingComplete, setOnboardingComplete] = useState(false)
+  const [isSetupLoading, setIsSetupLoading] = useState(true)
+  const [rewardPoints, setReward] = useState<number|null>(null);
+  const [loadingPoints, setLoading]= useState(true);
+  const [redirectOnComplete, setRedirectOnComplete] = useState(true);
+  const setupCompleted = extensionInstalled && invoicesUploaded && onboardingComplete
 
-  const [extensionInstalled, setExtensionInstalled] = useState(false);
-  const [onboardingComplete, setOnboardingComplete] = useState(false);
-  const [totalInvoices, setTotalInvoices] = useState(0);
-  const [isSetupLoading, setIsSetupLoading] = useState(true);
-  const setupCompleted = extensionInstalled && onboardingComplete && totalInvoices > 0;
+    // ─── Cart Context ─────────────────────────────────────────────────
+    const {
+      selectedItems,
+      handleQuantityChange,
+      clearAll,
+      cartOpen,
+      toggleCart,
+      allProductsForCart,
+      vendorFilter,
+      setVendorFilter,
+      sendToStore,
+      sendToBoth,
+    } = useCart()
+  
 
+  // ─── Price Alerts for SideCart merge ──────────────────────────────
+  const [priceAlerts, setPriceAlerts] = useState<PriceAlert[]>([])
+  const mergedCartItems = [
+    ...allProductsForCart,
+    ...priceAlerts.map((alert) => ({
+      id: parseInt(alert.woolworths_product_id, 10),
+      item_name: alert.product_name,
+      price: alert.price,
+      estimated_next_purchase: '',
+      woolworths_product_id: alert.woolworths_product_id,
+      coles_product_id: undefined,
+      category: 'Price Alerts',
+      image_url: alert.image_url,
+    })),
+  ]    
+  
 useEffect(() => {
   supabase.auth.getSession().then(({ data }) => {
     if (!data.session) {
@@ -131,60 +203,67 @@ useEffect(() => {
   })
 }, [router])
 
-useEffect(() => {
-  if (!session) return;  // wait until we know who the user is
+  // ─── Bootstrap on mount ───────────────────────────────────────────
 
-  async function bootstrapSetup() {
-    // ── A) ping the extension and await a reply (or timeout) ──
-    const extensionPromise = new Promise<boolean>(resolve => {
-      function onMessage(e: MessageEvent) {
-        if (e.source === window && e.data?.action === "extensionLoaded") {
-          window.removeEventListener("message", onMessage);
-          resolve(true);
-        }
+  useEffect(() => {
+    async function load() {
+      // 1) Get session
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      setSession(session);
+      if (!session) {
+        setIsSetupLoading(false);
+        router.replace("/auth/login");
+        return;
       }
-      window.addEventListener("message", onMessage);
-      // send our ping
-      window.postMessage({ action: "pingExtension" }, "*");
-      // after 500ms assume “no extension”
-      setTimeout(() => {
-        window.removeEventListener("message", onMessage);
-        resolve(false);
-      }, 500);
-    });
+      setUserId(session.user.id);
 
-    // ── B) fetch onboarding flag & invoice count in parallel ──
-    const [{ data: u }, { count, error: iErr }] = await Promise.all([
-      supabase
+      // 2) Fetch user nickname & onboarding flag
+      const { data: userData } = await supabase
         .from("users")
-        .select("onboarding_complete")
+        .select("user_nickname,onboarding_complete")
         .eq("user_id", session.user.id)
-        .maybeSingle(),
-      supabase
+        .maybeSingle();
+      if (userData) {
+        setUserNickname(userData.user_nickname || "");
+        setOnboardingComplete(!!userData.onboarding_complete);
+      }
+
+      // 3) Invoice count
+      const { count } = await supabase
         .from("invoices")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", session.user.id),
-    ]);
+        .select("id", { head: true, count: "exact" })
+        .eq("user_id", session.user.id);
+      setTotalInvoices(count ?? 0);
 
-    if (iErr) {
-      console.error("loading invoices:", iErr.message);
+      // 4) finally flip loading off
+      setIsSetupLoading(false);
     }
+    load();
+  }, [router]);
+  useEffect(() => {
+    function handleExtensionMessage(e: MessageEvent) {
+      // only handle messages our window posted
+      if (e.source !== window) return
+      // match the exact string your content script sends
+      if (e.data?.action === "extensionLoaded") {
+        console.log("[Page] got extensionLoaded — marking installed")
+        setExtensionInstalled(true)
+      }
+    }
+  
+    // listen for the extension’s “I’m here!” message
+    window.addEventListener("message", handleExtensionMessage)
+    // send its ping exactly as the content script expects
+    window.postMessage({ action: "pingExtension" }, "*")
+  
+    return () => {
+      window.removeEventListener("message", handleExtensionMessage)
+    }
+  }, [])
 
-    // ── C) await the extension check ──
-    const extInstalled = await extensionPromise;
-
-    // ── D) update all your flags once ──
-    setExtensionInstalled(extInstalled);
-    setOnboardingComplete(!!u?.onboarding_complete);
-    setTotalInvoices(count ?? 0);
-
-    // ── E) we’re done loading setup — hide the loader ──
-    setIsSetupLoading(false);
-  }
-
-  bootstrapSetup();
-}, [session]);
-
+  
 
   // on mount: load saved theme, else use OS preference, else default to dark
   useEffect(() => {
@@ -234,6 +313,27 @@ useEffect(() => {
     fetchStats()
   }, [session])
   
+  useEffect(() => {
+    // grab the logged‐in user ID
+    supabase.auth.getSession().then(({ data:{session} }) => {
+      const uid = session?.user?.id ?? null;
+      setUserId(uid);
+      if (!uid) {
+        setLoading(false);
+        return;
+      }
+
+      // 2) fetch their points
+      fetch(`${API_URL}/points/get?user_id=${encodeURIComponent(uid)}`)
+        .then(r => r.json())
+        .then(json => setReward(json.points))
+        .catch(console.error)
+        .finally(()=> setLoading(false));
+    });
+  }, []);
+
+
+
 
   const handleChatSubmit = async () => {
     if (!chatInput.trim()) return;
@@ -277,6 +377,17 @@ useEffect(() => {
       y: 0,
       opacity: 1
     }
+  };
+
+
+  
+  const clearAllItems = () => {
+    const cleared: { [key: number]: SelectedItem } = {};
+    Object.keys(selectedItems).forEach(k => {
+      const id = Number(k);
+      cleared[id] = { quantity: 0, price: selectedItems[id].price };
+    });
+    setSelectedItems(cleared);
   };
 
   // Define helper classes for the upcoming shopping section
@@ -333,267 +444,230 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
       : "bg-gray-50 text-gray-900";
 
 
-  if (!session) return null  // or a loading spinner
+      const allGroceries: GroceryItem[] = Object.values(groceries ?? {}).flat()
+ // ─── If no session yet, render nothing (or you could show a full-screen loader) ─
+ if (!session) return null
 
-  if (isSetupLoading) {
-    return (
-      <div className={`${
-        theme === "dark"
-          ? "bg-gray-900 text-white"
-          : "bg-gray-50 text-gray-900"
-      } relative z-0 min-h-screen overflow-hidden`}>
-<motion.div
-      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-      transition={{ duration: 10, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
-            : "linear-gradient(to right, #d1fae5, #cffafe)",
-      }}
-    />
-    <motion.div
-      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-      transition={{ duration: 8, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
-            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
-      }}
-    />
+ // ─── While we fetch user/onboarding/invoice data, show spinner ──────────────
+ if (isSetupLoading) {
+   return (
+     <div
+       className={`
+         ${theme === 'dark'
+           ? 'bg-gray-900 text-white'
+           : 'bg-gray-50 text-gray-900'
+         }
+         relative z-0 min-h-screen overflow-hidden
+       `}
+     >
+       {/* Same background effects */}
+       <motion.div
+         animate={{ opacity:[0.3,0.6,0.3], scale:[1,1.2,1], rotate:[0,45,0] }}
+         transition={{ duration:10, repeat:Infinity }}
+         className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+         style={{
+           background: theme==='dark'
+             ? 'linear-gradient(to right,#7dd3fc,#a78bfa)'
+             : 'linear-gradient(to right,#d1fae5,#cffafe)',
+         }}
+       />
+       <motion.div
+         animate={{ opacity:[0.2,0.5,0.2], scale:[1.2,1,1.2], rotate:[0,-45,0] }}
+         transition={{ duration:8, repeat:Infinity }}
+         className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+         style={{
+           background: theme==='dark'
+             ? 'linear-gradient(to right,#60a5fa,#8b5cf6)'
+             : 'linear-gradient(to right,#e0f2fe,#c7d2fe)',
+         }}
+       />
 
-        {/* always show your NavBar & Sidebar */}
-        <NavBar theme={theme} toggleTheme={toggleTheme} /* … */ />
+       <NavBar theme={theme} toggleTheme={toggleTheme} />
 
-        <div className="flex h-screen pt-16">
-          <Sidebar theme={theme} userName={userNickname} />
+       <div className="flex h-screen pt-16">
+         <Sidebar theme={theme} userName={userNickname}
+                  onboardingComplete={onboardingComplete}
+                  stats={undefined} />
 
-          {/* Main content area now shows spinner */}
-          <main className="flex-1 flex items-center justify-center">
-            <Loader size={48} className="animate-spin text-emerald-500" />
-          </main>
-        </div>
-      </div>
-    );
-  }
+         <main className="flex-1 flex items-center justify-center">
+           <Loader size={48} className="animate-spin text-emerald-500" />
+         </main>
+       </div>
+     </div>
+   )
+ }
 
-  return (
-    <>
+ // ─── Once we have session + data, render either Setup or Dashboard ─────────
+ return (
+   <>
+     <div
+       className={`
+         ${theme === 'dark'
+           ? 'bg-gray-900 text-white'
+           : 'bg-gray-50 text-gray-900'
+         }
+         relative z-0 min-h-screen overflow-hidden
+       `}
+     >
+       {/* Backgrounds, NavBar, Sidebar always present */}
+       <motion.div
+         animate={{ opacity:[0.3,0.6,0.3], scale:[1,1.2,1], rotate:[0,45,0] }}
+         transition={{ duration:10, repeat:Infinity }}
+         className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+         style={{
+           background: theme==='dark'
+             ? 'linear-gradient(to right,#7dd3fc,#a78bfa)'
+             : 'linear-gradient(to right,#d1fae5,#cffafe)',
+         }}
+       />
+       <motion.div
+         animate={{ opacity:[0.2,0.5,0.2], scale:[1.2,1,1.2], rotate:[0,-45,0] }}
+         transition={{ duration:8, repeat:Infinity }}
+         className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+         style={{
+           background: theme==='dark'
+             ? 'linear-gradient(to right,#60a5fa,#8b5cf6)'
+             : 'linear-gradient(to right,#e0f2fe,#c7d2fe)',
+         }}
+       />
 
-  
-  <div
-    className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
-      } relative z-0 min-h-screen overflow-hidden`}
-  >
-    {/* Background Effects (non‑interactive, behind everything) */}
-    <motion.div
-      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-      transition={{ duration: 10, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
-            : "linear-gradient(to right, #d1fae5, #cffafe)",
-      }}
-    />
-    <motion.div
-      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-      transition={{ duration: 8, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
-            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
-      }}
-    />
-  
-<NavBar
-  
-  theme={theme}
-  toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
-/>
-        /* Main layout with sidebar */}
-          <div className="flex h-screen pt-16">
-          <Sidebar theme={theme} userName={userNickname} />
+       <NavBar theme={theme} toggleTheme={toggleTheme} />
 
-          <main className="flex-1 overflow-y-auto">
-              <AnimatePresence mode="wait">
-           {(!extensionInstalled || !onboardingComplete) ? (
-             // Steps 1 & 2: full setup UI
-             <motion.div key="setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }} className="flex flex-col items-center justify-center py-20">
-               <SmartSetupSteps
-            extensionInstalled={extensionInstalled}
-            invoicesUploaded={totalInvoices > 0}
-            onboardingComplete={onboardingComplete}
-            redirectOnComplete={false}
-               />
-             </motion.div>
+       <div className="flex h-screen pt-16">
+         <Sidebar
+           theme={theme}
+           userName={userNickname}
+           onboardingComplete={onboardingComplete}
+           stats={{
+             totalItems: allProductsForCart.length,
+             totalPrice: 0,
+             predictedSavings: 0
+           }}
+         />
 
-          ) : totalInvoices === 0 ? (
-            <motion.div
-              key="invoice-uploader"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="max-w-6xl mx-auto px-4 py-12"
-            >
-               <SmartSetupSteps
-            extensionInstalled={extensionInstalled}
-            invoicesUploaded={totalInvoices > 0}
-            onboardingComplete={onboardingComplete}
-            redirectOnComplete={false}
-            headerOnly
-               />
+         <main className="flex-1 overflow-y-auto">
+           <AnimatePresence mode="wait">
+             {!setupCompleted ? (
+               <motion.div
+                 key="setup"
+                 initial={{ opacity: 0 }}
+                 animate={{ opacity: 1 }}
+                 exit={{ opacity: 0 }}
+                 transition={{ duration: 0.5 }}
+                 className="max-w-4xl mx-auto px-4 py-8"
+               >
+                 <SmartSetupSteps
+                   userId={userId}
+                   extensionInstalled={extensionInstalled}
+                   invoicesUploaded={invoicesUploaded}
+                   onboardingComplete={onboardingComplete}
+                   redirectOnComplete
+                   onUploadClick={() => {}}
+                 />
 
-               {/* invoice uploader below it */}
-               <div className="mt-6 w-full bg-white rounded-xl shadow p-6">
-            <InvoiceUploader
-              extensionInstalled={extensionInstalled}
-              onSuccess={async () => {
-                const { count } = await supabase
-                  .from("invoices")
-                  .select("id", { count: "exact", head: true })
-                  .eq("user_id", session.user.id);
-                setTotalInvoices(count ?? 0);
-              }}
-            />
-               </div>
-             </motion.div>
-              ) : (
-        <motion.div
-          key="dashboard"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.8 }}
-          className="max-w-5xl mx-auto px-4 py-6"
-        >
-          {/* Dashboard content after setup is complete */}
-          <div className="flex items-center justify-between mb-8">
-            <h1
-              className="text-2xl font-bold dashboard-heading"
-              style={{ color: "#00E676" }}
-            >
-              We got you COVERED {userNickname}
-            </h1>
-          </div>
+                 <div className="mt-6 w-full bg-white rounded-xl shadow p-6">
+                   <InvoiceUploader
+                     extensionInstalled={extensionInstalled}
+                     onSuccess={async () => {
+                       const { count } = await supabase
+                         .from('invoices')
+                         .select('id', { head:true, count:'exact' })
+                         .eq('user_id', session!.user.id)
+                       setTotalInvoices(count ?? 0)
+                     }}
+                   />
+                 </div>
+               </motion.div>
+             ) : (
+               <motion.div
+                 key="dashboard"
+                 initial={{ opacity: 0 }}
+                 animate={{ opacity: 1 }}
+                 exit={{ opacity: 0 }}
+                 transition={{ duration: 0.5 }}
+                 className="max-w-5xl mx-auto px-4 py-6"
+               >
+                 {/* Dashboard heading */}
+                 <div className="flex items-center justify-between mb-8">
+                   <h1 className="text-2xl font-bold" style={{ color: '#00E676' }}>
+                     We got you COVERED, {userNickname}
+                   </h1>
+                 </div>
 
-          <ProfileProgressSection ProfileProgressSection={ProfileProgressSection} router={router} theme={theme} />
+                 <StatsSection
+                   totalInvoices={totalInvoices}
+                   monthlySavings="TBD"
+                   totalGroceryItems={allProductsForCart.length}
+                   userId={userId}
+                 />
 
-          {/* Stats Section */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {[
-              {
-                label: "Total Invoices",
-                value: totalInvoices,
-                icon: <FileText size={18} />,
-                color: "from-blue-500 to-cyan-400",
-              },
-              {
-                label: "Monthly Savings",
-                value: "TBD",
-                icon: <DollarSign size={18} />,
-                color: "from-green-500 to-emerald-400",
-              },
-              {
-                label: "Grocery Items",
-                value: totalGroceryItems,
-                icon: <ShoppingBag size={18} />,
-                color: "from-amber-500 to-yellow-400",
-              },
-              {
-                label: "Reward Points",
-                value: "100",
-                icon: <Gift size={18} />,
-                color: "from-rose-500 to-pink-400",
-              },
-            ].map((stat, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                className={`${statsCardClasses} ${stat.className || ""}`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
-                    {stat.icon}
-                  </div>
-                  <motion.div whileHover={{ rotate: 15 }} className="text-gray-400 cursor-pointer">
-                    <MoreHorizontal size={16} />
-                  </motion.div>
-                </div>
-                <p className={`${statsLabelClasses} text-sm`}>{stat.label}</p>
-                <p className={statsValueClasses}>{stat.value}</p>
-              </motion.div>
-            ))}
-          </div>
+                 <FeaturesGrid
+                   features={[]}
+                   router={null as any}
+                   theme={theme}
+                 />
 
-          {/* Features Section */}
-          <FeaturesGrid features={features} router={router} theme={theme} />
+                 <div className="grid grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
+                   <PriceAlerts
+                     theme={theme}
+                     selectedItems={selectedItems}
+                     onQuantityChange={handleQuantityChange}
+                     onAlertsLoaded={setPriceAlerts}
+                   />
+                 </div>
 
-          {/* Upcoming Shopping Trip Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          <UpcomingTripCard UpcomingTripCard={UpcomingTripCard} router={router} theme={theme} />
-            <PriceAlerts theme={theme} />
-             {/* <Leaderboard limit={5} /> */}
-            </div>
+                 <section className="p-6">
+                   <div className="p-6 bg-white rounded-lg shadow">
+                     <div className="flex items-center justify-between mb-6">
+                       <h2 className="text-2xl font-bold text-gray-800">
+                         Reward Experiences
+                       </h2>
+                       <div className="flex items-center">
+                         <div className="flex items-center mr-4 bg-green-100 px-3 py-2 rounded-lg">
+                           <Award size={20} className="text-green-600 mr-2" />
+                           <span className="font-medium text-green-600">
+                             100 Points Available
+                           </span>
+                         </div>
+                         <button className="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg flex items-center">
+                           <TrendingUp size={18} className="mr-2" />
+                           <span>Boost Savings</span>
+                         </button>
+                       </div>
+                     </div>
+                   </div>
+                 </section>
+               </motion.div>
+             )}
+           </AnimatePresence>
+         </main>
+       </div>
 
-          {/* Rewards Section */}
-          <section className="p-6">
-            <div className="p-6 bg-white rounded-lg shadow">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold text-gray-800">Reward Experiences</h2>
-                <div className="flex items-center">
-                  <div className="flex items-center mr-4 bg-green-100 px-3 py-2 rounded-lg">
-                    <Award className="text-green-600 mr-2" size={20} />
-                    <span className="font-medium text-green-600">100 Points Available</span>
-                  </div>
-                  <button className="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg flex items-center">
-                    <TrendingUp size={18} className="mr-2" />
-                    <span>Boost Savings</span>
-                  </button>
-                </div>
-              </div>
+       {/* Chat & SideCart */}
+       <motion.button
+         whileHover={{ scale: 1.1 }}
+         whileTap={{ scale: 0.9 }}
+         onClick={() => {}}
+         className="fixed bottom-10 right-20 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full p-4 shadow-lg z-50"
+       >
+         <MessageCircle size={24} />
+       </motion.button>
 
-              {/* Rewards Tabs */}
-              <RewardsTabs userPoints={100} />
-            </div>
-          </section>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  </main>
-</div>
+       <ChatWindow /* ... */ />
 
-{/* ---- Now add your floating global UI elements ---- */}
-<motion.button
-  whileHover={{ scale: 1.1 }}
-  whileTap={{ scale: 0.9 }}
-  onClick={() => setIsChatOpen(true)}
-  className="fixed bottom-10 right-20 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full p-4 shadow-lg z-50 chat-button"
->
-  <MessageCircle size={24} />
-</motion.button>
-
-<ChatWindow
-  isOpen={isChatOpen}
-  onClose={() => setIsChatOpen(false)}
-  chatInput={chatInput}
-  setChatInput={setChatInput}
-  chatResponse={chatResponse}
-  chatLoading={chatLoading}
-  handleChatSubmit={handleChatSubmit}
-/>
-
-              
-      </div>
-    </>
-  );
-}  
+       <SideCart
+         isOpen={cartOpen}
+         onClose={toggleCart}
+         selectedItems={selectedItems}
+         groceryItems={mergedCartItems}
+         onQuantityChange={handleQuantityChange}
+         onClearAll={clearAll}
+         vendorFilter={vendorFilter}
+         setVendorFilter={setVendorFilter}
+         sendToStore={sendToStore}
+         sendToBoth={sendToBoth}
+       />
+     </div>
+   </>
+ )
+}
