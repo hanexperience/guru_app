@@ -100,18 +100,7 @@ const NextShopView: React.FC<NextShopViewProps> = ({
 
   return (
     <div className={`${isDark ? 'bg-gray-900' : 'bg-gray-50'} p-4 rounded-lg`}>
-      <EnhancedControls
-        filteredCategory={filteredCategory}
-        setFilteredCategory={setFilteredCategory}
-        categories={[
-           "all",
-           ...Array.from(new Set(flatItems.map(i => i.category)))
-         ]}
-        listView={listView}
-        setListView={setListView}
-        handleSelectAll={handleSelectAll}
-        handleSelectNone={handleSelectNone}
-      />
+
 
       {/* Summary section */}
       {totalItems > 0 && (

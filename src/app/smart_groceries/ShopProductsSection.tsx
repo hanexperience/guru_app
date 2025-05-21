@@ -59,19 +59,6 @@ export default function ShopProductsSection({
 
   const maxPagesToShow = 10;
   
-  // Default Woolworths categories
-  const WOOL_CATEGORY_OPTIONS = [
-    "Bakery",
-    "Beverages",
-    "Canned & Packaged Foods",
-    "Condiments & Sauces",
-    "Dairy & Eggs",
-    "Frozen Foods",
-    "Meat & Seafood",
-    "Produce",
-    "Snacks",
-    "Specials",
-  ];
 
 useEffect(() => {
     setLoading(true);

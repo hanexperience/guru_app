@@ -37,7 +37,7 @@ import InvoiceUploader from "../components/invoices/InvoiceUploader";
 import { useCart } from "@/contexts/CartContext";
 import ShopProductCard from '../components/ShopProductCard';
 import PersonalizedAdvisor from '../components/PersonalizedAdvisor';
-
+import CombinedShopView from "./CombinedShopview";
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -71,7 +71,8 @@ export default function SmartGroceries() {
     // 1) Session state
     const [session, setSession] = useState<any>(null)
     const [userId,  setUserId]  = useState<string>('')
-
+  type ViewMode = "predicted" | "saved" | "shop";
+  const [vendor, setVendor]   = useState<"woolworths"|"coles">("woolworths");
   const [theme, setTheme] = useState("light"); // "dark" or "light"
   const { selectedItems, setSelectedItems, vendorFilter, setVendorFilter, sendToStore, sendToBoth } = useCart();
   const [groceries, setGroceries] = useState<GroceriesData | null>(null);
@@ -100,7 +101,6 @@ export default function SmartGroceries() {
   const [userName, setUserName] = useState("Your Username");
   const [showCart, setShowCart] = useState(false);
   const toggleCart = () => setShowCart((prev) => !prev);
-
   const [redirectOnComplete, setRedirectOnComplete] = useState(true);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
   const effectiveInvoicesLoading = invoicesLoading;
@@ -574,8 +574,11 @@ function renderGroceriesView() {
         categories={categories}
         listView={listView}
         setListView={setListView}
+        setListView={v => setViewMode(v as ViewMode)}
         handleSelectAll={selectAllItems}
         handleSelectNone={clearAllItems}
+        vendor={vendor}
+        setVendor={setVendor}
       />
 
 {/* 3) The grid: if showingPredicted use predictedItems else use orderedItems */}
@@ -799,15 +802,7 @@ return (
 
   <main className="flex-1 overflow-y-auto px-4 py-6">
     <div className="max-w-6xl mx-auto">
-      {/* TABS + ACTIONS */}
-      <EnhancedTabs
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        onSelectAll={selectAllItems}
-        onSelectNone={clearAllItems}
-      />
 
-      {viewMode === "shop" && renderShopView()}
 
       {viewMode === "comparison" && (
         <GlobalPriceComparisonView
@@ -822,123 +817,22 @@ return (
       )}
 
 
-          {viewMode === "groceries" && (
-            <AnimatePresence mode="wait">
-              {effectiveInvoicesLoading ? (
-                <motion.div key="loading">…Loading UI…</motion.div>
-              ) : !onboardingComplete || !extensionInstalled ? (
-                // Steps 1 & 2: onboarding + extension
-                <motion.div key="setup">
-                <SmartSetupSteps
-                  userId={userId}
-                  extensionInstalled={extensionInstalled}
-                  invoicesUploaded={invoicesUploaded}
-                  onboardingComplete={onboardingComplete}
-                  redirectOnComplete={redirectOnComplete}
-                  onUploadClick={() => {}}
-                />
-                </motion.div>
-              ) : !invoicesUploaded ? (
-                // Compact header + points, then uploader
-                <motion.div key="uploader-compact" className="max-w-6xl mx-auto px-4">
-                  {/* Only header + points */}
-                  <SmartSetupSteps
-                    userId={userId}
-                    extensionInstalled={extensionInstalled}
-                    invoicesUploaded={invoicesUploaded}
-                    onboardingComplete={onboardingComplete}
-                    redirectOnComplete={redirectOnComplete}
-                    onUploadClick={() => {}}
-                  />
-
-                  {/* Invoice uploader underneath */}
-                  <div className="mt-6 bg-white rounded-xl shadow p-6">
-                    <InvoiceUploader
-                      extensionInstalled={extensionInstalled}
-                      onSuccess={() => {
-                        setInvoicesUploaded(true);
-                        fetchGroceries(); // reload predictions right away
-                      }}
-                    />
-                  </div>
-                </motion.div>
-              ) : (            // Step 4: show grocery list / predictions + category filter
-            <motion.div key="nextshop">
-              {/* controls + category tabs */}
-              <EnhancedControls
-                filteredCategory={filteredCategory}
-                setFilteredCategory={setFilteredCategory}
-                categories={categories}      // ← new memo’d list
-                listView={listView}
-                setListView={setListView}
-                handleSelectAll={selectAllItems}
-                handleSelectNone={clearAllItems}
-              />
-
-              {/* inline uploader banner for empty Predicted tab */}
-              {listView === "predicted" &&
-                Object.values(groceries ?? {}).flat().length === 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mb-8"
-                  >
-                    <div className="p-6 bg-white rounded-xl">
-                      <h3 className="text-lg font-semibold mb-2 text-gray-800">
-                        Sync Invoices
-                      </h3>
-                      <p className="mb-4 text-gray-700">
-                        We need 5 past invoices to generate your grocery predictions.
-                      </p>
-                      <InvoiceUploader
-                      extensionInstalled={extensionInstalled}
-                      onSuccess={() => {
-                        setInvoicesUploaded(true);
-                        fetchGroceries();
-                      }}
-/>
-                    </div>
-                  </motion.div>
-                )}
-
-    {Object.entries(groupedItems).map(([category, items]) => (
-      <section key={category} className="mb-8">
-        <h2 className="text-lg font-semibold mb-4">
-          {category}
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-        {items.map(item => {
-        const priceNum = parseFloat(item.price as string) || 0;
-        return (
-          <ShopProductCard
-            key={item.id}
-            id={item.id}
-            image_url={item.image_url}
-            product_name={item.item_name}
-            price={priceNum}
-            category={item.category}
-            selectedQuantity={selectedItems[item.id]?.quantity || 0}
-            onQuantityChange={(id, delta) =>
-              handleQuantityChange(id, delta, priceNum)
-            }
-            theme={theme}
-            woolworths={!!item.woolworths_product_id}
-            coles={!!item.coles_product_id}
-            estimated_next_purchase={item.estimated_next_purchase}
-            predicted_quantity={Math.ceil(
-              Number(item.predicted_quantity) || 0
-            )}
-          />
-        );
-      })}
-    </div>
-  </section>
-))}
-
-              </motion.div>
-              )}
-        </AnimatePresence>
-      )}
+{viewMode === "groceries" && invoicesUploaded && (
+  <CombinedShopView
+    groceries={groceries}
+    orderedGroceries={orderedGroceries}
+    shopProductsByVendor={shopProductsByVendor}
+    handleShopProductsUpdate={handleShopProductsUpdate}
+    selectedItems={selectedItems}
+    handleQuantityChange={handleQuantityChange}
+    filteredCategory={filteredCategory}
+    setFilteredCategory={setFilteredCategory}
+    handleSelectAll={selectAllItems}
+    handleSelectNone={clearAllItems}
+    categories={categories}
+    theme={theme}
+  />
+)}
 
     </div>
   </main>

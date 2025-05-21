@@ -7,21 +7,30 @@ interface EnhancedControlsProps {
   filteredCategory: string;
   setFilteredCategory: (val: string) => void;
   categories?: string[];
-  listView: "predicted" | "saved";
-  setListView: (val: "predicted" | "saved") => void;
   handleSelectAll: () => void;
   handleSelectNone: () => void;
+
+  // view toggle (now includes "shop")
+  listView: "predicted" | "saved" | "shop";
+  setListView: (val: "predicted" | "saved" | "shop") => void;
+
+  // vendor toggle (only used when listView === "shop")
+  vendor?: "woolworths" | "coles";
+  setVendor?: (val: "woolworths" | "coles") => void;
 }
 
 export default function EnhancedControls({
   filteredCategory,
   setFilteredCategory,
   categories = [],
-  listView,
-  setListView,
   handleSelectAll,
   handleSelectNone,
+  listView,
+  setListView,
+  vendor,
+  setVendor,
 }: EnhancedControlsProps) {
+
   return (
     <div className="relative rounded-xl overflow-hidden">
       {/* Glass background with gradient */}
@@ -60,22 +69,25 @@ export default function EnhancedControls({
           </div>
           
           {/* Middle section with View Toggle */}
-          <div className="flex items-center">
-            <div className="mr-2">
+          <div className="flex items-center space-x-4">
+            {/* 1) Your existing Predicted/History toggle */}
+            <div className="flex items-center">
               <Layers size={18} className="text-blue-600" />
+              <Toggle
+                options={[
+                  { value: "predicted", label: "Predicted" },
+                  { value: "saved",     label: "History"   },
+                  { value: "shop",      label: "Shop"      },  // ← new
+                ]}
+                value={listView}
+                onChange={(v) => setListView(v as any)}
+                theme="light"
+              />
             </div>
-            <Toggle
-              options={[
-                { value: "predicted", label: "Predicted" },
-                { value: "saved", label: "History" },
-              ]}
-              value={listView}
-              onChange={(v) => {
-                setListView(v as any);
-              }}
-              theme="light"
-            />
+
+         
           </div>
+
           
           {/* Right section with Selection buttons */}
           <div className="flex items-center space-x-2">
