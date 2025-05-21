@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Loader,} from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import GrocerySearch, { SearchResult } from "../components/groceries/GrocerySearch";
 import { SelectedItem } from "@/contexts/CartContext";
@@ -51,6 +51,8 @@ export default function ShopProductsSection({
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage]         = useState(1);
+  const [totalPages, setTotalPages]           = useState(1);
   const limit = 20;
 
   // Default Woolworths categories
@@ -246,20 +248,24 @@ export default function ShopProductsSection({
       </motion.div>
     );
   };
-
+  
   return (
-   <div className="w-full px-4 py-8">
+    <div className="w-full px-4 py-8">
       {/* Vendor Toggle */}
       <div className="flex space-x-4 mb-6">
         <button
           onClick={() => setVendor("woolworths")}
-          className={vendor === "woolworths" ? "bg-green-600 text-white" : "bg-gray-200 text-gray-700"}
+          className={vendor === "woolworths"
+            ? "bg-green-600 text-white"
+            : "bg-gray-200 text-gray-700"}
         >
           Woolworths
         </button>
         <button
           onClick={() => setVendor("coles")}
-          className={vendor === "coles" ? "bg-red-600 text-white" : "bg-gray-200 text-gray-700"}
+          className={vendor === "coles"
+            ? "bg-red-600 text-white"
+            : "bg-gray-200 text-gray-700"}
         >
           Coles
         </button>
@@ -267,18 +273,40 @@ export default function ShopProductsSection({
 
       {/* Search Bar */}
       <div className="mb-6">
-        <GrocerySearch mode={vendor} onResults={r => {setSearchResults(r);setShowAllResults(false)}} onSelect={handleSearchSelect}/>
+        <GrocerySearch
+          mode={vendor}
+          onResults={r => { setSearchResults(r); setShowAllResults(false); }}
+          onSelect={handleSearchSelect}
+        />
       </div>
 
       {/* Category Filter */}
       <div className="relative flex flex-col sm:flex-row sm:items-center gap-4 mb-4 px-4 py-3">
-        <select value={selectedCategory} onChange={handleCategoryChange}
-          className={`bg-transparent border ${theme === "light" ? "border-gray-300 text-gray-800" : "border-gray-600 text-gray-100"} px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition`}>
-          {categories.map((cat, i) => (<option key={`${cat}-${i}`} value={cat}>{cat}</option>))}
+        <select
+          value={selectedCategory}
+          onChange={e => setSelectedCategory(e.target.value)}
+          className={`
+            bg-transparent border
+            ${theme === "light"
+              ? "border-gray-300 text-gray-800"
+              : "border-gray-600 text-gray-100"}
+            px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition
+          `}
+        >
+          {categories.map((cat, i) => (
+            <option key={`${cat}-${i}`} value={cat}>
+              {cat === "all" ? "All Categories" : cat}
+            </option>
+          ))}
         </select>
       </div>
 
-        {/* Products Grid */}
+      {/* Loader / Products Grid */}
+      {loading ? (
+        <div className="flex justify-center items-center py-16">
+          <Loader size={48} className="animate-spin text-emerald-500" />
+        </div>
+      ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {products.map(p => (
             <ShopProductCard
@@ -300,11 +328,44 @@ export default function ShopProductsSection({
             />
           ))}
         </div>
+      )}
 
 
+      {/* Pagination */}
+      <nav className="mt-6 flex justify-center space-x-2">
+        <button
+          onClick={() => setCurrentPage(cp => Math.max(1, cp - 1))}
+          disabled={currentPage === 1}
+          className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+        >
+          Prev
+        </button>
 
-      {/* Load More */}
-      <div className="mt-4 flex justify-center"><button onClick={()=>setOffset(offset+limit)} className="px-6 py-2 bg-gray-600 text-white rounded-lg shadow hover:bg-gray-500 transition">Load More</button></div>
+        {[...Array(totalPages)].map((_, i) => {
+          const page = i + 1;
+          return (
+            <button
+              key={page}
+              onClick={() => setCurrentPage(page)}
+              className={`px-3 py-1 rounded ${
+                page === currentPage
+                  ? "bg-blue-600 text-white"
+                  : "bg-gray-200 text-gray-700"
+              }`}
+            >
+              {page}
+            </button>
+          );
+        })}
+
+        <button
+          onClick={() => setCurrentPage(cp => Math.min(totalPages, cp + 1))}
+          disabled={currentPage === totalPages}
+          className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+        >
+          Next
+        </button>
+      </nav>
     </div>
   );
 }

@@ -41,16 +41,17 @@ const NextShopView: React.FC<NextShopViewProps> = ({
   handleQuantityChange,
   theme,
 }) => {
-  const source = listView === "predicted" ? groceries ?? {} : orderedGroceries ?? {};
-  const isDark = theme === 'dark';
 
-  const itemsToRender = deduplicateItems(
-    Object.entries(source)
-      .filter(([cat]) => filteredCategory === "all" || cat === filteredCategory)
-      .flatMap(([cat, items]) =>
-        items.map((item) => ({ ...item, category: cat.trim() }))
-      )
-  );
+    // 1) Flatten all items into a single deduped array,
+      const allItems = (listView === "predicted" ? groceries : orderedGroceries) || {};
+      const flatItems = Object.values(allItems).flat() as Array<GroceryItem>;
+      const itemsToRender = deduplicateItems(
+        flatItems.filter(item =>
+          filteredCategory === "all" || item.category === filteredCategory
+        )
+      );
+  
+    const isDark = theme === 'dark';
   
   const handleSelectAll = () => {
     if (!groceries) return;
@@ -102,7 +103,10 @@ const NextShopView: React.FC<NextShopViewProps> = ({
       <EnhancedControls
         filteredCategory={filteredCategory}
         setFilteredCategory={setFilteredCategory}
-        categories={Object.keys(source)}
+        categories={[
+           "all",
+           ...Array.from(new Set(flatItems.map(i => i.category)))
+         ]}
         listView={listView}
         setListView={setListView}
         handleSelectAll={handleSelectAll}
@@ -134,7 +138,7 @@ const NextShopView: React.FC<NextShopViewProps> = ({
           initial="hidden"
           animate="show"
         >
-          {itemsToRender.map((item, index) => (
+          {itemsToRender.map((item) => (
             <motion.div key={item.id} variants={item}>
               <ShopProductCard
                 id={item.id}

@@ -108,7 +108,7 @@ export default function SmartGroceries() {
   const [shopVendor, setShopVendor] = useState<"woolworths"|"coles">("woolworths");
   const { shopProductsByVendor, handleShopProductsUpdate } = useCart();
   const [storeFilter, setStoreFilter] = useState<'all'|'woolworths'|'coles'>('all');
-  
+  const [isLoading, setIsLoading] = useState(true);
     // Setup state
     const [extensionInstalled, setExtensionInstalled] = useState(false);
     const [onboardingComplete, setOnboardingComplete] = useState(false);
@@ -254,90 +254,47 @@ useEffect(() => {
   }, [session, userId]);
 
 
-// inside your SmartGroceries component, after you’ve initialized session and userId:
-// inside SmartGroceries, after your session + userId setup:
+  useEffect(() => {
+    async function fetchGroceries() {
+      setIsLoading(true);
+      try {
+        const [predictedRes, orderedRes] = await Promise.all([
+          fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
+          fetch(`${API_URL}/get_ordered_groceries?user_id=${userId}`, { credentials: "include" }),
+        ]);
 
-async function fetchGroceries() {
-  try {
-    // 1) Pull both predicted & ordered lists in parallel
-    const [
-      { data: predicted = [], error: pErr },
-      { data: ordered   = [], error: oErr },
-    ] = await Promise.all([
-      supabase
-        .from("predicted_groceries")
-        .select("*")
-        .eq("user_id", userId),
-      supabase
-        .from("grocery_items")
-        .select("*")
-        .eq("user_id", userId),
-    ]);
-    if (pErr) throw pErr;
-    if (oErr) throw oErr;
+        if (!predictedRes.ok || !orderedRes.ok) {
+          throw new Error("Failed to fetch groceries");
+        }
 
-    // 2) Build lookup: item_name → { next purchase, qty }
-    const predMap = new Map<
-      string,
-      { estimated_next_purchase: string; predicted_quantity: number }
-    >();
-    predicted.forEach((p: any) => {
-      predMap.set(p.item_name, {
-        estimated_next_purchase: p.estimated_next_purchase,
-        predicted_quantity:      p.predicted_quantity,
-      });
-    });
+        const predictedData = await predictedRes.json();
+        const orderedData   = await orderedRes.json();
 
-    // 3) Normalize any array by attaching image + prediction fields
-    const normalize = (arr: any[]) =>
-      arr.map(i => ({
-        ...i,
-        image_url:               i.image_url ?? undefined,
-        estimated_next_purchase: predMap.get(i.item_name)?.estimated_next_purchase,
-        predicted_quantity:      predMap.get(i.item_name)
-                                  ?.predicted_quantity
-                                  .toString(),
-      }));
+        setGroceries(predictedData.predicted_groceries);
+        setOrderedGroceries(orderedData.ordered_groceries);
 
-    // 4) Group by category
-    const groupBy = (arr: any[]) =>
-      arr.reduce((acc, item) => {
-        const cat = item.category || "Uncategorized";
-        ;(acc[cat] ??= []).push(item);
-        return acc;
-      }, {} as Record<string, GroceryItem[]>);
+        const cats = new Set<string>([
+          "all",
+          ...Object.keys(predictedData.predicted_groceries  || {}),
+          ...Object.keys(orderedData.ordered_groceries     || {}),
+        ]);
+        setCategories(Array.from(cats));
+        setFilteredCategory("all");
 
-    const groupedPredicted = groupBy(normalize(predicted));
-    const groupedOrdered   = groupBy(normalize(ordered));
+        setActiveTab(
+          Object.values(predictedData.predicted_groceries).flat().length > 0
+            ? "predicted"
+            : "ordered"
+        );
+      } catch (err) {
+        console.error("[ERROR] Fetching groceries failed:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
 
-    // 5) Update React state
-    setGroceries(groupedPredicted);
-    setOrderedGroceries(groupedOrdered);
-
-    // Pick default tab based on whether we actually have any predictions
-    const hasAnyPrediction = Object.values(groupedPredicted).flat().length > 0;
-    setListView(hasAnyPrediction ? "predicted" : "saved");
-
-    // Rebuild the category filter list
-    const cats = new Set<string>([
-      "all",
-      ...Object.keys(groupedPredicted),
-      ...Object.keys(groupedOrdered),
-    ]);
-    setCategories(Array.from(cats));
-    setFilteredCategory("all");
-  } catch (err) {
-    console.error("[ERROR] Fetching groceries failed:", err);
-  }
-}
-
-// Trigger fetchGroceries whenever session + userId are ready
-useEffect(() => {
-  if (!session || !userId) return;
-  fetchGroceries();
-}, [session, userId]);
-
-
+    fetchGroceries();
+  }, [API_URL, userId]);
   
 
 // 2. Helper to pull grams/kg out of a name

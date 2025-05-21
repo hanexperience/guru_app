@@ -22,6 +22,14 @@ export default function EnhancedControls({
   handleSelectAll,
   handleSelectNone,
 }: EnhancedControlsProps) {
+
+  function titleCase(str: string) {
+    return str
+      .toLowerCase()
+      .split(' ')
+      .map(w => w[0].toUpperCase() + w.slice(1))
+      .join(' ');
+  }
   return (
     <div className="relative rounded-xl">
       {/* Glass background */}
@@ -39,9 +47,7 @@ export default function EnhancedControls({
         >
           {categories.map((cat) => (
             <option key={cat} value={cat}>
-              {cat === "all"
-                ? "All Categories"
-                : cat.charAt(0).toUpperCase() + cat.slice(1)}
+            {cat === "all" ? "All Categories" : titleCase(cat)}
             </option>
           ))}
         </select>

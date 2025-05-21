@@ -565,18 +565,6 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                    onUploadClick={() => {}}
                  />
 
-                 <div className="mt-6 w-full bg-white rounded-xl shadow p-6">
-                   <InvoiceUploader
-                     extensionInstalled={extensionInstalled}
-                     onSuccess={async () => {
-                       const { count } = await supabase
-                         .from('invoices')
-                         .select('id', { head:true, count:'exact' })
-                         .eq('user_id', session!.user.id)
-                       setTotalInvoices(count ?? 0)
-                     }}
-                   />
-                 </div>
                </motion.div>
              ) : (
                <motion.div
