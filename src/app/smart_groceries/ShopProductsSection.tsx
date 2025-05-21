@@ -9,7 +9,7 @@ import GrocerySearch, { SearchResult } from "../components/groceries/GrocerySear
 import { SelectedItem } from "@/contexts/CartContext";
 export type Vendor = "woolworths" | "coles";
 import ShopProductCard from '../components/ShopProductCard';
-
+import ShopControls, { Vendor } from "../components/shoponline/ShopControls";
 
 export interface ShopProduct {
   id: number;
@@ -47,14 +47,18 @@ export default function ShopProductsSection({
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [showAllResults, setShowAllResults] = useState(false);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage]         = useState(1);
   const [totalPages, setTotalPages]           = useState(1);
-  const limit = 20;
+  const [canonicalCategories, setCanonicalCategories] = useState<
+    { id: number; name: string }[]
+  >([]);  const limit = 20;
+  const [categories, setCategories]           = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
+  const maxPagesToShow = 10;
+  
   // Default Woolworths categories
   const WOOL_CATEGORY_OPTIONS = [
     "Bakery",
@@ -69,95 +73,125 @@ export default function ShopProductsSection({
     "Specials",
   ];
 
-  // Update categories when vendor changes
-  useEffect(() => {
-    setOffset(0);
+useEffect(() => {
     setLoading(true);
-    if (vendor === "woolworths") {
-      setCategories(WOOL_CATEGORY_OPTIONS);
-      setSelectedCategory(WOOL_CATEGORY_OPTIONS[0]);
-      setLoading(false);
-    } else {
-      supabase
-        .from("coles_products")
-        .select("main_category", { distinct: true })
-        .then(({ data, error }) => {
-          if (error) {
-            console.error("Error loading Coles categories:", error);
-            setCategories([]);
-            setSelectedCategory("");
-          } else {
-            const uniqueCats = Array.from(
-              new Set((data || []).map((r: any) => r.main_category).filter(Boolean))
-            );
-            setCategories(uniqueCats);
-            setSelectedCategory(uniqueCats[0] || "");
-          }
-        })
-        .finally(() => setLoading(false));
-    }
+    setCurrentPage(1);
+  
+    const table = vendor === "woolworths"
+      ? "woolworths_products"
+      : "coles_products";
+  
+    supabase
+      .from(table)
+      .select(
+        `canonical_category_id,
+         canonical_category:categories(id,name)`,
+        { distinct: true }
+      )
+      .gt("price", 0)
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Error loading categories:", error);
+          setCanonicalCategories([]);
+          setCategories(["all"]);
+          return;
+        }
+  
+        // Map & dedupe just in case
+        const cats = (data || [])
+          .map((r: { canonical_category_id: number; canonical_category: { name: string } | null }) => ({
+            id: r.canonical_category_id,
+            name: r.canonical_category?.name || "",
+          }))
+          .filter((c): c is { id: number; name: string } => c.id !== undefined && c.name !== "")
+          // dedupe by id
+          .reduce<{ [id: number]: { id: number; name: string } }>(
+            (acc, c) => ({ ...acc, [c.id]: c }),
+            {}
+          );
+          
+        const uniqueCats = Object.values(cats);
+        setCanonicalCategories(uniqueCats);
+        const names = uniqueCats.map(c => c.name);
+        setCategories(names);
+        setSelectedCategory(names[0] ?? "");
+      })
+      .finally(() => setLoading(false));
   }, [vendor]);
-
+  
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+  
+    (async () => {
+      const table = vendor === "woolworths"
+        ? "woolworths_products"
+        : "coles_products";
+  
+      // find the ID for the selectedCategory
+      const catObj = canonicalCategories.find(c => c.name === selectedCategory);
+  
+      // start building the query
+      let query = supabase
+        .from(table)
+        .select(
+          vendor === "woolworths"
+            ? `product_id,product_name,brand,price,unit_size,unit_price,on_special,was_price,save_amount,image_url,canonical_category:categories(name)`
+            : `product_id,product_name,price,unit_price,save_amount,image_url,canonical_category:categories(name)`,
+          { count: "exact" }
+        )
+        .gt("price", 0)
+        .range((currentPage - 1) * limit, currentPage * limit - 1);
+  
+      // if not “all”, add the category filter
+      if (selectedCategory !== "all" && catObj) {
+        query = query.eq("canonical_category_id", catObj.id);
+      }
+  
+      const { data, count, error } = await query;
+      if (error) throw error;
+      if (!active) return;
+  
+      const total = count || 0;
+      setTotalPages(Math.max(1, Math.ceil(total / limit)));
+  
+      const mapped = (data || []).map((p: any) => ({
+        id: Number(p.product_id),
+        product_name: p.product_name,
+        price: p.price ?? 0,
+        was_price: p.was_price ?? null,
+        save_amount: p.save_amount ?? null,
+        image_url: p.image_url ?? null,
+        woolworths_product_id: vendor === "woolworths" ? String(p.product_id) : undefined,
+        coles_product_id:      vendor === "coles"       ? String(p.product_id) : undefined,
+        // you only need this for display inside the card
+        category_path: p.canonical_category?.name ?? "Uncategorized",
+      }));
+  
+      setProducts(mapped);
+      onShopProductsUpdate(mapped, vendor);
+    })()
+      .catch(err => console.error("[ERROR] fetching page:", err))
+      .finally(() => active && setLoading(false));
+  
+    return () => {
+      active = false;
+    };
+  }, [vendor, selectedCategory, currentPage, canonicalCategories]);
   
 
-  // Fetch products when vendor, category, offset change
-  useEffect(() => {
-    let isActive = true;
-    setLoading(true);
-    (async () => {
-      try {
-        let query = supabase
-          .from(vendor === "woolworths" ? "woolworths_products" : "coles_products")
-          .select(
-            vendor === "woolworths"
-              ? `product_id,product_name,brand,price,unit_size,unit_price,on_special,was_price,save_amount,image_url,category_path`
-              : `product_id,product_name,price,unit_price,save_amount,image_url,main_category`
-          )
-          .range(offset, offset + limit - 1);
-
-        if (vendor === "woolworths") {
-          if (selectedCategory === "Specials") {
-            query = query.eq("on_special", true);
-          } else {
-            query = query.eq("category_path", selectedCategory);
-          }
-        } else {
-          query = query.eq("main_category", selectedCategory);
-        }
-
-        const { data, error } = await query;
-        if (error) throw error;
-
-        const mapped: ShopProduct[] = (data || []).map((p: any) => ({
-          id: Number(p.product_id),
-          product_name: p.product_name,
-          brand: p.brand ?? "",
-          price: p.price ?? 0,
-          unit_size: p.unit_size ?? "",
-          unit_price: p.unit_price ?? 0,
-          on_special: p.on_special ?? false,
-          was_price: p.was_price ?? null,
-          save_amount: p.save_amount ?? null,
-          image_url: p.image_url ?? null,
-          category_path: vendor === "woolworths" ? p.category_path : p.main_category,
-          coles_product_id: vendor === "coles" ? String(p.product_id) : undefined,
-          woolworths_product_id: vendor === "woolworths" ? String(p.product_id) : undefined,
-        }));
-
-        if (isActive) {
-          setProducts(mapped);
-          onShopProductsUpdate(mapped, vendor);
-        }
-      } catch (err) {
-        console.error("[ERROR] fetching products:", err);
-      } finally {
-        if (isActive) setLoading(false);
-      }
-    })();
-    return () => {
-      isActive = false;
-    };
-  }, [vendor, selectedCategory, offset, onShopProductsUpdate]);
+  const pagesToShow = React.useMemo<(number | "ellipsis")[]>(() => {
+    if (totalPages <= maxPagesToShow + 1) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    } else {
+      return [
+        ...Array.from({ length: maxPagesToShow }, (_, i) => i + 1),
+        "ellipsis",
+        totalPages,
+      ];
+    }
+  }, [totalPages]);
+  
 
   // Category change
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -250,26 +284,15 @@ export default function ShopProductsSection({
   };
   
   return (
-    <div className="w-full px-4 py-8">
+    <div className="w-full">
       {/* Vendor Toggle */}
-      <div className="flex space-x-4 mb-6">
-        <button
-          onClick={() => setVendor("woolworths")}
-          className={vendor === "woolworths"
-            ? "bg-green-600 text-white"
-            : "bg-gray-200 text-gray-700"}
-        >
-          Woolworths
-        </button>
-        <button
-          onClick={() => setVendor("coles")}
-          className={vendor === "coles"
-            ? "bg-red-600 text-white"
-            : "bg-gray-200 text-gray-700"}
-        >
-          Coles
-        </button>
-      </div>
+      <ShopControls
+  vendor={vendor}
+  setVendor={setVendor}
+  filteredCategory={selectedCategory}
+  setFilteredCategory={setSelectedCategory}
+  categories={categories}
+/>
 
       {/* Search Bar */}
       <div className="mb-6">
@@ -278,27 +301,6 @@ export default function ShopProductsSection({
           onResults={r => { setSearchResults(r); setShowAllResults(false); }}
           onSelect={handleSearchSelect}
         />
-      </div>
-
-      {/* Category Filter */}
-      <div className="relative flex flex-col sm:flex-row sm:items-center gap-4 mb-4 px-4 py-3">
-        <select
-          value={selectedCategory}
-          onChange={e => setSelectedCategory(e.target.value)}
-          className={`
-            bg-transparent border
-            ${theme === "light"
-              ? "border-gray-300 text-gray-800"
-              : "border-gray-600 text-gray-100"}
-            px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition
-          `}
-        >
-          {categories.map((cat, i) => (
-            <option key={`${cat}-${i}`} value={cat}>
-              {cat === "all" ? "All Categories" : cat}
-            </option>
-          ))}
-        </select>
       </div>
 
       {/* Loader / Products Grid */}
@@ -317,7 +319,7 @@ export default function ShopProductsSection({
               price={p.price  ?? 0}
               was_price={p.was_price ?? undefined}
               save_amount={p.save_amount ?? undefined}
-              category={p.category_path ?? ''}
+              category={p.canonical_category_name}
               selectedQuantity={selectedItems[p.id]?.quantity || 0}
               onQuantityChange={(id, delta) =>
                 onQuantityChange(id, delta, p.price ?? 0)
@@ -331,41 +333,56 @@ export default function ShopProductsSection({
       )}
 
 
-      {/* Pagination */}
-      <nav className="mt-6 flex justify-center space-x-2">
-        <button
-          onClick={() => setCurrentPage(cp => Math.max(1, cp - 1))}
-          disabled={currentPage === 1}
-          className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-        >
-          Prev
-        </button>
+ {/* Pagination */}
+<nav className="mt-6 flex flex-col items-center space-y-2">
+  {/* Page X of Y */}
+  <div className="text-sm text-gray-600">
+    Page {currentPage} of {totalPages}
+  </div>
 
-        {[...Array(totalPages)].map((_, i) => {
-          const page = i + 1;
-          return (
-            <button
-              key={page}
-              onClick={() => setCurrentPage(page)}
-              className={`px-3 py-1 rounded ${
-                page === currentPage
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-200 text-gray-700"
-              }`}
-            >
-              {page}
-            </button>
-          );
-        })}
+  <div className="flex items-center space-x-2">
+    {/* Prev */}
+    <button
+      onClick={() => setCurrentPage((cp) => Math.max(1, cp - 1))}
+      disabled={currentPage === 1}
+      className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+    >
+      Prev
+    </button>
 
+    {/* Page buttons */}
+    {pagesToShow.map((p, idx) =>
+      p === "ellipsis" ? (
+        <span key={`ell-${idx}`} className="px-2 text-gray-500">
+          …
+        </span>
+      ) : (
         <button
-          onClick={() => setCurrentPage(cp => Math.min(totalPages, cp + 1))}
-          disabled={currentPage === totalPages}
-          className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+          key={p}
+          onClick={() => setCurrentPage(p)}
+          className={`px-3 py-1 rounded ${
+            p === currentPage
+              ? "bg-blue-600 text-white"
+              : "bg-gray-200 text-gray-700"
+          }`}
         >
-          Next
+          {p}
         </button>
-      </nav>
+      )
+    )}
+
+    {/* Next */}
+    <button
+      onClick={() => setCurrentPage((cp) => Math.min(totalPages, cp + 1))}
+      disabled={currentPage === totalPages}
+      className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+    >
+      Next
+    </button>
+  </div>
+</nav>
+
+
     </div>
   );
 }
