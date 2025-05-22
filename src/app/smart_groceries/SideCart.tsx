@@ -50,6 +50,13 @@ export default function SideCart({
   const [analysisLoading, setAnalysisLoading] = useState(false)
   const [analysisError, setAnalysisError] = useState<string | null>(null)
 
+const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const
+type Axis = typeof allAxes[number]
+const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet','budget','allergies'])
+const [appliedSwaps, setAppliedSwaps] = useState<
+  { original: string; replacement: string; price: number }[]
+>([])
+
   // — Handlers
   async function handleAnalyze() {
     setAnalysisLoading(true)
@@ -71,7 +78,11 @@ export default function SideCart({
       const res = await fetch('/analyzer/analyze_cart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id, items: payloadItems }),
+        body: JSON.stringify({
+          user_id: user.id,
+          items: payloadItems,
+          axes: selectedAxes,    // include user’s choices
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Analysis failed')
@@ -89,25 +100,70 @@ export default function SideCart({
   }
 
 
-  function onAcceptSwap(
+  async function onAcceptSwap(
     originalProductId: string,
     { vendor_product_code, price }: { vendor_product_code: string; price: number }
   ) {
-    // TODO: implement cart update logic, e.g. onQuantityChange(...)
+    // 1) Update your cart UI (e.g. swap in the new product code & price)
+    //    For example, you might call onQuantityChange or directly update selectedItems here.
+  
+    // 2) Build the new appliedSwaps array
+    const newSwap = {
+      original: originalProductId,
+      replacement: vendor_product_code,
+      price,
+    }
+    const updatedSwaps = [...appliedSwaps, newSwap]   // <-- declare this
+  
+    // 3) Update state
+    setAppliedSwaps(updatedSwaps)
+  
+    // 4) Persist to your PATCH endpoint
+    await fetch(`/analyzer/analyze_cart/${analysis!.analysisId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ applied_swaps: updatedSwaps }),
+    })
+    
   }
-
-  function onApplyAll() {
-    analysis?.recommendations.forEach(rec => {
-      const firstAlt = rec.alternatives[0]
-      if (firstAlt.vendor_product_code && firstAlt.price != null) {
-        onAcceptSwap(rec.original_item.product_id, {
-          vendor_product_code: firstAlt.vendor_product_code,
-          price: firstAlt.price,
-        })
+  
+  async function onApplyAll() {
+    if (!analysis) return
+    const allSwaps = analysis.recommendations.map(rec => {
+      const firstAlt = rec.alternatives[0]!
+      return {
+        original: rec.original_item.product_id,
+        replacement: firstAlt.vendor_product_code!,
+        price: firstAlt.price!,
       }
     })
+  
+    // 1) Update UI for every swap
+    allSwaps.forEach(s =>
+      onQuantityChange(
+        Number(s.original),
+        /* compute delta to swap in quantity & price */
+      )
+    )
+  
+    // 2) Persist
+    setAppliedSwaps(allSwaps)
+    await fetch(`/analyzer/analyze_cart/${analysis!.analysisId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ applied_swaps: updatedSwaps }),
+    })
+    
+    
   }
-
+  
+  function toggleAxis(axis: Axis) {
+    setSelectedAxes((prev) =>
+      prev.includes(axis)
+        ? prev.filter((a) => a !== axis)
+        : [...prev, axis]
+    )
+  }
   // — Derive visibleEntries
   const cartEntries = Object.entries(selectedItems).filter(
     ([, { quantity }]) => quantity > 0
@@ -264,6 +320,28 @@ export default function SideCart({
                   </ul>
                 )}
               </div>
+
+              {/* Axis selectors */}
+                <div className="p-4 border-t flex flex-wrap gap-2">
+                  {allAxes.map((axis) => {
+                    const active = selectedAxes.includes(axis)
+                    return (
+                      <button
+                        key={axis}
+                        onClick={() => toggleAxis(axis)}
+                        className={`
+                          px-3 py-1 rounded-full text-sm
+                          ${active
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}
+                        `}
+                      >
+                        {axis.charAt(0).toUpperCase() + axis.slice(1)}
+                      </button>
+                    )
+                  })}
+                </div>
+
 
               {/* Analyze Button */}
               <div className="p-4 border-t">
