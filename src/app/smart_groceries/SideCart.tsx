@@ -5,7 +5,18 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { GroceryItem } from './page'
 import type { Vendor } from './types'
-import ActionPrompt from '../components/invoices/ActionPrompt';
+import ActionPrompt from '../components/invoices/ActionPrompt'
+import { supabase } from '@/lib/supabaseClient'
+
+// --- Types for Analysis Response ---------------------
+interface AnalyzeResponse {
+  overall_alignment: number
+  alignment_breakdown: Record<string, number>
+  recommendations: {
+    original_item: { product_id: string; name: string; quantity: number; price: number }
+    alternatives: { product_id: string; name: string; reason: string; price: number }[]
+  }[]
+}
 
 interface SideCartProps {
   isOpen: boolean
@@ -40,6 +51,11 @@ export default function SideCart({
     onConfirm: () => void
   } | null>(null)
 
+  // Analysis states
+  const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null)
+  const [analysisLoading, setAnalysisLoading] = useState(false)
+  const [analysisError, setAnalysisError] = useState<string | null>(null)
+
   useEffect(() => {
     console.group('🔍 SideCart Debug')
     console.log('vendorFilter:', vendorFilter)
@@ -65,6 +81,41 @@ export default function SideCart({
     return !!item.coles_product_id
   })
 
+  // Handler to analyze cart
+  async function handleAnalyze() {
+    setAnalysisLoading(true)
+    setAnalysisError(null)
+    try {
+      // get authenticated user
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error('You must be logged in to analyze your cart')
+
+      // build payload for API
+      const payloadItems = visibleEntries.map(([id, sel]) => {
+        const item = getItemData(+id)!
+        return {
+          product_id: String(item.id),
+          name: item.item_name,
+          quantity: sel.quantity,
+          price: sel.price,
+        }
+      })
+
+      const res = await fetch('/analyzer/analyze_cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, items: payloadItems }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Analysis failed')
+      setAnalysis(data)
+    } catch (e: any) {
+      setAnalysisError(e.message)
+    } finally {
+      setAnalysisLoading(false)
+    }
+  }
+
   // Handlers to show prompt then send
   const handleSend = (store: Exclude<Vendor, 'all'>) => {
     const payload = visibleEntries
@@ -79,11 +130,11 @@ export default function SideCart({
       .filter(p => !!p.vendor_product_code)
 
     setPromptConfig({
-      title: `Send to ${store.charAt(0).toUpperCase() + store.slice(1)}`,
+      title: `Send to ${capitalize(store)}`,
       message: (
         <p>
           You’re about to send <strong>{payload.length}</strong> items to{' '}
-          {store.charAt(0).toUpperCase() + store.slice(1)}.<br />
+          {capitalize(store)}.<br />
           This will open your extension; feel free to come back later.
         </p>
       ),
@@ -99,7 +150,6 @@ export default function SideCart({
   }
 
   const handleSendBoth = () => {
-    // reuse handleSend twice
     handleSend('woolworths')
     handleSend('coles')
   }
@@ -157,7 +207,7 @@ export default function SideCart({
                       : 'bg-gray-200 text-gray-700'
                   }`}
                 >
-                  {v === 'all' ? 'All Products' : v.charAt(0).toUpperCase() + v.slice(1)}
+                  {v === 'all' ? 'All Products' : capitalize(v)}
                 </button>
               ))}
             </div>
@@ -204,6 +254,7 @@ export default function SideCart({
                             >
                               -
                             </button>
+
                             <span className="w-8 text-center">{sel.quantity}</span>
                             <button
                               onClick={() =>
@@ -225,31 +276,110 @@ export default function SideCart({
               )}
             </div>
 
-            {/* Footer */}
-            <div className="p-4 border-t flex items-center justify-between">
+                        
+            {/* ← INSERT ANALYZE BUTTON HERE → */}
+            <div className="p-4 border-t">
               <button
-                onClick={onClearAll}
-                className="bg-red-500 text-white px-4 py-2 rounded"
+                onClick={handleAnalyze}
+                disabled={visibleEntries.length === 0 || analysisLoading}
+                className={`
+                  w-full
+                  ${visibleEntries.length === 0 || analysisLoading
+                    ? 'bg-gray-400 cursor-not-allowed'
+                    : 'bg-indigo-600 hover:bg-indigo-700'}
+                  text-white px-4 py-2 rounded
+                `}
               >
-                Clear List
+                {analysisLoading ? 'Analyzing…' : 'Analyze Cart'}
               </button>
-
-              {vendorFilter === 'all' ? (
-                <button
-                  onClick={handleSendBoth}
-                  className="bg-green-600 text-white px-4 py-2 rounded"
-                >
-                  Send to Both
-                </button>
-              ) : (
-                <button
-                  onClick={() => handleSend(vendorFilter)}
-                  className="bg-blue-600 text-white px-4 py-2 rounded"
-                >
-                  Send to {vendorFilter.charAt(0).toUpperCase() + vendorFilter.slice(1)}
-                </button>
-              )}
             </div>
+
+                {/* Analysis Results */}
+                {analysis && !analysisLoading && (
+                  <div className="p-4 border-t space-y-4 bg-gray-50">
+                    <h4 className="text-lg font-semibold">Cart Analysis</h4>
+
+                    {/* Overall score */}
+                    <p className="font-bold">
+                      Overall Alignment: {analysis.overall_alignment}%
+                    </p>
+
+                    {/* Per-axis bars */}
+                    <div className="flex space-x-4">
+                      {Object.entries(analysis.alignment_breakdown).map(
+                        ([axis, score]) => (
+                          <div key={axis} className="flex-1">
+                            <p className="text-sm capitalize mb-1">{axis}</p>
+                            <div className="h-2 bg-gray-200 rounded overflow-hidden">
+                              <div
+                                className="h-full bg-indigo-600"
+                                style={{ width: `${score}%` }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      )}
+                    </div>
+
+                    {/* Recommendations */}
+                    <div className="space-y-2">
+                      {analysis.recommendations.map((rec, idx) => (
+                        <div
+                          key={idx}
+                          className="border rounded p-2 bg-white shadow-sm"
+                        >
+                          <p className="font-semibold">
+                            {rec.original_item.name} &mdash; Qty:{" "}
+                            {rec.original_item.quantity}
+                          </p>
+                          <ul className="list-disc pl-5 mt-2 space-y-1 text-sm">
+                            {rec.alternatives.map((alt, aidx) => (
+                              <li key={aidx}>
+                                <span className="font-medium">{alt.name}</span>{" "}
+                                (${alt.price.toFixed(2)}): {alt.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {analysisError && (
+                  <div className="p-4 border-t text-red-500">
+                    Error: {analysisError}
+                  </div>
+                )}
+
+                {/* Footer */}
+                <div className="p-4 border-t flex items-center justify-between">
+                  <button
+                    onClick={onClearAll}
+                    className="bg-red-500 text-white px-4 py-2 rounded"
+                  >
+                    Clear List
+                  </button>
+
+                  {vendorFilter === "all" ? (
+                    <button
+                      onClick={handleSendBoth}
+                      className="bg-green-600 text-white px-4 py-2 rounded"
+                    >
+                      Send to Both
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleSend(vendorFilter)}
+                      className="bg-blue-600 text-white px-4 py-2 rounded"
+                    >
+                      Send to{" "}
+                      {vendorFilter.charAt(0).toUpperCase() +
+                        vendorFilter.slice(1)}
+                    </button>
+                  )}
+                </div>
+
           </motion.div>
         </>
       )}
