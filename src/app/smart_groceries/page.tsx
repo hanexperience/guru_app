@@ -100,6 +100,7 @@ export default function SmartGroceries() {
   const [predictedSavings, setPredictedSavings] = useState(0);
   const [userName, setUserName] = useState("Your Username");
   const [showCart, setShowCart] = useState(false);
+  
   const toggleCart = () => setShowCart((prev) => !prev);
   const [redirectOnComplete, setRedirectOnComplete] = useState(true);
   const [invoicesLoading, setInvoicesLoading] = useState(false);

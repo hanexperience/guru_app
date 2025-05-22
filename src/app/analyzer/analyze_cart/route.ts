@@ -17,10 +17,28 @@ interface AnalyzeCartRequest {
   items: CartItem[];
 }
 
-interface AnalyzeCartResponse {
-  overall_alignment: number;
-  alignment_breakdown: Record<string, number>;
-  recommendations: Recommendation[];
+interface AnalyzeResponse {
+  overall_alignment: number
+  alignment_breakdown: Record<string, number>
+  recommendations: {
+    original_item: {
+      product_id: string
+      name: string
+      quantity: number
+      price: number
+    }
+    alternatives: Array<{
+      product_id: string
+      name: string
+      reason: string
+      // these will be filled in by our enrichment step:
+      vendor_product_code?: string
+      price?: number
+      unit_price?: number
+      availability?: string
+      image_url?: string
+    }>
+  }[]
 }
 
 interface Recommendation {
@@ -44,30 +62,78 @@ if (!mistralApiKey || !mistralAgentId) {
 const mistralClient = new Mistral({ apiKey: mistralApiKey });
 
 // --- API Route ---------------------------------------
+
 export async function POST(request: NextRequest) {
-  try {
-    const { user_id, items } = (await request.json()) as AnalyzeCartRequest;
+  // 1) Parse payload
+  const { user_id, items } = await request.json()
 
-    // 1. Fetch user preferences
-    const userPrefs = await fetchUserPreferences(user_id);
-    if (!userPrefs) {
-      return NextResponse.json({ error: 'User preferences not found' }, { status: 404 });
-    }
+  // 2) Fetch prefs, build prompt, call Mistral…
+  const prefs = await fetchUserPreferences(user_id)
+  const prompt = buildCartAnalysisPrompt(user_id, items, prefs)
+  const rawAgent = await callMistralAgent(prompt)
 
-    // 2. Build the Mistral prompt
-    const prompt = buildCartAnalysisPrompt(user_id, items, userPrefs);
+  // 3) Parse into our type
+  const analysis: AnalyzeResponse = parseAgentResponse(rawAgent)
 
-    // 3. Call the Mistral agent
-    const agentRaw = await callMistralAgent(prompt);
+  // 4) Enrichment: join each alternative to live product tables
+  const enrichedRecs = await Promise.all(
+    analysis.recommendations.map(async (rec) => {
+      const enrichedAlts = await Promise.all(
+        rec.alternatives.map(async (alt) => {
+          // Try Coles first
+          const { data: colesRow } = await supabase
+            .from('coles_products')
+            .select('product_id, price, unit_price, availability, image_url')
+            .eq('id', alt.product_id)
+            .maybeSingle()
 
-    // 4. Parse and map to our response shape
-    const analysis = parseAgentResponse(agentRaw);
+          if (colesRow) {
+            return {
+              ...alt,
+              vendor_product_code: colesRow.product_id,
+              price: colesRow.price,
+              unit_price: colesRow.unit_price,
+              availability: colesRow.availability,
+              image_url: colesRow.image_url,
+            }
+          }
 
-    return NextResponse.json(analysis);
-  } catch (err: any) {
-    console.error('analyze_cart error', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+          // Fallback to Woolworths
+          const { data: woolRow } = await supabase
+            .from('woolworths_products')
+            .select(
+              'woolworths_product_id, price, unit_price, availability, image_url'
+            )
+            .eq('id', alt.product_id)
+            .maybeSingle()
+
+          if (woolRow) {
+            return {
+              ...alt,
+              vendor_product_code: woolRow.woolworths_product_id,
+              price: woolRow.price,
+              unit_price: woolRow.unit_price,
+              availability: woolRow.availability,
+              image_url: woolRow.image_url,
+            }
+          }
+
+          // If no match, just return the original alt
+          return alt
+        })
+      )
+
+      return {
+        ...rec,
+        alternatives: enrichedAlts,
+      }
+    })
+  )
+
+  analysis.recommendations = enrichedRecs
+
+  // 5) Return enriched response
+  return NextResponse.json(analysis)
 }
 
 // --- Helper Functions --------------------------------
@@ -98,39 +164,73 @@ async function fetchUserPreferences(userId: string): Promise<any | null> {
   };
 }
 
-function buildCartAnalysisPrompt(userId: string, items: CartItem[], prefs: any): string {
+type CartItem = { product_id: string; name: string; quantity: number; price: number }
+
+function buildCartAnalysisPrompt(
+  userId: string,
+  items: CartItem[],
+  prefs: {
+    diet_type: string
+    food_allergies: string[]
+    meal_structure: string
+    cooking_time: string
+    // …plus any other prefs you fetch…
+  }
+): string {
+  const {
+    diet_type,
+    food_allergies = [],
+    meal_structure,
+    cooking_time,
+  } = prefs
+
   const prefsSection = [
-    `- Diet: ${prefs.diet}`,
-    `- Allergies: ${prefs.allergies.join(', ')}`,
-    `- Meal Structure: ${prefs.meal_structure}`,
-    `- Cooking Time: ${prefs.cooking_time}`,
-    `- Goals: ${prefs.goals}`,
-    `- Budget: $${prefs.grocery_budget}`
-  ].join('\n');
+    `- Diet: ${diet_type}`,
+    `- Allergies: ${food_allergies.join(', ') || 'none'}`,
+    `- Meal Structure: ${meal_structure}`,
+    `- Cooking Time: ${cooking_time}`,
+    // add more axes here if you like
+  ].join('\n')
 
-  const itemsJson = JSON.stringify(items, null, 2);
+  const itemsJson = JSON.stringify(
+    items.map(i => ({
+      name: i.name,
+      quantity: i.quantity,
+      price: i.price,
+    })),
+    null,
+    2
+  )
 
-  return `Generate a shopping cart analysis for user ${userId}.\n` +
-         `Use only items they have in their cart and align with their preferences.\n\n` +
-         `User Preferences:\n${prefsSection}\n\n` +
-         `Cart Items (JSON):\n${itemsJson}\n\n` +
-         `Tasks:\n` +
-         `1) Score overall alignment (0-100) and per-axis (diet, budget, allergies).\n` +
-         `2) For items scoring <80 on any axis, suggest up to 3 alternatives with reasons (e.g., lower cost, higher protein).\n\n` +
-         `Respond with valid JSON **only** in this format:\n` +
-         `{
-` +
-         `  "overall_alignment": number,\n` +
-         `  "alignment_breakdown": {"diet": number, "budget": number, "allergies": number},\n` +
-         `  "recommendations": [\n` +
-         `    {\n` +
-         `      "original_item": {"product_id":"...","name":"...","quantity":0,"price":0},\n` +
-         `      "alternatives": [\n` +
-         `        {"product_id":"...","name":"...","reason":"...","price":0}\n` +
-         `      ]\n` +
-         `    }\n` +
-         `  ]\n` +
-         `}`;
+
+  return `
+User ID: ${userId}
+
+User Preferences:
+${prefsSection}
+
+Cart Items:
+${itemsJson}
+
+Please do two things:
+1. Score how well each item aligns with their preferences (0–100).
+2. For any under‐performing item, suggest up to 2 alternatives available in the same store, giving “reason” and a product_id.
+
+Respond with JSON only in this shape:
+{
+  "overall_alignment": <number>,
+  "alignment_breakdown": { "diet":<number>, "budget":<number>, "allergies":<number> },
+  "recommendations": [
+    {
+      "original_item": { "product_id":"...", "name":"...", "quantity":1, "price":4.5 },
+      "alternatives": [
+        { "product_id":"...", "name":"...", "reason":"...", "price":3.99 }
+      ]
+    },
+    …
+  ]
+}
+`.trim()
 }
 
 async function callMistralAgent(prompt: string): Promise<any> {
