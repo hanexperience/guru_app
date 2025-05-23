@@ -7,9 +7,11 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: { analysisId: string } }
 ) {
-  const id = Number(params.analysisId)
-  const { applied_swaps } = await request.json()
+  // — await the dynamic API before using it —
+  const { analysisId } = await params
+  const id = Number(analysisId)
 
+  const { applied_swaps } = await request.json()
   const { error } = await supabase
     .from('cart_analyses')
     .update({ applied_swaps })

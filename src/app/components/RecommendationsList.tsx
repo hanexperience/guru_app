@@ -4,6 +4,7 @@
 import React from 'react'
 import Image from 'next/image'
 
+// 1) Add foundInDB flag here
 export interface Alternative {
   product_id: string
   name: string
@@ -13,6 +14,7 @@ export interface Alternative {
   availability?: string
   image_url?: string
   vendor_product_code?: string
+  foundInDB?: boolean      // ← new
 }
 
 export interface Recommendation {
@@ -108,17 +110,29 @@ export default function RecommendationsList({
                       <p className="text-sm">{alt.reason}</p>
                     </div>
                   </div>
-                  <button
-                    onClick={() =>
-                      onAcceptSwap(rec.original_item.product_id, {
-                        vendor_product_code: alt.vendor_product_code!,
-                        price: alt.price!,
-                      })
-                    }
-                    className="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700"
-                  >
-                    Accept
-                  </button>
+                  <div className="flex flex-col items-end space-y-1">
+                    {/* 2) Display DB vs AI badge */}
+                    {alt.foundInDB ? (
+                      <span className="text-xs px-1 py-0.5 bg-green-100 text-green-800 rounded">
+                        DB
+                      </span>
+                    ) : (
+                      <span className="text-xs px-1 py-0.5 bg-yellow-100 text-yellow-800 rounded">
+                        AI
+                      </span>
+                    )}
+                    <button
+                      onClick={() =>
+                        onAcceptSwap(rec.original_item.product_id, {
+                          vendor_product_code: alt.vendor_product_code!,
+                          price: alt.price!,
+                        })
+                      }
+                      className="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700"
+                    >
+                      Accept
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

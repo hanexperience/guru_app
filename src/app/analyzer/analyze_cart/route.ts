@@ -172,52 +172,68 @@ export async function POST(request: NextRequest) {
     const analysis: AnalyzeResponse = parseAgentResponse(raw)
 
     // 3) Enrich recommendations
+// … inside your POST handler, where you enrich each recommendation …
     const enrichedRecs = await Promise.all(
       analysis.recommendations.map(async (rec) => {
-        const alts = await Promise.all(
+        const enrichedAlts = await Promise.all(
           rec.alternatives.map(async (alt) => {
-            // Coles lookup
-            const { data: colesRow } = await supabase
-              .from('coles_products')
-              .select('product_id, price, unit_price, availability, image_url')
-              .eq('id', alt.product_id)
-              .maybeSingle()
+            // Try Coles
+                      const { data: colesRow } = await supabase
+                        .from('coles_products')
+                        .select('product_id, product_name, price, unit_price, availability, image_url')
+                        // join on the SKU column, not our internal PK
+                        .eq('product_id', alt.product_id)
+                        .maybeSingle()
             if (colesRow) {
+              console.log(`✅ [Enrich] Coles match for ${alt.product_id}`)
               return {
-                ...alt,
+                name:             colesRow.product_name,
                 vendor_product_code: colesRow.product_id,
-                price: colesRow.price,
-                unit_price: colesRow.unit_price,
-                availability: colesRow.availability,
-                image_url: colesRow.image_url,
+                price:               colesRow.price,
+                unit_price:          colesRow.unit_price,
+                availability:        colesRow.availability,
+                image_url:           colesRow.image_url,
+                foundInDB:           true,    // <-- mark it
               }
             }
-            // Woolworths fallback
+
+            // Fallback to Woolworths
             const { data: woolRow } = await supabase
               .from('woolworths_products')
-              .select('woolworths_product_id, price, unit_price, availability, image_url')
-              .eq('id', alt.product_id)
+              .select('woolworths_product_id, product_name, price, unit_price, availability, image_url')
+              .eq('woolworths_product_id', alt.product_id)
               .maybeSingle()
+
             if (woolRow) {
+              console.log(`✅ [Enrich] Woolworths match for ${alt.product_id}`)
               return {
-                ...alt,
+                name:             woolRow.product_name,
                 vendor_product_code: woolRow.woolworths_product_id,
-                price: woolRow.price,
-                unit_price: woolRow.unit_price,
-                availability: woolRow.availability,
-                image_url: woolRow.image_url,
+                price:               woolRow.price,
+                unit_price:          woolRow.unit_price,
+                availability:        woolRow.availability,
+                image_url:           woolRow.image_url,
+                foundInDB:           true,
               }
             }
-            return alt
+
+            // No match at all
+            console.warn(`❌ [Enrich] No DB match for ${alt.product_id}`)
+            return {
+              ...alt,
+              foundInDB: false,        // <-- explicitly false
+            }
           })
         )
+
         return {
           ...rec,
-          alternatives: alts,
+          alternatives: enrichedAlts,
         }
       })
     )
     analysis.recommendations = enrichedRecs
+
 
     // 4) Persist and attach analysisId
     const { data: saved, error: saveErr } = await supabase
