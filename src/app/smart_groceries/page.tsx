@@ -45,6 +45,17 @@ const DEBUG_FORCE_LOADING = false;
 const DEBUG_FORCE_NO_INVOICES = false;
 const DEBUG_COMPLETE_SETUP = false;
 
+
+type ShopProduct = {
+  id: number
+  product_name?: string
+  price?: number
+  unit_size?: string
+  woolworths_product_id?: string
+  coles_product_id?: string
+  category_path?: string
+  image_url?: string
+}
 // ==========================
 // Type Definitions & Utilities
 export type GroceryItem = {
@@ -421,25 +432,40 @@ useEffect(() => {
     });
   }
   
-  const allShopProducts = (["woolworths", "coles"] as Vendor[])
+// 1) Your DB-sourced GroceryItem arrays (unchanged)
+const allDbPredicted = Object.values(groceries        ?? {}).flat() as GroceryItem[]
+const allDbOrdered   = Object.values(orderedGroceries ?? {}).flat() as GroceryItem[]
+
+// 2) Normalize raw ShopProduct[] → GroceryItem[]
+const shopGroceryItems: GroceryItem[] = (['woolworths','coles'] as Vendor[])
   .flatMap(v => shopProductsByVendor[v] ?? [])
+  .map((p: ShopProduct) => ({
+    id:                      p.id,
+    item_name:               p.product_name       ?? 'Unknown product',
+    price:                   String(p.price      ?? 0),
+    predicted_quantity:      undefined,
+    estimated_next_purchase: p.unit_size         ?? undefined,
+    woolworths_product_id:   p.woolworths_product_id,
+    coles_product_id:        p.coles_product_id,
+    category:                p.category_path     ?? 'Shop Products',
+    image_url:               p.image_url         ?? undefined,
+  }))
 
-  const allDbPredicted  = Object.values(groceries        ?? {}).flat();
-  const allDbOrdered    = Object.values(orderedGroceries ?? {}).flat();
+// 3) Merge into one GroceryItem[] for SideCart
+const allProductsForCart = deduplicateItems([
+     ...allDbPredicted,
+     ...allDbOrdered,
+     ...shopGroceryItems,
+   ])
 
-  const allProductsForCart: GroceryItem[] = [
-    ...allDbPredicted,
-    ...allDbOrdered,
-    ...allShopProducts,
-  ];
 
-  const deduplicateItems = (items: GroceryItem[]): GroceryItem[] => {
-    const unique: Record<number, GroceryItem> = {};
-    items.forEach((i) => {
-      if (!unique[i.id]) unique[i.id] = i;
-    });
-    return Object.values(unique);
-  };
+function deduplicateItems(items: GroceryItem[]): GroceryItem[] {
+  const unique: Record<number, GroceryItem> = {};
+  items.forEach(i => {
+    if (!unique[i.id]) unique[i.id] = i;
+  });
+  return Object.values(unique);
+}
 
 const getGroceryItemById = (
   id: number,
@@ -453,12 +479,11 @@ const getGroceryItemById = (
 };
 
   
-const allItemsLookup = [
-  ...Object.values(groceries ?? {}).flat(),
-  ...Object.values(orderedGroceries ?? {}).flat(),
-  ...allShopProducts,      // ← now defined!
-];
-
+const allItemsLookup: GroceryItem[] = [
+  ...allDbPredicted,
+  ...allDbOrdered,
+  ...shopGroceryItems,     // ← use the mapped array
+]
 
   function selectAllItems() {
     if (!groceries) return;
