@@ -119,19 +119,28 @@ Respond **only** with JSON in this format:
 }
 
 async function callMistralAgent(prompt: string): Promise<string> {
+  // 🐞 debug: show the real agent ID
+  console.log('🔎 Using Agent ID:', JSON.stringify(MISTRAL_AGENT_ID))
+
+  // 🐞 debug: show the request body
+  const messages = [{ role: 'user', content: prompt }]
+  console.log('🔎 Mistral request:', JSON.stringify({ agentId: MISTRAL_AGENT_ID, messages }, null, 2))
+
   try {
-    console.log('📤 Sending prompt to Mistral (first 200 chars):', prompt.slice(0,200))
     const resp = await mistral.agents.complete({
       agentId: MISTRAL_AGENT_ID,
-      messages: [{ role: 'user', content: prompt }],
+      messages,
     })
     return resp.choices[0].message.content
   } catch (err: any) {
-    // log the raw HTTP error body if available
-    console.error('❌ Mistral validation error:', JSON.stringify(err.response?.data ?? err, null, 2))
+    // 🐞 debug: print every bit of the HTTP error
+    console.error('❌ Mistral HTTP status:', err.response?.status)
+    console.error('❌ Mistral statusText :', err.response?.statusText)
+    console.error('❌ Mistral responseData:', JSON.stringify(err.response?.data, null, 2))
     throw err
   }
 }
+
 
 function parseAgentResponse(raw: string): AnalyzeResponse {
   let json = raw.trim()
