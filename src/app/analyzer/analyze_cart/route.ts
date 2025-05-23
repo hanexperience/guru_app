@@ -136,6 +136,10 @@ function parseAgentResponse(raw: string): AnalyzeResponse {
 
 // ——— The API Route ——————————————————————————
 export async function POST(request: NextRequest) {
+  console.log('🔑 Mistral API Key present:', Boolean(process.env.MISTRAL_API_KEY))
+  console.log('🆔 Mistral Agent ID present:', Boolean(process.env.MISTRAL_AGENT_ID))
+  console.log('👉 Supabase URL present:', Boolean(process.env.SUPABASE_URL))
+  console.log('🔒 Supabase Key present:', Boolean(process.env.SUPABASE_KEY))
   try {
     // 1) Parse request body
     const { user_id, items, axes = ['diet', 'budget', 'allergies'] } =
