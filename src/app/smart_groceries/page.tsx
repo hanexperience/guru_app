@@ -182,23 +182,46 @@ useEffect(() => {
   }, [shopProductsByVendor])
 
 
+
   useEffect(() => {
-    // Fetch the current session once
+    // 1️⃣ Fetch the current session once
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUserId(session?.user?.id ?? '');
     });
-  
-    // Also listen for changes (e.g. on login/logout)
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+
+    // 2️⃣ Listen for login/logout
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setSession(session);
       setUserId(session?.user?.id ?? '');
+
+      if (session?.user) {
+        const uid   = session.user.id;
+        const email = session.user.email!;
+
+        // Upsert into Supabase users table → prevents the 409
+        await supabase
+          .from('users')
+          .upsert(
+            { user_id: uid, email },
+            { onConflict: 'user_id', returning: 'minimal' }
+          );
+
+        // Tell Flask to set its session cookie → prevents the 401
+        await fetch(`${API_URL}/set_session`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: uid }),
+        });
+      }
     });
-  
+
     return () => {
       listener?.subscription.unsubscribe();
     };
   }, []);
+
 
   useEffect(() => {
     if (!session || !userId) return;
