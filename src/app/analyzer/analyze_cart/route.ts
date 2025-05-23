@@ -33,7 +33,11 @@ interface AnalyzeResponse {
 }
 
 // ——— Mistral client setup ——————————————————————
-const mistral = new Mistral({ apiKey: process.env.MISTRAL_API_KEY! })
+const mistral = new Mistral({
+  apiKey: process.env.MISTRAL_API_KEY!,
+  serverURL: 'https://api.mistral.ai',  // point at the correct host
+  debugLogger: console,
+})
 const MISTRAL_AGENT_ID = process.env.MISTRAL_AGENT_ID!
 
 // ——— Helpers ——————————————————————————————————
