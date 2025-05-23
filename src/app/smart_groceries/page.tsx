@@ -256,24 +256,41 @@ useEffect(() => {
 
 
   useEffect(() => {
+    // don’t try to fetch until we have a valid session
+    if (!session) return;
+  
     async function fetchGroceries() {
       setIsLoading(true);
       try {
+        const token = session.access_token;
+  
         const [predictedRes, orderedRes] = await Promise.all([
-          fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
-          fetch(`${API_URL}/get_ordered_groceries?user_id=${userId}`, { credentials: "include" }),
+          fetch(`${API_URL}/get_predicted_groceries`, {
+            credentials: "include",  // harmless to keep in case you have any cookie-based fallback
+            headers: {
+              "Content-Type":  "application/json",
+              "Authorization": `Bearer ${token}`,
+            },
+          }),
+          fetch(`${API_URL}/get_ordered_groceries?user_id=${userId}`, {
+            credentials: "include",
+            headers: {
+              "Content-Type":  "application/json",
+              "Authorization": `Bearer ${token}`,
+            },
+          }),
         ]);
-
+  
         if (!predictedRes.ok || !orderedRes.ok) {
           throw new Error("Failed to fetch groceries");
         }
-
+  
         const predictedData = await predictedRes.json();
         const orderedData   = await orderedRes.json();
-
+  
         setGroceries(predictedData.predicted_groceries);
         setOrderedGroceries(orderedData.ordered_groceries);
-
+  
         const cats = new Set<string>([
           "all",
           ...Object.keys(predictedData.predicted_groceries  || {}),
@@ -281,7 +298,7 @@ useEffect(() => {
         ]);
         setCategories(Array.from(cats));
         setFilteredCategory("all");
-
+  
         setActiveTab(
           Object.values(predictedData.predicted_groceries).flat().length > 0
             ? "predicted"
@@ -293,9 +310,9 @@ useEffect(() => {
         setIsLoading(false);
       }
     }
-
+  
     fetchGroceries();
-  }, [API_URL, userId]);
+  }, [API_URL, userId, session]);
   
 
 // 2. Helper to pull grams/kg out of a name
