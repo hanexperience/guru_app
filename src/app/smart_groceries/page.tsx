@@ -184,44 +184,61 @@ useEffect(() => {
 
 
   useEffect(() => {
-    // 1️⃣ Fetch the current session once
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    async function initSession() {
+      // 1. Grab the existing Supabase session
+      const { data: { session } } = await supabase.auth.getSession();
       setSession(session);
       setUserId(session?.user?.id ?? '');
-    });
-
-    // 2️⃣ Listen for login/logout
+  
+      // 2. If a user is already logged in, upsert & set the Flask cookie
+      if (session?.user) {
+        await upsertAndSetFlask(session.user);
+      }
+    }
+  
+    // 3. Listen for any future login/logout events
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setSession(session);
       setUserId(session?.user?.id ?? '');
-
+  
       if (session?.user) {
-        const uid   = session.user.id;
-        const email = session.user.email!;
-
-        // Upsert into Supabase users table → prevents the 409
-        await supabase
-          .from('users')
-          .upsert(
-            { user_id: uid, email },
-            { onConflict: 'user_id', returning: 'minimal' }
-          );
-
-        // Tell Flask to set its session cookie → prevents the 401
-        await fetch(`${API_URL}/set_session`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: uid }),
-        });
+        await upsertAndSetFlask(session.user);
       }
     });
-
+  
+    initSession();
+  
     return () => {
       listener?.subscription.unsubscribe();
     };
   }, []);
-
+  
+  // factor out the common upsert + Flask‐cookie logic
+  async function upsertAndSetFlask(user: { id: string; email: string | null }) {
+    const uid   = user.id;
+    const email = user.email!;
+  
+    // ▶ Upsert into Supabase to avoid 409
+    await supabase
+      .from('users')
+      .upsert(
+        { user_id: uid, email },
+        { onConflict: 'user_id', returning: 'minimal' }
+      );
+  
+    // ▶ Hit your Flask /set_session to set the session cookie
+    const res = await fetch(`${API_URL}/set_session`, {
+      method: 'POST',
+      credentials: 'include',         // must be include
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid }),
+    });
+  
+    if (!res.ok) {
+      console.error('Failed to set Flask session:', await res.text());
+    }
+  }
+  
 
   useEffect(() => {
     if (!session || !userId) return;
