@@ -154,105 +154,202 @@ function parseAgentResponse(raw: string): AnalyzeResponse {
   return JSON.parse(json)
 }
 
-// ——— The API Route ——————————————————————————
+
 export async function POST(request: NextRequest) {
-  console.log('🔑 Mistral API Key present:', Boolean(process.env.MISTRAL_API_KEY))
-  console.log('🆔 Mistral Agent ID present:', Boolean(process.env.MISTRAL_AGENT_ID))
-  console.log('👉 Supabase URL present:', Boolean(process.env.SUPABASE_URL))
-  console.log('🔒 Supabase Key present:', Boolean(process.env.SUPABASE_KEY))
   try {
-    // 1) Parse request body
-    const { user_id, items, axes = ['diet', 'budget', 'allergies'] } =
-      await request.json()
+    // 1) Parse incoming payload
+    const {
+      user_id,
+      items: cartItems,
+      axes = ['diet', 'budget', 'allergies'],
+    } = await request.json() as {
+      user_id: string
+      items: Array<{
+        product_id: string       // vendor SKU
+        vendor: 'woolworths' | 'coles'
+        name: string
+        quantity: number
+        price: number
+      }>
+      axes?: string[]
+    }
 
-    // 2) Run analysis through Mistral
-    const prefs = await fetchUserPreferences(user_id)
-    const prompt = buildCartAnalysisPrompt(user_id, items as CartItem[], prefs, axes)
-    const raw = await callMistralAgent(prompt)
-    const analysis: AnalyzeResponse = parseAgentResponse(raw)
+    // 2) Initial Mistral analysis
+    const prefs    = await fetchUserPreferences(user_id)
+    const prompt   = buildCartAnalysisPrompt(user_id, cartItems, prefs, axes)
+    const raw      = await callMistralAgent(prompt)
+    const analysis = parseAgentResponse(raw)
 
-    // 3) Enrich recommendations
-// … inside your POST handler, where you enrich each recommendation …
+    // 3) Enrich each cart item
     const enrichedRecs = await Promise.all(
-      analysis.recommendations.map(async (rec) => {
-        const enrichedAlts = await Promise.all(
-          rec.alternatives.map(async (alt) => {
-            // Try Coles
-                      const { data: colesRow } = await supabase
-                        .from('coles_products')
-                        .select('product_id, product_name, price, unit_price, availability, image_url')
-                        // join on the SKU column, not our internal PK
-                        .eq('product_id', alt.product_id)
-                        .maybeSingle()
-            if (colesRow) {
-              console.log(`✅ [Enrich] Coles match for ${alt.product_id}`)
-              return {
-                name:             colesRow.product_name,
-                vendor_product_code: colesRow.product_id,
-                price:               colesRow.price,
-                unit_price:          colesRow.unit_price,
-                availability:        colesRow.availability,
-                image_url:           colesRow.image_url,
-                foundInDB:           true,    // <-- mark it
+      cartItems.map(async orig => {
+        const table  = orig.vendor === 'woolworths'
+          ? 'woolworths_products'
+          : 'coles_products'
+        const skuCol = 'product_id'    // both tables share this column
+
+        // 3a) Normalize SKU to a number
+        const codeNum = Number(orig.product_id)
+        if (Number.isNaN(codeNum)) {
+          throw new Error(`Invalid SKU number: ${orig.product_id}`)
+        }
+
+        // 3b) Lookup the original product row (limit to 1)
+        const selectOriginal = `
+          ${skuCol},
+          product_name,
+          price,
+          image_url,
+          canonical_category_id,
+          canonical_category:categories(name)
+        `
+        const { data: row, error: lookupErr } = await supabase
+          .from(table)
+          .select(selectOriginal)
+          .eq(skuCol, codeNum)
+          .limit(1)
+          .maybeSingle()
+
+        if (lookupErr) console.error('Supabase lookup error:', lookupErr)
+        if (!row) {
+          throw new Error(`Lookup failed for ${orig.vendor} SKU=${orig.product_id}`)
+        }
+
+        // Flatten the original row
+        const originalRow = {
+          product_id:            String((row as any)[skuCol]),
+          product_name:          row.product_name,
+          price:                 row.price,
+          image_url:             row.image_url,
+          category_path:         row.canonical_category?.name ?? '',
+          canonical_category_id: row.canonical_category_id,
+        }
+
+        // 3c) Fetch 5 live candidates in same category & price‐band
+        const { canonical_category_id: origCatId, price: origPrice } = originalRow
+        const selectCandidates = `
+          ${skuCol},
+          product_name,
+          price,
+          unit_price,
+          image_url
+        `
+        const { data: candidates, error: candErr } = await supabase
+          .from(table)
+          .select(selectCandidates)
+          .eq('canonical_category_id', origCatId)
+          .gte('price', origPrice * 0.9)
+          .lte('price', origPrice * 1.1)
+          .limit(5)
+
+        if (candErr) console.error('Supabase candidates error:', candErr)
+        const candidatesList = candidates ?? []
+
+        // 3d) Ask Mistral to pick the best 2
+        const listBlock = candidatesList
+          .map(c => `- ${c.product_name} | SKU:${(c as any)[skuCol]} | $${c.price}`)
+          .join('\n')
+        const pickPrompt = `
+Original: ${originalRow.product_name} (SKU ${originalRow.product_id}, $${originalRow.price})
+
+Here are 5 live options in the same category (“${originalRow.category_path}”):
+${listBlock}
+
+Choose the best 2 to improve on diet, budget, and allergies.
+Respond ONLY with a JSON array of objects:
+[ { "product_id":"…", "reason":"…", "price":<number> }, … ]
+        `.trim()
+
+        let pickRaw = (await mistral.agents.complete({
+          agentId: MISTRAL_AGENT_ID,
+          messages: [{ role: 'user', content: pickPrompt }],
+        })).choices[0].message.content.trim()
+
+        if (pickRaw.startsWith('```')) {
+          pickRaw = pickRaw.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '').trim()
+        }
+
+        let picks: Array<{ product_id: string; reason: string; price: number }>
+        try {
+          picks = JSON.parse(pickRaw)
+        } catch (e: any) {
+          console.error('Failed to parse picks JSON:', pickRaw, e)
+          throw new Error(`Failed to parse picks JSON: ${e.message}`)
+        }
+
+        // 3e) Stitch picks back to metadata, with fallback fetch
+        const alternatives = await Promise.all(
+          picks.map(async pick => {
+            // Try first among the 5 candidates
+            let match = candidatesList.find(
+              c => String((c as any)[skuCol]) === pick.product_id
+            )
+
+            // If it wasn’t in the 5, fetch it directly
+            if (!match) {
+              const { data: extra, error: extraErr } = await supabase
+                .from(table)
+                .select(selectCandidates)
+                .eq(skuCol, Number(pick.product_id))
+                .limit(1)
+                .maybeSingle()
+
+              if (extraErr) console.error('Fallback lookup error:', extraErr)
+              if (!extra) {
+                throw new Error(`Unable to lookup fallback SKU ${pick.product_id}`)
               }
+              match = extra
             }
 
-            // Fallback to Woolworths
-            const { data: woolRow } = await supabase
-              .from('woolworths_products')
-              .select('woolworths_product_id, product_name, price, unit_price, availability, image_url')
-              .eq('woolworths_product_id', alt.product_id)
-              .maybeSingle()
-
-            if (woolRow) {
-              console.log(`✅ [Enrich] Woolworths match for ${alt.product_id}`)
-              return {
-                name:             woolRow.product_name,
-                vendor_product_code: woolRow.woolworths_product_id,
-                price:               woolRow.price,
-                unit_price:          woolRow.unit_price,
-                availability:        woolRow.availability,
-                image_url:           woolRow.image_url,
-                foundInDB:           true,
-              }
-            }
-
-            // No match at all
-            console.warn(`❌ [Enrich] No DB match for ${alt.product_id}`)
             return {
-              ...alt,
-              foundInDB: false,        // <-- explicitly false
+              product_id:          pick.product_id,
+              name:                match.product_name,
+              price:               pick.price,
+              unit_price:          match.unit_price,
+              image_url:           match.image_url,
+              reason:              pick.reason,
+              vendor_product_code: pick.product_id,
+              foundInDB:           true,
             }
           })
         )
 
         return {
-          ...rec,
-          alternatives: enrichedAlts,
+          original_item: {
+            product_id:          orig.product_id,
+            name:                orig.name,
+            quantity:            orig.quantity,
+            price:               orig.price,
+            image_url:           originalRow.image_url,
+            vendor_product_code: originalRow.product_id,
+          },
+          alternatives,
         }
       })
     )
-    analysis.recommendations = enrichedRecs
+   // 4) Save to cart_analysys
+   const { data: saved, error: saveErr } = await supabase
+   .from('cart_analysys')
+   .insert({
+     user_id,
+     alignment_breakdown: JSON.stringify(analysis.alignment_breakdown),
+     recommendations:     JSON.stringify(enrichedRecs),
+     applied_swaps:       JSON.stringify([]),
+   })
+   .select('id')
+   .single()
 
+ if (saveErr) console.error('Could not save analysis:', saveErr)
+ const analysisId = saved?.id
 
-    // 4) Persist and attach analysisId
-    const { data: saved, error: saveErr } = await supabase
-      .from('cart_analyses')
-      .insert([
-        {
-          user_id,
-          alignment_breakdown: analysis.alignment_breakdown,
-          recommendations: analysis.recommendations,
-        },
-      ])
-      .select('id')
-      .single()
-    if (!saveErr && saved) analysis.analysisId = saved.id
+ // 5) Attach both recommendations **and** the new ID
+ analysis.recommendations = enrichedRecs
+ analysis.analysis_id     = analysisId
 
-    // 5) Return the result
-    return NextResponse.json(analysis)
-  } catch (err: any) {
-    console.error('🛑 analyze_cart error:', err)
-    return NextResponse.json({ error: err.message || 'Unknown error' }, { status: 500 })
-  }
+ return NextResponse.json(analysis)
+
+} catch (err: any) {
+ console.error('🛑 analyze_cart error:', err)
+ return NextResponse.json({ error: err.message }, { status: 500 })
+}
 }

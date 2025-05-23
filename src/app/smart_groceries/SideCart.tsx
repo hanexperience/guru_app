@@ -58,60 +58,61 @@ export default function SideCart({
   >([])
 
   // — Handlers
-  async function handleAnalyze() {
-    setAnalysisLoading(true)
-    setAnalysisError(null)
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) throw new Error('You must be logged in to analyze your cart')
+async function handleAnalyze() {
+  setAnalysisLoading(true)
+  setAnalysisError(null)
 
-      console.log(
-        '🔍 [SideCart] visibleEntries → items:',
-        visibleEntries.map(([id]) => {
-          const it = getItemData(+id)
-          return { id, item: it }
-        })
-      )
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) throw new Error('You must be logged in to analyze your cart')
 
-    // take *all* items in the cart (quantity > 0)
-    const allCartEntries = Object.entries(selectedItems)
-      .filter(([_, sel]) => sel.quantity > 0)
+    // Grab only items with quantity > 0
+    const allCartEntries = Object.entries(selectedItems).filter(
+      ([_, sel]) => sel.quantity > 0
+    )
 
+    // Build payload → product_id is now the vendor SKU
     const payloadItems = allCartEntries.map(([id, sel]) => {
-      const item = getItemData(+id)!
+      const item   = getItemData(+id)!
+      const vendor = item.woolworths_product_id ? 'woolworths' : 'coles'
+      const sku    = item.woolworths_product_id ?? item.coles_product_id
+
+      if (!sku) {
+        console.error(`No SKU found for item ${item.id}`, item)
+      }
+
       return {
-        product_id: String(item.id),
-        name:
-          item.item_name
-          || (item as any).product_name
-          || (item as any).name
-          || 'Unknown product',
+        product_id: sku,                         // ← vendor SKU
+        vendor,                                  // ← "woolworths" | "coles"
+        name:     item.item_name || item.product_name || 'Unknown product',
         quantity: sel.quantity,
-        price: sel.price,
+        price:    sel.price,
       }
     })
 
+    console.log('🔍 [SideCart] payloadItems:', payloadItems)
 
-      console.log('🔍 [SideCart] payloadItems:', payloadItems)
+    const res = await fetch('/analyzer/analyze_cart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: user.id,
+        items:   payloadItems,
+        axes:    selectedAxes,
+      }),
+    })
 
-      const res = await fetch('/analyzer/analyze_cart', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: user.id,
-          items: payloadItems,
-          axes: selectedAxes,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Analysis failed')
-      setAnalysis(data)
-    } catch (e: any) {
-      setAnalysisError(e.message)
-    } finally {
-      setAnalysisLoading(false)
-    }
+    const result = await res.json()
+    if (!res.ok) throw new Error(result.error || 'Analysis failed')
+    setAnalysis(result)
+  } catch (e: any) {
+    setAnalysisError(e.message)
+  } finally {
+    setAnalysisLoading(false)
   }
+}
 
   // Handlers to show prompt then send
   const handleSend = (store: Exclude<Vendor, 'all'>) => {

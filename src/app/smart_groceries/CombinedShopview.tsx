@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import EnhancedControls from "../components/EnhancedControls";
 import ShopProductCard from "../components/ShopProductCard";
-import ShopProductsSection from "./ShopProductsSection";
+import ShopProductsSection, {
+  Vendor,
+  ShopProduct
+} from "./ShopProductsSection";  // <-- ShopProduct now includes `vendor`
 
 // Types imported from your data definitions
 import { GroceriesData, SelectedItem } from "./smart_groceries";
-import { Vendor, ShopProduct } from "./ShopProductsSection";
 
 export type ViewMode = "predicted" | "saved" | "shop";
 
@@ -17,11 +19,18 @@ export interface CombinedShopViewProps {
   /** Shop products, separated by vendor */
   shopProductsByVendor: Record<Vendor, ShopProduct[]>;
   /** Handler invoked when shop products change (e.g. cart updates) */
-  handleShopProductsUpdate: (items: ShopProduct[], vendor: Vendor) => void;
+  handleShopProductsUpdate: (
+    items: (ShopProduct & { vendor: Vendor })[],  // <-- vendor appended
+    vendor: Vendor
+  ) => void;
   /** Currently selected quantities/prices */
   selectedItems: Record<number, SelectedItem>;
   /** Adjust quantity for any item (grocery or shop) */
-  handleQuantityChange: (id: number, delta: number, price?: number) => void;
+  handleQuantityChange: (
+    id: number,
+    delta: number,
+    price?: number
+  ) => void;
   /** Category filter state */
   filteredCategory: string;
   setFilteredCategory: (cat: string) => void;
@@ -66,8 +75,8 @@ export default function CombinedShopView({
         setVendor={setVendor}
       />
 
-      {/* Content: Group each category with heading when in predicted/saved */}
       {viewMode !== "shop" ? (
+        // … your predicted/saved rendering remains unchanged …
         categories
           .filter(cat => filteredCategory === "all" || cat === filteredCategory)
           .map(cat => {
@@ -113,7 +122,13 @@ export default function CombinedShopView({
       ) : (
         <ShopProductsSection
           initialVendor={vendor}
-          onShopProductsUpdate={(items) => handleShopProductsUpdate(items, vendor)}
+          // 💡 Here's the key: stamp each ShopProduct with its vendor
+          onShopProductsUpdate={(items) =>
+            handleShopProductsUpdate(
+              items.map(p => ({ ...p, vendor })),
+              vendor
+            )
+          }
           theme={theme}
           selectedItems={selectedItems}
           onQuantityChange={handleQuantityChange}
