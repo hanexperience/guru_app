@@ -58,42 +58,53 @@ export default function SideCart({
   >([])
 
   // — Handlers
+// — Handlers
 async function handleAnalyze() {
   setAnalysisLoading(true)
   setAnalysisError(null)
 
   try {
+    // 1) Make sure user is logged in
     const {
       data: { user },
     } = await supabase.auth.getUser()
     if (!user) throw new Error('You must be logged in to analyze your cart')
 
-    // Grab only items with quantity > 0
+    // 2) Debug: what’s visible vs what we’ll actually send
+    console.log(
+      '🔍 [SideCart] visibleEntries → items:',
+      visibleEntries.map(([id]) => {
+        const it = getItemData(+id)
+        return { id, item: it }
+      })
+    )
+
+    // 3) Filter down to entries with quantity > 0
     const allCartEntries = Object.entries(selectedItems).filter(
       ([_, sel]) => sel.quantity > 0
     )
+    console.log('🔍 [SideCart] allCartEntries:', allCartEntries)
 
-    // Build payload → product_id is now the vendor SKU
+    // 4) Build payload: product_id is *the* SKU in your DB
     const payloadItems = allCartEntries.map(([id, sel]) => {
-      const item   = getItemData(+id)!
-      const vendor = item.woolworths_product_id ? 'woolworths' : 'coles'
-      const sku    = item.woolworths_product_id ?? item.coles_product_id
+      const item = getItemData(+id)!
+      const vendor: Vendor = item.woolworths_product_id ? 'woolworths' : 'coles'
 
-      if (!sku) {
-        console.error(`No SKU found for item ${item.id}`, item)
-      }
+      // product_id here is your vendor SKU
+      const sku = String(item.id)
+      if (!sku) console.error(`No SKU found for item ${item.id}`, item)
 
       return {
-        product_id: sku,                         // ← vendor SKU
-        vendor,                                  // ← "woolworths" | "coles"
+        product_id: sku,
+        vendor,
         name:     item.item_name || item.product_name || 'Unknown product',
         quantity: sel.quantity,
         price:    sel.price,
       }
     })
-
     console.log('🔍 [SideCart] payloadItems:', payloadItems)
 
+    // 5) Send to your analyze_cart endpoint
     const res = await fetch('/analyzer/analyze_cart', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -106,13 +117,35 @@ async function handleAnalyze() {
 
     const result = await res.json()
     if (!res.ok) throw new Error(result.error || 'Analysis failed')
-    setAnalysis(result)
+
+    // ───────────────────────────────────────────────────────────────
+    // 6) Persist the analysis metadata to Supabase
+    const { data: analysisRow, error: insertError } = await supabase
+      .from('cart_analyses')
+      .insert({
+        user_id:             user.id,
+        alignment_breakdown: result.alignment_breakdown,
+        recommendations:     result.recommendations,
+        applied_swaps:       [],           // start empty
+      })
+      .select('id')
+      .single()
+
+    if (insertError) throw insertError
+
+    // 7) Store both the API response *and* our new Supabase row id
+    setAnalysis({
+      ...result,
+      analysisId: analysisRow.id,
+    })
   } catch (e: any) {
+    console.error(e)
     setAnalysisError(e.message)
   } finally {
     setAnalysisLoading(false)
   }
 }
+
 
   // Handlers to show prompt then send
   const handleSend = (store: Exclude<Vendor, 'all'>) => {
@@ -151,25 +184,51 @@ async function handleAnalyze() {
     handleSend('woolworths')
     handleSend('coles')
   }
-
   async function onAcceptSwap(
-    originalProductId: string,
-    { vendor_product_code, price }: { vendor_product_code: string; price: number }
+    originalId: string,
+    replacementId: string,
+    replacementPrice: number
   ) {
-    const newSwap = {
-      original: originalProductId,
-      replacement: vendor_product_code,
-      price,
+    if (!analysis) return
+  
+    console.log('Swapping', originalId, '→', replacementId)
+  
+    // 1) How many of the original were in the cart?
+    const origCart   = selectedItems[originalId] ?? { quantity: 0, price: replacementPrice }
+    const qtyToSwap  = origCart.quantity || 1
+    const origPrice  = origCart.price
+  
+    // 2) Remove original from UI
+    onQuantityChange(
+      Number(originalId),
+      -qtyToSwap,
+      origPrice,
+    )
+  
+    // 3) Add replacement into UI
+    onQuantityChange(
+      Number(replacementId),
+      qtyToSwap,
+      replacementPrice,
+    )
+  
+    // 4) Persist the swap
+    const newSwap      = {
+      original:    originalId,
+      replacement: replacementId,
+      price:       replacementPrice,
     }
     const updatedSwaps = [...appliedSwaps, newSwap]
     setAppliedSwaps(updatedSwaps)
-
-    await fetch(`/analyzer/analyze_cart/${analysis!.analysisId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ applied_swaps: updatedSwaps }),
-    })
+  
+    const { error } = await supabase
+      .from('cart_analyses')
+      .update({ applied_swaps: updatedSwaps })
+      .eq('id', analysis.analysisId)
+  
+    if (error) console.error('Failed to save swap:', error)
   }
+  
   
   async function onApplyAll() {
     if (!analysis) return
@@ -205,19 +264,42 @@ async function handleAnalyze() {
     )
   }
 
-  // — Derive visibleEntries
-  const cartEntries = Object.entries(selectedItems).filter(
-    ([, { quantity }]) => quantity > 0
-  )
-  const getItemData = (id: number) =>
-    groceryItems.find(item => item.id === id)
-  const visibleEntries = cartEntries.filter(([id]) => {
-    const item = getItemData(+id)
-    if (!item) return false
-    if (vendorFilter === 'all') return true
-    if (vendorFilter === 'woolworths') return !!item.woolworths_product_id
-    return !!item.coles_product_id
-  })
+// — Derive cart entries —
+const cartEntries = Object.entries(selectedItems)
+  .filter(([, { quantity }]) => quantity > 0);
+
+// — Helper: find an item either in your master list or in the analysis recommendations —
+const getItemData = (id: number): GroceryItem | undefined => {
+  const found = groceryItems.find(item => item.id === id);
+  if (found) return found;
+
+  if (analysis) {
+    for (const rec of analysis.recommendations) {
+      const alt = rec.alternatives.find(a => Number(a.product_id) === id);
+      if (alt) {
+        return {
+          id,
+          item_name:             alt.name,
+          price:                 String(alt.price),
+          woolworths_product_id: alt.vendor_product_code,
+          coles_product_id:      alt.vendor_product_code,
+          category:              "Swapped",
+          image_url:             alt.image_url,
+        };
+      }
+    }
+  }
+
+  return undefined;
+};
+
+const visibleEntries = cartEntries.filter(([id]) => {
+  const item = getItemData(+id)
+  if (!item) return false
+  if (vendorFilter === 'all')         return true
+  if (vendorFilter === 'woolworths')  return !!item.woolworths_product_id
+  return !!item.coles_product_id
+})
 
   // Calculate totals
   const cartTotal = visibleEntries.reduce((sum, [id, sel]) => {
@@ -350,18 +432,26 @@ async function handleAnalyze() {
 
           {/* Action Button */}
           <div className="mt-4 flex space-x-2">
-            <button
-              onClick={() => onAcceptSwap(original.product_id, {
-                vendor_product_code: currentAlt.vendor_product_code,
-                price: currentAlt.price
-              })}
-              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center space-x-1"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-              </svg>
-              <span>Swap Item</span>
-            </button>
+          <button
+            onClick={() =>
+              onAcceptSwap(
+                // originalId:
+                String(original.product_id),
+                // replacementId & price:
+                String(currentAlt.product_id),
+                currentAlt.price!
+              )
+            }
+
+            className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center space-x-1"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
+            <span>Swap Item</span>
+          </button>
+
             
             {isExpanded && (
               <button
