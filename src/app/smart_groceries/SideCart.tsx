@@ -9,6 +9,11 @@ import { supabase } from '@/lib/supabaseClient'
 import RecommendationsList from '../components/RecommendationsList'
 import type { SideCartProps } from './types'
 
+
+const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const
+type Axis   = typeof allAxes[number]
+
+
 // --- Types for Analysis Response ---------------------
 interface AnalyzeResponse {
   overall_alignment: number
@@ -27,6 +32,7 @@ interface AnalyzeResponse {
   }[]
 }
 
+
 export default function SideCart({
   isOpen,
   onClose,
@@ -38,7 +44,7 @@ export default function SideCart({
   setVendorFilter,
   sendToStore,
 }: SideCartProps) {
-  // — State
+  // 1) UI-state hooks (modal prompts, analysis state)
   const [promptConfig, setPromptConfig] = useState<{
     title: string
     message: React.ReactNode
@@ -46,16 +52,66 @@ export default function SideCart({
     onConfirm: () => void
   } | null>(null)
 
-  const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null)
+  const [analysis, setAnalysis]             = useState<AnalyzeResponse | null>(null)
   const [analysisLoading, setAnalysisLoading] = useState(false)
-  const [analysisError, setAnalysisError] = useState<string | null>(null)
+  const [analysisError, setAnalysisError]     = useState<string | null>(null)
 
-  const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const
-  type Axis = typeof allAxes[number]
-  const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet','budget','allergies'])
+  
+  // 2) Other state hooks
+  const [selectedAxes, setSelectedAxes] = useState<Axis[]>([
+    'diet','budget','allergies'
+  ])
   const [appliedSwaps, setAppliedSwaps] = useState<
     { original: string; replacement: string; price: number }[]
   >([])
+
+  // 3) Derive only the items with quantity > 0
+  const cartEntries = Object.entries(selectedItems)
+    .filter(([, { quantity }]) => quantity > 0)
+
+  // 4) Helper: look up full item data (including vendor_product_ids)
+  const getItemData = (id: number): GroceryItem | undefined => {
+    // 4a) First try your master list
+    const found = groceryItems.find(item => item.id === id)
+    if (found) return found
+
+    // 4b) Then fall back to any swapped‐in recommendations
+    if (analysis) {
+      for (const rec of analysis.recommendations) {
+        const alt = rec.alternatives.find(a => Number(a.product_id) === id)
+        if (alt) {
+          return {
+            id,
+            item_name:             alt.name,
+            price:                 String(alt.price),
+            woolworths_product_id: alt.vendor_product_code,
+            coles_product_id:      alt.vendor_product_code,
+            category:              "Swapped",
+            image_url:             alt.image_url,
+          }
+        }
+      }
+    }
+    return undefined
+  }
+
+  // 5) Figure out which vendors are in the cart
+  const hasWoolworths = cartEntries.some(([id]) => {
+    const item = getItemData(+id)
+    return Boolean(item?.woolworths_product_id)
+  })
+  const hasColes = cartEntries.some(([id]) => {
+    const item = getItemData(+id)
+    return Boolean(item?.coles_product_id)
+  })
+
+  // 6) Build only the tabs you actually need
+  const vendorTabs: Vendor[] = []
+  if (hasWoolworths && hasColes) vendorTabs.push('all')
+  if (hasWoolworths)               vendorTabs.push('woolworths')
+  if (hasColes)                    vendorTabs.push('coles')
+
+
 
   // — Handlers
 // — Handlers
@@ -64,76 +120,62 @@ async function handleAnalyze() {
   setAnalysisError(null)
 
   try {
-    // 1) Make sure user is logged in
+    // 1) Ensure the user is logged in
     const {
       data: { user },
     } = await supabase.auth.getUser()
     if (!user) throw new Error('You must be logged in to analyze your cart')
 
-    // 2) Debug: what’s visible vs what we’ll actually send
-    console.log(
-      '🔍 [SideCart] visibleEntries → items:',
-      visibleEntries.map(([id]) => {
-        const it = getItemData(+id)
-        return { id, item: it }
-      })
-    )
-
-    // 3) Filter down to entries with quantity > 0
+    // 2) Gather only entries with quantity > 0
     const allCartEntries = Object.entries(selectedItems).filter(
-      ([_, sel]) => sel.quantity > 0
+      ([, sel]) => sel.quantity > 0
     )
-    console.log('🔍 [SideCart] allCartEntries:', allCartEntries)
+    if (!allCartEntries.length) {
+      throw new Error('Your cart is empty—add some items first!')
+    }
 
-    // 4) Build payload: product_id is *the* SKU in your DB
+    // 3) Build the payload for every cart item
     const payloadItems = allCartEntries.map(([id, sel]) => {
       const item = getItemData(+id)!
       const vendor: Vendor = item.woolworths_product_id ? 'woolworths' : 'coles'
-
-      // product_id here is your vendor SKU
-      const sku = String(item.id)
-      if (!sku) console.error(`No SKU found for item ${item.id}`, item)
-
       return {
-        product_id: sku,
-        vendor,
-        name:     item.item_name || item.product_name || 'Unknown product',
-        quantity: sel.quantity,
-        price:    sel.price,
+        product_id: String(item.id),        // your SKU in the database
+        vendor,                             // 'woolworths' | 'coles'
+        name:       item.item_name ?? item.product_name ?? 'Unknown',
+        quantity:   sel.quantity,
+        price:      sel.price,
       }
     })
-    console.log('🔍 [SideCart] payloadItems:', payloadItems)
 
-    // 5) Send to your analyze_cart endpoint
+    // 4) Send them all to your analysis endpoint
     const res = await fetch('/analyzer/analyze_cart', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         user_id: user.id,
         items:   payloadItems,
-        axes:    selectedAxes,
+        axes:    selectedAxes,            // your focus axes
       }),
     })
-
     const result = await res.json()
     if (!res.ok) throw new Error(result.error || 'Analysis failed')
 
-    // ───────────────────────────────────────────────────────────────
-    // 6) Persist the analysis metadata to Supabase
+    // 5) Persist the analysis _and_ the items array to Supabase
     const { data: analysisRow, error: insertError } = await supabase
       .from('cart_analyses')
       .insert({
         user_id:             user.id,
+        items:               payloadItems,                // <— store the full payload
+        axes:                selectedAxes,                // <— store the axes too
         alignment_breakdown: result.alignment_breakdown,
         recommendations:     result.recommendations,
-        applied_swaps:       [],           // start empty
+        applied_swaps:       [],                          // start empty for multi-swap
       })
       .select('id')
       .single()
-
     if (insertError) throw insertError
 
-    // 7) Store both the API response *and* our new Supabase row id
+    // 6) Keep the API response + the new Supabase ID in component state
     setAnalysis({
       ...result,
       analysisId: analysisRow.id,
@@ -232,29 +274,42 @@ async function handleAnalyze() {
   
   async function onApplyAll() {
     if (!analysis) return
-    const allSwaps = analysis.recommendations.map(rec => {
-      const firstAlt = rec.alternatives[0]!
-      return {
-        original: rec.original_item.product_id,
-        replacement: firstAlt.vendor_product_code!,
-        price: firstAlt.price!,
-      }
-    })
-
-    allSwaps.forEach(s =>
-      onQuantityChange(
-        Number(s.original),
-        /* compute delta to swap in quantity & price */
+  
+    // 1) For each recommendation…
+    for (const rec of analysis.recommendations) {
+      // 2) Grab the currently selected alternative (index 0 by default)
+      const alt = rec.alternatives[0]!
+  
+      // 3) Call your single-swap handler — this will
+      //    • remove the old item,
+      //    • add the new one with the correct quantity & price,
+      //    • record that swap in appliedSwaps, and
+      //    • immediately persist that one swap to Supabase
+      await onAcceptSwap(
+        rec.original_item.product_id,
+        String(alt.product_id),
+        alt.price!
       )
-    )
-
+    }
+  
+    // 4) Now build & persist the full list of swaps in one shot
+    const allSwaps = analysis.recommendations.map(rec => ({
+      original:    rec.original_item.product_id,
+      replacement: String(rec.alternatives[0]!.product_id),
+      price:       rec.alternatives[0]!.price!,
+    }))
+  
     setAppliedSwaps(allSwaps)
-    await fetch(`/analyzer/analyze_cart/${analysis!.analysisId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ applied_swaps: allSwaps }),
-    })
+  
+    // 5) Update the Supabase row with the completed swaps array
+    const { error } = await supabase
+      .from('cart_analyses')
+      .update({ applied_swaps: allSwaps })
+      .eq('id', analysis.analysisId)
+  
+    if (error) console.error('Failed to save all swaps:', error)
   }
+  
   
   function toggleAxis(axis: Axis) {
     setSelectedAxes((prev) =>
@@ -264,34 +319,6 @@ async function handleAnalyze() {
     )
   }
 
-// — Derive cart entries —
-const cartEntries = Object.entries(selectedItems)
-  .filter(([, { quantity }]) => quantity > 0);
-
-// — Helper: find an item either in your master list or in the analysis recommendations —
-const getItemData = (id: number): GroceryItem | undefined => {
-  const found = groceryItems.find(item => item.id === id);
-  if (found) return found;
-
-  if (analysis) {
-    for (const rec of analysis.recommendations) {
-      const alt = rec.alternatives.find(a => Number(a.product_id) === id);
-      if (alt) {
-        return {
-          id,
-          item_name:             alt.name,
-          price:                 String(alt.price),
-          woolworths_product_id: alt.vendor_product_code,
-          coles_product_id:      alt.vendor_product_code,
-          category:              "Swapped",
-          image_url:             alt.image_url,
-        };
-      }
-    }
-  }
-
-  return undefined;
-};
 
 const visibleEntries = cartEntries.filter(([id]) => {
   const item = getItemData(+id)
@@ -729,7 +756,7 @@ const visibleEntries = cartEntries.filter(([id]) => {
                     <div className="p-4 space-y-4">
                       {analysis.recommendations.map((rec, index) => (
                         <EnhancedRecommendationCard
-                          key={rec.original_item.product_id}
+                          key={`${rec.original_item.product_id}-${index}`}
                           recommendation={rec}
                           index={index}
                           onAcceptSwap={onAcceptSwap}
@@ -782,25 +809,31 @@ const visibleEntries = cartEntries.filter(([id]) => {
                   </button>
                 </div>
               </div>
-
-              {/* Enhanced Vendor Tabs */}
-              <div className="p-4 bg-gray-50 border-b">
-                <div className="flex bg-white rounded-lg p-1 shadow-sm">
-                  {(['all', 'woolworths', 'coles'] as Vendor[]).map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => setVendorFilter(v)}
-                      className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
-                        vendorFilter === v
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                      }`}
-                    >
-                      {v === 'all' ? 'All' : v.charAt(0).toUpperCase() + v.slice(1)}
-                    </button>
-                  ))}
+                {/* Enhanced Vendor Tabs */}
+                <div className="p-4 bg-gray-50 border-b">
+                  <div className="flex bg-white rounded-lg p-1 shadow-sm">
+                    {vendorTabs.map(v => (
+                      <button
+                        key={v}
+                        onClick={() => setVendorFilter(v)}
+                        className={`
+                          flex-1 px-3 py-2 rounded-md text-sm font-medium transition-all duration-200
+                          ${vendorFilter === v
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                          }
+                        `}
+                      >
+                        {v === 'all'
+                          ? 'All'
+                          : v.charAt(0).toUpperCase() + v.slice(1)
+                        }
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+
+
 
               {/* Enhanced Items List */}
               <div className="flex-1 overflow-y-auto">
@@ -815,10 +848,15 @@ const visibleEntries = cartEntries.filter(([id]) => {
                 ) : (
                   <div className="p-4 space-y-3">
                     <AnimatePresence>
-                      {visibleEntries.map(([id, sel]) => (
-                        <ProductCard key={id} id={id} sel={sel} />
-                      ))}
-                    </AnimatePresence>
+                    {visibleEntries.map(([id, sel], idx) => (
+                      <ProductCard
+                        key={`${id}-${idx}`}
+                        id={id}
+                        sel={sel}
+                      />
+                    ))}
+                  </AnimatePresence>
+
                   </div>
                 )}
               </div>
