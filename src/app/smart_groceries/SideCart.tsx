@@ -114,80 +114,107 @@ export default function SideCart({
 
 
   // — Handlers
-// — Handlers
-async function handleAnalyze() {
-  setAnalysisLoading(true)
-  setAnalysisError(null)
 
-  try {
-    // 1) Ensure the user is logged in
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) throw new Error('You must be logged in to analyze your cart')
-
-    // 2) Gather only entries with quantity > 0
-    const allCartEntries = Object.entries(selectedItems).filter(
-      ([, sel]) => sel.quantity > 0
-    )
-    if (!allCartEntries.length) {
-      throw new Error('Your cart is empty—add some items first!')
-    }
-
-    // 3) Build the payload for every cart item
-    const payloadItems = allCartEntries.map(([id, sel]) => {
-      const item = getItemData(+id)!
-      const vendor: Vendor = item.woolworths_product_id ? 'woolworths' : 'coles'
-      return {
-        product_id: String(item.id),        // your SKU in the database
-        vendor,                             // 'woolworths' | 'coles'
-        name:       item.item_name ?? item.product_name ?? 'Unknown',
-        quantity:   sel.quantity,
-        price:      sel.price,
+  async function handleAnalyze() {
+    setAnalysisLoading(true)
+    setAnalysisError(null)
+  
+    try {
+      // 1) Make sure user is logged in
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) throw new Error('You must be logged in to analyze your cart')
+  
+      // 2) Filter down to entries with quantity > 0
+      const allCartEntries = Object.entries(selectedItems).filter(
+        ([, sel]) => sel.quantity > 0
+      )
+  
+      if (allCartEntries.length === 0) {
+        throw new Error('Your cart is empty—add some items first!')
       }
-    })
-
-    // 4) Send them all to your analysis endpoint
-    const res = await fetch('/analyzer/analyze_cart', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        user_id: user.id,
-        items:   payloadItems,
-        axes:    selectedAxes,            // your focus axes
-      }),
-    })
-    const result = await res.json()
-    if (!res.ok) throw new Error(result.error || 'Analysis failed')
-
-    // 5) Persist the analysis _and_ the items array to Supabase
-    const { data: analysisRow, error: insertError } = await supabase
-      .from('cart_analyses')
-      .insert({
-        user_id:             user.id,
-        items:               payloadItems,                // <— store the full payload
-        axes:                selectedAxes,                // <— store the axes too
-        alignment_breakdown: result.alignment_breakdown,
-        recommendations:     result.recommendations,
-        applied_swaps:       [],                          // start empty for multi-swap
+  
+      // 3) Build payload: use the vendor-specific SKU fields, not the internal `id`
+      const payloadItems = allCartEntries
+        .map(([id, sel]) => {
+          const item = getItemData(+id)!
+          let vendor: Vendor
+          let sku: string
+  
+          if (item.woolworths_product_id) {
+            vendor = 'woolworths'
+            sku    = item.woolworths_product_id
+          } else if (item.coles_product_id) {
+            vendor = 'coles'
+            sku    = item.coles_product_id
+          } else {
+            console.warn(
+              `Skipping "${item.item_name}" (id ${item.id})—no vendor SKU available.`
+            )
+            return null
+          }
+  
+          return {
+            product_id: sku,
+            vendor,
+            name:       item.item_name || item.product_name || 'Unknown product',
+            quantity:   sel.quantity,
+            price:      sel.price,
+          }
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+  
+      if (payloadItems.length === 0) {
+        throw new Error(
+          'None of the items in your cart have a Coles or Woolworths SKU—add items from those stores to analyze.'
+        )
+      }
+  
+      console.log('🔍 [SideCart] payloadItems:', payloadItems)
+  
+      // 4) Send to your analyze_cart endpoint
+      const res = await fetch('/analyzer/analyze_cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: user.id,
+          items:   payloadItems,
+          axes:    selectedAxes,
+        }),
       })
-      .select('id')
-      .single()
-    if (insertError) throw insertError
-
-    // 6) Keep the API response + the new Supabase ID in component state
-    setAnalysis({
-      ...result,
-      analysisId: analysisRow.id,
-    })
-  } catch (e: any) {
-    console.error(e)
-    setAnalysisError(e.message)
-  } finally {
-    setAnalysisLoading(false)
+  
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.error || 'Analysis failed')
+  
+      // 5) Persist the analysis _and_ the items array to Supabase
+      const { data: analysisRow, error: insertError } = await supabase
+        .from('cart_analyses')
+        .insert({
+          user_id:             user.id,
+          items:               payloadItems,
+          axes:                selectedAxes,
+          alignment_breakdown: result.alignment_breakdown,
+          recommendations:     result.recommendations,
+          applied_swaps:       [], // start empty
+        })
+        .select('id')
+        .single()
+  
+      if (insertError) throw insertError
+  
+      // 6) Keep the API response + the new Supabase ID in component state
+      setAnalysis({
+        ...result,
+        analysisId: analysisRow.id,
+      })
+    } catch (e: any) {
+      console.error(e)
+      setAnalysisError(e.message)
+    } finally {
+      setAnalysisLoading(false)
+    }
   }
-}
-
 
   // Handlers to show prompt then send
   const handleSend = (store: Exclude<Vendor, 'all'>) => {
