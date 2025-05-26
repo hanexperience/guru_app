@@ -36,7 +36,6 @@ import AnimatedLogo from "@/components/AnimatedLogo2";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
 import PriceAlerts from '../components/PriceAlerts';
-import { supabase } from '@/lib/supabaseClient'
 import { useCart } from "@/contexts/CartContext";
 import SideCart from "../smart_groceries/SideCart";
 import ChatWindow from "@/components/ChatWindow";
@@ -48,6 +47,10 @@ import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import InvoiceUploader   from "../components/invoices/InvoiceUploader";
 import StatsSection from '../components/dashboard/StatsSection';
 import type { GroceryItem } from '@/components/types'
+import SocialPromo from "../components/SocialPromo";
+import useSupabaseSession from '@/lib/useSupabaseSession'
+import { supabase }      from '@/lib/supabaseClient'
+
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -135,11 +138,10 @@ const features = [
 
 export default function Dashboard() {
   const router = useRouter();
-  const [session, setSession] = useState<any>(null)
-
+  const { session, userId, loading } = useSupabaseSession()
+  const [isSetupLoading, setIsSetupLoading] = useState(true)
   const [theme, setTheme] = useState("light"); // "dark" or "light"
   const [userName, setUserName] = useState('')
-  const [userId, setUserId] = useState<string | null>(null);
   const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
@@ -156,12 +158,11 @@ export default function Dashboard() {
   const invoicesUploaded = totalInvoices > 0
   const [extensionInstalled, setExtensionInstalled] = useState(false)
   const [onboardingComplete, setOnboardingComplete] = useState(false)
-  const [isSetupLoading, setIsSetupLoading] = useState(true)
   const [rewardPoints, setReward] = useState<number|null>(null);
   const [loadingPoints, setLoading]= useState(true);
   const [redirectOnComplete, setRedirectOnComplete] = useState(true);
   const setupCompleted = extensionInstalled && invoicesUploaded && onboardingComplete
-
+  const currentURL = typeof window !== "undefined" ? window.location.href : "";
     // ─── Cart Context ─────────────────────────────────────────────────
     const {
       selectedItems,
@@ -193,55 +194,40 @@ export default function Dashboard() {
     })),
   ]    
   
-useEffect(() => {
-  supabase.auth.getSession().then(({ data }) => {
-    if (!data.session) {
-      router.replace('/auth/login')
-    } else {
-      setSession(data.session)
-    }
-  })
-}, [router])
-
   // ─── Bootstrap on mount ───────────────────────────────────────────
 
   useEffect(() => {
-    async function load() {
-      // 1) Get session
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      setSession(session);
-      if (!session) {
-        setIsSetupLoading(false);
-        router.replace("/auth/login");
-        return;
-      }
-      setUserId(session.user.id);
+    if (!userId) return
 
-      // 2) Fetch user nickname & onboarding flag
+    async function loadDashboardData() {
+      // 1) nickname & onboarding flag
       const { data: userData } = await supabase
-        .from("users")
-        .select("user_nickname,onboarding_complete")
-        .eq("user_id", session.user.id)
-        .maybeSingle();
+        .from('users')
+        .select('user_nickname,onboarding_complete')
+        .eq('user_id', userId)
+        .maybeSingle()
+
       if (userData) {
-        setUserNickname(userData.user_nickname || "");
-        setOnboardingComplete(!!userData.onboarding_complete);
+        setUserNickname(userData.user_nickname || '')
+        setOnboardingComplete(!!userData.onboarding_complete)
       }
 
-      // 3) Invoice count
+      // 2) invoice count
       const { count } = await supabase
-        .from("invoices")
-        .select("id", { head: true, count: "exact" })
-        .eq("user_id", session.user.id);
-      setTotalInvoices(count ?? 0);
+        .from('invoices')
+        .select('id', { head: true, count: 'exact' })
+        .eq('user_id', userId)
 
-      // 4) finally flip loading off
-      setIsSetupLoading(false);
+      setTotalInvoices(count ?? 0)
     }
-    load();
-  }, [router]);
+
+    loadDashboardData()
+    .catch(console.error)
+    .finally(() => {
+      setIsSetupLoading(false)
+    })
+}, [userId])
+
   useEffect(() => {
     function handleExtensionMessage(e: MessageEvent) {
       // only handle messages our window posted
@@ -313,27 +299,6 @@ useEffect(() => {
     fetchStats()
   }, [session])
   
-  useEffect(() => {
-    // grab the logged‐in user ID
-    supabase.auth.getSession().then(({ data:{session} }) => {
-      const uid = session?.user?.id ?? null;
-      setUserId(uid);
-      if (!uid) {
-        setLoading(false);
-        return;
-      }
-
-      // 2) fetch their points
-      fetch(`${API_URL}/points/get?user_id=${encodeURIComponent(uid)}`)
-        .then(r => r.json())
-        .then(json => setReward(json.points))
-        .catch(console.error)
-        .finally(()=> setLoading(false));
-    });
-  }, []);
-
-
-
 
   const handleChatSubmit = async () => {
     if (!chatInput.trim()) return;
@@ -446,7 +411,7 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
 
       const allGroceries: GroceryItem[] = Object.values(groceries ?? {}).flat()
  // ─── If no session yet, render nothing (or you could show a full-screen loader) ─
- if (!session) return null
+ if (loading) return null
 
  // ─── While we fetch user/onboarding/invoice data, show spinner ──────────────
  if (isSetupLoading) {
@@ -603,6 +568,14 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                      onAlertsLoaded={setPriceAlerts}
                    />
                  </div>
+
+                 
+      <SocialPromo
+        followLink="https://twitter.com/YourBrand"
+        shareUrl={currentURL}
+        followPoints={50}
+        sharePoints={50}
+      />
 
       {/* Rewards Section */}
       <section className="p-6">

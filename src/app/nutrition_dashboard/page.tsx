@@ -35,6 +35,7 @@ import NavBar from "../components/Header";
 import PantryManager from "../components/PantryManager";
 import PantryAndMealPlanner from './PantryAndMealPlanner';
 import { supabase } from '@/lib/supabaseClient'
+import useSupabaseSession from '@/lib/useSupabaseSession'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -169,11 +170,9 @@ const LoadingSpinner = ({ loadingStep }) => {
 // Main component
 export default function HealthNutritionDashboard() {
   const router = useRouter();
-  const [session, setSession] = useState(null);
-  const [loadingSession, setLoadingSession] = useState(true);
+  const { session, userId, loading } = useSupabaseSession('/auth/login')
   const [mealPlan, setMealPlan] = useState(null);
   const [loadingStep, setLoadingStep] = useState("Analyzing Your Data");
-  const [userId, setUserId] = useState(null);
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [userName, setUserName] = useState("Your Username");
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
@@ -204,37 +203,6 @@ export default function HealthNutritionDashboard() {
     };
 
    
-  useEffect(() => {
-    // 1) initial session check
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-        router.replace('/auth/login');
-      } else {
-        setSession(session);
-        setUserId(session.user.id);
-      }
-      setLoadingSession(false);
-    });
-
-    // 2) listen only for real sign‐out events
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (event === 'SIGNED_OUT') {
-          router.replace('/auth/login');
-        }
-      }
-    );
-
-    return () => subscription.unsubscribe();
-  }, [router]);
-
-  if (loadingSession) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin h-12 w-12 rounded-full border-4 border-t-blue-500" />
-      </div>
-    );
-  }
   
   const collectAllIngredients = (mealPlanData) => {
     if (!mealPlanData) return;
@@ -446,8 +414,7 @@ const standardizeMealData = (meals) => {
     console.log("[DEBUG] Removing ingredient:", ingredientToRemove);
     
     if (!mealPlan) {
-      console.error("[ERROR] mealPlan state is not defined.");
-      return;
+      return <LoadingSpinner loadingStep={loadingStep} />;
     }
     
     const updatedMealPlan = { ...mealPlan };
@@ -562,7 +529,8 @@ const standardizeMealData = (meals) => {
     }
   };
 
-  
+  if (loading) return null;
+
   return (
   <div
     className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"

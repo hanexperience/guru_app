@@ -12,6 +12,7 @@ import {
   Calendar, 
   ShoppingBag 
 } from 'lucide-react';
+import useSupabaseSession from '@/lib/useSupabaseSession'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -25,11 +26,12 @@ type PantryManagerProps = {
   userId: string;
 };
 
-export default function PantryManager({ userId }: PantryManagerProps) {
+export default function PantryManager() {
+  const { session, userId, loading: authLoading } = useSupabaseSession()
+  const [dataLoading, setDataLoading] = useState(true);
   const [items, setItems] = useState<PantryItem[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [newDate, setNewDate] = useState("");
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [newItemName, setNewItemName] = useState("");
   const [newItemDate, setNewItemDate] = useState("");
@@ -37,23 +39,41 @@ export default function PantryManager({ userId }: PantryManagerProps) {
   const [activeView, setActiveView] = useState<'expiring' | 'all' | 'expired'>('expiring');
 
   useEffect(() => {
-    if (!userId) {
-      setError("User ID is required.");
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    fetch(`${API_URL}/get_ordered_groceries?user_id=${encodeURIComponent(userId)}`)
-    .then(async res => {
-      if (!res.ok) throw new Error(`API Error: ${res.status}`);
-      const data = await res.json();
-      setItems(data.ordered_groceries || []);
-    })
-    .catch(err => setError(err.message))
-    .finally(() => setLoading(false));
+    if (authLoading) return
   
-  }, [userId]);
+    if (!session || !userId) {
+      setError("User must be logged in")
+      setDataLoading(false)
+      return
+    }
+  
+    setDataLoading(true)
+    fetch(`${API_URL}/get_ordered_groceries`, {
+      credentials: 'include',
+    })
+      .then(async res => {
+        const text = await res.text()
+        console.group('Pantry API response:')
+        console.log('Status:', res.status, res.statusText)
+        console.log(text)
+        console.groupEnd()
+        if (!res.ok) throw new Error(`API Error: ${res.status}`)
+        return JSON.parse(text)
+      })
+       .then(json => {
+           const grouped = json.ordered_groceries || {}
+           const flatList = Object.values(grouped).flat()
+           setItems(flatList)
+         })
+      .catch(err => {
+        console.error('Pantry load failed:', err)
+        setError(err.message)
+      })
+      .finally(() => {
+        setDataLoading(false)
+      })
+  }, [authLoading, session, userId])
+  
 
   const today = new Date();
   const soonThreshold = addDays(today, 7); // Increased to 7 days for better planning
@@ -128,36 +148,44 @@ export default function PantryManager({ userId }: PantryManagerProps) {
     })
     .catch(err => alert(`Error removing item: ${err.message}`));
   };
+// 1) Normalize your source list
+const list: PantryItem[] = Array.isArray(items) ? items : []
 
-  // Group items by expiration status
-  const expiredItems = items.filter(item =>
-    !item.used &&
-    item.expiration_date &&
-    isBefore(parseISO(item.expiration_date), today)
-  );
-  
-  const expiringItems = items.filter(item =>
-    !item.used &&
-    item.expiration_date &&
-    !isBefore(parseISO(item.expiration_date), today) &&
-    isBefore(parseISO(item.expiration_date), soonThreshold)
-  );
-  
-  const goodItems = items.filter(item =>
-    !item.used &&
+// 2) Derive your three buckets
+const expiredItems = list.filter(item =>
+  !item.used &&
+  item.expiration_date &&
+  isBefore(parseISO(item.expiration_date), today)
+)
+
+const expiringItems = list.filter(item =>
+  !item.used &&
+  item.expiration_date &&
+  !isBefore(parseISO(item.expiration_date), today) &&
+  isBefore(parseISO(item.expiration_date), soonThreshold)
+)
+
+const goodItems = list.filter(item =>
+  !item.used &&
+  (
+    !item.expiration_date ||
     (
-      !item.expiration_date ||
-      (!isBefore(parseISO(item.expiration_date), today) &&
-      !isBefore(parseISO(item.expiration_date), soonThreshold))
+      !isBefore(parseISO(item.expiration_date), today) &&
+      !isBefore(parseISO(item.expiration_date), soonThreshold)
     )
-  );
+  )
+)
 
-  // Sort expiring items by closest to expiration
-  const sortedExpiringItems = [...expiringItems].sort((a, b) => {
-    if (!a.expiration_date) return 1;
-    if (!b.expiration_date) return -1;
-    return new Date(a.expiration_date).getTime() - new Date(b.expiration_date).getTime();
-  });
+// 3) Sort your “expiring soon” bucket
+const sortedExpiringItems = expiringItems.slice().sort((a, b) => {
+  if (!a.expiration_date) return 1
+  if (!b.expiration_date) return -1
+  return (
+    new Date(a.expiration_date).getTime() -
+    new Date(b.expiration_date).getTime()
+  )
+})
+
 
   const getExpirationBadge = (date: string | null) => {
     if (!date) return null;
@@ -204,21 +232,33 @@ export default function PantryManager({ userId }: PantryManagerProps) {
     return "text-green-400";
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-      </div>
-    );
-  }
+// 1) While Supabase auth is loading, show nothing (or a tiny loader)
+if (authLoading) {
+  return (
+    <div className="flex justify-center items-center py-12">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500" />
+    </div>
+  )
+}
 
-  if (error) {
-    return (
-      <div className="bg-red-900/30 border border-red-500/50 rounded-xl p-6 text-center">
-        <p className="text-red-400">{error}</p>
-      </div>
-    );
-  }
+// 2) Then while *data* is loading, show the same spinner
+if (dataLoading) {
+  return (
+    <div className="flex justify-center items-center py-12">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500" />
+    </div>
+  )
+}
+
+// 3) If there was an error, render your error box
+if (error) {
+  return (
+    <div className="bg-red-900/30 border border-red-500/50 rounded-xl p-6 text-center">
+      <p className="text-red-400">{error}</p>
+    </div>
+  )
+}
+
 
   return (
     <div className="text-gray-900">

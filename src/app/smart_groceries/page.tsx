@@ -38,6 +38,7 @@ import { useCart } from "@/contexts/CartContext";
 import ShopProductCard from '../components/ShopProductCard';
 import PersonalizedAdvisor from '../components/PersonalizedAdvisor';
 import CombinedShopView from "./CombinedShopview";
+import useSupabaseSession from '@/lib/useSupabaseSession'
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -80,8 +81,7 @@ export default function SmartGroceries() {
 
 
     // 1) Session state
-    const [session, setSession] = useState<any>(null)
-    const [userId,  setUserId]  = useState<string>('')
+  const { session, userId, loading } = useSupabaseSession()
   type ViewMode = "predicted" | "saved" | "shop";
   const [vendor, setVendor]   = useState<"woolworths"|"coles">("woolworths");
   const [theme, setTheme] = useState("light"); // "dark" or "light"
@@ -193,178 +193,97 @@ useEffect(() => {
   }, [shopProductsByVendor])
 
 
-
+  // A) ping extension & fetch flags + invoice count
   useEffect(() => {
-    async function initSession() {
-      // 1. Grab the existing Supabase session
-      const { data: { session } } = await supabase.auth.getSession();
-      setSession(session);
-      setUserId(session?.user?.id ?? '');
-  
-      // 2. If a user is already logged in, upsert & set the Flask cookie
-      if (session?.user) {
-        await upsertAndSetFlask(session.user);
-      }
-    }
-  
-    // 3. Listen for any future login/logout events
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setSession(session);
-      setUserId(session?.user?.id ?? '');
-  
-      if (session?.user) {
-        await upsertAndSetFlask(session.user);
-      }
-    });
-  
-    initSession();
-  
-    return () => {
-      listener?.subscription.unsubscribe();
-    };
-  }, []);
-  
-  // factor out the common upsert + Flask‐cookie logic
-  async function upsertAndSetFlask(user: { id: string; email: string | null }) {
-    const uid   = user.id;
-    const email = user.email!;
-  
-    // ▶ Upsert into Supabase to avoid 409
-    await supabase
-      .from('users')
-      .upsert(
-        { user_id: uid, email },
-        { onConflict: 'user_id', returning: 'minimal' }
-      );
-  
-    // ▶ Hit your Flask /set_session to set the session cookie
-    const res = await fetch(`${API_URL}/set_session`, {
-      method: 'POST',
-      credentials: 'include',         // must be include
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: uid }),
-    });
-  
-    if (!res.ok) {
-      console.error('Failed to set Flask session:', await res.text());
-    }
-  }
-  
-
-  useEffect(() => {
-    if (!session || !userId) return;
-  
     async function bootstrap() {
-      // A) ping the extension
+      // ping extension
       const ext = await new Promise<boolean>(resolve => {
         function onMsg(e: MessageEvent) {
-          if (e.source === window && e.data?.action === "extensionLoaded") {
-            window.removeEventListener("message", onMsg);
-            resolve(true);
+          if (e.data?.action === 'extensionLoaded') {
+            window.removeEventListener('message', onMsg)
+            resolve(true)
           }
         }
-        window.addEventListener("message", onMsg);
-        window.postMessage({ action: "pingExtension" }, "*");
+        window.addEventListener('message', onMsg)
+        window.postMessage({ action: 'pingExtension' }, '*')
         setTimeout(() => {
-          window.removeEventListener("message", onMsg);
-          resolve(false);
-        }, 500);
-      });
-      setExtensionInstalled(ext);
-  
-      // B) pull onboarding flag + invoice count
-      const [{ data: prefs, error: pErr }, { count = 0, error: iErr }] =
-        await Promise.all([
-          supabase
-            .from("users")
-            .select("onboarding_complete,onboarding_intro_complete")
-            .eq("user_id", userId)
-            .maybeSingle(),
-          supabase
-            .from("invoices")
-            .select("id", { count: "exact", head: true })
-            .eq("user_id", userId),
-        ]);
-  
-      if (!pErr) {
-        const hasOnboarded = !!prefs?.onboarding_complete;
-        setOnboardingComplete(hasOnboarded);
-        setShowOnboardingReminder(!hasOnboarded);
-      }
-      if (!iErr) {
-        setTotalInvoices(count);
-        const hasInv = count > 0;
-        setInvoicesUploaded(hasInv);
-        setShowInvoiceReminder(!hasInv);
-      }
-  
-      // C) done
-      setIsSetupLoading(false);
+          window.removeEventListener('message', onMsg)
+          resolve(false)
+        }, 500)
+      })
+      setExtensionInstalled(ext)
+
+      // pull prefs + invoice count
+      const [{ data: prefs }, { count = 0 }] = await Promise.all([
+        supabase
+          .from('users')
+          .select('onboarding_complete')
+          .eq('user_id', userId)
+          .maybeSingle(),
+        supabase
+          .from('invoices')
+          .select('id', { head: true, count: 'exact' })
+          .eq('user_id', userId),
+      ])
+
+      const hasOnboarded = !!prefs?.onboarding_complete
+      setOnboardingComplete(hasOnboarded)
+      setShowOnboardingReminder(!hasOnboarded)
+
+      setTotalInvoices(count)
+      setInvoicesUploaded(count > 0)
+      setShowInvoiceReminder(count === 0)
+
+      setIsSetupLoading(false)
     }
-  
-    bootstrap();
-  }, [session, userId]);
 
+    bootstrap()
+    .catch(console.error)
+    .finally(() => setIsSetupLoading(false))
+}, [userId])
 
+  // B) fetch groceries data
   useEffect(() => {
-    // don’t try to fetch until we have a valid session
-    if (!session) return;
-  
+    if (!session) return
     async function fetchGroceries() {
-      setIsLoading(true);
+      setIsLoading(true)
       try {
-        const token = session.access_token;
-  
-        const [predictedRes, orderedRes] = await Promise.all([
+        const token = session.access_token
+        const [predRes, ordRes] = await Promise.all([
           fetch(`${API_URL}/get_predicted_groceries`, {
-            credentials: "include",  // harmless to keep in case you have any cookie-based fallback
-            headers: {
-              "Content-Type":  "application/json",
-              "Authorization": `Bearer ${token}`,
-            },
+            headers: { 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
+            credentials: 'include',
           }),
           fetch(`${API_URL}/get_ordered_groceries?user_id=${userId}`, {
-            credentials: "include",
-            headers: {
-              "Content-Type":  "application/json",
-              "Authorization": `Bearer ${token}`,
-            },
+            headers: { 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
+            credentials: 'include',
           }),
-        ]);
-  
-        if (!predictedRes.ok || !orderedRes.ok) {
-          throw new Error("Failed to fetch groceries");
-        }
-  
-        const predictedData = await predictedRes.json();
-        const orderedData   = await orderedRes.json();
-  
-        setGroceries(predictedData.predicted_groceries);
-        setOrderedGroceries(orderedData.ordered_groceries);
-  
-        const cats = new Set<string>([
-          "all",
-          ...Object.keys(predictedData.predicted_groceries  || {}),
-          ...Object.keys(orderedData.ordered_groceries     || {}),
-        ]);
-        setCategories(Array.from(cats));
-        setFilteredCategory("all");
-  
+        ])
+
+        if (!predRes.ok || !ordRes.ok) throw new Error('Fetch failed')
+
+        const { predicted_groceries } = await predRes.json()
+        const { ordered_groceries }   = await ordRes.json()
+
+        setGroceries(predicted_groceries)
+        setOrderedGroceries(ordered_groceries)
+
+        const cats = new Set(['all', ...Object.keys(predicted_groceries), ...Object.keys(ordered_groceries)])
+        setCategories(Array.from(cats))
+        setFilteredCategory('all')
         setActiveTab(
-          Object.values(predictedData.predicted_groceries).flat().length > 0
-            ? "predicted"
-            : "ordered"
-        );
-      } catch (err) {
-        console.error("[ERROR] Fetching groceries failed:", err);
+          Object.values(predicted_groceries).flat().length > 0
+            ? 'predicted'
+            : 'ordered'
+        )
+      } catch (error) {
+        console.error(error)
       } finally {
-        setIsLoading(false);
+        setIsLoading(false)
       }
     }
-  
-    fetchGroceries();
-  }, [API_URL, userId, session]);
-  
+    fetchGroceries()
+  }, [session, userId])
 
 // 2. Helper to pull grams/kg out of a name
 function parseGrams(name: string): number {
@@ -783,6 +702,10 @@ useEffect(() => {
     setSelectedItems(newSelected);
   };
   
+  // 1) Wait for Supabase to tell us if we have a user
+if (loading) {
+  return null    // or a tiny loader if you prefer
+}
   
   // 1) Early‐return “loader in your shell” while we’re waiting
   if (isSetupLoading) {

@@ -34,8 +34,11 @@ export default function SessionListener() {
   async function upsertUser(u: { id: string; email: string | null }) {
     console.log('[SessionListener] upsertUser start →', u.id, u.email)
     const { data, error } = await supabase
-      .from('users')
-      .upsert({ user_id: u.id, email: u.email })
+    .from('users')
+    .upsert(
+      { user_id: u.id, email: u.email },
+      { onConflict: 'user_id' }
+    )
     console.log('[SessionListener] upsertUser result →', { data, error })
   }
 
