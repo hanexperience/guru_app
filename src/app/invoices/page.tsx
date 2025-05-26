@@ -7,6 +7,7 @@ import Sidebar from '../components/Sidebar'
 import InvoiceUploader from '../components/invoices/InvoiceUploader'
 import { supabase } from '@/lib/supabaseClient'
 import useSupabaseSession from '@/lib/useSupabaseSession'
+import GroceryWrapUp from '../components/GroceryWrapUp'
 
 interface Invoice {
   id: number
@@ -124,6 +125,8 @@ export default function InvoicesPage() {
           <h1 className="text-3xl font-bold mb-6">
             {invoices.length ? 'Your Invoices' : 'No Invoices Found'}
           </h1>
+
+          <GroceryWrapUp />
 
           {invoices.length === 0 ? (
             <InvoiceUploader onSuccess={handleUploadSuccess} />
