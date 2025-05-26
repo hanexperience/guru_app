@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
@@ -599,24 +598,15 @@ const ModernLandingPage = () => {
               © 2025 Covered, Inc. All rights reserved.
             </p>
             <div className="flex space-x-6 mt-4 md:mt-0">
-              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M22 5.5a8.5 8.5 0 01-2.8.8 4.3 4.3 0 001.9-2.4c-.9.5-1.8.9-2.9 1.1a4.3 4.3 0 00-7.3 3.9 12.3 12.3 0 01-8.9-4.5 4.3 4.3 0 001.3 5.7 4.2 4.2 0 01-1.9-.5v.1a4.3 4.3 0 003.4 4.2 4.3 4.3 0 01-1.9.1 4.3 4.3 0 004 3 8.5 8.5 0 01-5.3 1.8c-.3 0-.7 0-1-.1a12.1 12.1 0 006.5 1.9c7.8 0 12.1-6.5 12.1-12.1 0-.2 0-.4 0-.5a8.6 8.6 0 002.1-2.2z"></path>
-              </svg>
-              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2.2a9.8 9.8 0 00-3.1 19V14h-2v-2h2v-1.5c0-2 1.2-3 3-3 .8 0 1.6.1 1.6.1v1.8h-.9c-.9 0-1.2.5-1.2 1.1V12h2l-.3 2h-1.7v7.2A9.8 9.8 0 0012 2.2z"></path>
-              </svg>
-              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v15H2V9z"></path>
-                <circle cx="4" cy="4" r="2"></circle>
-              </svg>
-              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"></path>
-              </svg>
+              <a href="#" className="text-gray-500 hover:text-gray-700 text-sm transition-colors">Privacy</a>
+              <a href="#" className="text-gray-500 hover:text-gray-700 text-sm transition-colors">Terms</a>
+              <a href="#" className="text-gray-500 hover:text-gray-700 text-sm transition-colors">Cookies</a>
             </div>
           </div>
         </div>
-      </footer>
-    </div>
-  );
-};
+        </footer>
+        </div>  
+  );       
+};         
 
+export default ModernLandingPage;
