@@ -413,152 +413,128 @@ const visibleEntries = cartEntries.filter(([id]) => {
   }
 
   // Enhanced Recommendation Card Component
-const EnhancedRecommendationCard = ({
-  recommendation,
-  index,
-  onAcceptSwap,
-}: {
-  recommendation: AnalyzeResponse['recommendations'][number]
-  index: number
-  onAcceptSwap: (origSku: string, newSku: string, price: number) => void
-}) => {
-  // build a combined list: [original, ...alternatives]
-  const { original_item: orig, alternatives } = recommendation
-  const allOptions = [
-    {
-      product_id: orig.product_id,
-      name:       orig.name,
-      reason:     'Original',
-      price:      orig.price,
-      image_url:  (orig as any).image_url,
-    },
-    ...alternatives.map(a => ({
-      product_id: a.product_id,
-      name:       a.name,
-      reason:     a.reason,
-      price:      a.price,
-      image_url:  a.image_url,
-    })),
-  ]
-
-  // track which SKU is currently shown/swapped in
-  const [currentSKU, setCurrentSKU] = useState(orig.product_id)
-  const currentIndex = allOptions.findIndex(o => o.product_id === currentSKU)
-  const currentOpt   = allOptions[currentIndex]
-
-  // compute savings against the original
-  const savings        = orig.price - currentOpt.price
-  const savingsPercent = ((savings / orig.price) * 100).toFixed(1)
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.1 }}
-      className="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-all duration-200"
-    >
-      {/* Header: always show the ORIGINAL’s name & quantity */}
-      <div className="p-4 border-b border-gray-100">
-        <div className="flex items-center justify-between">
-          <div className="flex-1">
-            <h4 className="font-semibold text-gray-900 text-sm mb-1">
-              {orig.name}
-            </h4>
-            <p className="text-gray-500 text-xs">
-              Current: ${orig.price.toFixed(2)} × {orig.quantity}
-            </p>
-          </div>
-          <button
-              onClick={() => setIsExpanded(prev => !prev)}
+  const EnhancedRecommendationCard = ({ recommendation, index, onAcceptSwap }: {
+    recommendation: any,
+    index: number,
+    onAcceptSwap: (originalId: string, replacement: any) => void
+  }) => {
+    const [selectedAlternative, setSelectedAlternative] = useState(0)
+    const [isExpanded, setIsExpanded] = useState(false)
+    
+    const original = recommendation.original_item
+    const alternatives = recommendation.alternatives
+    const currentAlt = alternatives[selectedAlternative]
+    
+    const savings = original.price - currentAlt.price
+    const savingsPercent = ((savings / original.price) * 100).toFixed(1)
+    
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: index * 0.1 }}
+        className="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-all duration-200"
+      >
+        {/* Original Item Header */}
+        <div className="p-4 border-b border-gray-100">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <h4 className="font-semibold text-gray-900 text-sm mb-1">{original.name}</h4>
+              <p className="text-gray-500 text-xs">Current: ${original.price.toFixed(2)} × {original.quantity}</p>
+            </div>
+            <button
+              onClick={() => setIsExpanded(!isExpanded)}
               className="ml-2 p-1 rounded-full hover:bg-gray-100 transition-colors"
             >
-              <svg
-                className={`w-4 h-4 transition-transform ${
-                  isExpanded ? 'rotate-180' : ''
-                }`}
-                fill="none"
-                stroke="currentColor"
+              <svg 
+                className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} 
+                fill="none" 
+                stroke="currentColor" 
                 viewBox="0 0 24 24"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
-
-        </div>
-      </div>
-
-      {/* Preview of the currently selected option */}
-      <div className="p-4">
-        <div className="flex items-start space-x-3">
-          <div className="relative w-16 h-16 flex-shrink-0">
-            <Image
-              src={currentOpt.image_url || '/api/placeholder/200/200'}
-              alt={currentOpt.name}
-              fill
-              className="object-contain rounded-lg"
-            />
           </div>
-          <div className="flex-1 min-w-0">
-            <h5 className="font-medium text-gray-900 text-sm mb-1 line-clamp-2">
-              {currentOpt.name}
-            </h5>
-            <p className="text-xs text-gray-600 mb-2 line-clamp-2">
-              {currentOpt.reason}
-            </p>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <span className="text-sm font-semibold text-gray-900">
-                  ${currentOpt.price.toFixed(2)}
-                </span>
-                {savings > 0 && (
-                  <span className="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs font-medium">
-                    Save ${savings.toFixed(2)} ({savingsPercent}%)
+        </div>
+
+        {/* Best Alternative Preview */}
+        <div className="p-4">
+          <div className="flex items-start space-x-3">
+            {/* Alternative Image */}
+            <div className="relative w-16 h-16 flex-shrink-0">
+              <Image
+                src={currentAlt.image_url || '/api/placeholder/200/200'}
+                alt={currentAlt.name}
+                fill
+                className="object-contain rounded-lg"
+              />
+            </div>
+
+            {/* Alternative Info */}
+            <div className="flex-1 min-w-0">
+              <h5 className="font-medium text-gray-900 text-sm mb-1 line-clamp-2">
+                {currentAlt.name}
+              </h5>
+              <p className="text-xs text-gray-600 mb-2 line-clamp-2">
+                {currentAlt.reason}
+              </p>
+              
+              {/* Price Comparison */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm font-semibold text-gray-900">
+                    ${currentAlt.price.toFixed(2)}
                   </span>
-                )}
-                {savings < 0 && (
-                  <span className="bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full text-xs font-medium">
-                    +${Math.abs(savings).toFixed(2)} premium
-                  </span>
-                )}
+                  {savings > 0 && (
+                    <span className="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs font-medium">
+                      Save ${savings.toFixed(2)} ({savingsPercent}%)
+                    </span>
+                  )}
+                  {savings < 0 && (
+                    <span className="bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full text-xs font-medium">
+                      +${Math.abs(savings).toFixed(2)} premium
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Quick-swap buttons for each option (including “Original”) */}
-        <div className="mt-3 pt-3 border-t border-gray-100 overflow-x-auto">
-          <div className="flex space-x-1 pb-2">
-            {allOptions.map((opt, idx) => (
-              <button
-                key={opt.product_id}
-                onClick={() => {
-                  if (opt.product_id === currentSKU) return
-                  onAcceptSwap(currentSKU, opt.product_id, opt.price)
-                  setCurrentSKU(opt.product_id)
-                }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  idx === currentIndex
-                    ? 'bg-indigo-100 text-indigo-700 border border-indigo-200'
-                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                {idx === 0 ? 'Original' : `Option ${idx}`} • ${opt.price.toFixed(2)}
-              </button>
-            ))}
-          </div>
-        </div>
+          {/* Alternative Selector */}
+          {alternatives.length > 1 && (
+            <div className="mt-3 pt-3 border-t border-gray-100">
+              <div className="flex space-x-1 overflow-x-auto pb-2">
+                {alternatives.map((alt, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setSelectedAlternative(idx)}
+                    className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      selectedAlternative === idx
+                        ? 'bg-indigo-100 text-indigo-700 border border-indigo-200'
+                        : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                    }`}
+                  >
+                    Option {idx + 1} • ${alt.price.toFixed(2)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-        {/* Swap action button */}
-        <div className="mt-4 flex space-x-2">
+          {/* Action Button */}
+          <div className="mt-4 flex space-x-2">
           <button
             onClick={() =>
-              onAcceptSwap(currentSKU, currentOpt.product_id, currentOpt.price)
+              onAcceptSwap(
+                // originalId:
+                String(original.product_id),
+                // replacementId & price:
+                String(currentAlt.product_id),
+                currentAlt.price!
+              )
             }
+
             className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center space-x-1"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -567,77 +543,73 @@ const EnhancedRecommendationCard = ({
             </svg>
             <span>Swap Item</span>
           </button>
-          {isExpanded && (
-            <button
-              onClick={() => setIsExpanded(false)}
-              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
-            >
-              Collapse
-            </button>
-          )}
-        </div>
-      </div>
 
-      {/* Expanded list of all options */}
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="border-t border-gray-100 overflow-hidden"
-          >
-            <div className="p-4 bg-gray-50">
-              <h6 className="font-medium text-gray-900 text-sm mb-3">
-                All Alternatives
-              </h6>
-              <div className="space-y-3">
-                {allOptions.map((opt, idx) => (
-                  <div
-                    key={opt.product_id}
-                    className={`p-3 rounded-lg border transition-colors cursor-pointer ${
-                      opt.product_id === currentSKU
-                        ? 'border-indigo-200 bg-indigo-50'
-                        : 'border-gray-200 bg-white hover:border-gray-300'
-                    }`}
-                    onClick={() => setCurrentSKU(opt.product_id)}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <p className="font-medium text-sm text-gray-900">
-                          {opt.name}
-                        </p>
-                        <p className="text-xs text-gray-600 mt-1">
-                          {opt.reason}
-                        </p>
-                      </div>
-                      <div className="text-right ml-4">
-                        <p className="font-semibold text-sm">
-                          ${opt.price.toFixed(2)}
-                        </p>
-                        {orig.price - opt.price > 0 ? (
-                          <p className="text-xs text-green-600">
-                            Save ${(orig.price - opt.price).toFixed(2)}
-                          </p>
-                        ) : (
-                          <p className="text-xs text-orange-600">
-                            +${(opt.price - orig.price).toFixed(2)}
-                          </p>
-                        )}
+            
+            {isExpanded && (
+              <button
+                onClick={() => setIsExpanded(false)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+              >
+                Collapse
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Expanded Details */}
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="border-t border-gray-100 overflow-hidden"
+            >
+              <div className="p-4 bg-gray-50">
+                <h6 className="font-medium text-gray-900 text-sm mb-3">All Alternatives</h6>
+                <div className="space-y-3">
+                  {alternatives.map((alt, idx) => (
+                    <div 
+                      key={idx}
+                      className={`p-3 rounded-lg border transition-colors cursor-pointer ${
+                        selectedAlternative === idx 
+                          ? 'border-indigo-200 bg-indigo-50' 
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                      onClick={() => setSelectedAlternative(idx)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="font-medium text-sm text-gray-900">{alt.name}</p>
+                          <p className="text-xs text-gray-600 mt-1">{alt.reason}</p>
+                          {alt.availability && (
+                            <p className="text-xs text-green-600 mt-1">✓ {alt.availability}</p>
+                          )}
+                        </div>
+                        <div className="text-right ml-4">
+                          <p className="font-semibold text-sm">${alt.price.toFixed(2)}</p>
+                          {original.price - alt.price > 0 ? (
+                            <p className="text-xs text-green-600">
+                              Save ${(original.price - alt.price).toFixed(2)}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-orange-600">
+                              +${(alt.price - original.price).toFixed(2)}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  )
-}
-
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    )
+  }
 
   // Don't render anything if closed
   if (!isOpen) return null
