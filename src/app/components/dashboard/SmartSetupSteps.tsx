@@ -149,7 +149,7 @@ export default function SmartSetupSteps({
           icon: <Chrome className="text-green-600" size={28} />,
           action: effectiveExtension
             ? { text: "Installed", icon: <CheckCircle size={20} /> }
-            : { text: "Install", href: "https://chrome.google.com/webstore/detail/…" }
+            : { text: "Install", href: "https://chrome.google.com/webstore/detail/memhohcbdglbiihnajdhokkpaimcpkob" }
         };
       default:
         return null;
