@@ -111,9 +111,21 @@ export default function SideCart({
   if (hasWoolworths)               vendorTabs.push('woolworths')
   if (hasColes)                    vendorTabs.push('coles')
 
+  // 7) Filter cart entries & recommendations by vendor tab
+  const filteredCartEntries = cartEntries.filter(([id]) => {
+    const item = getItemData(+id)
+    if (vendorFilter === 'all') return true
+    if (vendorFilter === 'woolworths') return Boolean(item?.woolworths_product_id)
+    return Boolean(item?.coles_product_id)
+  })
 
+  const filteredRecommendations = analysis?.recommendations.filter(rec => {
+    const origItem = getItemData(Number(rec.original_item.product_id))
+    if (vendorFilter === 'all') return true
+    if (vendorFilter === 'woolworths') return Boolean(origItem?.woolworths_product_id)
+    return Boolean(origItem?.coles_product_id)
+  }) ?? []
 
-  // — Handlers
 
   async function handleAnalyze() {
     setAnalysisLoading(true)
@@ -253,48 +265,74 @@ export default function SideCart({
     handleSend('woolworths')
     handleSend('coles')
   }
+
+
   async function onAcceptSwap(
-    originalId: string,
-    replacementId: string,
+    originalVendorSku: string,
+    replacementVendorSku: string,
     replacementPrice: number
   ) {
     if (!analysis) return
   
-    console.log('Swapping', originalId, '→', replacementId)
+    // 1) Find the cart‐entry key whose item matches the original vendor SKU
+    const origEntry = Object.entries(selectedItems).find(([key, sel]) => {
+      const item = getItemData(Number(key))
+      return (
+        item != null &&
+        (item.woolworths_product_id === originalVendorSku ||
+         item.coles_product_id      === originalVendorSku)
+      )
+    })
+    if (!origEntry) return
   
-    // 1) How many of the original were in the cart?
-    const origCart   = selectedItems[originalId] ?? { quantity: 0, price: replacementPrice }
-    const qtyToSwap  = origCart.quantity || 1
-    const origPrice  = origCart.price
+    const [origKeyStr, origSel] = origEntry
+    const origKey   = Number(origKeyStr)
+    const qtyToSwap = origSel.quantity
+    const origPrice = origSel.price
   
-    // 2) Remove original from UI
-    onQuantityChange(
-      Number(originalId),
-      -qtyToSwap,
-      origPrice,
-    )
+    // 2) Remove the original
+    onQuantityChange(origKey, -qtyToSwap, origPrice)
   
-    // 3) Add replacement into UI
-    onQuantityChange(
-      Number(replacementId),
-      qtyToSwap,
-      replacementPrice,
-    )
+    // 3) Figure out which key to use for the replacement
+    //    (maybe it’s already in selectedItems, else map via groceryItems or fallback to the SKU itself)
+    let repKey: number
+    const existingRep = Object.entries(selectedItems).find(([key]) => {
+      const item = getItemData(Number(key))
+      return (
+        item != null &&
+        (item.woolworths_product_id === replacementVendorSku ||
+         item.coles_product_id      === replacementVendorSku)
+      )
+    })
+    if (existingRep) {
+      repKey = Number(existingRep[0])
+    } else {
+      // try finding in your master groceryItems list
+      const found = groceryItems.find(item =>
+        item.woolworths_product_id === replacementVendorSku ||
+        item.coles_product_id      === replacementVendorSku
+      )
+      repKey = found ? found.id : Number(replacementVendorSku)
+    }
   
-    // 4) Persist the swap
-    const newSwap      = {
-      original:    originalId,
-      replacement: replacementId,
+    // 4) Add the replacement with the same quantity
+    onQuantityChange(repKey, qtyToSwap, replacementPrice)
+  
+    // 5) Update & persist appliedSwaps exactly as before
+    const newSwap = {
+      original:    originalVendorSku,
+      replacement: replacementVendorSku,
       price:       replacementPrice,
     }
-    const updatedSwaps = [...appliedSwaps, newSwap]
+    const updatedSwaps = [
+      ...appliedSwaps.filter(s => s.original !== originalVendorSku),
+      newSwap,
+    ]
     setAppliedSwaps(updatedSwaps)
-  
     const { error } = await supabase
       .from('cart_analyses')
       .update({ applied_swaps: updatedSwaps })
       .eq('id', analysis.analysisId)
-  
     if (error) console.error('Failed to save swap:', error)
   }
   
@@ -778,19 +816,21 @@ const visibleEntries = cartEntries.filter(([id]) => {
                     </div>
                   </div>
 
-                  {/* Enhanced Scrollable Recommendations */}
-                  <div className="flex-1 overflow-y-auto">
-                    <div className="p-4 space-y-4">
-                      {analysis.recommendations.map((rec, index) => (
-                        <EnhancedRecommendationCard
-                          key={`${rec.original_item.product_id}-${index}`}
-                          recommendation={rec}
-                          index={index}
-                          onAcceptSwap={onAcceptSwap}
-                        />
-                      ))}
+                {/* Enhanced Scrollable Recommendations */}
+                    {/* Enhanced Scrollable Recommendations */}
+                    <div className="flex-1 overflow-y-auto">
+                      <div className="p-4 space-y-4">
+                        {filteredRecommendations.map((rec, index) => (
+                          <EnhancedRecommendationCard
+                            key={`${rec.original_item.product_id}-${index}`}
+                            recommendation={rec}
+                            index={index}
+                            onAcceptSwap={onAcceptSwap}
+                          />
+                        ))}
+                      </div>
                     </div>
-                  </div>
+
 
                   {/* Fixed Bottom Summary */}
                   <div className="bg-white border-t p-4 flex-shrink-0">
@@ -874,13 +914,9 @@ const visibleEntries = cartEntries.filter(([id]) => {
                   </div>
                 ) : (
                   <div className="p-4 space-y-3">
-                    <AnimatePresence>
-                    {visibleEntries.map(([id, sel], idx) => (
-                      <ProductCard
-                        key={`${id}-${idx}`}
-                        id={id}
-                        sel={sel}
-                      />
+                  <AnimatePresence>
+                    {filteredCartEntries.map(([id, sel], idx) => (
+                      <ProductCard key={`${id}-${idx}`} id={id} sel={sel} />
                     ))}
                   </AnimatePresence>
 

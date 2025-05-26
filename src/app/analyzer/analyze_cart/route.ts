@@ -277,42 +277,73 @@ Respond ONLY with a JSON array of objects:
           throw new Error(`Failed to parse picks JSON: ${e.message}`)
         }
 
-        // 3e) Stitch picks back to metadata, with fallback fetch
-        const alternatives = await Promise.all(
-          picks.map(async pick => {
-            // Try first among the 5 candidates
-            let match = candidatesList.find(
-              c => String((c as any)[skuCol]) === pick.product_id
-            )
+// ── inside your picks.map(async pick => { … }) ──
 
-            // If it wasn’t in the 5, fetch it directly
-            if (!match) {
-              const { data: extra, error: extraErr } = await supabase
-                .from(table)
-                .select(selectCandidates)
-                .eq(skuCol, Number(pick.product_id))
-                .limit(1)
-                .maybeSingle()
+// 3e) Stitch picks back to metadata, with smarter fallback
+const alternatives = await Promise.all(
+  picks.map(async pick => {
+    // first try the 5 live store candidates
+    let match = candidatesList.find(
+      c => String((c as any)[skuCol]) === pick.product_id
+    )
 
-              if (extraErr) console.error('Fallback lookup error:', extraErr)
-              if (!extra) {
-                throw new Error(`Unable to lookup fallback SKU ${pick.product_id}`)
-              }
-              match = extra
-            }
+    if (!match) {
+      // 1) try a full-table lookup in the same store
+      const { data: extra, error: extraErr } = await supabase
+        .from(table)
+        .select(selectCandidates)
+        .eq(skuCol, Number(pick.product_id))
+        .limit(1)
+        .maybeSingle()
 
-            return {
-              product_id:          pick.product_id,
-              name:                match.product_name,
-              price:               pick.price,
-              unit_price:          match.unit_price,
-              image_url:           match.image_url,
-              reason:              pick.reason,
-              vendor_product_code: pick.product_id,
-              foundInDB:           true,
-            }
-          })
-        )
+      if (extraErr) console.error('Store fallback errored:', extraErr)
+      if (extra) {
+        match = extra
+      }
+    }
+
+    if (!match) {
+      // 2) FINAL fallback: check your grocery_items table by internal id
+      const idNum = Number(pick.product_id)
+      const { data: gi, error: giErr } = await supabase
+        .from('grocery_items')
+        .select(`
+          id AS product_id,
+          item_name AS product_name,
+          price,
+          image_url,
+          unit_price
+        `)
+        .eq('id', idNum)
+        .maybeSingle()
+      if (giErr) console.error('Grocery_items lookup errored:', giErr)
+      if (gi) {
+        // adapt it to the same shape
+        match = {
+          [skuCol]:     String(gi.product_id),
+          product_name: gi.product_name,
+          price:        gi.price,
+          image_url:    gi.image_url,
+          unit_price:   (gi as any).unit_price,
+        } as any
+      }
+    }
+
+    if (!match) {
+      // still not found anywhere? bail
+      throw new Error(`Unable to look up SKU ${pick.product_id}`)
+    }
+
+    return {
+      product_id: pick.product_id,
+      name:        match.product_name,
+      price:       pick.price,
+      unit_price:  (match as any).unit_price,
+      image_url:   match.image_url,
+      reason:      pick.reason,
+    }
+  })
+)
 
         return {
           original_item: {

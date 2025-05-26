@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
@@ -28,11 +29,11 @@ const itemVariants = {
 const GlassCard = ({ children, className = "", hover = true }) => {
   return (
     <motion.div
-      className={`bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl rounded-3xl overflow-hidden ${className}`}
+      className={`bg-white/90 backdrop-blur-xl border border-emerald-200/40 shadow-lg rounded-3xl overflow-hidden ${className}`}
       whileHover={hover ? { 
         y: -8, 
         scale: 1.02,
-        boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+        boxShadow: "0 25px 50px -12px rgba(16, 185, 129, 0.15)",
         transition: { duration: 0.3, ease: "easeOut" }
       } : {}}
     >
@@ -44,9 +45,9 @@ const GlassCard = ({ children, className = "", hover = true }) => {
 // Modern button with micro-interactions
 const Button = ({ onClick, children, variant = "primary", className = "", size = "lg" }) => {
   const variants = {
-    primary: "bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-white shadow-lg hover:shadow-emerald-500/25",
-    secondary: "bg-white/20 text-white border border-white/30 backdrop-blur-sm hover:bg-white/30",
-    ghost: "text-emerald-400 hover:bg-emerald-400/10"
+    primary: "bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500 text-white shadow-lg hover:shadow-emerald-400/25",
+    secondary: "bg-white/90 text-emerald-700 border border-emerald-200 backdrop-blur-sm hover:bg-white",
+    ghost: "text-emerald-600 hover:bg-emerald-100/50"
   };
   
   const sizes = {
@@ -79,10 +80,10 @@ const Button = ({ onClick, children, variant = "primary", className = "", size =
 // Animated background orbs
 const FloatingOrb = ({ size = 400, color = "emerald", delay = 0, x = "50%", y = "50%" }) => {
   const colors = {
-    emerald: "bg-gradient-to-br from-emerald-400/30 to-teal-300/20",
-    cyan: "bg-gradient-to-br from-cyan-400/30 to-blue-300/20",
-    purple: "bg-gradient-to-br from-purple-400/30 to-pink-300/20",
-    yellow: "bg-gradient-to-br from-yellow-400/30 to-orange-300/20"
+    emerald: "bg-gradient-to-br from-emerald-200/30 to-teal-100/20",
+    cyan: "bg-gradient-to-br from-teal-200/30 to-emerald-100/20",
+    purple: "bg-gradient-to-br from-emerald-300/20 to-teal-200/20",
+    yellow: "bg-gradient-to-br from-teal-200/30 to-emerald-200/20"
   };
 
   return (
@@ -127,7 +128,7 @@ const ParticleField = () => {
       {particles.map((particle) => (
         <motion.div
           key={particle.id}
-          className="absolute bg-white/20 rounded-full"
+          className="absolute bg-emerald-300/20 rounded-full"
           style={{
             left: `${particle.x}%`,
             top: `${particle.y}%`,
@@ -168,7 +169,7 @@ const ModernLandingPage = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900 text-white overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-emerald-100 text-gray-800 overflow-hidden">
       {/* Hero Section */}
       <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
         {/* Dynamic background */}
@@ -182,7 +183,7 @@ const ModernLandingPage = () => {
 
         {/* Interactive cursor glow */}
         <div 
-          className="absolute w-96 h-96 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none transition-all duration-1000 ease-out"
+          className="absolute w-96 h-96 bg-emerald-300/20 rounded-full blur-3xl pointer-events-none transition-all duration-1000 ease-out"
           style={{
             left: `${mousePosition.x}%`,
             top: `${mousePosition.y}%`,
@@ -200,7 +201,7 @@ const ModernLandingPage = () => {
             transition={{ duration: 0.8, delay: 0.2 }}
             className="mb-8"
           >
-            <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 backdrop-blur-sm">
+            <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 backdrop-blur-sm">
               ✨ Revolutionary Savings Platform
             </span>
           </motion.div>
@@ -211,15 +212,15 @@ const ModernLandingPage = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, delay: 0.4 }}
           >
-            <span className="bg-gradient-to-r from-white via-emerald-200 to-teal-300 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-gray-700 via-gray-800 to-gray-900 bg-clip-text text-transparent">
               Get
             </span>{" "}
             <span className="relative">
-              <span className="bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 bg-clip-text text-transparent">
                 Covered
               </span>
               <motion.div
-                className="absolute -inset-2 bg-gradient-to-r from-emerald-400/20 to-teal-400/20 blur-xl -z-10"
+                className="absolute -inset-2 bg-gradient-to-r from-emerald-300/20 to-teal-300/20 blur-xl -z-10"
                 animate={{
                   scale: [1, 1.1, 1],
                   opacity: [0.5, 0.8, 0.5]
@@ -234,13 +235,13 @@ const ModernLandingPage = () => {
           </motion.h1>
 
           <motion.p
-            className="text-xl md:text-2xl text-slate-300 max-w-3xl mx-auto mb-12 leading-relaxed"
+            className="text-xl md:text-2xl text-gray-600 max-w-3xl mx-auto mb-12 leading-relaxed"
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8, duration: 0.8 }}
           >
             Transform your everyday spending into{" "}
-            <span className="text-transparent bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text font-semibold">
+            <span className="text-transparent bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text font-semibold">
               extraordinary experiences
             </span>{" "}
             with AI-powered savings that actually matter.
@@ -252,7 +253,7 @@ const ModernLandingPage = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 1.2, duration: 0.8 }}
           >
-            <Button size="xl" className="shadow-2xl shadow-emerald-500/20">
+            <Button size="xl" className="shadow-2xl shadow-emerald-400/20">
               🚀 Start Your Journey
             </Button>
             
@@ -273,12 +274,12 @@ const ModernLandingPage = () => {
                 {[
                   { bg: "from-pink-400 to-red-400", emoji: "👩‍💼" },
                   { bg: "from-blue-400 to-purple-400", emoji: "👨‍🚀" },
-                  { bg: "from-green-400 to-emerald-400", emoji: "👩‍🎨" },
-                  { bg: "from-yellow-400 to-orange-400", emoji: "👨‍💻" }
+                  { bg: "from-emerald-400 to-teal-400", emoji: "👩‍🎨" },
+                  { bg: "from-teal-400 to-emerald-500", emoji: "👨‍💻" }
                 ].map((user, i) => (
                   <motion.div 
                     key={i}
-                    className={`w-14 h-14 rounded-full bg-gradient-to-br ${user.bg} flex items-center justify-center text-xl border-2 border-white/20 shadow-lg`}
+                    className={`w-14 h-14 rounded-full bg-gradient-to-br ${user.bg} flex items-center justify-center text-xl border-2 border-white shadow-lg`}
                     whileHover={{ scale: 1.1, zIndex: 10 }}
                     transition={{ duration: 0.2 }}
                   >
@@ -287,7 +288,7 @@ const ModernLandingPage = () => {
                 ))}
               </div>
               <div className="text-left">
-                <p className="text-emerald-300 font-semibold">2,547+ happy users</p>
+                <p className="text-emerald-700 font-semibold">2,547+ happy users</p>
                 <div className="flex items-center space-x-1">
                   {Array(5).fill(0).map((_, i) => (
                     <motion.div
@@ -301,7 +302,7 @@ const ModernLandingPage = () => {
                       </svg>
                     </motion.div>
                   ))}
-                  <span className="text-sm text-slate-400 ml-2">4.9/5</span>
+                  <span className="text-sm text-gray-500 ml-2">4.9/5</span>
                 </div>
               </div>
             </div>
@@ -314,15 +315,15 @@ const ModernLandingPage = () => {
           animate={{ y: [0, 10, 0] }}
           transition={{ duration: 2, repeat: Infinity }}
         >
-          <div className="w-6 h-10 border-2 border-white/30 rounded-full flex justify-center">
-            <div className="w-1 h-3 bg-white/50 rounded-full mt-2" />
+          <div className="w-6 h-10 border-2 border-emerald-400/50 rounded-full flex justify-center">
+            <div className="w-1 h-3 bg-emerald-400/70 rounded-full mt-2" />
           </div>
         </motion.div>
       </section>
 
       {/* Features Section */}
       <section className="py-32 relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-slate-800/50 to-slate-900" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/50 to-emerald-50/80" />
         
         <div className="relative z-10 max-w-7xl mx-auto px-6">
           <motion.div 
@@ -332,22 +333,22 @@ const ModernLandingPage = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 backdrop-blur-sm mb-6 inline-block">
+            <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 backdrop-blur-sm mb-6 inline-block">
               💡 Intelligent Features
             </span>
             <h2 className="text-5xl md:text-6xl font-bold mb-8">
-              <span className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-gray-700 to-gray-800 bg-clip-text text-transparent">
                 Redefine Your
               </span>{" "}
-              <span className="bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
                 Relationship
               </span>
               <br />
-              <span className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-gray-700 to-gray-800 bg-clip-text text-transparent">
                 With Money
               </span>
             </h2>
-            <p className="text-xl text-slate-400 max-w-3xl mx-auto">
+            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
               Experience the future of financial wellness with features designed to turn your spending into meaningful moments.
             </p>
           </motion.div>
@@ -365,7 +366,7 @@ const ModernLandingPage = () => {
                 title: "AI Receipt Intelligence",
                 description: "Our neural network analyzes every purchase, finding hidden savings opportunities you never knew existed.",
                 stat: "97% accuracy",
-                gradient: "from-purple-400 to-pink-400",
+                gradient: "from-emerald-100 to-teal-100",
                 delay: 0
               },
               {
@@ -373,7 +374,7 @@ const ModernLandingPage = () => {
                 title: "Predictive Shopping",
                 description: "Machine learning creates personalized shopping lists that maximize savings while minimizing effort.",
                 stat: "32% avg savings",
-                gradient: "from-emerald-400 to-teal-400",
+                gradient: "from-emerald-100 to-emerald-200",
                 delay: 0.2
               },
               {
@@ -381,20 +382,20 @@ const ModernLandingPage = () => {
                 title: "Experience Rewards",
                 description: "Transform saved dollars into curated experiences, local adventures, and exclusive opportunities.",
                 stat: "$184/month unlocked",
-                gradient: "from-cyan-400 to-blue-400",
+                gradient: "from-teal-100 to-emerald-100",
                 delay: 0.4
               },
             ].map((feature, index) => (
               <motion.div key={index} variants={itemVariants}>
                 <GlassCard className="p-8 h-full group">
-                  <div className={`mb-6 p-4 rounded-2xl bg-gradient-to-br ${feature.gradient} bg-opacity-20 inline-block`}>
+                  <div className={`mb-6 p-4 rounded-2xl bg-gradient-to-br ${feature.gradient} inline-block`}>
                     <span className="text-5xl">{feature.icon}</span>
                   </div>
-                  <h3 className="text-2xl font-bold mb-4 text-white group-hover:text-emerald-300 transition-colors">
+                  <h3 className="text-2xl font-bold mb-4 text-gray-800 group-hover:text-emerald-700 transition-colors">
                     {feature.title}
                   </h3>
-                  <p className="text-slate-300 mb-6 leading-relaxed">{feature.description}</p>
-                  <div className="inline-flex items-center px-4 py-2 rounded-full bg-emerald-400/20 text-emerald-300 text-sm font-medium border border-emerald-400/30">
+                  <p className="text-gray-600 mb-6 leading-relaxed">{feature.description}</p>
+                  <div className="inline-flex items-center px-4 py-2 rounded-full bg-emerald-100 text-emerald-700 text-sm font-medium border border-emerald-200">
                     📈 {feature.stat}
                   </div>
                 </GlassCard>
@@ -417,14 +418,14 @@ const ModernLandingPage = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 backdrop-blur-sm mb-6 inline-block">
+            <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 backdrop-blur-sm mb-6 inline-block">
               💬 Success Stories
             </span>
             <h2 className="text-5xl md:text-6xl font-bold mb-8">
-              <span className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-gray-700 to-gray-800 bg-clip-text text-transparent">
                 Real People,
               </span>{" "}
-              <span className="bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
                 Real Results
               </span>
             </h2>
@@ -457,7 +458,7 @@ const ModernLandingPage = () => {
                 author: "Sam Kim",
                 role: "Graphic Designer",
                 avatar: "👩‍🎨",
-                gradient: "from-green-400 to-emerald-400"
+                gradient: "from-emerald-400 to-teal-400"
               },
             ].map((testimonial, index) => (
               <motion.div key={index} variants={itemVariants}>
@@ -469,7 +470,7 @@ const ModernLandingPage = () => {
                       </svg>
                     ))}
                   </div>
-                  <p className="text-lg text-slate-200 mb-8 leading-relaxed italic">
+                  <p className="text-lg text-gray-700 mb-8 leading-relaxed italic">
                     "{testimonial.quote}"
                   </p>
                   <div className="flex items-center">
@@ -477,8 +478,8 @@ const ModernLandingPage = () => {
                       {testimonial.avatar}
                     </div>
                     <div>
-                      <p className="font-semibold text-white">{testimonial.author}</p>
-                      <p className="text-sm text-slate-400">{testimonial.role}</p>
+                      <p className="font-semibold text-gray-800">{testimonial.author}</p>
+                      <p className="text-sm text-gray-500">{testimonial.role}</p>
                     </div>
                   </div>
                 </GlassCard>
@@ -490,7 +491,7 @@ const ModernLandingPage = () => {
 
       {/* CTA Section */}
       <section className="py-32 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-900/50 via-teal-800/30 to-slate-900/50" />
+        <div className="absolute inset-0 bg-gradient-to-br from-emerald-100/50 via-teal-50/30 to-emerald-50/50" />
         <FloatingOrb size={1000} color="emerald" delay={0} x="50%" y="50%" />
         
         <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
@@ -501,28 +502,28 @@ const ModernLandingPage = () => {
               viewport={{ once: true }}
               transition={{ duration: 0.8 }}
             >
-              <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 backdrop-blur-sm mb-8 inline-block">
+              <span className="px-6 py-2 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 backdrop-blur-sm mb-8 inline-block">
                 🚀 Limited Beta Access
               </span>
               
               <h2 className="text-5xl md:text-6xl font-bold mb-8">
-                <span className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-gray-700 to-gray-800 bg-clip-text text-transparent">
                   Ready to Transform
                 </span>{" "}
-                <span className="bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
                   Your Future?
                 </span>
               </h2>
 
-              <p className="text-xl text-slate-300 mb-12 max-w-3xl mx-auto leading-relaxed">
-                Join the <span className="text-emerald-400 font-semibold">2,547+ early adopters</span> who are already living richer lives through smarter spending. Your transformation starts with a single click.
+              <p className="text-xl text-gray-600 mb-12 max-w-3xl mx-auto leading-relaxed">
+                Join the <span className="text-emerald-600 font-semibold">2,547+ early adopters</span> who are already living richer lives through smarter spending. Your transformation starts with a single click.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-6 justify-center items-center mb-12">
-                <Button size="xl" className="shadow-2xl shadow-emerald-500/30">
+                <Button size="xl" className="shadow-2xl shadow-emerald-400/30">
                   🎉 Get Early Access
                 </Button>
-                <p className="text-slate-400">
+                <p className="text-gray-500">
                   Free for 30 days • No credit card required
                 </p>
               </div>
@@ -535,7 +536,7 @@ const ModernLandingPage = () => {
                 ].map((feature, i) => (
                   <div key={i} className="flex flex-col items-center">
                     <span className="text-3xl mb-2">{feature.icon}</span>
-                    <span className="text-slate-300">{feature.text}</span>
+                    <span className="text-gray-600">{feature.text}</span>
                   </div>
                 ))}
               </div>
@@ -545,24 +546,24 @@ const ModernLandingPage = () => {
       </section>
 
       {/* Footer */}
-      <footer className="py-16 bg-slate-900/90 backdrop-blur-sm border-t border-white/10">
+      <footer className="py-16 bg-white/90 backdrop-blur-sm border-t border-emerald-100">
         <div className="max-w-7xl mx-auto px-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
             <div className="col-span-1 md:col-span-2">
-              <h3 className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent mb-4">
+              <h3 className="text-3xl font-bold bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent mb-4">
                 Covered
               </h3>
-              <p className="text-slate-400 mb-6 max-w-md">
+              <p className="text-gray-600 mb-6 max-w-md">
                 Transforming everyday spending into extraordinary experiences through intelligent savings technology.
               </p>
               <div className="flex space-x-4">
                 {["twitter", "linkedin", "instagram"].map((social) => (
                   <motion.div
                     key={social}
-                    className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center cursor-pointer"
+                    className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center cursor-pointer"
                     whileHover={{ scale: 1.1, backgroundColor: "rgba(16, 185, 129, 0.2)" }}
                   >
-                    <span className="text-emerald-400">📱</span>
+                    <span className="text-emerald-600">📱</span>
                   </motion.div>
                 ))}
               </div>
@@ -579,11 +580,11 @@ const ModernLandingPage = () => {
               }
             ].map((section, i) => (
               <div key={i}>
-                <h4 className="font-semibold text-white mb-4">{section.title}</h4>
+                <h4 className="font-semibold text-gray-800 mb-4">{section.title}</h4>
                 <ul className="space-y-2">
                   {section.links.map((link) => (
                     <li key={link}>
-                      <a href="#" className="text-slate-400 hover:text-emerald-400 transition-colors">
+                      <a href="#" className="text-gray-600 hover:text-emerald-600 transition-colors">
                         {link}
                       </a>
                     </li>
@@ -593,14 +594,24 @@ const ModernLandingPage = () => {
             ))}
           </div>
           
-          <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center">
-            <p className="text-slate-400 text-sm">
+          <div className="pt-8 border-t border-emerald-100 flex flex-col md:flex-row justify-between items-center">
+            <p className="text-gray-500 text-sm">
               © 2025 Covered, Inc. All rights reserved.
             </p>
             <div className="flex space-x-6 mt-4 md:mt-0">
-              <a href="#" className="text-slate-400 hover:text-white text-sm transition-colors">Privacy</a>
-              <a href="#" className="text-slate-400 hover:text-white text-sm transition-colors">Terms</a>
-              <a href="#" className="text-slate-400 hover:text-white text-sm transition-colors">Cookies</a>
+              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M22 5.5a8.5 8.5 0 01-2.8.8 4.3 4.3 0 001.9-2.4c-.9.5-1.8.9-2.9 1.1a4.3 4.3 0 00-7.3 3.9 12.3 12.3 0 01-8.9-4.5 4.3 4.3 0 001.3 5.7 4.2 4.2 0 01-1.9-.5v.1a4.3 4.3 0 003.4 4.2 4.3 4.3 0 01-1.9.1 4.3 4.3 0 004 3 8.5 8.5 0 01-5.3 1.8c-.3 0-.7 0-1-.1a12.1 12.1 0 006.5 1.9c7.8 0 12.1-6.5 12.1-12.1 0-.2 0-.4 0-.5a8.6 8.6 0 002.1-2.2z"></path>
+              </svg>
+              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2.2a9.8 9.8 0 00-3.1 19V14h-2v-2h2v-1.5c0-2 1.2-3 3-3 .8 0 1.6.1 1.6.1v1.8h-.9c-.9 0-1.2.5-1.2 1.1V12h2l-.3 2h-1.7v7.2A9.8 9.8 0 0012 2.2z"></path>
+              </svg>
+              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v15H2V9z"></path>
+                <circle cx="4" cy="4" r="2"></circle>
+              </svg>
+              <svg className="w-5 h-5 text-gray-500 hover:text-emerald-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"></path>
+              </svg>
             </div>
           </div>
         </div>
@@ -609,4 +620,3 @@ const ModernLandingPage = () => {
   );
 };
 
-export default ModernLandingPage;
