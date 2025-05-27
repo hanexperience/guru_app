@@ -39,7 +39,7 @@ const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = (
   );
 };
 
-export default function ShopProductCard({
+function ShopProductCard({
   id,
   image_url,
   product_name,
@@ -55,6 +55,7 @@ export default function ShopProductCard({
   estimated_next_purchase,
   predicted_quantity,
 }: ShopProductCardProps) {
+  
   const isDark = theme === 'dark';
   const cardBg = isDark ? 'bg-gray-800 text-white' : 'bg-white text-gray-900';
   const cardHoverEffect = isDark ? 'hover:bg-gray-750' : 'hover:bg-gray-50';
@@ -185,3 +186,5 @@ export default function ShopProductCard({
     </motion.div>
   );
 }
+
+export default React.memo(ShopProductCard);

@@ -1,7 +1,7 @@
-"use client";
+'use client'
 
-import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronRight,
   TrendingUp,
@@ -11,126 +11,125 @@ import {
   Sparkles,
   Play,
   Pause
-} from "lucide-react";
+} from 'lucide-react'
 
-interface TopItem {
-  item_name: string;
-  count: number;
+export interface TopItem {
+  item_name: string
+  count: number
 }
 
-interface CategoryBreakdown {
-  category: string;
-  spent: number;
+export interface CategoryBreakdown {
+  category: string
+  spent: number
 }
 
-interface WrapUpData {
-  total_spent: number;
-  average_spent_per_trip: number;
-  top_items: TopItem[];
-  category_breakdown: CategoryBreakdown[];
-  diet_score: string;
-  fun_fact: string;
-  points: number;
+export interface WrapUpData {
+  total_spent: number
+  average_spent_per_trip: number
+  top_items: TopItem[]
+  category_breakdown: CategoryBreakdown[]
+  diet_score: string
+  fun_fact: string
+  points: number
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL!
 
 const slides = [
-  { id: "welcome", title: "Your 2024 Grocery Journey" },
-  { id: "spending", title: "Money Matters" },
-  { id: "points", title: "Points Earned" },
-  { id: "diet", title: "Health Score" },
-  { id: "top-items", title: "Your Top Items" },
-  { id: "categories", title: "Category Breakdown" },
-  { id: "fun-fact", title: "Fun Fact" },
-  { id: "summary", title: "Year in Review" }
-];
+  { id: 'welcome',     title: 'Your 2024 Grocery Journey' },
+  { id: 'spending',    title: 'Money Matters' },
+  { id: 'points',      title: 'Points Earned' },
+  { id: 'diet',        title: 'Health Score' },
+  { id: 'top-items',   title: 'Your Top Items' },
+  { id: 'categories',  title: 'Category Breakdown' },
+  { id: 'fun-fact',    title: 'Fun Fact' },
+  { id: 'summary',     title: 'Year in Review' },
+]
 
-export default function GroceryWrapUpPage() {
-  const [data, setData] = useState<WrapUpData | null>(null);
-  const [summary, setSummary] = useState<string>("");
-  const [dietAlignment, setDietAlignment] = useState<string>("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+export default function GroceryWrapUp() {
+  const [data, setData]           = useState<WrapUpData | null>(null)
+  const [summary, setSummary]     = useState<string>('')
+  const [dietAlignment, setDietAlignment] = useState<string>('')
+  const [loading, setLoading]     = useState(true)
+  const [error, setError]         = useState<string | null>(null)
+  const [currentSlide, setCurrentSlide] = useState(0)
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false)
 
- 
+  // fetch wrap-up + summary
   useEffect(() => {
     async function fetchWrapUp() {
       try {
-        const res = await fetch(`${API_URL}/grocery_wrapup`, { credentials: "include" });
-        if (!res.ok) throw new Error("Failed to fetch wrap-up data");
-        const wrap: WrapUpData = await res.json();
-        setData(wrap);
+        const res = await fetch(`${API_URL}/grocery_wrapup`, { credentials: 'include' })
+        if (!res.ok) throw new Error('Failed to fetch wrap-up data')
+        const wrap: WrapUpData = await res.json()
+        setData(wrap)
 
-        const sumRes = await fetch(`${API_URL}/grocery_wrapup_summary`, { credentials: "include" });
+        const sumRes = await fetch(`${API_URL}/grocery_wrapup_summary`, { credentials: 'include' })
         if (sumRes.ok) {
-          const { summary, diet_alignment } = await sumRes.json() as { summary: string; diet_alignment?: string };
-          setSummary(summary);
-          if (diet_alignment) setDietAlignment(diet_alignment);
+          const json = await sumRes.json() as { summary: string; diet_alignment?: string }
+          setSummary(json.summary)
+          if (json.diet_alignment) setDietAlignment(json.diet_alignment)
         }
       } catch (e: any) {
-        setError(e.message);
+        setError(e.message)
       } finally {
-        setLoading(false);
+        setLoading(false)
       }
     }
-    fetchWrapUp();
-  }, []);
+    fetchWrapUp()
+  }, [])
 
-  const GlassCard = ({ children, className = "", gradient = "" }: { 
-    children: React.ReactNode; 
-    className?: string; 
-    gradient?: string;
+  // autoplay
+  useEffect(() => {
+    if (!isAutoPlaying) return
+    const id = setInterval(() => {
+      setCurrentSlide((s) => (s + 1) % slides.length)
+    }, 4000)
+    return () => clearInterval(id)
+  }, [isAutoPlaying])
+
+  const nextSlide = () => setCurrentSlide((s) => (s + 1) % slides.length)
+  const prevSlide = () => setCurrentSlide((s) => (s - 1 + slides.length) % slides.length)
+
+  // GlassCard moved here so it's always defined
+  const GlassCard = ({ children, className = '', gradient = '' }: {
+    children: React.ReactNode; className?: string; gradient?: string
   }) => (
     <div className={`
       relative backdrop-blur-xl bg-white/20 
       border border-white/30 rounded-3xl 
       shadow-2xl shadow-black/10
-      ${gradient}
-      ${className}
+      ${gradient} ${className}
     `}>
       <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/20 to-transparent rounded-3xl" />
-      <div className="relative z-10">
-        {children}
-      </div>
+      <div className="relative z-10">{children}</div>
     </div>
-  );
-
-  // Auto-play slides
-  useEffect(() => {
-    if (!isAutoPlaying) return;
-    const id = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, 4000);
-    return () => clearInterval(id);
-  }, [isAutoPlaying]);
-
-  const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % slides.length);
-  const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
+  )
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50">
         <GlassCard className="p-8">
-          <p className="text-xl text-gray-600">Loading your wrap-up...</p>
+          <p className="text-xl text-gray-600">Loading your wrap-up…</p>
         </GlassCard>
       </div>
-    );
+    )
   }
   if (error || !data) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50">
         <GlassCard className="p-8">
-          <p className="text-xl text-red-500">{error || "No data available."}</p>
+          <p className="text-xl text-red-500">{error || 'No data available.'}</p>
         </GlassCard>
       </div>
-    );
+    )
   }
 
-  // Pre-calc for category bars
-  const maxSpent = Math.max(...data.category_breakdown.map((c) => c.spent));
+  // safe data references
+  const breakdown = data.category_breakdown
+  const maxSpent  = breakdown.length > 0
+    ? Math.max(...breakdown.map((c) => c.spent))
+    : 0
 
   const slideVariants = {
     enter: { opacity: 0, x: 30, scale: 0.98 },

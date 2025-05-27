@@ -4,22 +4,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
-  User,
-  CalendarIcon,
-  Heart,
-  Settings,
-  Receipt,
-  Minus,
-  Plus,
-  ShoppingCart,
   MessageCircle,
-  Bell,
   Loader, 
-  Check,
-  Sun,
-  Moon,
-  Tag,
 } from "lucide-react";
 import ChatWindow from "@/components/ChatWindow";
 import AnimatedLogo from "@/components/AnimatedLogo2";
@@ -83,6 +69,8 @@ export default function SmartGroceries() {
     // 1) Session state
   const { session, userId, loading } = useSupabaseSession()
   type ViewMode = "predicted" | "saved" | "shop";
+  const [loadingGroceries, setLoadingGroceries] = useState(false);
+  const [groceriesError,   setGroceriesError]   = useState<string | null>(null);
   const [vendor, setVendor]   = useState<"woolworths"|"coles">("woolworths");
   const [theme, setTheme] = useState("light"); // "dark" or "light"
   const { selectedItems, setSelectedItems, vendorFilter, setVendorFilter, sendToStore, sendToBoth } = useCart();
