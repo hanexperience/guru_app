@@ -298,24 +298,321 @@ const FrontCoverPage = () => {
         </motion.div>
       </section>
 
-      {/* Features Section - Kept for brevity, no changes */}
-      <section ref={featuresRef} className="py-24 relative overflow-hidden bg-gradient-to-b from-emerald-50 to-white">
-          {/* ... content ... */}
+
+      {/* Features Section */}
+      <section
+        ref={featuresRef}
+        className="py-24 relative overflow-hidden bg-gradient-to-b from-emerald-50 to-white"
+      >
+        <div className="max-w-7xl mx-auto px-4 md:px-8">
+          <motion.div 
+            className="text-center mb-16 max-w-3xl mx-auto"
+            initial={{ opacity: 0, y: 30 }}
+            animate={featuresInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.8 }}
+          >
+            <motion.span 
+              className="px-4 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800 inline-block mb-4"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={featuresInView ? { opacity: 1, scale: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.2 }}
+            >
+              Smarter Savings
+            </motion.span>
+            <motion.h2
+              className="text-4xl md:text-5xl font-bold mb-6 text-gray-800"
+              initial={{ opacity: 0 }}
+              animate={featuresInView ? { opacity: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.4 }}
+            >
+              Unlock the <span className="text-emerald-500">Experiences</span> You Deserve
+            </motion.h2>
+            <motion.p
+              className="text-xl text-gray-600"
+              initial={{ opacity: 0 }}
+              animate={featuresInView ? { opacity: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.6 }}
+            >
+              Join thousands who are not only saving money, but using those savings to create life-changing experiences.
+            </motion.p>
+          </motion.div>
+
+          <motion.div
+            className="grid grid-cols-1 md:grid-cols-3 gap-8"
+            variants={containerVariants}
+            initial="hidden"
+            animate={featuresInView ? "visible" : "hidden"}
+          >
+            {[
+              { title: "Smart Receipt Analysis", description: "Our AI extracts and organizes your receipts instantly—so you can see your savings build up with every purchase.", icon: "🧠", stat: "95% accuracy", delay: 0, },
+              { title: "Predictive Shopping Lists", description: "Get a curated shopping list that not only saves time but also unlocks the potential for memorable experiences.", icon: "✨", stat: "Save 22% on average", delay: 0.2, },
+              { title: "Experience Rewards", description: "Turn your grocery savings into rewards that open doors to exclusive experiences and local deals.", icon: "🎉", stat: "Members unlock $127/month in rewards", delay: 0.4, },
+            ].map((feature, index) => (
+              <motion.div
+                key={index}
+                variants={itemVariants}
+                transition={{ delay: feature.delay }}
+              >
+                <GlassMorphCard className="p-8 h-full flex flex-col">
+                  <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-emerald-400/20 to-green-300/10 inline-block">
+                    {/* MODIFIED: Animated icon on hover */}
+                    <motion.span 
+                      className="text-4xl"
+                      whileHover={{ scale: 1.25, rotate: feature.icon === "🧠" ? [-5, 5, -5] : 10 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 10 }}
+                    >
+                      {feature.icon}
+                    </motion.span>
+                  </div>
+                  <h3 className="text-2xl font-bold mb-3 text-gray-800 group-hover:text-emerald-500 transition-colors">
+                    {feature.title}
+                  </h3>
+                  <p className="text-gray-600 mb-6 flex-grow">{feature.description}</p>
+                  <div className="mt-auto">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800">
+                      {feature.stat}
+                    </span>
+                  </div>
+                </GlassMorphCard>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
       </section>
 
-      {/* Testimonials Section - Kept for brevity, no changes */}
+      {/* Testimonials Section */}
       <section className="py-24 bg-gradient-to-br from-white to-emerald-50 relative overflow-hidden">
-          {/* ... content ... */}
+        <FloatingElement x="5%" y="20%" delay={0} size="xl" color="green" />
+        <FloatingElement x="80%" y="60%" delay={1.5} size="lg" color="blue" />
+        
+        <div className="max-w-7xl mx-auto px-4 md:px-8 relative z-10">
+          <motion.div 
+            className="text-center mb-16 max-w-3xl mx-auto"
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8 }}
+          >
+            <motion.span 
+              className="px-4 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800 inline-block mb-4"
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8, delay: 0.2 }}
+            >
+              Real Stories
+            </motion.span>
+            <motion.h2
+              className="text-4xl md:text-5xl font-bold mb-6 text-gray-800"
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8, delay: 0.4 }}
+            >
+              What Our Users Are <span className="text-emerald-500">Experiencing</span>
+            </motion.h2>
+            <motion.p
+              className="text-xl text-gray-600"
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8, delay: 0.6 }}
+            >
+              Discover how real users are transforming their everyday savings into memorable moments.
+            </motion.p>
+          </motion.div>
+
+          <motion.div
+            className="grid grid-cols-1 md:grid-cols-3 gap-8"
+            variants={containerVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-50px" }}
+          >
+            {[
+              { quote: "Thanks to Covered, I saved enough on groceries to enjoy a romantic dinner with my partner. It's more than saving money—it's about creating memories.", author: "Alex, Sydney", rating: 5, image: "👩‍🦰", },
+              { quote: "I used my savings to treat my family to a fun day out at the zoo. Covered showed me that smart shopping can lead to unforgettable experiences!", author: "Jamie, Melbourne", rating: 5, image: "👨‍🦱", },
+              { quote: "The meal recommendations not only saved me money but also inspired me to try new recipes and share amazing experiences with friends.", author: "Morgan, Adelaide", rating: 5, image: "👩", },
+            ].map((testimonial, index) => (
+              <motion.div
+                key={index}
+                variants={itemVariants}
+                transition={{ delay: index * 0.2 }}
+              >
+                <GlassMorphCard className="p-8 relative overflow-hidden h-full flex flex-col">
+                  {/* MODIFIED: Animated quote mark */}
+                  <motion.div 
+                    className="absolute -top-10 -right-10 text-9xl opacity-5 text-emerald-500"
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    whileInView={{ scale: 1, opacity: 0.05 }}
+                    viewport={{ once: true, amount: 0.5 }}
+                    transition={{ duration: 0.8, delay: index * 0.1 + 0.3 }}
+                  >
+                    "
+                  </motion.div>
+                  <div className="flex mb-4">
+                    {[...Array(testimonial.rating)].map((_, i) => (
+                      <svg key={i} className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
+                      </svg>
+                    ))}
+                  </div>
+                  <p className="text-lg text-gray-700 relative z-10 mb-6 flex-grow">
+                    "{testimonial.quote}"
+                  </p>
+                  <div className="mt-auto flex items-center">
+                    <motion.div // MODIFIED: Added hover effect to image container
+                      className="mr-3 bg-gradient-to-br from-emerald-400/30 to-green-300/20 w-10 h-10 rounded-full flex items-center justify-center text-xl"
+                      whileHover={{ scale: 1.15 }}
+                    >
+                      {testimonial.image}
+                    </motion.div>
+                    <p className="font-medium text-emerald-700">
+                      {testimonial.author}
+                    </p>
+                  </div>
+                </GlassMorphCard>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
       </section>
 
-      {/* Call To Action Section - Kept for brevity, no changes */}
+      {/* Call To Action Section */}
       <section className="py-24 bg-gradient-to-br from-emerald-50 to-emerald-100 relative overflow-hidden">
-          {/* ... content ... */}
+        <FloatingElement x="10%" y="30%" delay={0} size="lg" color="green" />
+        <FloatingElement x="80%" y="20%" delay={2} size="xl" color="blue" />
+        <FloatingElement x="60%" y="70%" delay={1} size="md" color="yellow" />
+        
+        <div className="max-w-5xl mx-auto px-4 relative z-10">
+          <motion.div
+            className="bg-white/70 backdrop-blur-xl rounded-3xl shadow-xl border border-white/50 p-12 overflow-hidden relative"
+            initial={{ opacity: 0, y: 50 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
+          >
+            <motion.div 
+              className="text-center max-w-3xl mx-auto relative z-10"
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              variants={containerVariants}
+            >
+              {/* MODIFIED: Added animation to "Limited Time Offer" badge */}
+              <motion.span 
+                className="px-4 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800 inline-block mb-6"
+                variants={itemVariants}
+                animate={{
+                  scale: [1, 1.08, 1, 1.05, 1],
+                  rotate: [0, 2, -2, 2, 0],
+                  transition: { duration: 2.5, repeat: Infinity, delay: 0.5, ease: "easeInOut" }
+                }}
+              >
+                Limited Time Offer
+              </motion.span>
+              
+              <motion.h2
+                className="text-4xl md:text-6xl font-bold mb-6 text-gray-800"
+                variants={itemVariants}
+              >
+                Start Living <span className="text-emerald-500">Better</span> Today
+              </motion.h2>
+
+              <motion.p
+                className="text-xl text-gray-600 mb-12"
+                variants={itemVariants}
+              >
+                Join over <span className="font-semibold text-emerald-600">2,547+ users</span> who are unlocking experiences with every grocery saving. Your savings today create the moments of tomorrow.
+              </motion.p>
+
+              <motion.div
+                className="flex flex-col sm:flex-row gap-5 justify-center items-center"
+                variants={itemVariants}
+              >
+                {/* MODIFIED: Added energetic pulse to the main CTA button */}
+                <Button 
+                  onClick={() => router.push("/dashboard")}
+                  className="px-10 py-5 text-xl"
+                  usePulse={true} // This will use energeticPulseVariants
+                >
+                  Begin Your Journey
+                </Button>
+                
+                <p className="text-gray-500">
+                  No credit card required • Cancel anytime
+                </p>
+              </motion.div>
+              
+              <motion.div
+                className="mt-12 flex flex-wrap justify-center gap-8"
+                variants={itemVariants}
+              >
+                {["Trusted by 2500+ users", "4.9/5 App Store Rating", "Featured in TechCrunch"].map((text, i) => (
+                  <div key={i} className="flex items-center text-sm text-gray-500">
+                    <svg className="w-5 h-5 mr-2 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"></path>
+                    </svg>
+                    {text}
+                  </div>
+                ))}
+              </motion.div>
+            </motion.div>
+          </motion.div>
+        </div>
       </section>
       
-      {/* Footer - Kept for brevity, no changes */}
+      {/* Footer */}
       <footer className="py-12 bg-gray-50">
-          {/* ... content ... */}
+        <div className="max-w-7xl mx-auto px-4 md:px-8">
+          <div className="flex flex-col md:flex-row justify-between items-center">
+            <div className="mb-6 md:mb-0">
+              <h3 className="text-xl font-bold text-gray-800">Covered</h3>
+              <p className="text-gray-500">
+                Transform your savings into experiences
+              </p>
+            </div>
+            <div className="flex space-x-8">
+              <div>
+                <h4 className="font-medium text-gray-800 mb-3">Product</h4>
+                <ul className="space-y-2 text-sm text-gray-600">
+                  {/* NEW: Added motion.li for potential hover effects if desired */}
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Features</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Pricing</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Testimonials</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">How it works</motion.li>
+                </ul>
+              </div>
+              <div>
+                <h4 className="font-medium text-gray-800 mb-3">Company</h4>
+                <ul className="space-y-2 text-sm text-gray-600">
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">About us</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Careers</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Press</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Contact</motion.li>
+                </ul>
+              </div>
+              <div>
+                <h4 className="font-medium text-gray-800 mb-3">Legal</h4>
+                <ul className="space-y-2 text-sm text-gray-600">
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Privacy Policy</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Terms of Service</motion.li>
+                  <motion.li whileHover={{ color: "rgb(16 185 129)" }} className="cursor-pointer">Cookies</motion.li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <div className="mt-12 pt-8 border-t border-gray-200 flex flex-col md:flex-row justify-between items-center">
+            <p className="text-sm text-gray-500">© 2025 Covered, Inc. All rights reserved.</p>
+            <div className="flex space-x-6 mt-4 md:mt-0">
+              {/* MODIFIED: Added hover effect to social icons */}
+              <motion.svg whileHover={{ scale: 1.2, color: "rgb(16 185 129)" }} className="w-5 h-5 text-gray-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24"><path d="M22 5.5a8.5 8.5 0 01-2.8.8 4.3 4.3 0 001.9-2.4c-.9.5-1.8.9-2.9 1.1a4.3 4.3 0 00-7.3 3.9 12.3 12.3 0 01-8.9-4.5 4.3 4.3 0 001.3 5.7 4.2 4.2 0 01-1.9-.5v.1a4.3 4.3 0 003.4 4.2 4.3 4.3 0 01-1.9.1 4.3 4.3 0 004 3 8.5 8.5 0 01-5.3 1.8c-.3 0-.7 0-1-.1a12.1 12.1 0 006.5 1.9c7.8 0 12.1-6.5 12.1-12.1 0-.2 0-.4 0-.5a8.6 8.6 0 002.1-2.2z"></path></motion.svg>
+              <motion.svg whileHover={{ scale: 1.2, color: "rgb(16 185 129)" }} className="w-5 h-5 text-gray-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.2a9.8 9.8 0 00-3.1 19V14h-2v-2h2v-1.5c0-2 1.2-3 3-3 .8 0 1.6.1 1.6.1v1.8h-.9c-.9 0-1.2.5-1.2 1.1V12h2l-.3 2h-1.7v7.2A9.8 9.8 0 0012 2.2z"></path></motion.svg>
+              <motion.svg whileHover={{ scale: 1.2, color: "rgb(16 185 129)" }} className="w-5 h-5 text-gray-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v15H2V9z"></path><circle cx="4" cy="4" r="2"></circle></motion.svg>
+              <motion.svg whileHover={{ scale: 1.2, color: "rgb(16 185 129)" }} className="w-5 h-5 text-gray-500 cursor-pointer transition-colors" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"></path></motion.svg>
+            </div>
+          </div>
+        </div>
       </footer>
     </div>
   );
