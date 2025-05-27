@@ -7,14 +7,14 @@ import { useRouter } from 'next/navigation';
 import { RefreshCw, ChevronLeft, ChevronRight, Calendar, ShoppingBag, Utensils } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
-const tabs = ['Pantry Manager', 'Meal Plan'];
+const tabs = ['Meal Plan', 'Pantry Manager'];
 
 interface Props {
   userId: string;
 }
 
 export default function PantryAndMealPlanner({ userId }: Props) {
-  const [activeTab, setActiveTab] = useState('Pantry Manager');
+  const [activeTab, setActiveTab] = useState('Meal Plan');
 
 
   return (

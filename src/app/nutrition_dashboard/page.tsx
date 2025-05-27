@@ -665,8 +665,10 @@ const standardizeMealData = (meals) => {
               ))}
             </motion.div>
           )}
-          <PantryAndMealPlanner userId={userId} />
-        
+          <PantryAndMealPlanner 
+            userId={userId}
+            initialTab="mealPlanner" />
+          {/* Meal Plan Section */}  
       
   
           {/* NEW: Unused Ingredients Panel */}
