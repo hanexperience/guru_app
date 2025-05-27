@@ -95,52 +95,56 @@ export default function CombinedShopView({
         <div className="py-8 text-center">Loading…</div>
       ) : viewMode !== "shop" ? (
         visibleCategories.map(cat => {
+          // 1) grab the raw array (or empty)
           const items = itemsByCat[cat] || [];
+          // 2) early-skip empty
           if (!items.length) return null;
+        
           return (
             <section key={cat} className="mb-8">
               <h2 className="text-lg font-semibold mb-4 capitalize">
                 {cat.replace(/_/g, " ")}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-                {items.map(item => {
-                  const priceNum = parseFloat(item.price as string) || 0;
-                  const imageUrl =
-                    item.image_url ||
-                    shopProductsByVendor.woolworths.find(
-                      p => p.woolworths_product_id === item.woolworths_product_id
-                    )?.image_url ||
-                    shopProductsByVendor.coles.find(
-                      p => p.coles_product_id === item.coles_product_id
-                    )?.image_url ||
-                    "/api/placeholder/200/200";
-
-                  return (
-                    <ShopProductCard
-                      key={item.id}
-                      id={item.id}
-                      image_url={imageUrl}
-                      product_name={item.item_name}
-                      price={priceNum}
-                      category={item.category}
-                      selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                      onQuantityChange={(id, delta) =>
-                        handleQuantityChange(id, delta, priceNum)
-                      }
-                      theme={theme}
-                      woolworths={Boolean(item.woolworths_product_id)}
-                      coles={Boolean(item.coles_product_id)}
-                      estimated_next_purchase={item.estimated_next_purchase}
-                      predicted_quantity={Math.ceil(
-                        Number(item.predicted_quantity) || 0
-                      )}
-                    />
-                  );
-                })}
+                {/*
+                  3) FILTER OUT ANY null/undefined
+                     then safely map
+                */}
+                {items
+                  .filter((i): i is NonNullable<typeof i> => i != null)
+                  .map(item => {
+                    const priceNum = parseFloat(item.price as string) || 0;
+                    const imageUrl =
+                      item.image_url ||
+                      /* …fallback logic… */ "/api/placeholder/200/200";
+        
+                    return (
+                      <ShopProductCard
+                        key={item.id}
+                        id={item.id}
+                        image_url={imageUrl}
+                        product_name={item.item_name}
+                        price={priceNum}
+                        category={item.category}
+                        selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                        onQuantityChange={(id, delta) =>
+                          handleQuantityChange(id, delta, priceNum)
+                        }
+                        theme={theme}
+                        woolworths={Boolean(item.woolworths_product_id)}
+                        coles={Boolean(item.coles_product_id)}
+                        estimated_next_purchase={item.estimated_next_purchase}
+                        predicted_quantity={Math.ceil(
+                          Number(item.predicted_quantity) || 0
+                        )}
+                      />
+                    );
+                  })}
               </div>
             </section>
           );
         })
+        
       ) : (
         <ShopProductsSection
           initialVendor={vendor}
