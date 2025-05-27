@@ -185,19 +185,28 @@ export default function SideCart({
   
       console.log('🔍 [SideCart] payloadItems:', payloadItems)
   
-      // 4) Send to your analyze_cart endpoint
       const res = await fetch('/analyzer/analyze_cart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: user.id,
-          items:   payloadItems,
-          axes:    selectedAxes,
-        }),
-      })
-  
-      const result = await res.json()
-      if (!res.ok) throw new Error(result.error || 'Analysis failed')
+        body: JSON.stringify({ user_id: user.id, items: payloadItems, axes: selectedAxes }),
+      });
+      
+      // Determine how to parse the response
+      let result: any;
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        result = await res.json();
+      } else {
+        // non-JSON response (e.g. 504 HTML/text)
+        const text = await res.text();
+        console.error('Non-JSON response from analyze_cart:', text);
+        throw new Error(text.trim().slice(0, 200));  // include up to first 200 chars
+      }
+      
+      // Now handle HTTP errors as before
+      if (!res.ok) {
+        throw new Error(result.error || `HTTP ${res.status}`);
+      }
   
       // 5) Persist the analysis _and_ the items array to Supabase
       const { data: analysisRow, error: insertError } = await supabase
