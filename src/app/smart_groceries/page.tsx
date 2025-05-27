@@ -75,7 +75,9 @@ export default function SmartGroceries() {
   const [theme, setTheme] = useState("light"); // "dark" or "light"
   const { selectedItems, setSelectedItems, vendorFilter, setVendorFilter, sendToStore, sendToBoth } = useCart();
   const [groceries, setGroceries] = useState<GroceriesData>({});
-  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
+  const [orderedGroceries, setOrderedGroceries] = useState<
+  Record<string, GroceryItem[]>
+>({});
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null);
@@ -127,10 +129,13 @@ const predictedItemsFlat = useMemo(
   [groceries]
 );
 const orderedItemsFlat = useMemo(
-  () => Object.values(orderedGroceries ?? {}).flat(),
+  () =>
+    Object.values(orderedGroceries)
+      .flat()
+      // this type‐guard filters out null/undefined
+      .filter((x): x is GroceryItem => x != null),
   [orderedGroceries]
 );
-
 // 2. pick which source we’re showing
 const itemsToList = listView === "predicted"
   ? predictedItemsFlat
