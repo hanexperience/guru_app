@@ -12,6 +12,8 @@ import {
   Play,
   Pause
 } from 'lucide-react'
+import useSupabaseSession from '@/lib/useSupabaseSession'
+
 
 export interface TopItem {
   item_name: string
@@ -54,6 +56,18 @@ export default function GroceryWrapUp() {
   const [error, setError]         = useState<string | null>(null)
   const [currentSlide, setCurrentSlide] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(false)
+  const { session } = useSupabaseSession()
+
+
+  useEffect(() => {
+    if (!session) return;
+    fetch(`${API_URL}/login`, {
+      method: "POST",
+      credentials: "include",                // ← send+store the Flask cookie
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: session.user.id }),
+    }).catch(console.error);
+  }, [session]);
 
   // fetch wrap-up + summary
   useEffect(() => {
