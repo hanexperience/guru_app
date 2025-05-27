@@ -188,6 +188,7 @@ useEffect(() => {
 
   // A) ping extension & fetch flags + invoice count
   useEffect(() => {
+    if (!userId) return; 
     async function bootstrap() {
       // ping extension
       const ext = await new Promise<boolean>(resolve => {

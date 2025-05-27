@@ -559,23 +559,26 @@ theme === "dark" ? "text-gray-300" : "text-slate-600";
                    router={null as any}
                    theme={theme}
                  />
-
-                 <div className="grid grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
+                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 items-center">
+                   <div className="lg:col-span-2">
                    <PriceAlerts
                      theme={theme}
                      selectedItems={selectedItems}
                      onQuantityChange={handleQuantityChange}
                      onAlertsLoaded={setPriceAlerts}
                    />
-                 </div>
+                   </div>
 
-                 
-      <SocialPromo
-        followLink="https://twitter.com/YourBrand"
-        shareUrl={currentURL}
-        followPoints={50}
-        sharePoints={50}
-      />
+                   <div className="lg:col-span-1 flex justify-center">
+                   <SocialPromo
+                     followLink="https://twitter.com/YourBrand"
+                     shareUrl={currentURL}
+                     followPoints={50}
+                     sharePoints={50}
+                   />
+                   </div>
+                 </div>
+              
 
       {/* Rewards Section */}
       <section className="p-6">

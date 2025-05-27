@@ -1,4 +1,3 @@
-// components/SocialPromo.tsx
 "use client";
 
 import React, { useState } from "react";
@@ -75,46 +74,121 @@ export default function SocialPromo({
   };
 
   return (
-    <div className="space-y-4 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+    <div className="space-y-4">
+      {/* Success Message */}
       {message && (
         <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-green-100 text-green-800 p-2 rounded"
+          initial={{ opacity: 0, y: -10, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.95 }}
+          className="bg-gradient-to-r from-green-400 to-emerald-500 text-white p-4 rounded-2xl shadow-lg text-center font-medium"
         >
-          {message}
+          <div className="flex items-center justify-center gap-2">
+            <span className="text-xl">🎉</span>
+            {message}
+          </div>
         </motion.div>
       )}
 
-      <button
-        onClick={handleFollow}
-        disabled={followLoading || hasFollowed}
-        className={`w-full py-2 font-semibold rounded ${
-          hasFollowed
-            ? "bg-gray-300 text-gray-700 cursor-default"
-            : "bg-blue-600 text-white hover:bg-blue-700"
-        }`}
+      {/* Follow Card */}
+      <motion.div
+        className="relative overflow-hidden rounded-3xl shadow-lg"
+        whileHover={{ scale: 1.02 }}
+        transition={{ type: "spring", stiffness: 300 }}
       >
-        {hasFollowed
-          ? `✔️ Followed`
-          : followLoading
-          ? "⏳ Following..."
-          : `Follow us on socials to earn ${followPoints} points`}
-      </button>
+        <div className="bg-gradient-to-br from-emerald-400 via-teal-500 to-green-500 p-6">
+          <div className="text-center space-y-4">
+            <div className="text-white/90 text-6xl font-bold">
+              {followPoints}
+            </div>
+            <div className="text-white/80 text-lg font-medium">
+              Follow & Earn
+            </div>
+            <div className="text-white/70 text-sm">
+              Connect with us on social media
+            </div>
+          </div>
+        </div>
 
-      <button
-        onClick={handleShare}
-        disabled={!hasFollowed || shareLoading}
-        className={`w-full py-2 font-semibold rounded ${
-          !hasFollowed
-            ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-            : "bg-green-600 text-white hover:bg-green-700"
-        }`}
-      >
-        {shareLoading
-          ? "⏳ Sharing..."
-          : `Share this post to get ${sharePoints} points`}
-      </button>
+        <div className="bg-white p-4">
+          <button
+            onClick={handleFollow}
+            disabled={followLoading || hasFollowed}
+            className={`w-full py-3 px-6 font-semibold rounded-2xl transition-all duration-200 ${
+              hasFollowed
+                ? "bg-gray-100 text-gray-600 cursor-default"
+                : followLoading
+                ? "bg-blue-100 text-blue-600"
+                : "bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:from-blue-600 hover:to-purple-700 hover:shadow-lg transform hover:scale-105"
+            }`}
+          >
+            {hasFollowed ? (
+              <span className="flex items-center justify-center gap-2">
+                <span className="text-green-500">✓</span>
+                Following - Points Earned!
+              </span>
+            ) : followLoading ? (
+              <span className="flex items-center justify-center gap-2">
+                <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                Following...
+              </span>
+            ) : (
+              "Follow Us Now"
+            )}
+          </button>
+        </div>
+      </motion.div>
+
+      {/* Share Card: only show after follow */}
+      {hasFollowed && (
+        <motion.div
+          className="relative overflow-hidden rounded-3xl shadow-lg"
+          whileHover={{ scale: 1.02 }}
+          transition={{ type: "spring", stiffness: 300 }}
+        >
+          <div className="bg-gradient-to-br from-green-400 via-teal-500 to-blue-500 p-6">
+            <div className="text-center space-y-4">
+              <div className="text-white/90 text-6xl font-bold">
+                {sharePoints}
+              </div>
+              <div className="text-white/80 text-lg font-medium">
+                Share & Boost
+              </div>
+              <div className="text-white/70 text-sm">
+                Spread the word with friends
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-4">
+            <button
+              onClick={handleShare}
+              disabled={shareLoading}
+              className={`w-full py-3 px-6 font-semibold rounded-2xl transition-all duration-200 ${
+                shareLoading
+                  ? "bg-green-100 text-green-600"
+                  : "bg-gradient-to-r from-green-500 to-teal-600 text-white hover:from-green-600 hover:to-teal-700 hover:shadow-lg transform hover:scale-105"
+              }`}
+            >
+              {shareLoading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <div className="w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full animate-spin"></div>
+                  Sharing...
+                </span>
+              ) : (
+                "Share Now"
+              )}
+            </button>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Progress Indicator */}
+      <div className="flex items-center justify-center space-x-2 pt-2">
+        <div className={`w-3 h-3 rounded-full transition-colors duration-300 ${hasFollowed ? "bg-blue-500" : "bg-gray-300"}`}></div>
+        <div className={`w-8 h-1 rounded-full transition-colors duration-300 ${hasFollowed ? "bg-gradient-to-r from-blue-500 to-green-500" : "bg-gray-200"}`}></div>
+        <div className={`w-3 h-3 rounded-full transition-colors duration-300 ${hasFollowed ? "bg-green-500" : "bg-gray-300"}`}></div>
+      </div>
     </div>
   );
 }
