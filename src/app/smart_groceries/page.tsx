@@ -238,48 +238,44 @@ useEffect(() => {
 
 useEffect(() => {
   if (!session) return;
-  fetch(`${API_URL}/login`, {
-    method: "POST",
-    credentials: "include",                // ← send+store the Flask cookie
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: session.user.id }),
-  }).catch(console.error);
+
+  (async () => {
+    // 1) Set the Flask cookie
+    await fetch(`${API_URL}/login`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: session.user.id }),
+    });
+
+    // 2) Now that the cookie is in place, fetch groceries
+    setIsLoading(true);
+    try {
+      const [predRes, ordRes] = await Promise.all([
+        fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
+        fetch(`${API_URL}/get_ordered_groceries`,   { credentials: "include" }),
+      ]);
+      if (!predRes.ok || !ordRes.ok) throw new Error("Fetch failed");
+
+      const { predicted_groceries } = await predRes.json();
+      const { ordered_groceries   } = await ordRes.json();
+      setGroceries(predicted_groceries);
+      setOrderedGroceries(ordered_groceries);
+
+      setFilteredCategory("all");
+      setActiveTab(
+        Object.values(predicted_groceries).flat().length > 0
+          ? "predicted"
+          : "ordered"
+      );
+    } catch (e) {
+      console.error("[ERROR] fetching groceries:", e);
+    } finally {
+      setIsLoading(false);
+    }
+  })();
 }, [session]);
 
-
-  // B) fetch groceries data
-  useEffect(() => {
-    if (!session) return;
-    setIsLoading(true);
-    async function fetchGroceries() {
-      try {
-        const token = session.access_token;
-        const [predRes, ordRes] = await Promise.all([
-          fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
-          fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
-        ]);
-        if (!predRes.ok || !ordRes.ok) throw new Error("Fetch failed");
-  
-        const { predicted_groceries } = await predRes.json();
-        const { ordered_groceries }   = await ordRes.json();
-  
-        setGroceries(predicted_groceries);
-        setOrderedGroceries(ordered_groceries);
-  
-        // drive your UI tabs / filters off this instead:
-        setFilteredCategory("all");
-        setActiveTab(
-          Object.values(predicted_groceries).flat().length > 0 ? "predicted" : "ordered"
-        );
-      } catch (error) {
-        console.error("[ERROR] fetching groceries:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    fetchGroceries();
-  }, [session, userId]);
-  
 
 // 2. Helper to pull grams/kg out of a name
 function parseGrams(name: string): number {
