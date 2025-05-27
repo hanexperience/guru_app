@@ -2,15 +2,15 @@
 import React, { useEffect, useState } from "react";
 import { format, parseISO, isBefore, addDays, differenceInDays } from "date-fns";
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Check, 
-  Edit2, 
-  Trash2, 
-  AlertTriangle, 
-  Plus, 
-  Clock, 
-  Calendar, 
-  ShoppingBag 
+import {
+  Check,
+  Edit2,
+  Trash2,
+  AlertTriangle,
+  Plus,
+  Clock,
+  Calendar,
+  ShoppingBag
 } from 'lucide-react';
 import useSupabaseSession from '@/lib/useSupabaseSession'
 
@@ -22,111 +22,98 @@ type PantryItem = {
   used?: boolean;
 };
 
-type PantryManagerProps = {
-  userId: string;
-};
+// Simple loading and error components
+const Spinner = () => (
+  <div className="flex justify-center items-center py-8">
+    <div className="animate-spin h-8 w-8 border-4 border-gray-300 border-t-transparent rounded-full" />
+  </div>
+);
+
+const ErrorBox = ({ message }: { message: string }) => (
+  <div className="bg-red-100 text-red-800 p-4 rounded mb-4">
+    Error: {message}
+  </div>
+);
 
 export default function PantryManager() {
-  const { session, userId, loading: authLoading } = useSupabaseSession()
+  const { session, userId, loading: authLoading } = useSupabaseSession();
   const [dataLoading, setDataLoading] = useState(true);
   const [items, setItems] = useState<PantryItem[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [newDate, setNewDate] = useState("");
-  const [error, setError] = useState("");
   const [newItemName, setNewItemName] = useState("");
   const [newItemDate, setNewItemDate] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [activeView, setActiveView] = useState<'expiring' | 'all' | 'expired'>('expiring');
+  const [error, setError] = useState("");
 
+  // Load pantry items
   useEffect(() => {
-    if (authLoading) return
-  
+    if (authLoading) return;
     if (!session || !userId) {
-      setError("User must be logged in")
-      setDataLoading(false)
-      return
+      setError("User must be logged in");
+      setDataLoading(false);
+      return;
     }
-  
-    setDataLoading(true)
-    fetch(`${API_URL}/get_ordered_groceries`, {
-      credentials: 'include',
-    })
+    setDataLoading(true);
+    fetch(`${API_URL}/get_ordered_groceries`, { credentials: 'include' })
       .then(async res => {
-        const text = await res.text()
-        console.group('Pantry API response:')
-        console.log('Status:', res.status, res.statusText)
-        console.log(text)
-        console.groupEnd()
-        if (!res.ok) throw new Error(`API Error: ${res.status}`)
-        return JSON.parse(text)
+        const text = await res.text();
+        if (!res.ok) throw new Error(`API Error: ${res.status}`);
+        return JSON.parse(text);
       })
-       .then(json => {
-           const grouped = json.ordered_groceries || {}
-           const flatList = Object.values(grouped).flat()
-           setItems(flatList)
-         })
-      .catch(err => {
-        console.error('Pantry load failed:', err)
-        setError(err.message)
+      .then(json => {
+            const grouped = json.ordered_groceries || {};
+            const mapped: PantryItem[] = Object.values(grouped)
+              .flat()
+              .map((r: any) => ({
+                name: r.item_name,
+                expiration_date: r.last_purchased,
+                used: false,
+              }));
+            setItems(mapped);
       })
-      .finally(() => {
-        setDataLoading(false)
-      })
-  }, [authLoading, session, userId])
-  
+      .catch(err => setError(err.message))
+      .finally(() => setDataLoading(false));
+  }, [authLoading, session, userId]);
 
+  // Date boundaries
   const today = new Date();
-  const soonThreshold = addDays(today, 7); // Increased to 7 days for better planning
+  const soonThreshold = addDays(today, 7);
 
+  // CRUD handlers
   const updateItemExpiration = () => {
     if (!editing) return;
-    
     fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        item_name: editing, 
-        expiration_date: newDate || null 
-      }),
+      body: JSON.stringify({ item_name: editing, expiration_date: newDate || null })
     })
-    .then(r => {
-      if (!r.ok) throw new Error(`Status ${r.status}`);
-      setItems(currentItems => 
-        currentItems.map(item => 
-          item.name === editing 
-            ? { ...item, expiration_date: newDate } 
-            : item
-        )
-      );
-      setEditing(null);
-    })
-    .catch(err => alert(`Error updating item: ${err.message}`));
+      .then(r => { if (!r.ok) throw new Error(`Status ${r.status}`); })
+      .then(() => {
+        setItems(curr => curr.map(i => i.name === editing ? { ...i, expiration_date: newDate } : i));
+        setEditing(null);
+      })
+      .catch(err => alert(`Error updating item: ${err.message}`));
   };
 
   const addNewItem = () => {
     if (!newItemName.trim()) return;
-    
     fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        item_name: newItemName, 
-        expiration_date: newItemDate || null 
-      }),
+      body: JSON.stringify({ item_name: newItemName, expiration_date: newItemDate || null })
     })
-    .then(r => {
-      if (!r.ok) throw new Error(`Status ${r.status}`);
-      setItems(currentItems => [
-        ...currentItems, 
-        { name: newItemName, expiration_date: newItemDate }
-      ]);
-      setNewItemName("");
-      setNewItemDate("");
-      setShowAddForm(false);
-    })
-    .catch(err => alert(`Error adding item: ${err.message}`));
+      .then(r => { if (!r.ok) throw new Error(`Status ${r.status}`); })
+      .then(() => {
+        setItems(curr => [...curr, { name: newItemName, expiration_date: newItemDate }]);
+        setNewItemName("");
+        setNewItemDate("");
+        setShowAddForm(false);
+      })
+      .catch(err => alert(`Error adding item: ${err.message}`));
   };
 
   const removeItem = (name: string) => {
@@ -134,132 +121,123 @@ export default function PantryManager() {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item_name: name, remove: true }),
+      body: JSON.stringify({ item_name: name, remove: true })
     })
-    .then(r => {
-      if (!r.ok) throw new Error(`Status ${r.status}`);
-      setItems(items =>
-        items.map(it =>
-          it.name === name
-            ? { ...it, used: true }
-            : it
-        )
-      );
-    })
-    .catch(err => alert(`Error removing item: ${err.message}`));
+      .then(r => { if (!r.ok) throw new Error(`Status ${r.status}`); })
+      .then(() => setItems(curr => curr.map(i => i.name === name ? { ...i, used: true } : i)))
+      .catch(err => alert(`Error removing item: ${err.message}`));
   };
-// 1) Normalize your source list
-const list: PantryItem[] = Array.isArray(items) ? items : []
 
-// 2) Derive your three buckets
-const expiredItems = list.filter(item =>
-  !item.used &&
-  item.expiration_date &&
-  isBefore(parseISO(item.expiration_date), today)
-)
+  // Normalize
+  const list = Array.isArray(items) ? items : [];
 
-const expiringItems = list.filter(item =>
-  !item.used &&
-  item.expiration_date &&
-  !isBefore(parseISO(item.expiration_date), today) &&
-  isBefore(parseISO(item.expiration_date), soonThreshold)
-)
+  // Buckets
+  const expiredItems = list.filter(i => !i.used && i.expiration_date && isBefore(parseISO(i.expiration_date), today));
+  const expiringItems = list.filter(i =>
+    !i.used &&
+    i.expiration_date &&
+    !isBefore(parseISO(i.expiration_date), today) &&
+    isBefore(parseISO(i.expiration_date), soonThreshold)
+  );
+  const goodItems = list.filter(i =>
+    !i.used &&
+    (!i.expiration_date || (
+      !isBefore(parseISO(i.expiration_date), today) &&
+      !isBefore(parseISO(i.expiration_date), soonThreshold)
+    ))
+  );
 
-const goodItems = list.filter(item =>
-  !item.used &&
-  (
-    !item.expiration_date ||
-    (
-      !isBefore(parseISO(item.expiration_date), today) &&
-      !isBefore(parseISO(item.expiration_date), soonThreshold)
-    )
-  )
-)
+  // Sort expiring
+  const sortedExpiringItems = expiringItems.slice().sort((a, b) => {
+    if (!a.expiration_date) return 1;
+    if (!b.expiration_date) return -1;
+    return new Date(a.expiration_date).getTime() - new Date(b.expiration_date).getTime();
+  });
 
-// 3) Sort your “expiring soon” bucket
-const sortedExpiringItems = expiringItems.slice().sort((a, b) => {
-  if (!a.expiration_date) return 1
-  if (!b.expiration_date) return -1
-  return (
-    new Date(a.expiration_date).getTime() -
-    new Date(b.expiration_date).getTime()
-  )
-})
+  // Merge all
+  const allItems = [...sortedExpiringItems, ...goodItems, ...expiredItems];
 
-
+  // Badge util
   const getExpirationBadge = (date: string | null) => {
     if (!date) return null;
-    
-    const expirationDate = parseISO(date);
-    const daysRemaining = differenceInDays(expirationDate, today);
-    
-    if (daysRemaining < 0) {
+    const days = differenceInDays(parseISO(date), today);
+    if (days < 0) return <span className="px-2 py-1 bg-red-600/80 text-white rounded">Expired</span>;
+    if (days <= 2) return <span className="px-2 py-1 bg-red-500/80 text-white rounded">{days === 0 ? "Today" : `${days} days`}</span>;
+    if (days <= 7) return <span className="px-2 py-1 bg-amber-500/80 text-white rounded">{days} days</span>;
+    return <span className="px-2 py-1 bg-green-600/80 text-white rounded">{days} days</span>;
+  };
+
+  // Render helper
+  const renderItemsView = () => {
+    if (activeView === 'expiring') {
       return (
-        <span className="px-2 py-1 bg-red-600/80 text-white text-xs rounded-full font-medium">
-          Expired
-        </span>
-      );
-    } else if (daysRemaining <= 2) {
-      return (
-        <span className="px-2 py-1 bg-red-500/80 text-white text-xs rounded-full font-medium animate-pulse">
-          {daysRemaining === 0 ? "Today" : `${daysRemaining} day${daysRemaining !== 1 ? 's' : ''}`}
-        </span>
-      );
-    } else if (daysRemaining <= 7) {
-      return (
-        <span className="px-2 py-1 bg-amber-500/80 text-white text-xs rounded-full font-medium">
-          {daysRemaining} days
-        </span>
-      );
-    } else {
-      return (
-        <span className="px-2 py-1 bg-green-600/80 text-white text-xs rounded-full font-medium">
-          {daysRemaining} days
-        </span>
+        <div className="space-y-6">
+          {sortedExpiringItems.length > 0 ? (
+            <div className="grid grid-cols-1 gap-4">
+              {sortedExpiringItems.map(item => (
+                <PantryItemRow key={item.name + item.expiration_date} {...item} badge={getExpirationBadge(item.expiration_date)} />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-red-100 border border-red-300 p-8 text-center rounded">No expiring items.</div>
+          )}
+        </div>
       );
     }
+    if (activeView === 'all') {
+      return allItems.length > 0 ? (
+        <table className="w-full text-sm border-collapse mb-4">
+          <thead>
+            <tr>
+              <th className="px-4 py-2 text-left">Name</th>
+              <th className="px-4 py-2 text-left">Expires On</th>
+              <th className="px-4 py-2 text-left">Status</th>
+              <th className="px-4 py-2"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {allItems.map((item, idx) => (
+              <PantryItemRow
+                key={`${item.name}-${item.expiration_date}-${idx}`}
+                {...item}
+                editing={editing === item.name}
+                onEditClick={() => { setEditing(item.name); setNewDate(item.expiration_date || ""); }}
+                onRemoveClick={() => removeItem(item.name)}
+                onSaveClick={updateItemExpiration}
+                newDate={newDate}
+                setNewDate={setNewDate}
+                badge={getExpirationBadge(item.expiration_date)}
+              />
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="text-center py-8 text-gray-500">No items in your pantry yet.</div>
+      );
+    }
+    if (activeView === 'expired') {
+      return expiredItems.length > 0 ? (
+        <table className="w-full text-sm border-collapse">
+          <thead><tr><th>Name</th><th>Expired On</th></tr></thead>
+          <tbody>
+            {expiredItems.map(item => (
+              <tr key={item.name + item.expiration_date} className="border-t">
+                <td className="px-4 py-2">{item.name}</td>
+                <td className="px-4 py-2 text-red-500">{format(parseISO(item.expiration_date!), 'MMM d, yyyy')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="bg-green-100 border border-green-300 p-8 text-center rounded">No expired items. Great job!</div>
+      );
+    }
+    return null;
   };
 
-  const getDaysRemainingClass = (date: string | null) => {
-    if (!date) return "text-gray-400";
-    
-    const expirationDate = parseISO(date);
-    const daysRemaining = differenceInDays(expirationDate, today);
-    
-    if (daysRemaining < 0) return "text-red-500 font-medium";
-    if (daysRemaining <= 2) return "text-red-400 font-medium";
-    if (daysRemaining <= 7) return "text-amber-400 font-medium";
-    return "text-green-400";
-  };
-
-// 1) While Supabase auth is loading, show nothing (or a tiny loader)
-if (authLoading) {
-  return (
-    <div className="flex justify-center items-center py-12">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500" />
-    </div>
-  )
-}
-
-// 2) Then while *data* is loading, show the same spinner
-if (dataLoading) {
-  return (
-    <div className="flex justify-center items-center py-12">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500" />
-    </div>
-  )
-}
-
-// 3) If there was an error, render your error box
-if (error) {
-  return (
-    <div className="bg-red-900/30 border border-red-500/50 rounded-xl p-6 text-center">
-      <p className="text-red-400">{error}</p>
-    </div>
-  )
-}
-
-
+  // Loading & error
+  if (authLoading || dataLoading) return <Spinner />;
+  if (error) return <ErrorBox message={error} />;
   return (
     <div className="text-gray-900">
       {/* Header with stats */}
@@ -346,6 +324,22 @@ if (error) {
           </div>
         </div>
       </div>
+      <div className="mb-6 flex justify-between items-center">
+        <div className="flex space-x-4">
+          {['expiring', 'all', 'expired'].map(view => (
+            <button
+              key={view}
+              className={`px-4 py-2 rounded ${activeView === view ? 'bg-blue-500 text-white' : 'bg-gray-200'}`}
+              onClick={() => setActiveView(view as any)}
+            >
+              {view.charAt(0).toUpperCase() + view.slice(1)}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => setShowAddForm(!showAddForm)} className="flex items-center space-x-2">
+          <Plus /> <span>Add Item</span>
+        </button>
+      </div>
 
       {/* Add Item Form */}
       <AnimatePresence>
@@ -391,231 +385,8 @@ if (error) {
 
       {/* Main content based on activeView */}
       <AnimatePresence mode="wait">
-        <motion.div
-          key={activeView}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
-        >
-          {/* Expiring Soon View (Default and Primary Focus) */}
-          {activeView === 'expiring' && (
-            <div className="space-y-6">
-              {sortedExpiringItems.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4">
-                  {sortedExpiringItems.map(({ name, expiration_date }) => {
-                    const daysRemaining = expiration_date 
-                      ? differenceInDays(parseISO(expiration_date), today)
-                      : null;
-                    
-                    let urgencyClass = "border-amber-500/30";
-                    if (daysRemaining !== null) {
-                      if (daysRemaining <= 0) urgencyClass = "border-red-500/60";
-                      else if (daysRemaining <= 2) urgencyClass = "border-red-500/40";
-                      else if (daysRemaining <= 4) urgencyClass = "border-amber-500/50";
-                    }
-                    
-                    return (
-                      <motion.div 
-                        key={name}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className={`bg-gradient-to-br from-amber-500/10 to-amber-600/20 rounded-xl p-4 shadow-md border ${urgencyClass} flex flex-col md:flex-row justify-between items-start md:items-center gap-4`}
-                      >
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-lg font-semibold text-gray-700">{name}</h3>
-                            {getExpirationBadge(expiration_date)}
-                          </div>
-                          <p className={`text-sm ${getDaysRemainingClass(expiration_date)}`}>
-                            {expiration_date 
-                              ? `Expires: ${format(parseISO(expiration_date), "MMMM d, yyyy")}`
-                              : "No expiration date"}
-                          </p>
-                        </div>
-                        
-                        <div className="flex gap-2 self-end md:self-center">
-                          {editing === name ? (
-                            <>
-                              <input
-                                type="date"
-                                value={newDate}
-                                onChange={(e) => setNewDate(e.target.value)}
-                                className="bg-black/50 border border-white/20 rounded-lg px-2 py-1 text-white mr-2"
-                              />
-                              <button
-                                onClick={updateItemExpiration}
-                                className="p-2 bg-green-600/50 text-green-200 rounded-lg hover:bg-green-600/70 transition-colors"
-                              >
-                                <Check size={16} />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => {
-                                  setEditing(name);
-                                  setNewDate(expiration_date || "");
-                                }}
-                                className="p-2 bg-blue-600/30 text-blue-200 rounded-lg hover:bg-blue-600/50 transition-colors"
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                              <button
-                                onClick={() => removeItem(name)}
-                                className="p-2 bg-red-600/30 text-red-200 rounded-lg hover:bg-red-600/50 transition-colors"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="bg-amber-900/10 border border-amber-500/20 rounded-xl p-8 text-center">
-                  <Clock size={48} className="mx-auto mb-3 text-amber-400/50" />
-                  <p className="text-amber-300">No items expiring soon. Everything's fresh!</p>
-                </div>
-              )}
-            </div>
-          )}
-          
-          {/* All Items View */}
-          {activeView === 'all' && (
-            <div className="space-y-8">
-              {/* Expiring Items First */}
-              {sortedExpiringItems.length > 0 && (
-                <div>
-                  <div className="flex items-center gap-2 mb-3">
-                    <Clock size={16} className="text-amber-400" />
-                    <h3 className="text-lg font-semibold text-amber-400">Expiring Soon</h3>
-                  </div>
-                  <div className="bg-amber-900/20 border border-amber-500/30 rounded-xl overflow-hidden">
-                    <table className="w-full text-sm">
-                      <thead className="bg-black/30">
-                        <tr>
-                          <th className="py-3 px-4 text-left text-gray-400 font-medium">Item</th>
-                          <th className="py-3 px-4 text-left text-gray-400 font-medium">Expires On</th>
-                          <th className="py-3 px-4 text-right text-gray-400 font-medium">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sortedExpiringItems.map(({ name, expiration_date }, idx) => (
-                          <PantryItemRow
-                          key={`${name}-${expiration_date}-${idx}`}
-                          name={name}
-                          expirationDate={expiration_date}
-                            editing={editing === name}
-                            onEditClick={() => {
-                              setEditing(name);
-                              setNewDate(expiration_date || "");
-                            }}
-                            onRemoveClick={() => removeItem(name)}
-                            onSaveClick={updateItemExpiration}
-                            newDate={newDate}
-                            setNewDate={setNewDate}
-                            badge={getExpirationBadge(expiration_date)}
-                          />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-              
-              {/* Fresh Items */}
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <Check size={16} className="text-green-500" />
-                  <h3 className="text-lg font-semibold text-green-400">Fresh Items</h3>
-                </div>
-                <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-                  <table className="w-full text-sm">
-                    <thead className="bg-black/30">
-                      <tr>
-                        <th className="py-3 px-4 text-left text-gray-400 font-medium">Item</th>
-                        <th className="py-3 px-4 text-left text-gray-400 font-medium">Expires On</th>
-                        <th className="py-3 px-4 text-right text-gray-400 font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {goodItems.length ? (
-                        goodItems.map(({ name, expiration_date }, idx) => (
-                          <PantryItemRow
-                            key={`${name}-${expiration_date}-${idx}`}
-                            name={name}
-                            expirationDate={expiration_date}
-                            editing={editing === name}
-                            onEditClick={() => {
-                              setEditing(name);
-                              setNewDate(expiration_date || "");
-                            }}
-                            onRemoveClick={() => removeItem(name)}
-                            onSaveClick={updateItemExpiration}
-                            newDate={newDate}
-                            setNewDate={setNewDate}
-                            badge={getExpirationBadge(expiration_date)}
-                          />
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={3} className="py-6 text-center text-gray-500">
-                            No fresh items in your pantry.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-          
-          {/* Expired Items View */}
-          {activeView === 'expired' && (
-            <div>
-              {expiredItems.length > 0 ? (
-                <div className="bg-red-900/20 border border-red-500/30 rounded-xl overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead className="bg-black/30">
-                      <tr>
-                        <th className="py-3 px-4 text-left text-gray-400 font-medium">Item</th>
-                        <th className="py-3 px-4 text-left text-gray-400 font-medium">Expired On</th>
-                        <th className="py-3 px-4 text-right text-gray-400 font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {expiredItems.map(({ name, expiration_date }, idx) => (
-                          <PantryItemRow
-                          key={`${name}-${expiration_date}-${idx}`}
-                          name={name}
-                          expirationDate={expiration_date}
-                          editing={editing === name}
-                          onEditClick={() => {
-                            setEditing(name);
-                            setNewDate(expiration_date || "");
-                          }}
-                          onRemoveClick={() => removeItem(name)}
-                          onSaveClick={updateItemExpiration}
-                          newDate={newDate}
-                          setNewDate={setNewDate}
-                          badge={getExpirationBadge(expiration_date)}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="bg-red-900/10 border border-red-500/20 rounded-xl p-8 text-center">
-                  <Check size={48} className="mx-auto mb-3 text-green-400/50" />
-                  <p className="text-green-300">No expired items. Great job managing your pantry!</p>
-                </div>
-              )}
-            </div>
-          )}
+        <motion.div key={activeView} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-10}} transition={{duration:0.2}}>
+          {renderItemsView()}
         </motion.div>
       </AnimatePresence>
     </div>
