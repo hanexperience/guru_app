@@ -1,45 +1,23 @@
 import React, { useState } from "react";
 import EnhancedControls from "../components/EnhancedControls";
 import ShopProductCard from "../components/ShopProductCard";
-import ShopProductsSection, {
-  Vendor,
-  ShopProduct
-} from "./ShopProductsSection";  // <-- ShopProduct now includes `vendor`
-
-// Types imported from your data definitions
+import ShopProductsSection, { Vendor, ShopProduct } from "./ShopProductsSection";
 import { GroceriesData, SelectedItem } from "./smart_groceries";
 
 export type ViewMode = "predicted" | "saved" | "shop";
 
 export interface CombinedShopViewProps {
-  /** Predicted grocery items, keyed by category */
-  groceries: GroceriesData | null;
-  /** Historical (ordered) grocery items, keyed by category */
-  orderedGroceries: GroceriesData | null;
-  /** Shop products, separated by vendor */
+  groceries: GroceriesData;
+  orderedGroceries: GroceriesData;
   shopProductsByVendor: Record<Vendor, ShopProduct[]>;
-  /** Handler invoked when shop products change (e.g. cart updates) */
-  handleShopProductsUpdate: (
-    items: (ShopProduct & { vendor: Vendor })[],  // <-- vendor appended
-    vendor: Vendor
-  ) => void;
-  /** Currently selected quantities/prices */
+  handleShopProductsUpdate: (items: (ShopProduct & { vendor: Vendor })[], vendor: Vendor) => void;
   selectedItems: Record<number, SelectedItem>;
-  /** Adjust quantity for any item (grocery or shop) */
-  handleQuantityChange: (
-    id: number,
-    delta: number,
-    price?: number
-  ) => void;
-  /** Category filter state */
+  handleQuantityChange: (id: number, delta: number, price?: number) => void;
   filteredCategory: string;
   setFilteredCategory: (cat: string) => void;
-  /** Bulk selection helpers for predicted mode */
   handleSelectAll: () => void;
   handleSelectNone: () => void;
-  /** Available category list, in display order */
   categories: string[];
-  /** UI theme */
   theme: "light" | "dark";
 }
 
@@ -61,8 +39,7 @@ export default function CombinedShopView({
   const [vendor, setVendor]     = useState<Vendor>("woolworths");
 
   return (
-    <div className={`p-4 ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>      
-      {/* Controls: Predicted/Saved/Shop + (when Shop) vendor toggle */}
+    <div className={`p-4 ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
       <EnhancedControls
         filteredCategory={filteredCategory}
         setFilteredCategory={setFilteredCategory}
@@ -76,28 +53,70 @@ export default function CombinedShopView({
       />
 
       {viewMode !== "shop" ? (
-        // … your predicted/saved rendering remains unchanged …
         categories
           .filter(cat => filteredCategory === "all" || cat === filteredCategory)
           .map(cat => {
-            const items =
-              viewMode === "predicted"
-                ? groceries?.[cat] || []
-                : orderedGroceries?.[cat] || [];
-            if (items.length === 0) return null;
+            // Flatten for the "all" bucket
+            const sourceData = viewMode === "predicted" ? groceries : orderedGroceries;
+            const allItems = Object.values(sourceData ?? {}).flat();
+
+            // Grab the raw slice
+            let raw = cat === "all"
+              ? allItems
+              : viewMode === "predicted"
+                ? groceries[cat]
+                : orderedGroceries[cat];
+
+            // Normalize to an array
+            let items: typeof allItems;
+            if (Array.isArray(raw)) {
+              items = raw;
+            } else if (raw && typeof raw === "object") {
+              items = Object.values(raw);
+            } else {
+              items = [];
+            }
+
+            if (!items.length) return null;
+
             return (
               <section key={cat} className="mb-8">
                 <h2 className="text-lg font-semibold mb-4 capitalize">
-                  {cat.replace(/_/g, ' ')}
+                  {cat.replace(/_/g, " ")}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
                   {items.map(item => {
                     const priceNum = parseFloat(item.price as string) || 0;
+
+                     // 🔍 DEBUG: dump every potentially relevant field
+                  console.log("🏷️ item:", {
+                    id: item.id,
+                    item_image_url: item.image_url,
+                    wool_id: item.woolworths_product_id,
+                    coles_id: item.coles_product_id,
+                    shopW_count: shopProductsByVendor.woolworths.length,
+                    shopC_count: shopProductsByVendor.coles.length,
+                  });
+
+                    // derive the best image URL
+                    const imageUrl =
+                      item.image_url
+                        ? item.image_url
+                        : item.woolworths_product_id
+                          ? shopProductsByVendor.woolworths
+                              .find(p => p.woolworths_product_id === item.woolworths_product_id)
+                              ?.image_url
+                          : item.coles_product_id
+                            ? shopProductsByVendor.coles
+                                .find(p => p.coles_product_id === item.coles_product_id)
+                                ?.image_url
+                            : "/api/placeholder/200/200";
+
                     return (
                       <ShopProductCard
                         key={item.id}
                         id={item.id}
-                        image_url={item.image_url}
+                        image_url={imageUrl}
                         product_name={item.item_name}
                         price={priceNum}
                         category={item.category}
@@ -109,9 +128,9 @@ export default function CombinedShopView({
                         woolworths={!!item.woolworths_product_id}
                         coles={!!item.coles_product_id}
                         estimated_next_purchase={item.estimated_next_purchase}
-                        predicted_quantity={
-                          Math.ceil(Number(item.predicted_quantity) || 0)
-                        }
+                        predicted_quantity={Math.ceil(
+                          Number(item.predicted_quantity) || 0
+                        )}
                       />
                     );
                   })}
@@ -122,8 +141,7 @@ export default function CombinedShopView({
       ) : (
         <ShopProductsSection
           initialVendor={vendor}
-          // 💡 Here's the key: stamp each ShopProduct with its vendor
-          onShopProductsUpdate={(items) =>
+          onShopProductsUpdate={items =>
             handleShopProductsUpdate(
               items.map(p => ({ ...p, vendor })),
               vendor

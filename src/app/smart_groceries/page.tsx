@@ -86,8 +86,8 @@ export default function SmartGroceries() {
   const [vendor, setVendor]   = useState<"woolworths"|"coles">("woolworths");
   const [theme, setTheme] = useState("light"); // "dark" or "light"
   const { selectedItems, setSelectedItems, vendorFilter, setVendorFilter, sendToStore, sendToBoth } = useCart();
-  const [groceries, setGroceries] = useState<GroceriesData | null>(null);
-  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData | null>(null);
+  const [groceries, setGroceries] = useState<GroceriesData>({});
+  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null);
@@ -166,10 +166,15 @@ const groupedItems = useMemo(() => {
 }, [filteredItems]);
 
 // 5. rebuild your category list for the dropdown
-const categories = useMemo(
-  () => ["all", ...Object.keys(groupedItems)],
-  [groupedItems]
-);
+const categories = useMemo(() => {
+  const cats = new Set<string>([
+    "all",
+    ...Object.keys(groceries),
+    ...Object.keys(orderedGroceries),
+  ]);
+  return Array.from(cats);
+}, [groceries, orderedGroceries]);
+
   // … inside SmartGroceries(), *before* any session‐dependent effects:
 useEffect(() => {
   function handleExt(e: MessageEvent) {
@@ -244,46 +249,37 @@ useEffect(() => {
 
   // B) fetch groceries data
   useEffect(() => {
-    if (!session) return
+    if (!session) return;
+    setIsLoading(true);
     async function fetchGroceries() {
-      setIsLoading(true)
       try {
-        const token = session.access_token
+        const token = session.access_token;
         const [predRes, ordRes] = await Promise.all([
-          fetch(`${API_URL}/get_predicted_groceries`, {
-            headers: { 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
-            credentials: 'include',
-          }),
-          fetch(`${API_URL}/get_ordered_groceries?user_id=${userId}`, {
-            headers: { 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
-            credentials: 'include',
-          }),
-        ])
-
-        if (!predRes.ok || !ordRes.ok) throw new Error('Fetch failed')
-
-        const { predicted_groceries } = await predRes.json()
-        const { ordered_groceries }   = await ordRes.json()
-
-        setGroceries(predicted_groceries)
-        setOrderedGroceries(ordered_groceries)
-
-        const cats = new Set(['all', ...Object.keys(predicted_groceries), ...Object.keys(ordered_groceries)])
-        setCategories(Array.from(cats))
-        setFilteredCategory('all')
+          fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
+          fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
+        ]);
+        if (!predRes.ok || !ordRes.ok) throw new Error("Fetch failed");
+  
+        const { predicted_groceries } = await predRes.json();
+        const { ordered_groceries }   = await ordRes.json();
+  
+        setGroceries(predicted_groceries);
+        setOrderedGroceries(ordered_groceries);
+  
+        // drive your UI tabs / filters off this instead:
+        setFilteredCategory("all");
         setActiveTab(
-          Object.values(predicted_groceries).flat().length > 0
-            ? 'predicted'
-            : 'ordered'
-        )
+          Object.values(predicted_groceries).flat().length > 0 ? "predicted" : "ordered"
+        );
       } catch (error) {
-        console.error(error)
+        console.error("[ERROR] fetching groceries:", error);
       } finally {
-        setIsLoading(false)
+        setIsLoading(false);
       }
     }
-    fetchGroceries()
-  }, [session, userId])
+    fetchGroceries();
+  }, [session, userId]);
+  
 
 // 2. Helper to pull grams/kg out of a name
 function parseGrams(name: string): number {
@@ -506,32 +502,7 @@ const allItemsLookup: GroceryItem[] = [
     [setSelectedItems]
   );
 
-  const itemsToRender = activeTab
-    ? deduplicateItems([
-        // predicted vs ordered groceries
-        ...Object.entries(
-          activeTab === "predicted" ? groceries ?? {} : orderedGroceries ?? {}
-        )
-          .filter(
-            ([cat]) => filteredCategory === "all" || cat === filteredCategory
-          )
-          .flatMap(([cat, items]) =>
-            items.map((item) => ({ ...item, category: cat.trim() }))
-          ),
 
-          ...allShopProducts.map((p) => ({
-            id: p.id,
-            item_name: p.product_name ?? "",
-            price: p.price?.toString() ?? "0",
-            predicted_quantity: "1",
-            woolworths_product_id: p.woolworths_product_id,
-            coles_product_id: p.coles_product_id,
-            category: p.category_path ?? "Shop Products",
-            image_url: p.image_url ?? null,
-          }))
-          
-      ])
-    : [];
 
 // 1) dedupe the full cart (predicted + ordered + next‑shop)
 const uniqueCart = deduplicateItems(allProductsForCart);
@@ -589,7 +560,7 @@ function renderGroceriesView() {
           <ShopProductCard
             key={item.id}
             id={item.id}
-            image_url={item.image_url}
+            image_url={imageUrl} 
             product_name={item.product_name}
             price={parseFloat(item.price as string) || 0}
             was_price={item.was_price}
@@ -822,23 +793,29 @@ return (
         />
       )}
 
-
 {viewMode === "groceries" && invoicesUploaded && (
-  <CombinedShopView
-    groceries={groceries}
-    orderedGroceries={orderedGroceries}
-    shopProductsByVendor={shopProductsByVendor}
-    handleShopProductsUpdate={handleShopProductsUpdate}
-    selectedItems={selectedItems}
-    handleQuantityChange={handleQuantityChange}
-    filteredCategory={filteredCategory}
-    setFilteredCategory={setFilteredCategory}
-    handleSelectAll={selectAllItems}
-    handleSelectNone={clearAllItems}
-    categories={categories}
-    theme={theme}
-  />
+  isLoading ? (
+    <div className="flex justify-center py-8">
+      <Loader size={48} className="animate-spin text-emerald-500" />
+    </div>
+  ) : (
+      <CombinedShopView
+      groceries={groceries}
+      orderedGroceries={orderedGroceries}
+      shopProductsByVendor={shopProductsByVendor}
+      handleShopProductsUpdate={handleShopProductsUpdate}
+      selectedItems={selectedItems}
+      handleQuantityChange={handleQuantityChange}
+      filteredCategory={filteredCategory}
+      setFilteredCategory={setFilteredCategory}
+      handleSelectAll={selectAllItems}
+      handleSelectNone={clearAllItems}
+      categories={categories}
+      theme={theme}
+    />
+  )
 )}
+
 
     </div>
   </main>
