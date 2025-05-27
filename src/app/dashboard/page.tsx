@@ -50,6 +50,7 @@ import type { GroceryItem } from '@/components/types'
 import SocialPromo from "../components/SocialPromo";
 import useSupabaseSession from '@/lib/useSupabaseSession'
 import { supabase }      from '@/lib/supabaseClient'
+import WrapUpCard from "../components/WrapUpCard";
 
 // For confetti (optional, if you choose to implement it in SocialPromo or Rewards)
 // import Confetti from 'react-confetti';
@@ -542,13 +543,14 @@ export default function Dashboard() {
                         onAlertsLoaded={setPriceAlertsData} // Use the renamed state setter
                       />
                     </div>
-                    <div className="lg:col-span-1 flex flex-col justify-start items-center"> {/* Adjusted alignment */}
+                    <div className="lg:col-span-1 flex flex-col justify-start items-center space-y-6"> {/* Added space-y-6 for spacing */}
                       <SocialPromo
-                        followLink="https://twitter.com/YourBrand" // Update with actual link
-                        shareUrl={currentURL}
-                        followPoints={50}
-                        sharePoints={50}
+                      followLink="https://twitter.com/YourBrand" // Update with actual link
+                      shareUrl={currentURL}
+                      followPoints={50}
+                      sharePoints={50}
                       />
+                      <WrapUpCard />
                     </div>
                   </div>
               
