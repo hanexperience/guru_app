@@ -95,6 +95,7 @@ export default function ShopProductCard({
               src={image_url} 
               alt={product_name} 
               fill 
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               style={{ objectFit: 'contain' }} 
               className="transition-all duration-300"
             />

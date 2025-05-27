@@ -503,11 +503,11 @@ if (error) {
                         </tr>
                       </thead>
                       <tbody>
-                        {sortedExpiringItems.map(({ name, expiration_date }) => (
+                        {sortedExpiringItems.map(({ name, expiration_date }, idx) => (
                           <PantryItemRow
-                            key={name}
-                            name={name}
-                            expirationDate={expiration_date}
+                          key={`${name}-${expiration_date}-${idx}`}
+                          name={name}
+                          expirationDate={expiration_date}
                             editing={editing === name}
                             onEditClick={() => {
                               setEditing(name);
@@ -543,9 +543,9 @@ if (error) {
                     </thead>
                     <tbody>
                       {goodItems.length ? (
-                        goodItems.map(({ name, expiration_date }) => (
+                        goodItems.map(({ name, expiration_date }, idx) => (
                           <PantryItemRow
-                            key={name}
+                            key={`${name}-${expiration_date}-${idx}`}
                             name={name}
                             expirationDate={expiration_date}
                             editing={editing === name}
@@ -588,9 +588,9 @@ if (error) {
                       </tr>
                     </thead>
                     <tbody>
-                      {expiredItems.map(({ name, expiration_date }) => (
-                        <PantryItemRow
-                          key={name}
+                      {expiredItems.map(({ name, expiration_date }, idx) => (
+                          <PantryItemRow
+                          key={`${name}-${expiration_date}-${idx}`}
                           name={name}
                           expirationDate={expiration_date}
                           editing={editing === name}
