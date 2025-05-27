@@ -236,6 +236,17 @@ useEffect(() => {
     .finally(() => setIsSetupLoading(false))
 }, [userId])
 
+useEffect(() => {
+  if (!session) return;
+  fetch(`${API_URL}/login`, {
+    method: "POST",
+    credentials: "include",                // ← send+store the Flask cookie
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: session.user.id }),
+  }).catch(console.error);
+}, [session]);
+
+
   // B) fetch groceries data
   useEffect(() => {
     if (!session) return;
