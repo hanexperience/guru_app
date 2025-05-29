@@ -135,12 +135,31 @@ const FrontCoverPage = () => {
   }, [heroSavingsInView]);
 
   // NEW: Define content for the hero card
-  const heroCardContents = [
-    { type: 'savings', id: 'savingsOverview' },
-    { type: 'image', id: 'promoImage', src: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8Zm9vZHxlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&w=500&q=60', alt: 'Delicious Food Experience' },
-    { type: 'video', id: 'promoVideo', src: 'https://cdn.pixabay.com/video/2023/09/10/178630-863009611_large.mp4', alt: 'Travel Getaway Video' },
-    { type: 'text', id: 'promoText', title: 'Unlock New Adventures!', description: 'Your savings can take you to amazing places. Start planning your next journey today.'}
-  ];
+// public/videos/promo.mp4    ← your local file
+
+// src/components/Hero.js
+const heroCardContents = [
+  {
+    type: 'video',
+    id: 'promoVideo',
+    // because it's in public/videos, you can refer to it as “/videos/…”
+    src: '/videos/screenshot_sample.mp4',
+    // alt isn’t a standard video prop—consider using a <track> or poster if you need accessibility
+  },
+  { type: 'savings', id: 'savingsOverview' },
+  {
+    type: 'image',
+    id: 'promoImage',
+    src: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?…',
+    alt: 'Delicious Food Experience'
+  },
+  {
+    type: 'text',
+    id: 'promoText',
+    title: 'Unlock New Adventures!',
+    description: 'Your savings can take you to amazing places. Start planning your next journey today.'
+  }
+]
 
   const [currentHeroContentIndex, setCurrentHeroContentIndex] = useState(0);
 
@@ -181,7 +200,7 @@ const FrontCoverPage = () => {
               </motion.span>
             </motion.h1>
             <motion.p className="text-xl md:text-2xl text-gray-600 max-w-lg font-light" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.8 }}>
-              Save money <span className="font-medium text-emerald-600">to enrich</span> that enrich your life.
+              Your personalised <span className="font-medium text-emerald-600">grocery experience</span>.
             </motion.p>
             <motion.div className="flex flex-col sm:flex-row gap-4 mt-8" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2, duration: 0.8 }}>
               <Button onClick={() => router.push("")} usePulse={true}>Coming Soon</Button>
@@ -325,7 +344,7 @@ const FrontCoverPage = () => {
               animate={featuresInView ? { opacity: 1 } : {}}
               transition={{ duration: 0.8, delay: 0.4 }}
             >
-              Unlock the <span className="text-emerald-500">Experiences</span> You Deserve
+              All your<span className="text-emerald-500"> groceries</span> covered
             </motion.h2>
             <motion.p
               className="text-xl text-gray-600"
@@ -333,7 +352,7 @@ const FrontCoverPage = () => {
               animate={featuresInView ? { opacity: 1 } : {}}
               transition={{ duration: 0.8, delay: 0.6 }}
             >
-              Join thousands who are not only saving money, but using those savings to create life-changing experiences.
+              Join thousands who are not only saving money, but using those savings to reward themselves.
             </motion.p>
           </motion.div>
 
@@ -344,10 +363,9 @@ const FrontCoverPage = () => {
             animate={featuresInView ? "visible" : "hidden"}
           >
             {[
-              { title: "Smart Receipt Analysis", description: "Our AI extracts and organizes your receipts instantly—so you can see your savings build up with every purchase.", icon: "🧠", stat: "95% accuracy", delay: 0, },
-              { title: "Predictive Shopping Lists", description: "Get a curated shopping list that not only saves time but also unlocks the potential for memorable experiences.", icon: "✨", stat: "Save 22% on average", delay: 0.2, },
-              { title: "Experience Rewards", description: "Turn your grocery savings into rewards that open doors to exclusive experiences and local deals.", icon: "🎉", stat: "Members unlock $127/month in rewards", delay: 0.4, },
-            ].map((feature, index) => (
+        { title: "Unified Store Access", description: "Browse Woolworths & Coles side-by-side—no more app-switching or missed deals.", icon: "🛒", stat: "All in one place", delay: 0, },
+        { title: "Next-Shop Predictions", description: "Your purchase history powers a list of what you’ll need next—so you never run out.", icon: "🔮", stat: "Save 20% weekly", delay: 0.2, },
+        { title: "Treat-Yourself Rewards", description: "Every dollar saved goes toward exclusive experiences, vouchers, or local treats.", icon: "🎁", stat: "Earn as you shop", delay: 0.4, },            ].map((feature, index) => (
               <motion.div
                 key={index}
                 variants={itemVariants}
@@ -409,7 +427,7 @@ const FrontCoverPage = () => {
               viewport={{ once: true }}
               transition={{ duration: 0.8, delay: 0.4 }}
             >
-              What Our Users Are <span className="text-emerald-500">Experiencing</span>
+              Real Stories of <span className="text-emerald-500">Covered</span>
             </motion.h2>
             <motion.p
               className="text-xl text-gray-600"
@@ -418,7 +436,7 @@ const FrontCoverPage = () => {
               viewport={{ once: true }}
               transition={{ duration: 0.8, delay: 0.6 }}
             >
-              Discover how real users are transforming their everyday savings into memorable moments.
+              See how customers are turning everyday shops into extraordinary experiences.
             </motion.p>
           </motion.div>
 
@@ -430,10 +448,9 @@ const FrontCoverPage = () => {
             viewport={{ once: true, margin: "-50px" }}
           >
             {[
-              { quote: "Thanks to Covered, I saved enough on groceries to enjoy a romantic dinner with my partner. It's more than saving money—it's about creating memories.", author: "Alex, Sydney", rating: 5, image: "👩‍🦰", },
-              { quote: "I used my savings to treat my family to a fun day out at the zoo. Covered showed me that smart shopping can lead to unforgettable experiences!", author: "Jamie, Melbourne", rating: 5, image: "👨‍🦱", },
-              { quote: "The meal recommendations not only saved me money but also inspired me to try new recipes and share amazing experiences with friends.", author: "Morgan, Adelaide", rating: 5, image: "👩", },
-            ].map((testimonial, index) => (
+ { quote: "Covered completely changed how I shop—now I never forget the essentials, and I’ve even saved up for a weekend getaway!", author: "Alex, Sydney", rating: 5, image: "👩‍🦰", },
+ { quote: "With both stores in one app, I’m saving 30 minutes and a bundle. Plus, our family’s zoo day was on Covered rewards!", author: "Jamie, Melbourne", rating: 5, image: "👨‍🦱", },
+ { quote: "Their meal suggestions are spot-on. I’ve tried new dishes, cut costs, and treated friends to dinner—all thanks to Covered.", author: "Morgan, Adelaide", rating: 5, image: "👩", },            ].map((testimonial, index) => (
               <motion.div
                 key={index}
                 variants={itemVariants}
@@ -516,7 +533,7 @@ const FrontCoverPage = () => {
                 className="text-4xl md:text-6xl font-bold mb-6 text-gray-800"
                 variants={itemVariants}
               >
-                Start Living <span className="text-emerald-500">Better</span> Today
+                Read to<span className="text-emerald-500"> grow</span> with Covered?
               </motion.h2>
 
               <motion.p
