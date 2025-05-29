@@ -60,48 +60,26 @@ export default function ShopProductsSection({
   const maxPagesToShow = 10;
   
 
-useEffect(() => {
+  useEffect(() => {
     setLoading(true);
     setCurrentPage(1);
   
-    const table = vendor === "woolworths"
-      ? "woolworths_products"
-      : "coles_products";
-  
     supabase
-      .from(table)
-      .select(
-        `canonical_category_id,
-         canonical_category:categories(id,name)`,
-        { distinct: true }
-      )
+      .from("grocery_products")
+      .select("canonical_category", { distinct: true })
+      .eq("store", vendor)
       .gt("price", 0)
       .then(({ data, error }) => {
-        if (error) {
-          console.error("Error loading categories:", error);
-          setCanonicalCategories([]);
-          setCategories(["all"]);
-          return;
-        }
-  
-        // Map & dedupe just in case
-        const cats = (data || [])
-          .map((r: { canonical_category_id: number; canonical_category: { name: string } | null }) => ({
-            id: r.canonical_category_id,
-            name: r.canonical_category?.name || "",
-          }))
-          .filter((c): c is { id: number; name: string } => c.id !== undefined && c.name !== "")
-          // dedupe by id
-          .reduce<{ [id: number]: { id: number; name: string } }>(
-            (acc, c) => ({ ...acc, [c.id]: c }),
-            {}
-          );
-          
-        const uniqueCats = Object.values(cats);
-        setCanonicalCategories(uniqueCats);
-        const names = uniqueCats.map(c => c.name);
-        setCategories(names);
-        setSelectedCategory(names[0] ?? "");
+        if (error || !data) throw error || new Error("No categories");
+        // Extract the distinct category names
+        const cats = Array.from(new Set(data.map(d => d.canonical_category || "Uncategorized")));
+        setCategories(["all", ...cats]);
+        setSelectedCategory("all");
+      })
+      .catch(err => {
+        console.error("Error loading categories:", err);
+        setCategories(["all"]);
+        setSelectedCategory("all");
       })
       .finally(() => setLoading(false));
   }, [vendor]);
@@ -111,48 +89,50 @@ useEffect(() => {
     setLoading(true);
   
     (async () => {
-      const table = vendor === "woolworths"
-        ? "woolworths_products"
-        : "coles_products";
-  
-      // find the ID for the selectedCategory
-      const catObj = canonicalCategories.find(c => c.name === selectedCategory);
-  
-      // start building the query
-      let query = supabase
-        .from(table)
+      // Base query
+      let q = supabase
+        .from("grocery_products")
         .select(
-          vendor === "woolworths"
-            ? `product_id,product_name,brand,price,unit_size,unit_price,on_special,was_price,save_amount,image_url,canonical_category:categories(name)`
-            : `product_id,product_name,price,unit_price,save_amount,image_url,canonical_category:categories(name)`,
+          `id,
+           product_name,
+           brand,
+           price,
+           unit_price,
+           save_amount,
+           special,
+           image_url,
+           canonical_category`,
           { count: "exact" }
         )
+        .eq("store", vendor)
         .gt("price", 0)
         .range((currentPage - 1) * limit, currentPage * limit - 1);
   
-      // if not “all”, add the category filter
-      if (selectedCategory !== "all" && catObj) {
-        query = query.eq("canonical_category_id", catObj.id);
+      // Category filter
+      if (selectedCategory !== "all") {
+        q = q.eq("canonical_category", selectedCategory);
       }
   
-      const { data, count, error } = await query;
+      const { data, count, error } = await q;
       if (error) throw error;
       if (!active) return;
   
-      const total = count || 0;
-      setTotalPages(Math.max(1, Math.ceil(total / limit)));
+      setTotalPages(Math.max(1, Math.ceil((count||0) / limit)));
   
-      const mapped = (data || []).map((p: any) => ({
-        id: Number(p.product_id),
+      const mapped: ShopProduct[] = (data || []).map(p => ({
+        id: p.id,
         product_name: p.product_name,
-        price: p.price ?? 0,
-        was_price: p.was_price ?? null,
-        save_amount: p.save_amount ?? null,
-        image_url: p.image_url ?? null,
-        woolworths_product_id: vendor === "woolworths" ? String(p.product_id) : undefined,
-        coles_product_id:      vendor === "coles"       ? String(p.product_id) : undefined,
-        // you only need this for display inside the card
-        category_path: p.canonical_category?.name ?? "Uncategorized",
+        brand:       p.brand,
+        price:       p.price,
+        unit_size:   undefined,          // you can map size->unit_size if you like
+        unit_price:  p.unit_price,
+        on_special:  p.special,
+        was_price:   null,               // no was_price in new table
+        save_amount: p.save_amount,
+        image_url:   p.image_url,
+        category_path: p.canonical_category,
+        woolworths_product_id: vendor === "woolworths" ? String(p.id) : undefined,
+        coles_product_id:      vendor === "coles"       ? String(p.id) : undefined,
       }));
   
       setProducts(mapped);
@@ -161,10 +141,8 @@ useEffect(() => {
       .catch(err => console.error("[ERROR] fetching page:", err))
       .finally(() => active && setLoading(false));
   
-    return () => {
-      active = false;
-    };
-  }, [vendor, selectedCategory, currentPage, canonicalCategories]);
+    return () => { active = false };
+  }, [vendor, selectedCategory, currentPage]);
   
 
   const pagesToShow = React.useMemo<(number | "ellipsis")[]>(() => {
@@ -283,11 +261,20 @@ useEffect(() => {
 
       {/* Search Bar */}
       <div className="mb-6">
-        <GrocerySearch
+      <GrocerySearch
           mode={vendor}
-          onResults={r => { setSearchResults(r); setShowAllResults(false); }}
+          onResults={r => {
+            setSearchResults(r);
+            setShowAllResults(false);
+          }}
           onSelect={handleSearchSelect}
+          onShowAll={(query, allResults) => {
+            // when the user clicks “Display all”
+            setSearchResults(allResults);
+            setShowAllResults(true);
+          }}
         />
+
       </div>
 
       {/* Loader / Products Grid */}

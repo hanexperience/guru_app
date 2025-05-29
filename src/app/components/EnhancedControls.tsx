@@ -68,7 +68,7 @@ export default function EnhancedControls({
             </div>
           </div>
           
-          {/* Middle section with View Toggle */}
+          
           <div className="flex items-center space-x-4">
             {/* 1) Your existing Predicted/History toggle */}
             <div className="flex items-center">

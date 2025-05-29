@@ -300,7 +300,7 @@ useEffect(() => {
   async function loadCatalog() {
     const [colesRes, woolRes] = await Promise.all([
       fetch(`${API_URL}/coles_products`).then((r) => r.json()),
-      fetch(`${API_URL}/woolworths_products`).then((r) => r.json()),
+      fetch(`${API_URL}/grocery_products`).then((r) => r.json()),
     ]);
 
     const merged: CatalogEntry[] = [

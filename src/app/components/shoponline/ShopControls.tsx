@@ -3,7 +3,7 @@
 import React from "react";
 import { Filter, Layers } from "lucide-react";
 
-export type Vendor = "woolworths" | "coles";
+export type Vendor = "woolworths" | "coles" | "all";
 
 interface ShopControlsProps {
   vendor: Vendor;
@@ -58,30 +58,38 @@ export default function ShopControls({
         </div>
 
         {/* Vendor toggle as a two-button group */}
-        <div className="flex items-center space-x-2">
-          <Layers size={18} className="text-blue-600" />
-          <div className="flex rounded-lg overflow-hidden border border-gray-200">
-            <button
-              onClick={() => setVendor("woolworths")}
-              className={`px-4 py-2 font-medium transition ${
-                vendor === "woolworths"
-                  ? "bg-green-600 text-white"
-                  : "bg-white text-gray-700 hover:bg-gray-100"
-              }`}
-            >
-              Woolworths
-            </button>
-            <button
-              onClick={() => setVendor("coles")}
-              className={`px-4 py-2 font-medium transition ${
-                vendor === "coles"
-                  ? "bg-red-600 text-white"
-                  : "bg-white text-gray-700 hover:bg-gray-100"
-              }`}
-            >
-              Coles
-            </button>
-          </div>
+        
+        <div className="flex rounded-lg overflow-hidden border border-gray-200">
+          <button
+            onClick={() => setVendor("woolworths")}
+            className={`px-4 py-2 font-medium transition ${
+              vendor === "woolworths"
+                ? "bg-green-600 text-white"
+                : "bg-white text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            Woolworths
+          </button>
+          <button
+            onClick={() => setVendor("coles")}
+            className={`px-4 py-2 font-medium transition ${
+              vendor === "coles"
+                ? "bg-red-600 text-white"
+                : "bg-white text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            Coles
+          </button>
+          <button
+            onClick={() => setVendor("all")}
+            className={`px-4 py-2 font-medium transition ${
+              vendor === "all"
+                ? "bg-gray-800 text-white"
+                : "bg-white text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            All
+          </button>
         </div>
       </div>
     </div>

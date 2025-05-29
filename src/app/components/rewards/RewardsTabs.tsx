@@ -43,7 +43,7 @@ export default function RewardsTabs({ availableExperiences, userPoints }: Reward
       <div className="flex border-b border-gray-300 mb-4">
         {[
           { label: "Available Experiences", value: "available" },
-          { label: "Points Progress", value: "progress" },
+          { label: "Leaderboard", value: "progress" },
           { label: "Redemption History", value: "history" },
         ].map((tab) => (
           <button

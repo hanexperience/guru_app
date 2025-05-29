@@ -106,15 +106,15 @@ export default function AvailableRewards({ availableExperiences, userPoints }: A
             
             {/* Image Section */}
             <div className="relative overflow-hidden">
-              <div className="aspect-w-16 aspect-h-10 bg-gray-200">
-                <div className="w-full h-48 bg-gradient-to-br from-emerald-100 to-teal-100 flex items-center justify-center">
-                  <div className="text-center">
-                    <Tag className="w-12 h-12 text-emerald-400 mx-auto mb-2" />
-                    <div className="text-sm text-emerald-600">{exp.title}</div>
-                  </div>
-                </div>
+            <div className="relative w-full h-48"> {/* Or use aspect-ratio classes if you prefer */}
+                <Image
+                  src={exp.image} // Ensure this path is correct and images are in public/images
+                  alt={exp.title}
+                  layout="fill"
+                  objectFit="cover"
+                  className="group-hover:opacity-90 transition-opacity duration-300" // Optional: slight hover effect on image
+                />
               </div>
-              
               {/* Overlay buttons */}
               <div className="absolute top-4 right-4 flex gap-2">
                 <button
@@ -151,62 +151,75 @@ export default function AvailableRewards({ availableExperiences, userPoints }: A
             {/* Content Section */}
             <div className="p-6 space-y-4">
               
-              {/* Business Info */}
-              <div className="space-y-2">
-                <div className="flex items-start justify-between">
-                  <h3 className="font-bold text-lg text-gray-800 group-hover:text-emerald-600 transition-colors">
-                    {exp.title}
-                  </h3>
-                  <div className="flex items-center gap-1 text-sm">
-                    <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                    <span className="font-medium text-gray-700">{exp.rating}</span>
-                  </div>
-                </div>
-                
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <MapPin className="w-4 h-4" />
-                  <span className="font-medium">{exp.business}</span>
-                  <span>·</span>
-                  <span>{exp.distance}</span>
-                </div>
-              </div>
+     <div className="p-5 space-y-3"> {/* Slightly reduced padding, tighter space-y */}
 
-              {/* Description */}
-              <p className="text-gray-600 text-sm leading-relaxed">{exp.description}</p>
+        {/* Category & Points/Favorite - consider moving category from image overlay to here if image is too busy */}
+        <div className="flex justify-between items-start mb-1">
+          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getCategoryColor(exp.category)}`}>
+            {exp.category}
+          </span>
+          {/* Favorite button could also be here or remain on image */}
+        </div>
 
-              {/* Savings & Expiry */}
-              <div className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2">
-                  <div className="bg-green-50 text-green-700 px-2 py-1 rounded-lg font-medium">
-                    Save {exp.savings}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 text-gray-500">
-                  <Clock className="w-4 h-4" />
-                  <span>Expires {exp.expires}</span>
-                </div>
-              </div>
+        {/* Title and Business */}
+        <div>
+          <h3 className="font-bold text-lg text-gray-800 group-hover:text-emerald-600 transition-colors leading-tight">
+            {exp.title}
+          </h3>
+          <div className="flex items-center gap-1.5 text-sm text-gray-500 mt-0.5">
+            <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{exp.business}</span>
+          </div>
+        </div>
 
-              {/* Action Button */}
-              <div className="pt-2">
-                {canRedeem(exp.points) ? (
-                  <button className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-medium py-3 px-4 rounded-xl transition-all duration-200 transform hover:scale-[1.02] shadow-sm hover:shadow-md">
-                    Redeem Experience
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <button className="w-full bg-gray-100 text-gray-400 font-medium py-3 px-4 rounded-xl cursor-not-allowed">
-                      Need {exp.points - userPoints} more points
-                    </button>
-                    <div className="w-full bg-gray-100 rounded-full h-2">
-                      <div 
-                        className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${Math.min((userPoints / exp.points) * 100, 100)}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                )}
+        {/* Rating & Distance - grouped or separate */}
+        <div className="flex items-center justify-between text-sm">
+          <div className="flex items-center gap-1 text-gray-700">
+            <Star className="w-4 h-4 text-yellow-400 fill-current" />
+            <span className="font-medium">{exp.rating}</span>
+            <span className="text-gray-400">·</span>
+            <span className="text-gray-500">{exp.distance}</span>
+          </div>
+          <div className="flex items-center gap-1 text-xs text-gray-500"> {/* Expiry - smaller text */}
+            <Clock className="w-3.5 h-3.5" />
+            <span>{exp.expires}</span>
+          </div>
+        </div>
+
+        {/* Description - possibly truncated */}
+        <p className="text-gray-600 text-sm leading-relaxed line-clamp-2 pt-1">{exp.description}</p>
+
+        {/* Savings & Points Cost - Prominent */}
+        <div className="flex items-center justify-between pt-1">
+          <div className="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-sm font-semibold">
+            Save {exp.savings}
+          </div>
+          <div className="text-right">
+              <div className="text-lg font-bold text-emerald-600">{exp.points} pts</div>
+          </div>
+        </div>
+
+        {/* Action Button */}
+        <div className="pt-2">
+          {canRedeem(exp.points) ? (
+            <button className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-semibold py-2.5 px-4 rounded-lg transition-all duration-200 transform hover:scale-[1.02] shadow-sm hover:shadow-md">
+              Redeem Experience
+            </button>
+          ) : (
+            <div className="space-y-1.5">
+              <button className="w-full bg-gray-100 text-gray-500 font-medium py-2.5 px-4 rounded-lg cursor-not-allowed text-sm">
+                Need {exp.points - userPoints} more points
+              </button>
+              <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden"> {/* Added overflow-hidden */}
+                <div
+                  className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min((userPoints / exp.points) * 100, 100)}%` }}
+                ></div>
               </div>
+            </div>
+          )}
+        </div>
+      </div>
             </div>
           </div>
         ))}
