@@ -178,45 +178,44 @@ export default function RewardsPage() {
           {/* Main Content Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             
-            {/* Rewards Section - Takes up 2 columns */}
-            <div className="lg:col-span-2">
+            {/* Rewards Section - Full Width */}
+            <div className="col-span-1 lg:col-span-3">
               <RewardsTabs availableExperiences={availableExperiences} userPoints={userPoints} />
             </div>
-            
-            {/* Leaderboard Section - Takes up 1 column */}
             <div className="space-y-6">
-              <Leaderboard limit={8} />
-              
-              {/* Community Spotlight */}
-              <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-                <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-                  <Star className="w-5 h-5 text-yellow-500" />
-                  Community Spotlight
-                </h3>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3 p-3 bg-yellow-50 rounded-lg">
-                    <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
-                      <Gift className="w-5 h-5 text-yellow-600" />
-                    </div>
-                    <div>
-                      <div className="font-medium text-gray-800">New Partner Alert!</div>
-                      <div className="text-sm text-gray-600">Mountain View Yoga just joined</div>
-                    </div>
+            </div>
+          </div>
+           
+                        
+            {/* Community Spotlight */}
+            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+              <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <Star className="w-5 h-5 text-yellow-500" />
+                Community Spotlight
+              </h3>
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 p-3 bg-yellow-50 rounded-lg">
+                  <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                    <Gift className="w-5 h-5 text-yellow-600" />
                   </div>
-                  <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg">
-                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                      <TrendingUp className="w-5 h-5 text-blue-600" />
-                    </div>
-                    <div>
-                      <div className="font-medium text-gray-800">Double Points Weekend</div>
-                      <div className="text-sm text-gray-600">Earn 2x points this Saturday</div>
-                    </div>
+                  <div>
+                    <div className="font-medium text-gray-800">New Partner Alert!</div>
+                    <div className="text-sm text-gray-600">Mountain View Yoga just joined</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg">
+                  <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                    <TrendingUp className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-gray-800">Double Points Weekend</div>
+                    <div className="text-sm text-gray-600">Earn 2x points this Saturday</div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
         </main>
+        
       </div>
     </div>
   );
