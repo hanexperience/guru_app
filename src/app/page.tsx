@@ -203,13 +203,6 @@ const FrontCoverPage = () => {
       duration: null,
     },
     {
-      type: 'image',
-      id: 'promoImage',
-      src: 'https://images.unsplash.com/...', 
-      alt: 'Delicious Food Experience',
-      duration: 8000,
-    },
-    {
       type: 'text',
       id: 'promoText',
       title: 'Unlock New Adventures!',
