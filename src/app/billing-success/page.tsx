@@ -1,7 +1,8 @@
-// ─── THIS MUST BE THE VERY FIRST LINE ─────────────────────────────────────────────
+'use client';
+
 export const dynamic = 'force-dynamic';
 
-'use client';
+
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
