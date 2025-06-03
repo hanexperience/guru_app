@@ -82,9 +82,9 @@ export default function PriceAlerts({
       }
 
       const { data: specials, error: spErr } = await supabase
-        .from('woolworths_products')
+        .from('grocery_products')
         .select('product_id, product_name, was_price, price, save_amount, image_url')
-        .eq('on_special', true)
+        .eq('special', true)
         .in('product_id', Array.from(savedIds));
 
       if (spErr) {

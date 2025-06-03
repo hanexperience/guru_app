@@ -120,14 +120,14 @@ export default function CombinedShopView({
         
                     return (
                       <ShopProductCard
-                        key={item.id}
-                        id={item.id}
+                        key={item.id} 
+                        id={item.id} 
                         image_url={imageUrl}
                         product_name={item.item_name}
                         price={priceNum}
                         category={item.category}
-                        selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                        onQuantityChange={(id, delta) =>
+                        selectedQuantity={selectedItems[item.id]?.quantity || 0} // item.id must be db_id
+                        onQuantityChange={(id, delta) => // id from ShopProductCard is db_id
                           handleQuantityChange(id, delta, priceNum)
                         }
                         theme={theme}

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import ChatWindow from "@/components/ChatWindow";
 import AnimatedLogo from "@/components/AnimatedLogo2";
-import ShopProductsSection, { Vendor, ShopProduct } from './ShopProductsSection'
+import ShopProductsSection, { Vendor, ShopProduct as ImportedShopProductType } from './ShopProductsSection' // Renamed import
 import GlobalPriceComparisonView from "./GlobalPriceComparisonView";
 import SideCart from "./SideCart";
 import Sidebar from "../components/Sidebar";
@@ -25,6 +25,7 @@ import ShopProductCard from '../components/ShopProductCard';
 import PersonalizedAdvisor from '../components/PersonalizedAdvisor';
 import CombinedShopView from "./CombinedShopview";
 import useSupabaseSession from '@/lib/useSupabaseSession'
+// import type { ShopProduct as ImportedShopProduct } from './ShopProductsSection'; // Use imported type - now ImportedShopProductType
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -32,9 +33,9 @@ const DEBUG_FORCE_LOADING = false;
 const DEBUG_FORCE_NO_INVOICES = false;
 const DEBUG_COMPLETE_SETUP = false;
 
-
+// This ShopProduct type is for data coming directly from the DB/API if it differs from ImportedShopProductType
 type ShopProduct = {
-  id: number
+  id: number // Assuming this is db_id
   product_name?: string
   price?: number
   unit_size?: string
@@ -45,47 +46,60 @@ type ShopProduct = {
 }
 // ==========================
 // Type Definitions & Utilities
+
 export type GroceryItem = {
-  id: number;
+  id: number; // THIS MUST BE THE db_id (SERIAL PK from grocery_products or equivalent)
   item_name: string;
-  price: string;
-  predicted_quantity?: string;
-  estimated_next_purchase?: string;   // ← add this
-  woolworths_product_id?: string;
-  coles_product_id?: string;
+  price: number; // Changed to number
+  predicted_quantity?: number; // Changed to number
+  estimated_next_purchase?: string;
+  woolworths_product_id?: string; 
+  coles_product_id?: string;    
   category: string;
-  image_url?: string; 
+  image_url?: string;
 };
 
-
-
-export type GroceriesData = Record<string, GroceryItem[]>;
-export type SelectedItem = { quantity: number; price: number };
+export type GroceriesData = Record<string, GroceryItem[]>; // Values are arrays of GroceryItem
+export type SelectedItem = { quantity: number; price: number }; // price here is number, good.
 
 export default function SmartGroceries() {
   const router = useRouter();
 
-
-    // 1) Session state
-  const { session, userId, loading } = useSupabaseSession()
+  // 1) Session state
+  const { session, userId, loading: sessionLoading } = useSupabaseSession() // Renamed loading to avoid conflict
   type ViewMode = "predicted" | "saved" | "shop";
   const [loadingGroceries, setLoadingGroceries] = useState(false);
   const [groceriesError,   setGroceriesError]   = useState<string | null>(null);
   const [vendor, setVendor]   = useState<"woolworths"|"coles">("woolworths");
   const [theme, setTheme] = useState("light"); // "dark" or "light"
-  const { selectedItems, setSelectedItems, vendorFilter, setVendorFilter, sendToStore, sendToBoth } = useCart();
+  const { 
+    selectedItems, 
+    setSelectedItems, 
+    vendorFilter, 
+    setVendorFilter, 
+    sendToStore, 
+    sendToBoth,
+    shopProductsByVendor, 
+    handleShopProductsUpdate: handleShopProductsUpdateFromContext, // Get from context
+    setPredictedItemsInContext, // Get new setter
+    setOrderedItemsInContext,   // Get new setter
+  } = useCart();
   const [groceries, setGroceries] = useState<GroceriesData>({});
-  const [orderedGroceries, setOrderedGroceries] = useState<
-  Record<string, GroceryItem[]>
->({});
+  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({}); // Changed type
+  
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
-  const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null);
+  const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null); // This might be deprecated by viewMode in EnhancedControls
   const [viewMode, setViewMode] = useState<"groceries" | "shop" | "comparison">("groceries");
+  
+  // listView is used by EnhancedControls, maps to "predicted", "saved", "shop"
+  const [listView, setListView] = useState<"predicted" | "saved" | "shop">("predicted");
+
+
   const [selectPredictedMode, setSelectPredictedMode] = useState<"none"|"all">("none");
-  const [listView, setListView] = useState<"predicted" | "saved">("saved");
   const [sectionSelectMode, setSectionSelectMode] = useState<"none" | "all">("none");
-  const [selectMode, setSelectMode] = useState<"all"|"none">("none");
+  const [selectMode, setSelectMode] = useState<"all"|"none">("none"); // Generic select mode
+  
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -93,328 +107,359 @@ export default function SmartGroceries() {
   const [chatResponse, setChatResponse] = useState("");
   const [notificationCount, setNotificationCount] = useState(0);
   const [chatLoading, setChatLoading] = useState(false);
+  
   const [globalSelection, setGlobalSelection] = useState<{ [id: number]: { woolworths: boolean; coles: boolean } }>({});
   const [priceComparisons, setPriceComparisons] = useState<Record<
-  number,
-  { woolworths: number | null; coles: number | null }
->>({});
+    number, { woolworths: number | null; coles: number | null }
+  >>({});
   const [predictedSavings, setPredictedSavings] = useState(0);
-  const [userName, setUserName] = useState("Your Username");
+  const [userName, setUserName] = useState("Your Username"); // Consider fetching this
   const [showCart, setShowCart] = useState(false);
   
   const toggleCart = () => setShowCart((prev) => !prev);
-  const [redirectOnComplete, setRedirectOnComplete] = useState(true);
-  const [invoicesLoading, setInvoicesLoading] = useState(false);
-  const effectiveInvoicesLoading = invoicesLoading;
-  const [showUploader, setShowUploader] = useState(false);
-  const [shopVendor, setShopVendor] = useState<"woolworths"|"coles">("woolworths");
-  const { shopProductsByVendor, handleShopProductsUpdate } = useCart();
-  const [storeFilter, setStoreFilter] = useState<'all'|'woolworths'|'coles'>('all');
-  const [isLoading, setIsLoading] = useState(true);
-    // Setup state
-    const [extensionInstalled, setExtensionInstalled] = useState(false);
-    const [onboardingComplete, setOnboardingComplete] = useState(false);
-    const [invoicesUploaded,   setInvoicesUploaded]   = useState(true);
-    const [totalInvoices,      setTotalInvoices]      = useState(0);
-    const [isSetupLoading,     setIsSetupLoading]     = useState(true);
+  const [redirectOnComplete, setRedirectOnComplete] = useState(true); // For onboarding/setup
+  const [invoicesLoading, setInvoicesLoading] = useState(false); // For invoice processing UI
+  const effectiveInvoicesLoading = invoicesLoading; // Could be combined with other loading states
+  const [showUploader, setShowUploader] = useState(false); // For inline invoice uploader
+  
+  const [shopVendor, setShopVendor] = useState<"woolworths"|"coles">("woolworths"); // For ShopProductsSection
+  // const { shopProductsByVendor, handleShopProductsUpdate } = useCart(); // Already destructured
+  
+  const [storeFilter, setStoreFilter] = useState<'all'|'woolworths'|'coles'>('all'); // For cart filtering, potentially
+  const [isLoadingGroceries, setIsLoadingGroceries] = useState(true); // Specific to initial grocery load
 
-    const effectiveCompleteSetup = DEBUG_COMPLETE_SETUP
+  // Setup state
+  const [extensionInstalled, setExtensionInstalled] = useState(false);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [invoicesUploaded,   setInvoicesUploaded]   = useState(true); // Default to true to show content initially
+  const [totalInvoices,      setTotalInvoices]      = useState(0);
+  const [isSetupLoading,     setIsSetupLoading]     = useState(true); // For initial setup checks
+
+  const effectiveCompleteSetup = DEBUG_COMPLETE_SETUP
     ? true
     : (extensionInstalled && invoicesUploaded && onboardingComplete);
 
 
-    // 1. flatten the two sources
-const predictedItemsFlat = useMemo(
-  () => Object.values(groceries ?? {}).flat(),
-  [groceries]
-);
-const orderedItemsFlat = useMemo(
-  () =>
-    Object.values(orderedGroceries)
-      .flat()
-      // this type‐guard filters out null/undefined
-      .filter((x): x is GroceryItem => x != null),
-  [orderedGroceries]
-);
-// 2. pick which source we’re showing
-const itemsToList = listView === "predicted"
-  ? predictedItemsFlat
-  : orderedItemsFlat;
+  // Memoized flat lists (these are your processed GroceryItem[])
+  const predictedItemsFlat: GroceryItem[] = useMemo(
+    () => Object.values(groceries ?? {}).flat().filter((item): item is GroceryItem => item != null && typeof item.id === 'number'),
+    [groceries]
+  );
+  const orderedItemsFlat: GroceryItem[] = useMemo(
+    () => Object.values(orderedGroceries ?? {}).flat().filter((item): item is GroceryItem => item != null && typeof item.id === 'number'),
+    [orderedGroceries]
+  );
 
-// 3. filter by the selected category
-const filteredItems = useMemo(() => {
-  return filteredCategory === "all"
-    ? itemsToList
-    : itemsToList.filter(item => item.category === filteredCategory);
-}, [itemsToList, filteredCategory]);
+  // Determine items to list based on the 'listView' state managed by EnhancedControls
+  const itemsToList = listView === "predicted" ? predictedItemsFlat : orderedItemsFlat;
 
-// 4. group into buckets by `item.category`
-const groupedItems = useMemo(() => {
-  return filteredItems.reduce((acc, item) => {
-    const cat = item.category || "Uncategorized";
-    if (!acc[cat]) acc[cat] = [];
-    acc[cat].push(item);
-    return acc;
-  }, {} as Record<string, typeof filteredItems>);
-}, [filteredItems]);
+  const filteredItems = useMemo(() => {
+    return filteredCategory === "all"
+      ? itemsToList
+      : itemsToList.filter(item => item.category === filteredCategory);
+  }, [itemsToList, filteredCategory]);
 
-// 5. rebuild your category list for the dropdown
-const categories = useMemo(() => {
-  const cats = new Set<string>([
-    "all",
-    ...Object.keys(groceries),
-    ...Object.keys(orderedGroceries),
-  ]);
-  return Array.from(cats);
-}, [groceries, orderedGroceries]);
+  const groupedItems = useMemo(() => {
+    return filteredItems.reduce((acc, item) => {
+      const cat = item.category || "Uncategorized";
+      if (!acc[cat]) acc[cat] = [];
+      acc[cat].push(item);
+      return acc;
+    }, {} as Record<string, GroceryItem[]>); // Ensure type correctness
+  }, [filteredItems]);
 
-  // … inside SmartGroceries(), *before* any session‐dependent effects:
-useEffect(() => {
-  function handleExt(e: MessageEvent) {
-    if (e.source === window && e.data?.action === "extensionLoaded") {
-      setExtensionInstalled(true);
+  const categories = useMemo(() => {
+    const cats = new Set<string>([
+      "all",
+      ...Object.keys(groceries),
+      ...Object.keys(orderedGroceries),
+    ]);
+    return Array.from(cats);
+  }, [groceries, orderedGroceries]);
+
+  useEffect(() => {
+    function handleExt(e: MessageEvent) {
+      if (e.source === window && e.data?.action === "extensionLoaded") {
+        setExtensionInstalled(true);
+      }
     }
-  }
-  window.addEventListener("message", handleExt);
-  // ping once immediately
-  window.postMessage({ action: "pingExtension" }, "*");
-  return () => window.removeEventListener("message", handleExt);
-}, []);
-
+    window.addEventListener("message", handleExt);
+    window.postMessage({ action: "pingExtension" }, "*");
+    return () => window.removeEventListener("message", handleExt);
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems))
-  }, [selectedItems])
+    localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems));
+  }, [selectedItems]);
 
   useEffect(() => {
-    localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProductsByVendor))
-  }, [shopProductsByVendor])
+    localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProductsByVendor));
+  }, [shopProductsByVendor]);
 
-
-  // A) ping extension & fetch flags + invoice count
   useEffect(() => {
     if (!userId) return; 
     async function bootstrap() {
-      // ping extension
+      setIsSetupLoading(true); // Start loading
       const ext = await new Promise<boolean>(resolve => {
         function onMsg(e: MessageEvent) {
           if (e.data?.action === 'extensionLoaded') {
-            window.removeEventListener('message', onMsg)
-            resolve(true)
+            window.removeEventListener('message', onMsg);
+            resolve(true);
           }
         }
-        window.addEventListener('message', onMsg)
-        window.postMessage({ action: 'pingExtension' }, '*')
+        window.addEventListener('message', onMsg);
+        window.postMessage({ action: 'pingExtension' }, '*');
         setTimeout(() => {
-          window.removeEventListener('message', onMsg)
-          resolve(false)
-        }, 500)
-      })
-      setExtensionInstalled(ext)
+          window.removeEventListener('message', onMsg);
+          resolve(false);
+        }, 500);
+      });
+      setExtensionInstalled(ext);
 
-      // pull prefs + invoice count
-      const [{ data: prefs }, { count = 0 }] = await Promise.all([
-        supabase
-          .from('users')
-          .select('onboarding_complete')
-          .eq('user_id', userId)
-          .maybeSingle(),
-        supabase
-          .from('invoices')
-          .select('id', { head: true, count: 'exact' })
-          .eq('user_id', userId),
-      ])
+      try {
+        const [{ data: prefsData, error: prefsError }, { count: invCount, error: countError }] = await Promise.all([
+          supabase
+            .from('users')
+            .select('onboarding_complete')
+            .eq('user_id', userId)
+            .maybeSingle(),
+          supabase
+            .from('invoices')
+            .select('id', { head: true, count: 'exact' })
+            .eq('user_id', userId),
+        ]);
 
-      const hasOnboarded = !!prefs?.onboarding_complete
-      setOnboardingComplete(hasOnboarded)
-      setShowOnboardingReminder(!hasOnboarded)
+        if (prefsError) throw prefsError;
+        if (countError) throw countError;
 
-      setTotalInvoices(count)
-      setInvoicesUploaded(count > 0)
-      setShowInvoiceReminder(count === 0)
+        const hasOnboarded = !!prefsData?.onboarding_complete;
+        setOnboardingComplete(hasOnboarded);
+        setShowOnboardingReminder(!hasOnboarded);
 
-      setIsSetupLoading(false)
+        setTotalInvoices(invCount ?? 0);
+        setInvoicesUploaded((invCount ?? 0) > 0);
+        setShowInvoiceReminder((invCount ?? 0) === 0);
+
+      } catch (error) {
+        console.error("Error bootstrapping setup state:", error);
+        // Set to sensible defaults or show error state
+      } finally {
+        setIsSetupLoading(false); // Stop loading
+      }
     }
+    bootstrap();
+}, [userId, supabase]);
 
-    bootstrap()
-    .catch(console.error)
-    .finally(() => setIsSetupLoading(false))
-}, [userId])
 
-useEffect(() => {
-  if (!session) return;
+  useEffect(() => {
+    if (!session || !userId) return; // Ensure userId is also available
 
-  (async () => {
-    // 1) Set the Flask cookie
-    await fetch(`${API_URL}/login`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: session.user.id }),
-    });
+    (async () => {
+      setIsLoadingGroceries(true); // Start grocery loading
+      setGroceriesError(null);
+      try {
+        // 1) Set the Flask cookie
+        await fetch(`${API_URL}/login`, { // Make sure this matches your Flask route
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userId }), // Use userId from useSupabaseSession
+        });
 
-    // 2) Now that the cookie is in place, fetch groceries
-    setIsLoading(true);
-    try {
-      const [predRes, ordRes] = await Promise.all([
-        fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
-        fetch(`${API_URL}/get_ordered_groceries`,   { credentials: "include" }),
-      ]);
-      if (!predRes.ok || !ordRes.ok) throw new Error("Fetch failed");
+        // 2) Now that the cookie is in place, fetch groceries
+        const [predRes, ordRes] = await Promise.all([
+          fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
+          fetch(`${API_URL}/get_ordered_groceries`,   { credentials: "include" }),
+        ]);
+        
+        if (!predRes.ok) throw new Error(`Predicted groceries fetch failed: ${predRes.statusText}`);
+        if (!ordRes.ok) throw new Error(`Ordered groceries fetch failed: ${ordRes.statusText}`);
 
-      const { predicted_groceries } = await predRes.json();
-      const { ordered_groceries   } = await ordRes.json();
-      setGroceries(predicted_groceries);
-      setOrderedGroceries(ordered_groceries);
+        const { predicted_groceries } = await predRes.json();
+        const { ordered_groceries   } = await ordRes.json();
+        
+        setGroceries(predicted_groceries || {});
+        setOrderedGroceries(ordered_groceries || {});
 
-      setFilteredCategory("all");
-      setActiveTab(
-        Object.values(predicted_groceries).flat().length > 0
-          ? "predicted"
-          : "ordered"
-      );
-    } catch (e) {
-      console.error("[ERROR] fetching groceries:", e);
-    } finally {
-      setIsLoading(false);
+        // Determine active tab based on data presence
+        const hasPredicted = Object.values(predicted_groceries || {}).flat().length > 0;
+        setListView(hasPredicted ? "predicted" : "saved"); // Default to predicted if available
+        // setActiveTab(hasPredicted ? "predicted" : "ordered"); // If you still use activeTab for something
+
+      } catch (e: any) {
+        console.error("[ERROR] fetching groceries:", e);
+        setGroceriesError(e.message || "Failed to load groceries.");
+      } finally {
+        setIsLoadingGroceries(false); // Stop grocery loading
+      }
+    })();
+  }, [session, userId]); // Depend on userId as well
+
+
+
+  // New useEffect to update the CartContext when page-level data changes
+  useEffect(() => {
+    if (predictedItemsFlat.length > 0 || Object.keys(groceries).length > 0) { // Update if there's data or if groceries object isn't empty
+        console.log("[Page.tsx] Updating predicted items in context:", predictedItemsFlat.length);
+        setPredictedItemsInContext(predictedItemsFlat);
+    } else {
+        // If groceries become empty after having data, clear context too
+        // Or if it's initial load and no data, this will send empty array
+        setPredictedItemsInContext([]); 
     }
-  })();
-}, [session]);
+  }, [predictedItemsFlat, groceries, setPredictedItemsInContext]);
 
-
-// 2. Helper to pull grams/kg out of a name
-function parseGrams(name: string): number {
-  const kg = name.match(/(\d+(?:\.\d+)?)\s?kg/i);
-  if (kg) return parseFloat(kg[1]) * 1000;
-  const g = name.match(/(\d+(?:\.\d+)?)\s?g/i);
-  return g ? parseFloat(g[1]) : 0;
-}
-
-// 3. catalog state
-const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
-
-/// page.tsx (inside your useEffect for loadCatalog)
-useEffect(() => {
-  if (viewMode !== "comparison") return;
-
-  async function loadCatalog() {
-    const [colesRes, woolRes] = await Promise.all([
-      fetch(`${API_URL}/coles_products`).then((r) => r.json()),
-      fetch(`${API_URL}/grocery_products`).then((r) => r.json()),
-    ]);
-
-    const merged: CatalogEntry[] = [
-      ...colesRes.map((p: any) => ({
-        fuseId: `c_${p.id}`,
-        store: "coles" as const,
-        id: p.id,
-        name: p.name.toLowerCase().replace(/[^a-z0-9\s]/gi, "").trim(), // 👈 normalized
-        unitSize: parseGrams(p.name),
-        price: p.price,
-      })),
-      ...woolRes.map((p: any) => ({
-        fuseId: `w_${p.id}`,
-        store: "woolworths" as const,
-        id: p.id,
-        name: p.name.toLowerCase().replace(/[^a-z0-9\s]/gi, "").trim(), // 👈 normalized
-        unitSize: parseGrams(p.name),
-        price: p.price,
-      })),
-    ];
-
-    setCatalog(merged);
+  useEffect(() => {
+    if (orderedItemsFlat.length > 0 || Object.keys(orderedGroceries).length > 0) {
+        console.log("[Page.tsx] Updating ordered items in context:", orderedItemsFlat.length);
+        setOrderedItemsInContext(orderedItemsFlat);
+    } else {
+        setOrderedItemsInContext([]);
+    }
+  }, [orderedItemsFlat, orderedGroceries, setOrderedItemsInContext]);
+  function parseGrams(name: string): number {
+    const kgMatch = name.match(/(\d+(?:\.\d+)?)\s*kg/i);
+    if (kgMatch) return parseFloat(kgMatch[1]) * 1000;
+    const gMatch = name.match(/(\d+(?:\.\d+)?)\s*g/i);
+    return gMatch ? parseFloat(gMatch[1]) : 0;
   }
+  
+  interface CatalogEntry {
+      fuseId: string;
+      store: 'coles' | 'woolworths';
+      id: string | number; // product_id from vendor (string) or db_id (number)
+      name: string; // normalized name
+      unitSize: number; // in grams
+      price: number;
+  }
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
 
-  loadCatalog();
-}, [viewMode]);
+  useEffect(() => {
+    if (viewMode !== "comparison") return;
+    async function loadCatalog() {
+      try {
+        const [colesRes, woolRes] = await Promise.all([
+          fetch(`${API_URL}/coles_products`).then((r) => r.ok ? r.json() : Promise.reject(`Coles fetch failed: ${r.status}`)),
+          fetch(`${API_URL}/grocery_products`).then((r) => r.ok ? r.json() : Promise.reject(`Woolworths fetch failed: ${r.status}`)),
+        ]);
 
-    
+        const merged: CatalogEntry[] = [
+          ...(colesRes || []).map((p: any) => ({
+            fuseId: `c_${p.id}`,
+            store: "coles" as const,
+            id: p.id, // This is vendor product_id
+            name: (p.name || "").toLowerCase().replace(/[^a-z0-9\s]/gi, "").trim(),
+            unitSize: parseGrams(p.name || ""),
+            price: p.price,
+          })),
+          ...(woolRes || []).map((p: any) => ({
+            fuseId: `w_${p.id}`,
+            store: "woolworths" as const,
+            id: p.id, // This is vendor product_id
+            name: (p.name || "").toLowerCase().replace(/[^a-z0-9\s]/gi, "").trim(),
+            unitSize: parseGrams(p.name || ""),
+            price: p.price,
+          })),
+        ];
+        setCatalog(merged);
+      } catch (error) {
+        console.error("Error loading catalog for comparison:", error);
+        setCatalog([]); // Reset or handle error
+      }
+    }
+    loadCatalog();
+  }, [viewMode]);
+
+  // Use handleShopProductsUpdateFromContext from useCart
+  const handleShopProductsUpdate = useCallback((items: ImportedShopProductType[], vendor: Vendor) => {
+    handleShopProductsUpdateFromContext(items,vendor);
+  }, [handleShopProductsUpdateFromContext]);
+
+
   function selectAllDbItems() {
     if (!orderedGroceries) return;
-    // flatten every category into one array
-    const allDb = Object.values(orderedGroceries).flat();
+    const allDb = Object.values(orderedGroceries).flat().filter((item): item is GroceryItem => item != null && item.id !== undefined);
     setSelectedItems(prev => {
       const next = { ...prev };
       allDb.forEach(item => {
-        // if we haven’t seen this id yet, give it an entry at qty=0
-        if (!(item.id in next)) {
+        if (!(item.id in next)) { // item.id is db_id
           next[item.id] = {
-            quantity: 0,
-            price: parseFloat(item.price) || 0
+            quantity: 1, // Default to 1 when selecting, or use predicted_quantity if available/relevant
+            price: item.price || 0 
           };
+        } else { // If item already exists, ensure its quantity becomes at least 1 if it was 0
+          if (next[item.id].quantity === 0) {
+            next[item.id].quantity = 1;
+          }
         }
       });
       return next;
     });
   }
   
-// 1) Your DB-sourced GroceryItem arrays (unchanged)
-const allDbPredicted = Object.values(groceries        ?? {}).flat() as GroceryItem[]
-const allDbOrdered   = Object.values(orderedGroceries ?? {}).flat() as GroceryItem[]
+  const allDbPredicted = useMemo(() => 
+    Object.values(groceries ?? {}).flat().filter((i): i is GroceryItem => i != null), 
+    [groceries]
+  );
+  const allDbOrdered = useMemo(() => 
+    Object.values(orderedGroceries ?? {}).flat().filter((i): i is GroceryItem => i != null), 
+    [orderedGroceries]
+  );
 
-// 2) Normalize raw ShopProduct[] → GroceryItem[]
-const shopGroceryItems: GroceryItem[] = (['woolworths','coles'] as Vendor[])
-  .flatMap(v => shopProductsByVendor[v] ?? [])
-  .map((p: ShopProduct) => ({
-    id:                      p.id,
-    item_name:               p.product_name       ?? 'Unknown product',
-    price:                   String(p.price      ?? 0),
-    predicted_quantity:      undefined,
-    estimated_next_purchase: p.unit_size         ?? undefined,
-    woolworths_product_id:   p.woolworths_product_id,
-    coles_product_id:        p.coles_product_id,
-    category:                p.category_path     ?? 'Shop Products',
-    image_url:               p.image_url         ?? undefined,
-  }))
+  const shopGroceryItems: GroceryItem[] = useMemo(() => 
+    (['woolworths','coles'] as Vendor[])
+    .flatMap(v => shopProductsByVendor[v] ?? [])
+    .map((p: ImportedShopProductType): GroceryItem => ({ 
+      id: p.db_id, 
+      item_name: p.product_name ?? 'Unknown product',
+      price: p.price ?? 0, 
+      category: p.category_path ?? 'Shop Products',
+      image_url: p.image_url ?? undefined,
+      woolworths_product_id: p.vendor === 'woolworths' ? p.id : (p.woolworths_product_id || undefined),
+      coles_product_id: p.vendor === 'coles' ? p.id : (p.coles_product_id || undefined),
+      predicted_quantity: undefined, // Shop items don't have predictions by default
+      estimated_next_purchase: undefined,
+    })), [shopProductsByVendor]);
 
-// 3) Merge into one GroceryItem[] for SideCart
-const allProductsForCart = deduplicateItems([
-     ...allDbPredicted,
-     ...allDbOrdered,
-     ...shopGroceryItems,
-   ])
-
-
-function deduplicateItems(items: GroceryItem[]): GroceryItem[] {
-  const unique: Record<number, GroceryItem> = {};
-  items.forEach(i => {
-    if (!unique[i.id]) unique[i.id] = i;
-  });
-  return Object.values(unique);
-}
-
-const getGroceryItemById = (
-  id: number,
-  groceries: GroceriesData | null,
-  orderedGroceries: GroceriesData | null
-): GroceryItem | undefined => {
-  let allItems: GroceryItem[] = [];
-  if (groceries) allItems = allItems.concat(Object.values(groceries).flat());
-  if (orderedGroceries) allItems = allItems.concat(Object.values(orderedGroceries).flat());
-  return allItems.find((item) => item.id === id);
-};
-
+  // This is the master list for the cart to lookup item details. It should contain unique items by db_id.
+  const allProductsForCart: GroceryItem[] = useMemo(() => {
+    const uniqueMap: Record<number, GroceryItem> = {};
+    [...allDbPredicted, ...allDbOrdered, ...shopGroceryItems].forEach(item => {
+      if (item.id !== undefined && !uniqueMap[item.id]) {
+        uniqueMap[item.id] = item;
+      }
+    });
+    return Object.values(uniqueMap);
+  }, [allDbPredicted, allDbOrdered, shopGroceryItems]);
   
-const allItemsLookup: GroceryItem[] = [
-  ...allDbPredicted,
-  ...allDbOrdered,
-  ...shopGroceryItems,     // ← use the mapped array
-]
+  // This is used by SideCart
+  function deduplicateItems(items: GroceryItem[]): GroceryItem[] {
+    const unique: Record<number, GroceryItem> = {};
+    items.forEach(i => {
+      if (i.id !== undefined && !unique[i.id]) { // i.id here must be the db_id
+        unique[i.id] = i;
+      }
+    });
+    return Object.values(unique);
+  }
 
-  function selectAllItems() {
-    if (!groceries) return;
-    const allItems = Object.values(groceries).flat();
+  const getGroceryItemById = useCallback((
+    id: number, // This must be db_id
+  ): GroceryItem | undefined => {
+    return allProductsForCart.find((item) => item.id === id);
+  }, [allProductsForCart]);
+  
+  // Select all items from the "predicted" list
+  function selectAllItems() { // Renamed from selectAllPredicted for clarity
+    const itemsToSelect = Object.values(groceries ?? {}).flat().filter((item): item is GroceryItem => item != null && item.id !== undefined);
     const filled: { [key: number]: SelectedItem } = {};
-    allItems.forEach(item => {
-      const qty = item.predicted_quantity
-        ? Math.ceil(parseFloat(item.predicted_quantity))
-        : 0;
-      filled[item.id] = { quantity: qty, price: parseFloat(item.price) || 0 };
+    itemsToSelect.forEach(item => { 
+      const qty = item.predicted_quantity ? Math.ceil(item.predicted_quantity) : 1;
+      filled[item.id] = { quantity: qty, price: item.price || 0 };
     });
     setSelectedItems(filled);
   }
-  // -----------------------
-  // Select All and Clear All functions
+
   const clearAllItems = () => {
     const cleared: { [key: number]: SelectedItem } = {};
     Object.keys(selectedItems).forEach(k => {
@@ -424,45 +469,37 @@ const allItemsLookup: GroceryItem[] = [
     setSelectedItems(cleared);
   };
   
-  // -----------------------
-  // Load Theme
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") || "dark";
     setTheme(storedTheme as "dark" | "light");
   }, []);
+
   useEffect(() => {
     localStorage.setItem("theme", theme);
   }, [theme]);
   const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
 
-
-
-  // -----------------------
-  // Compute Total Price
   useEffect(() => {
     const total = Object.values(selectedItems).reduce((sum, { quantity, price }) => sum + quantity * price, 0);
     setTotalPrice(total);
   }, [selectedItems]);
 
-    // Compute totalItems
-    const totalItems = Object.values(selectedItems).reduce(
-      (sum, item) => sum + item.quantity,
-      0
-    );
+  const totalItemsInCart = Object.values(selectedItems).reduce( // Renamed to avoid conflict
+    (sum, item) => sum + item.quantity,
+    0
+  );
 
-    // Package into the SidebarStats shape
-    const stats: SidebarStats = {
-      totalItems,
-      totalPrice,
-      predictedSavings,
-    };
-  // -----------------------
+  interface SidebarStats { // Define this type if not already globally available
+    totalItems: number;
+    totalPrice: number;
+    predictedSavings: number;
+  }
+  const stats: SidebarStats = {
+    totalItems: totalItemsInCart,
+    totalPrice,
+    predictedSavings,
+  };
   
-
-
-
-  // -----------------------
-  // Handle Chat Submission
   const handleChatSubmit = async () => {
     if (!chatInput.trim()) return;
     setChatLoading(true);
@@ -477,7 +514,7 @@ const allItemsLookup: GroceryItem[] = [
       if (response.ok) {
         setChatResponse(data.reply);
       } else {
-        setChatResponse("⚠️ Failed to get a response. Please try again.");
+        setChatResponse(data.error || "⚠️ Failed to get a response. Please try again.");
       }
     } catch (error) {
       setChatResponse("⚠️ Network error. Please try again.");
@@ -486,374 +523,355 @@ const allItemsLookup: GroceryItem[] = [
       setChatInput("");
     }
   };
-
-  // -----------------------
-  // Handle Quantity Change for Items (for both Groceries and Shop Products)
+  
+  // This is the primary quantity change handler for the page.
+  // It uses setSelectedItems from useCart context.
   const handleQuantityChange = useCallback(
-    (id: number, change: number, price: number) => {
+    (id: number, change: number, price: number) => { // id is db_id
       setSelectedItems(prev => {
-        const existing = prev[id] || { quantity: 0, price };
-        const newQuantity = Math.max(0, existing.quantity + change);
+        const existing = prev[id] || { quantity: 0, price: price }; // Use NEWLY passed price if item is new
+        const newQuantity = Math.max(0, existing.quantity + change); // existing.quantity should be a number
+        
+        // If newQuantity is 0 and item existed, we can remove it or keep it with qty 0.
+        // Current behavior keeps it with qty 0.
         return {
           ...prev,
-          [id]: { quantity: newQuantity, price: existing.price }
+          [id]: { quantity: newQuantity, price: existing.price } // Always use the price stored in cart once item is added.
         };
       });
     },
-    [setSelectedItems]
+    [setSelectedItems] 
   );
 
+  const uniqueCartItemsForDisplay = deduplicateItems(allProductsForCart); // For SideCart's groceryItems prop
+
+  const selectedGroceryItemsForComparison = useMemo(() => 
+    uniqueCartItemsForDisplay.filter(item => selectedItems[item.id]?.quantity > 0),
+    [uniqueCartItemsForDisplay, selectedItems]
+  );
+  
+  // `fetchGroceries` is not defined here, it's part of useEffect. 
+  // If needed for InvoiceUploader success, it should trigger a re-fetch via useEffect dependencies.
+  const handleInvoiceUploadSuccess = () => {
+    setInvoicesUploaded(true);
+    // To refresh groceries, we can update a dependency of the grocery fetching useEffect,
+    // for example, by fetching the userId again or a dedicated refresh trigger state.
+    // For now, assuming the existing useEffect for fetching groceries will cover it if `session` or `userId` changes.
+    // Or, more explicitly:
+    if (session && userId) { // Re-trigger the grocery fetch logic
+        (async () => {
+            setIsLoadingGroceries(true); setGroceriesError(null);
+            try {
+                const [predRes, ordRes] = await Promise.all([
+                    fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
+                    fetch(`${API_URL}/get_ordered_groceries`,   { credentials: "include" }),
+                ]);
+                if (!predRes.ok || !ordRes.ok) throw new Error("Fetch failed after invoice upload");
+                const { predicted_groceries } = await predRes.json();
+                const { ordered_groceries   } = await ordRes.json();
+                setGroceries(predicted_groceries || {});
+                setOrderedGroceries(ordered_groceries || {});
+            } catch (e:any) { console.error("[ERROR] re-fetching groceries:", e); setGroceriesError(e.message); }
+            finally { setIsLoadingGroceries(false); }
+        })();
+    }
+  };
 
 
-// 1) dedupe the full cart (predicted + ordered + next‑shop)
-const uniqueCart = deduplicateItems(allProductsForCart);
-
-// 2) pick out only the ones the user actually added (quantity > 0)
-const selectedGroceryItems = uniqueCart.filter(
-  item => selectedItems[item.id]?.quantity > 0
-);
-// 2) Then, inside your SmartGroceries component, add this helper *below* your hooks:
-function renderGroceriesView() {
-  const predictedItems = Object.values(groceries ?? {}).flat();
-  const orderedItems   = Object.values(orderedGroceries ?? {}).flat();
-
-  const showingPredicted = listView === "predicted";
-  return (
-    <div>
-      {/* 1) If we’re on Predicted and _there are no_ predictedItems, show the inline uploader */}
-      {showingPredicted && predictedItems.length === 0 && (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-          <div className="p-6 bg-black/30 border border-white/10 rounded-xl backdrop-blur-md">
-            <h3 className="text-lg font-semibold mb-2 text-white">
-              No Predictions Yet
-            </h3>
-            <p className="mb-4 text-gray-200">
-              Upload your past invoices so we can generate your grocery predictions.
-            </p>
-            <InvoiceUploader
-              extensionInstalled={extensionInstalled}
-              onSuccess={() => {
-                setInvoicesUploaded(true);
-                fetchGroceries();
-              }}
-            />
-          </div>
-        </motion.div>
-      )}
-
-      {/* 2) Your existing controls */}
-      <EnhancedControls
-        filteredCategory={filteredCategory}
-        setFilteredCategory={setFilteredCategory}
-        categories={categories}
-        listView={listView}
-        setListView={setListView}
-        setListView={v => setViewMode(v as ViewMode)}
-        handleSelectAll={selectAllItems}
-        handleSelectNone={clearAllItems}
-        vendor={vendor}
-        setVendor={setVendor}
-      />
-
-{/* 3) The grid: if showingPredicted use predictedItems else use orderedItems */}
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-        {(showingPredicted ? predictedItems : orderedItems).map(item => (
-          <ShopProductCard
-            key={item.id}
-            id={item.id}
-            image_url={imageUrl} 
-            product_name={item.product_name}
-            price={parseFloat(item.price as string) || 0}
-            was_price={item.was_price}
-            save_amount={item.save_amount}
-            category={item.category_path}
-            selectedQuantity={selectedItems[item.id]?.quantity || 0}
-            onQuantityChange={handleQuantityChange}
-            theme={theme}
-            woolworths={!!item.woolworths_product_id}
-            coles={!!item.coles_product_id}
-            estimated_next_purchase={item.estimated_next_purchase}
-            predicted_quantity={Math.ceil(Number(item.predicted_quantity) || 0)}
-          />
-        ))}
+  function renderGroceriesView() {
+    // Use the memoized flat lists: predictedItemsFlat, orderedItemsFlat
+    const itemsToDisplay = listView === 'predicted' ? predictedItemsFlat : orderedItemsFlat;
+  
+    // Filter these items by the selected category for display
+    const currentDisplayItems = filteredCategory === "all"
+      ? itemsToDisplay
+      : itemsToDisplay.filter(item => item.category === filteredCategory);
+  
+    const showInlineUploader = listView === 'predicted' && predictedItemsFlat.length === 0 && !isLoadingGroceries && !invoicesUploaded;
+  
+    return (
+      <div>
+        {showInlineUploader && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
+            <div className="p-6 bg-black/30 border border-white/10 rounded-xl backdrop-blur-md">
+              <h3 className="text-lg font-semibold mb-2 text-white">
+                No Predictions Yet
+              </h3>
+              <p className="mb-4 text-gray-200">
+                Upload your past invoices so we can generate your grocery predictions.
+              </p>
+              <InvoiceUploader
+                extensionInstalled={extensionInstalled}
+                onSuccess={handleInvoiceUploadSuccess} // Use the new handler
+              />
+            </div>
+          </motion.div>
+        )}
+  
+        {/* EnhancedControls uses 'listView' for its state of "predicted" | "saved" | "shop" */}
+        <EnhancedControls
+          filteredCategory={filteredCategory}
+          setFilteredCategory={setFilteredCategory}
+          categories={categories} // categories from useMemo
+          listView={listView}     // Current view state ("predicted", "saved", "shop")
+          setListView={setListView} // Setter for "predicted", "saved", "shop"
+          handleSelectAll={selectAllItems} // selectAllItems for "predicted" items
+          handleSelectNone={clearAllItems}
+          vendor={vendor} // This vendor is for the shop view in EnhancedControls if it's used there
+          setVendor={setVendor} // This setVendor is for the shop view
+        />
+  
+        {isLoadingGroceries && listView !== 'shop' ? (
+            <div className="flex justify-center py-8">
+              <Loader size={48} className="animate-spin text-emerald-500" />
+            </div>
+        ) : listView === 'shop' ? (
+              <ShopProductsSection
+                initialVendor={shopVendor} // Or simply `vendor` if `shopVendor` is the same as the general `vendor` state
+                onShopProductsUpdate={handleShopProductsUpdate} // Pass the handler from context
+                theme={theme}
+                selectedItems={selectedItems}
+                onQuantityChange={handleQuantityChange} // Pass the page's quantity handler
+              />
+        ) : (
+          currentDisplayItems.length === 0 && !isLoadingGroceries ? (
+            <div className="text-center py-10 text-gray-500 dark:text-gray-400">
+              No {listView === 'predicted' ? 'predicted' : 'saved'} items found for this category.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 mt-4">
+              {currentDisplayItems.map(item => (
+                <ShopProductCard
+                  key={item.id} // item.id is db_id
+                  id={item.id}  // item.id is db_id
+                  image_url={item.image_url} 
+                  product_name={item.item_name}
+                  price={item.price || 0} // item.price is number
+                  // was_price and save_amount are not on GroceryItem type, add if needed or handle in card
+                  category={item.category}
+                  selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                  onQuantityChange={handleQuantityChange} // page's handler
+                  theme={theme}
+                  woolworths={!!item.woolworths_product_id}
+                  coles={!!item.coles_product_id}
+                  estimated_next_purchase={item.estimated_next_purchase}
+                  predicted_quantity={item.predicted_quantity ? Math.ceil(item.predicted_quantity) : undefined}
+                />
+              ))}
+            </div>
+          )
+        )}
       </div>
-    </div>
-  );
-}
-
-const handleCartVendorFilterChange = useCallback(
-  (vendor: Vendor) => {
-    setVendorFilter(vendor);
-  },
-  [setVendorFilter]
-);
-
-
-// 3) Updated renderShopView
-const renderShopView = () => (
-    <ShopProductsSection
-      initialVendor={shopVendor}
-      onShopProductsUpdate={handleShopProductsUpdate}
-      theme={theme}
-      selectedItems={selectedItems}
-      onQuantityChange={handleQuantityChange}
-    />
-);
-
-function toggleItemSelectionHelper(
-  itemId: number,
-  store: "woolworths" | "coles",
-  selection: typeof globalSelection,
-  setSelection: React.Dispatch<React.SetStateAction<typeof globalSelection>>
-) {
-  setSelection((prev) => ({
-    ...prev,
-    [itemId]: {
-      ...prev[itemId],
-      [store]: !prev[itemId]?.[store],
-    },
-  }));
-}
-
-  // 1) Compute a stable “key” so the effect only fires when the actual IDs change:
-const idsKey = useMemo(
-  () => selectedGroceryItems.map(i => i.id).sort().join(","), 
-  [selectedGroceryItems]
-);
-
-// 2) Build the effect
-useEffect(() => {
-  // only on Comparison mode…
-  if (viewMode !== "comparison") return;
-  // …and only if there’s actually _something_ selected
-  if (!idsKey) {
-    console.log("⚠️ No side‑cart items to compare:", selectedGroceryItems);
-    return;
+    );
   }
 
-  // 3) Build a safe payload that falls back if item_name is missing
-  const payload = selectedGroceryItems.map(item => {
-    const isShopProduct = (item as any).product_name && !(item as any).item_name;
-    return {
-      groceryId: item.id,
-      woolworthsId: item.woolworths_product_id ?? (isShopProduct ? (item as any).woolworths_product_id : null),
-      colesId: item.coles_product_id ?? (isShopProduct ? (item as any).coles_product_id : null),
-      itemName: item.item_name ?? (item as any).product_name ?? "",
-    };
-  });
+  const handleCartVendorFilterChange = useCallback(
+    (newVendor: Vendor) => { // Vendor here is 'woolworths' | 'coles'
+      setVendorFilter(newVendor); // This is from useCart context for SideCart
+    },
+    [setVendorFilter]
+  );
+
+  const renderShopView = () => (
+      <ShopProductsSection
+        initialVendor={shopVendor} 
+        onShopProductsUpdate={handleShopProductsUpdate}
+        theme={theme}
+        selectedItems={selectedItems}
+        onQuantityChange={handleQuantityChange} 
+      />
+  );
+
+  function toggleItemSelectionHelper(
+    itemId: number, // This should be db_id
+    store: "woolworths" | "coles",
+    selection: typeof globalSelection, // This state seems specific to comparison view
+    setSelection: React.Dispatch<React.SetStateAction<typeof globalSelection>>
+  ) {
+    setSelection((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...(prev[itemId] || { woolworths: false, coles: false }), // Ensure previous state for item exists
+        [store]: !prev[itemId]?.[store],
+      },
+    }));
+  }
   
+  const idsKeyForComparison = useMemo( // Renamed to avoid conflict
+    () => selectedGroceryItemsForComparison.map(i => i.id).sort().join(","), 
+    [selectedGroceryItemsForComparison]
+  );
 
-  console.log("▶️ compare_prices payload:", payload);
-
-  fetch(`${API_URL}/compare_prices`, {
-    method:      "POST",
-    credentials: "include",
-    headers:     { "Content-Type": "application/json" },
-    body:        JSON.stringify({ items: payload }),
-  })
-    .then(res => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
+  useEffect(() => {
+    if (viewMode !== "comparison" || !idsKeyForComparison) {
+      if (viewMode === "comparison" && !idsKeyForComparison) {
+        console.log("⚠️ No side‐cart items to compare:", selectedGroceryItemsForComparison);
+      }
+      return;
+    }
+  
+    const payload = selectedGroceryItemsForComparison.map(item => {
+      // item is GroceryItem, item.id is db_id
+      return {
+        groceryId: item.id, 
+        woolworthsId: item.woolworths_product_id || null,
+        colesId: item.coles_product_id || null,
+        itemName: item.item_name || "",
+      };
+    });
+    
+    console.log("▶️ compare_prices payload:", payload);
+    if (payload.length === 0) {
+        setPriceComparisons({}); // Clear comparisons if no items
+        return;
+    }
+  
+    fetch(`${API_URL}/compare_prices`, {
+      method:      "POST",
+      credentials: "include",
+      headers:     { "Content-Type": "application/json" },
+      body:        JSON.stringify({ items: payload }),
     })
-    .then(data => {
-      console.log("✅ compare_prices response:", data);
-      setPriceComparisons(data);
-    })
-    .catch(err => console.error("❌ compare_prices error:", err));
-}, [viewMode, idsKey]);  // <— note: no `selectedGroceryItems` here
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        return res.json();
+      })
+      .then(data => {
+        console.log("✅ compare_prices response:", data);
+        setPriceComparisons(data);
+      })
+      .catch(err => {
+          console.error("❌ compare_prices error:", err);
+          setPriceComparisons({}); // Clear or set error state for comparisons
+      });
+  }, [viewMode, idsKeyForComparison, selectedGroceryItemsForComparison]); // selectedGroceryItemsForComparison is needed if payload depends on it directly
 
-
-
-  // -----------------------
-  // SideCart Drawer functions
-  const onClearAll = () => {
+  const onClearAllInSideCart = () => { // Renamed to be specific to SideCart call
     const newSelected = { ...selectedItems };
-    Object.keys(newSelected).forEach((id) => {
-      newSelected[Number(id)].quantity = 0;
+    Object.keys(newSelected).forEach((idStr) => { // idStr is string key
+      const id = Number(idStr);
+      if (newSelected[id]) { // Check if item exists
+        newSelected[id].quantity = 0;
+      }
     });
     setSelectedItems(newSelected);
   };
   
-  // 1) Wait for Supabase to tell us if we have a user
-if (loading) {
-  return null    // or a tiny loader if you prefer
-}
-  
-  // 1) Early‐return “loader in your shell” while we’re waiting
-  if (isSetupLoading) {
+  if (sessionLoading || isSetupLoading) { // Combined loading state for initial shell
+    const loadingText = sessionLoading ? "Authenticating..." : "Loading setup...";
     return (
       <div className={`${
-        theme === "dark"
-          ? "bg-gray-900 text-white"
-          : "bg-gray-50 text-gray-900"
-      } relative z-0 min-h-screen overflow-hidden`}>
-    {/* Background Effects */}
-    <motion.div
-      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-      transition={{ duration: 10, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
-            : "linear-gradient(to right, #d1fae5, #cffafe)",
-      }}
-    />
-    <motion.div
-      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-      transition={{ duration: 8, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
-            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
-      }}
-    />
-
-    <NavBar
-          theme={theme}
-          toggleTheme={toggleTheme}
-          onCartClick={toggleCart}
-          cartCount={Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0)}
-        />
-
-        <div className="flex h-screen pt-16">
-          <Sidebar theme={theme} userName={userName} stats={stats} />
-
-          {/* Spinner in the <main> slot */}
-          <main className="flex-1 flex items-center justify-center">
-            <Loader size={48} className="animate-spin text-emerald-500" />
-          </main>
-        </div>
+        theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
+      } relative z-0 min-h-screen overflow-hidden flex flex-col items-center justify-center`}>
+        <Loader size={48} className="animate-spin text-emerald-500" />
+        <p className="mt-4 text-lg">{loadingText}</p>
       </div>
     );  
   }   
 
-return (
-  <div
-    className={`${
-      theme === "dark"
-        ? "bg-gray-900 text-white"
-        : "bg-gray-50 text-gray-900"
-    } relative z-0 min-h-screen overflow-hidden`}
-  >
-    {/* Background Effects */}
-    <motion.div
-      animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-      transition={{ duration: 10, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #7dd3fc, #a78bfa)"
-            : "linear-gradient(to right, #d1fae5, #cffafe)",
-      }}
-    />
-    <motion.div
-      animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-      transition={{ duration: 8, repeat: Infinity }}
-      className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
-      style={{
-        background:
-          theme === "dark"
-            ? "linear-gradient(to right, #60a5fa, #8b5cf6)"
-            : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
-      }}
-    />
+  // Main return
+  return (
+    <div className={`${ theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} relative z-0 min-h-screen overflow-hidden`}>
+      {/* Background Effects ... */}
+      <motion.div
+        animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+        transition={{ duration: 10, repeat: Infinity }}
+        className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+        style={{ background: theme === "dark" ? "linear-gradient(to right, #7dd3fc, #a78bfa)" : "linear-gradient(to right, #d1fae5, #cffafe)"}}
+      />
+      <motion.div
+        animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+        transition={{ duration: 8, repeat: Infinity }}
+        className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+        style={{ background: theme === "dark" ? "linear-gradient(to right, #60a5fa, #8b5cf6)" : "linear-gradient(to right, #e0f2fe, #c7d2fe)"}}
+      />
 
-    <NavBar
-      theme={theme}
-      toggleTheme={toggleTheme}
-      onCartClick={toggleCart}
-      cartCount={Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0)}
-    />
-{/* Main Layout with Sidebar */}
-<div className="flex h-screen pt-16">
-  <Sidebar theme={theme} userName={userName} stats={stats} />
+      <NavBar
+        theme={theme}
+        toggleTheme={toggleTheme}
+        onCartClick={toggleCart}
+        cartCount={totalItemsInCart}
+      />
 
+      <div className="flex h-[calc(100vh-4rem)] pt-16"> {/* Adjusted height for NavBar */}
+        <Sidebar theme={theme} userName={userName} stats={stats} />
 
-      {/* Integrate Advisor 
-      <div className="mt-8">
-        <PersonalizedAdvisor />
-      </div>*/}
+        <main className="flex-1 overflow-y-auto px-4 py-6">
+          <div className="max-w-7xl mx-auto"> {/* Increased max-width slightly */}
+            { !effectiveCompleteSetup && viewMode !== 'comparison' && (
+                 <SmartSetupSteps
+                    extensionInstalled={extensionInstalled}
+                    onboardingComplete={onboardingComplete}
+                    invoicesUploaded={invoicesUploaded}
+                    totalInvoices={totalInvoices}
+                    onUploadClick={() => {/* TODO: Trigger modal or view for InvoiceUploader */}}
+                    onGuideClick={() => {/* TODO: Link to guide */}}
+                    onRefresh={() => { /* TODO: Function to re-check setup status */ }}
+                 />
+            )}
 
-  <main className="flex-1 overflow-y-auto px-4 py-6">
-    <div className="max-w-6xl mx-auto">
+            { effectiveCompleteSetup && viewMode === "groceries" && renderGroceriesView() }
+            { effectiveCompleteSetup && viewMode === "shop" && renderShopView() }
+            
+            { viewMode === "comparison" && (
+              <GlobalPriceComparisonView
+                items={selectedGroceryItemsForComparison} // Already filtered for quantity > 0
+                catalog={catalog}                       
+                selectedItems={globalSelection} // This is for the checkboxes in comparison view
+                comparisons={priceComparisons}
+                onToggle={toggleItemSelectionHelper} // For comparison view checkboxes
+                theme={theme}
+                onBack={() => setViewMode("groceries")} // Or 'shop' if preferred
+              />
+            )}
 
+            { groceriesError && effectiveCompleteSetup && viewMode !== 'comparison' && (
+                <div className="text-center py-10 text-red-500 dark:text-red-400">
+                    <p>Error loading groceries: {groceriesError}</p>
+                    <button 
+                        onClick={handleInvoiceUploadSuccess} // Re-fetch groceries
+                        className="mt-2 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
 
-      {viewMode === "comparison" && (
-        <GlobalPriceComparisonView
-          items={selectedGroceryItems}
-          catalog={catalog}                          // ← here!
-          selectedItems={globalSelection}
-          comparisons={priceComparisons}
-          onToggle={toggleItemSelectionHelper}
-          theme={theme}
-          onBack={() => setViewMode("shop")}
-        />
-      )}
+          </div>
+        </main>
+      </div>
 
-{viewMode === "groceries" && invoicesUploaded && (
-  isLoading ? (
-    <div className="flex justify-center py-8">
-      <Loader size={48} className="animate-spin text-emerald-500" />
+      <motion.button
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.9 }}
+        onClick={() => setIsChatOpen(true)}
+        className="fixed bottom-20 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
+      >
+        <MessageCircle size={24} />
+      </motion.button>
+
+      <ChatWindow
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        chatInput={chatInput}
+        setChatInput={setChatInput}
+        chatResponse={chatResponse}
+        chatLoading={chatLoading}
+        handleChatSubmit={handleChatSubmit}
+      />
+
+      <SideCart
+        isOpen={showCart}
+        onClose={toggleCart}
+        selectedItems={selectedItems} // { db_id: { quantity, price } }
+        groceryItems={allProductsForCart} // GroceryItem[] - master list of all potential items
+        onQuantityChange={handleQuantityChange} // page's main handler
+        onClearAll={onClearAllInSideCart} // specific clear for side cart
+        vendorFilter={vendorFilter} // from context
+        setVendorFilter={handleCartVendorFilterChange} // page's handler for context update
+        sendToStore={sendToStore} // from context
+        sendToBoth={sendToBoth}   // from context
+      />
     </div>
-  ) : (
-      <CombinedShopView
-      groceries={groceries}
-      orderedGroceries={orderedGroceries}
-      shopProductsByVendor={shopProductsByVendor}
-      handleShopProductsUpdate={handleShopProductsUpdate}
-      selectedItems={selectedItems}
-      handleQuantityChange={handleQuantityChange}
-      filteredCategory={filteredCategory}
-      setFilteredCategory={setFilteredCategory}
-      handleSelectAll={selectAllItems}
-      handleSelectNone={clearAllItems}
-      categories={categories}
-      theme={theme}
-    />
-  )
-)}
-
-
-    </div>
-  </main>
-</div>
-
-    <motion.button
-      whileHover={{ scale: 1.1 }}
-      whileTap={{ scale: 0.9 }}
-      onClick={() => setIsChatOpen(true)}
-      className="fixed bottom-20 right-4 bg-blue-500 hover:bg-blue-600 text-white rounded-full p-4 shadow-lg z-50"
-    >
-      <MessageCircle size={24} />
-    </motion.button>
-
-    <ChatWindow
-      isOpen={isChatOpen}
-      onClose={() => setIsChatOpen(false)}
-      chatInput={chatInput}
-      setChatInput={setChatInput}
-      chatResponse={chatResponse}
-      chatLoading={chatLoading}
-      handleChatSubmit={handleChatSubmit}
-    />
-
-    {/* Your fixed SideCart invocation, with real props: */}
-    <SideCart
-      isOpen={showCart}
-      onClose={toggleCart}
-      selectedItems={selectedItems}
-      groceryItems={allProductsForCart}
-      onQuantityChange={handleQuantityChange}
-      onClearAll={clearAllItems}
-      vendorFilter={vendorFilter}
-      setVendorFilter={setVendorFilter}
-      sendToStore={sendToStore}
-      sendToBoth={sendToBoth}
-    />
-  </div>
-);
+  );
 }

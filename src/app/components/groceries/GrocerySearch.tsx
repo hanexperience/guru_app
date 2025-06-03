@@ -14,11 +14,12 @@ import { Check } from "lucide-react";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 export type SearchResult = {
-  id: number;
+  id: string; // Changed from number to string
   product_name: string;
   image_url: string;
-  sap_department: string;
-  price: number;
+  sap_department: string; // This is fetched by the updated API
+  price: number | null; // Allow null if price can be null
+  brand?: string; // Optional: if you want to use/display it
 };
 
 type Props = {
@@ -45,8 +46,7 @@ export default function GrocerySearch({
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const fetchResults = async (q: string) => {
-    if (!q) {
+  const fetchResults = async (q: string, categoryIdToFilter?: number | null) => {    if (!q) {
       setResults([]);
       setSuggestions([]);
       onResults?.([]);
@@ -56,10 +56,13 @@ export default function GrocerySearch({
 
      try {
          // build URL: omit `store` for "all"
-         let url = `${API_URL}/search_groceries?query=${encodeURIComponent(q)}`;
-         if (mode !== "all") {
-            url += `&store=${mode}`;
-          }
+         let url = `${API_URL}/search_groceries?query=${encodeURIComponent(q)}`; //
+         if (mode !== "all") { //
+           url += `&store=${mode}`; //
+         }
+         if (categoryIdToFilter) { // New part
+           url += `&category_db_id=${categoryIdToFilter}`;
+         }
          const response = await fetch(url, { credentials: "include" });
          const data = await response.json();
       const fetchedResults = data.results || [];
@@ -171,26 +174,31 @@ export default function GrocerySearch({
 
       {loading && <LoadingSkeleton />}
 
-      {isOpen && suggestions.length > 0 && (
-      <div className="suggestions p-2 bg-white border shadow-sm">
-        {suggestions.map((sug, idx) => (
-          <button
+
+{isOpen && suggestions.length > 0 && (
+  <div className="suggestions p-2 bg-white border shadow-sm">
+    {suggestions.map((sug, idx) => (
+            <button
             key={sug}
             className={`px-2 py-1 m-1 rounded ${
               idx === highlightedSug ? "bg-blue-200" : "bg-gray-100"
             }`}
             onMouseEnter={() => setHighlightedSug(idx)}
             onClick={() => {
-              setQuery(sug);
-              fetchResults(sug);
+              console.log("[GrocerySearch] Suggestion clicked:", sug); // DEBUG
+              if (onShowAll) {
+                console.log("[GrocerySearch] Calling onShowAll with query:", sug); // DEBUG
+                onShowAll(sug, results); // `results` is GrocerySearch's internal state
+              }
+              setQuery(sug); 
               setIsOpen(false);
             }}
           >
             {sug}
           </button>
-        ))}
-      </div>
-    )}
+    ))}
+  </div>
+)}
 
       {isOpen && results.length > 0 && (
         <ul

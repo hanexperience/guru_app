@@ -1,362 +1,488 @@
+// ShopProductsSection.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { Minus, Plus, Loader,} from "lucide-react";
-import { supabase } from "@/lib/supabaseClient";
-import GrocerySearch, { SearchResult } from "../components/groceries/GrocerySearch";
-import { SelectedItem } from "@/contexts/CartContext";
-export type Vendor = "woolworths" | "coles";
-import ShopProductCard from '../components/ShopProductCard';
-import ShopControls, { Vendor } from "../components/shoponline/ShopControls";
+import { Loader } from "lucide-react"; 
+import GrocerySearch, { SearchResult as OriginalSearchResult } from "../components/groceries/GrocerySearch"; 
+// SelectedItem should come from a central place, like CartContext or page types
+// For now, assuming it's correctly used by ShopProductCard internally if needed by selectedItems prop.
+// import { SelectedItem } from "@/contexts/CartContext"; 
+import ShopProductCard from '../components/ShopProductCard'; 
 
-export interface ShopProduct {
-  id: number;
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
+export type Vendor = "woolworths" | "coles"; // Removed "all" as it's usually a filter, not a data source type here
+
+export interface ApiCategory {
+  id: number; 
+  name: string;
+  level: number;
+  parent_id: number | null;
+}
+
+export type ApiSearchResult = {
+  db_id: number;        
+  id: string;           
+  product_name: string;
+  image_url: string | null;
+  sap_department: string | null; 
+  price: number | null;
+  brand?: string;
+  unit_price?: number | string | null; 
+  special?: boolean;
+  was_price?: number | null;
+  save_amount?: number | null;
+};
+
+export interface ShopProduct { // This type is used for products within this section
+  db_id: number;        
+  id: string; // Vendor's product_id (from CSV/API)
+  vendor: Vendor; // To know which store this product belongs to when updating context
   product_name: string;
   brand?: string;
   price: number | null;
-  unit_size?: string;
-  unit_price?: number;
-  on_special?: boolean;
+  unit_price?: number | string | null;
+  on_special?: boolean; 
   was_price?: number | null;
   save_amount?: number | null;
   image_url?: string | null;
-  category_path?: string;
-  coles_product_id?: string;
-  woolworths_product_id?: string;
+  category_path?: string; 
+  woolworths_product_id?: string; // Keep for mapping if needed by cart items
+  coles_product_id?: string;    // Keep for mapping
 }
+
+// Define SelectedItem for clarity if it's used for the selectedItems prop.
+// This should match the structure used in the cart context: { quantity: number, price: number }
+type SelectedItemProp = Record<number, { quantity: number; price: number }>;
+
+const SPECIALS_DEPARTMENT_ID = -1
 
 export interface ShopProductsSectionProps {
   initialVendor: Vendor;
-  onShopProductsUpdate: (items: ShopProduct[], vendor: Vendor) => void;
+  onShopProductsUpdate: (items: ShopProduct[], vendor: Vendor) => void; // Prop for updating context
   theme: "light" | "dark";
-  selectedItems: Record<number, SelectedItem>;
-  onQuantityChange: (id: number, delta: number, price: number) => void;
+  selectedItems: SelectedItemProp; // Keyed by db_id (SERIAL PK)
+  onQuantityChange: (db_id: number, delta: number, price: number) => void; 
 }
 
 export default function ShopProductsSection({
   initialVendor,
-  onShopProductsUpdate,
+  onShopProductsUpdate, // Prop is now expected
   theme,
   selectedItems,
   onQuantityChange,
 }: ShopProductsSectionProps) {
-  // Local state
   const [vendor, setVendor] = useState<Vendor>(initialVendor);
-  const [products, setProducts] = useState<ShopProduct[]>([]);
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [showAllResults, setShowAllResults] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const [products, setProducts] = useState<ShopProduct[]>([]); // Internal state for fetched products
   const [loading, setLoading] = useState(false);
-  const [currentPage, setCurrentPage]         = useState(1);
-  const [totalPages, setTotalPages]           = useState(1);
-  const [canonicalCategories, setCanonicalCategories] = useState<
-    { id: number; name: string }[]
-  >([]);  const limit = 20;
-  const [categories, setCategories]           = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const limit = 20; 
 
-  const maxPagesToShow = 10;
-  
+  const [departments, setDepartments] = useState<ApiCategory[]>([]);
+  const [categories, setCategories] = useState<ApiCategory[]>([]); 
+  const [subCategories, setSubCategories] = useState<ApiCategory[]>([]); 
+
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
+  const [isShowingSpecials, setIsShowingSpecials] = useState(true); // New state
+
+  const [activeCategoryFilterId, setActiveCategoryFilterId] = useState<number | null>(null);
+  const [currentSearchQuery, setCurrentSearchQuery] = useState("");
+
+  const maxPagesToShow = 7; 
 
   useEffect(() => {
-    setLoading(true);
-    setCurrentPage(1);
-  
-    supabase
-      .from("grocery_products")
-      .select("canonical_category", { distinct: true })
-      .eq("store", vendor)
-      .gt("price", 0)
-      .then(({ data, error }) => {
-        if (error || !data) throw error || new Error("No categories");
-        // Extract the distinct category names
-        const cats = Array.from(new Set(data.map(d => d.canonical_category || "Uncategorized")));
-        setCategories(["all", ...cats]);
-        setSelectedCategory("all");
-      })
-      .catch(err => {
-        console.error("Error loading categories:", err);
-        setCategories(["all"]);
-        setSelectedCategory("all");
-      })
-      .finally(() => setLoading(false));
-  }, [vendor]);
-  
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-  
-    (async () => {
-      // Base query
-      let q = supabase
-        .from("grocery_products")
-        .select(
-          `id,
-           product_name,
-           brand,
-           price,
-           unit_price,
-           save_amount,
-           special,
-           image_url,
-           canonical_category`,
-          { count: "exact" }
-        )
-        .eq("store", vendor)
-        .gt("price", 0)
-        .range((currentPage - 1) * limit, currentPage * limit - 1);
-  
-      // Category filter
-      if (selectedCategory !== "all") {
-        q = q.eq("canonical_category", selectedCategory);
-      }
-  
-      const { data, count, error } = await q;
-      if (error) throw error;
-      if (!active) return;
-  
-      setTotalPages(Math.max(1, Math.ceil((count||0) / limit)));
-  
-      const mapped: ShopProduct[] = (data || []).map(p => ({
-        id: p.id,
-        product_name: p.product_name,
-        brand:       p.brand,
-        price:       p.price,
-        unit_size:   undefined,          // you can map size->unit_size if you like
-        unit_price:  p.unit_price,
-        on_special:  p.special,
-        was_price:   null,               // no was_price in new table
-        save_amount: p.save_amount,
-        image_url:   p.image_url,
-        category_path: p.canonical_category,
-        woolworths_product_id: vendor === "woolworths" ? String(p.id) : undefined,
-        coles_product_id:      vendor === "coles"       ? String(p.id) : undefined,
-      }));
-  
-      setProducts(mapped);
-      onShopProductsUpdate(mapped, vendor);
-    })()
-      .catch(err => console.error("[ERROR] fetching page:", err))
-      .finally(() => active && setLoading(false));
-  
-    return () => { active = false };
-  }, [vendor, selectedCategory, currentPage]);
-  
-
-  const pagesToShow = React.useMemo<(number | "ellipsis")[]>(() => {
-    if (totalPages <= maxPagesToShow + 1) {
-      return Array.from({ length: totalPages }, (_, i) => i + 1);
-    } else {
-      return [
-        ...Array.from({ length: maxPagesToShow }, (_, i) => i + 1),
-        "ellipsis",
-        totalPages,
-      ];
+    async function fetchInitialCategories() {
+      try {
+        const response = await fetch(`${API_URL}/api/categories?level=0&store=${vendor}`);
+        let data: ApiCategory[] = await response.json();
+        data = data || [];
+        // Prepend "Specials" option if not already there (or handle via API)
+        if (!data.find(d => d.id === SPECIALS_DEPARTMENT_ID)) {
+          setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...data]);
+        } else {
+          setDepartments(data);
+        }
+      } catch (err) { /* ... */ }
     }
-  }, [totalPages]);
+    fetchInitialCategories();
+    // Initial load: Set to show specials
+    setSelectedDepartmentId(SPECIALS_DEPARTMENT_ID);
+    setSelectedCategoryId(null);
+    setSelectedSubCategoryId(null);
+    setActiveCategoryFilterId(null); // No specific category ID when showing all specials
+    setIsShowingSpecials(true);
+    setCurrentSearchQuery(""); // Clear any search
+    setCurrentPage(1);
+  }, [vendor]);
+
+  useEffect(() => {
+    if (selectedDepartmentId === SPECIALS_DEPARTMENT_ID) {
+      setIsShowingSpecials(true);
+      setActiveCategoryFilterId(null); // No category DB ID for "all specials"
+      setSelectedCategoryId(null);     // Reset children categories
+      setSelectedSubCategoryId(null);
+    } else {
+      setIsShowingSpecials(false);
+      // Logic to set activeCategoryFilterId based on selected dept/cat/subcat
+      if (selectedSubCategoryId !== null) setActiveCategoryFilterId(selectedSubCategoryId);
+      else if (selectedCategoryId !== null) setActiveCategoryFilterId(selectedCategoryId);
+      else if (selectedDepartmentId !== null) setActiveCategoryFilterId(selectedDepartmentId);
+      else setActiveCategoryFilterId(null);
+    }
+    setCurrentPage(1);
+  }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
+
+  // after your existing useEffect that handles department selection:
+useEffect(() => {
+  // If user has chosen “specials” (level 0 = -1), skip loading real categories
+  if (selectedDepartmentId === SPECIALS_DEPARTMENT_ID) {
+    setCategories([]);
+    setSelectedCategoryId(null);
+    return;
+  }
+
+  // If no department is selected, clear out level 1 + level 2
+  if (selectedDepartmentId === null) {
+    setCategories([]);
+    setSelectedCategoryId(null);
+    setSubCategories([]);
+    setSelectedSubCategoryId(null);
+    return;
+  }
+
+  // Otherwise, fetch level 1 categories whose parent_id = selectedDepartmentId
+  async function fetchL1Categories() {
+    try {
+      const response = await fetch(
+        `${API_URL}/api/categories?level=1&parent_id=${selectedDepartmentId}&store=${vendor}`
+      );
+      const data: ApiCategory[] = await response.json();
+      setCategories(data || []);
+      // Reset any previously chosen L1/L2 when department changes
+      setSelectedCategoryId(null);
+      setSubCategories([]);
+      setSelectedSubCategoryId(null);
+    } catch (err) {
+      console.error("Error fetching L1 categories:", err);
+      setCategories([]);
+    }
+  }
+  fetchL1Categories();
+}, [selectedDepartmentId, vendor]);
+
+
+  useEffect(() => {
+    if (selectedCategoryId === null) {
+      setSubCategories([]);
+      setSelectedSubCategoryId(null);
+      if (selectedDepartmentId !== null) { // Fallback to department if L1 category is cleared
+          setActiveCategoryFilterId(selectedDepartmentId);
+      }
+      return;
+    }
+    async function fetchL2Categories() {
+      // setLoading(true);
+      try {
+        const response = await fetch(`${API_URL}/api/categories?parent_id=${selectedCategoryId}`);
+        const data: ApiCategory[] = await response.json();
+        setSubCategories(data || []);
+      } catch (err) { console.error("Error fetching L2 subcategories:", err); setSubCategories([]); }
+    }
+    fetchL2Categories();
+    setActiveCategoryFilterId(selectedCategoryId); 
+    setSelectedSubCategoryId(null); 
+    setCurrentPage(1);
+  }, [selectedCategoryId]);
   
+   useEffect(() => {
+    if (selectedSubCategoryId !== null) {
+        setActiveCategoryFilterId(selectedSubCategoryId);
+    } else if (selectedCategoryId !== null) {
+        setActiveCategoryFilterId(selectedCategoryId);
+    } else if (selectedDepartmentId !== null) {
+        setActiveCategoryFilterId(selectedDepartmentId);
+    } else {
+        setActiveCategoryFilterId(null); // No category selected, fetch all for vendor
+    }
+    setCurrentPage(1); // Reset page when active filter changes
+  }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
 
-  // Category change
-  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedCategory(e.target.value);
-    setOffset(0);
+
+useEffect(() => {
+  let active = true;
+  setLoading(true);
+
+  async function loadProducts() {
+    try {
+      // BUILD A CORRECT URL (no stray <span> tags or literal {…} blocks)
+      let url = `${API_URL}/search_groceries?store=${vendor}&page=${currentPage}&limit=${limit}`;
+
+      if (isShowingSpecials) {
+        url += `&on_special=true`;
+      } else {
+        // if you're doing a search or category filter:
+        url += `&query=${encodeURIComponent(currentSearchQuery)}`;
+        if (activeCategoryFilterId !== null) {
+          url += `&category_db_id=${activeCategoryFilterId}`;
+        }
+      }
+
+      // DEBUG: log the exact URL you're hitting
+      console.log("[ShopProductsSection] Fetching products with URL:", url);
+
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`API request failed: ${response.status}`);
+      }
+
+      const data: {
+        results: ApiSearchResult[];
+        total_count?: number;
+        error?: string;
+        suggestions?: string[];
+      } = await response.json();
+
+      if (!active) return;
+      if (data.error) throw new Error(data.error);
+
+      const mappedProducts: ShopProduct[] = (data.results || []).map((p) => ({
+        db_id: p.db_id,
+        id: p.id,
+        vendor: vendor,
+        product_name: p.product_name,
+        brand: p.brand,
+        price: p.price,
+        image_url: p.image_url,
+        category_path: p.sap_department,
+        unit_price: p.unit_price,
+        on_special: p.special,
+        was_price: p.was_price,
+        save_amount: p.save_amount,
+        woolworths_product_id: vendor === "woolworths" ? p.id : undefined,
+        coles_product_id: vendor === "coles" ? p.id : undefined,
+      }));
+
+      setProducts(mappedProducts);
+
+      if (typeof data.total_count === "number") {
+        setTotalPages(Math.max(1, Math.ceil(data.total_count / limit)));
+      } else {
+        setTotalPages((_) =>
+          mappedProducts.length < limit ? currentPage : currentPage + 1
+        );
+      }
+
+      if (onShopProductsUpdate) {
+        onShopProductsUpdate(mappedProducts, vendor);
+      }
+    } catch (err: any) {
+      console.error("[ShopProductsSection] Error loading products:", err);
+    } finally {
+      if (active) setLoading(false);
+    }
+  }
+
+  loadProducts();
+  return () => {
+    active = false;
+  };
+}, [
+  vendor,
+  activeCategoryFilterId,
+  currentPage,
+  currentSearchQuery,
+  limit,
+  onShopProductsUpdate,
+  isShowingSpecials,
+]);
+
+  const pagesToShow = useMemo<(number | "ellipsis")[]>(() => {
+    // ... pagination logic (seems fine) ...
+    if (totalPages <= 1) return [];
+    if (totalPages <= maxPagesToShow) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | "ellipsis")[] = [];
+    let startPage = Math.max(1, currentPage - Math.floor(maxPagesToShow / 2));
+    let endPage = Math.min(totalPages, startPage + maxPagesToShow - 1);
+
+    // Adjust startPage if endPage is at totalPages limit to show maxPagesToShow
+    if (endPage === totalPages) {
+        startPage = Math.max(1, totalPages - maxPagesToShow + 1);
+    }
+    
+    if (startPage > 1) pages.push(1);
+    if (startPage > 2) pages.push("ellipsis");
+
+    for (let i = startPage; i <= endPage; i++) {
+      pages.push(i);
+    }
+
+    if (endPage < totalPages - 1) pages.push("ellipsis");
+    if (endPage < totalPages) pages.push(totalPages);
+    
+    return pages;
+  }, [totalPages, currentPage, maxPagesToShow]);
+
+  const handleVendorChange = (newVendor: Vendor) => {
+    setVendor(newVendor);
+    // Resets are handled by individual useEffects that depend on 'vendor' or selected IDs
   };
 
-  // Search select
-  const handleSearchSelect = (item: SearchResult) => {
-    const newId = Number(item.id);
-    const newProd: ShopProduct = {
-      id: newId,
-      product_name: item.product_name,
-      brand: vendor === "woolworths" ? item.sap_brand ?? "" : "",
-      price: item.price ?? 0,
-      unit_size: "",
-      unit_price: 0,
-      on_special: false,
-      was_price: null,
-      save_amount: null,
-      image_url: item.image_url ?? null,
-      category_path: vendor === "woolworths" ? item.sap_department ?? "" : selectedCategory,
-      coles_product_id: vendor === "coles" ? String(item.id) : undefined,
-      woolworths_product_id: vendor === "woolworths" ? String(item.id) : undefined,
-    };
-    setProducts([newProd]);
-    onShopProductsUpdate([...products, newProd], vendor);
-    onQuantityChange(newId, 1, newProd.price ?? 0);
-    setSearchResults([]);
-    setShowAllResults(false);
-  };
+  const createCategoryChangeHandler = (level: number) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = e.target.value ? parseInt(e.target.value) : null;
+    setCurrentSearchQuery(""); // Clear search query on any category change
 
-  const ProductCard = ({ product }: { product: ShopProduct }) => {
-    const currentQty = selectedItems[product.id]?.quantity || 0;
-    const priceNum = product.price ?? 0;
-    const category = product.category_path?.split("›").pop() || "Category";
-    const glassBg = theme === "dark"
-      ? "bg-gray-800/40 backdrop-blur-md border border-gray-700/50"
-      : "bg-white/70 backdrop-blur-md border border-gray-200/50";
-    const textColor = theme === "dark" ? "text-gray-100" : "text-gray-800";
-    const secondaryText = theme === "dark" ? "text-gray-400" : "text-gray-500";
-    const imgBg = theme === "dark" ? "bg-gray-700/30" : "bg-gray-100/70";
-    const controlsBg = theme === "dark"
-      ? "bg-gray-700/50 border-gray-600/50"
-      : "bg-gray-100/70 border-gray-200/50";
-    const buttonBg = theme === "dark"
-      ? "bg-gray-800/70 hover:bg-gray-900/70 text-gray-300"
-      : "bg-white/80 hover:bg-gray-50 text-gray-700";
-
-       const increment = (e) => { e.stopPropagation(); onQuantityChange(product.id,  1, priceNum); };
-       const decrement = (e) => { e.stopPropagation(); onQuantityChange(product.id, -1, priceNum); };
-
-    return (
-      <motion.div whileHover={{ scale: 1.02, y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 20 }}
-        className={`${glassBg} rounded-xl overflow-hidden cursor-pointer shadow-lg`} style={{ boxShadow: theme === "dark" ? "0 8px 32px rgba(0,0,0,0.2)" : "0 8px 32px rgba(0,0,0,0.08)" }}
-        onClick={() => currentQty === 0 && onQuantityChange(product.id, 1, priceNum)}>
-        <div className={`relative w-full h-40 ${imgBg} overflow-hidden`}>
-          <Image src={product.image_url} alt={product.product_name} fill className="object-contain p-2 opacity-90 mix-blend-multiply"/>
-          {product.on_special && (
-            <div className="absolute top-2 right-2">
-              <motion.div initial={{ rotate: -5 }} animate={{ rotate: 5 }} transition={{ repeat: Infinity, repeatType: "reverse", duration: 1 }}
-                className={`px-2 py-1 text-xs font-bold rounded-full ${theme === "dark" ? "bg-red-500/80 text-white" : "bg-red-500 text-white"}`}>SALE</motion.div>
-            </div>
-          )}
-        </div>
-        <div className="p-4 space-y-3">
-          <motion.span whileHover={{ scale: 1.05 }}
-            className={`inline-block px-2 py-1 text-xs font-medium rounded-lg backdrop-blur-md ${theme === "dark" ? "bg-blue-500/20 text-blue-300 border border-blue-500/30" : "bg-blue-50 text-blue-600 border border-blue-200/60"}`}>{category}</motion.span>
-          <h3 className={`text-sm font-semibold ${textColor} line-clamp-2`}>{product.product_name}</h3>
-          <div className="flex items-baseline space-x-2">
-            <span className={`text-lg font-bold ${product.on_special ? (theme === "dark" ? "text-green-400" : "text-green-600") : textColor}`}>${product.price !== null ? product.price.toFixed(2):"N/A"}</span>
-            {product.on_special && product.was_price != null && (<span className={`text-sm ${secondaryText} line-through`}>${product.was_price.toFixed(2)}</span>)}
-          </div>
-          {product.on_special && product.save_amount != null && (
-            <motion.div whileHover={{ scale: 1.05 }}
-              className={`inline-block px-2 py-1 text-xs font-medium rounded-lg ${theme === "dark" ? "bg-green-500/20 text-green-300 border border-green-500/30" : "bg-green-50 text-green-700 border border-gray-200/60"}`}>
-              Save ${Number(product.save_amount).toFixed(2)}
-            </motion.div>
-          )}
-          <div className={`mt-3 flex items-center justify-between ${controlsBg} rounded-lg p-2 backdrop-blur-md`}>
-            <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} type="button" onMouseDown={e => e.preventDefault()} onClick={decrement} disabled={currentQty <= 0}
-              className={`w-8 h-8 flex items-center justify-center rounded-lg ${buttonBg} disabled:opacity-40 transition-colors`}><Minus size={16}/></motion.button>
-            <span className={`text-base font-medium ${textColor}`}>{currentQty}</span>
-            <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} type="button" onMouseDown={e => e.preventDefault()} onClick={increment}
-              className={`w-8 h-8 flex items-center justify-center rounded-lg ${buttonBg} transition-colors`}><Plus size={16}/></motion.button>
-          </div>
-        </div>
-      </motion.div>
-    );
+    if (level === 0) {
+      setSelectedDepartmentId(value);
+      // If "All Departments" (value is null) or a real department is chosen, it's not "All Specials" mode anymore.
+      // If the chosen value IS SPECIALS_DEPARTMENT_ID, the isShowingSpecials effect will handle it.
+      if (value !== SPECIALS_DEPARTMENT_ID) {
+        setIsShowingSpecials(false);
+      }
+    } else if (level === 1) {
+      setSelectedCategoryId(value);
+      setIsShowingSpecials(false); // Selecting a sub-category means not "All Specials"
+    } else if (level === 2) {
+      setSelectedSubCategoryId(value);
+      setIsShowingSpecials(false); // Selecting a sub-category means not "All Specials"
+    }
   };
   
+  const handleSearchSubmit = useCallback((query: string) => { 
+    setCurrentSearchQuery(query);
+    setIsShowingSpecials(false); // A search overrides specials view
+  }, []);
+
   return (
-    <div className="w-full">
-      {/* Vendor Toggle */}
-      <ShopControls
-  vendor={vendor}
-  setVendor={setVendor}
-  filteredCategory={selectedCategory}
-  setFilteredCategory={setSelectedCategory}
-  categories={categories}
-/>
+    <div className="w-full p-4">
+      <div className={`controls-area mb-6 p-4 rounded-lg shadow ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-100'}`}>
+        <div className="flex flex-wrap items-center gap-4 mb-4">
+          <div className={`vendor-toggle flex items-center space-x-1 p-1 rounded-lg ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`}>
+            {(["woolworths", "coles"] as Vendor[]).map((v) => (
+              <button
+                key={v}
+                onClick={() => handleVendorChange(v)}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors
+                  ${vendor === v 
+                    ? "bg-emerald-500 text-white shadow" 
+                    : `${theme === 'dark' ? 'text-gray-300 hover:bg-gray-600' : 'text-gray-700 hover:bg-gray-300'}`
+                  }`}
+              >
+                {v.charAt(0).toUpperCase() + v.slice(1)}
+              </button>
+            ))}
+          </div>
+        <select value={selectedDepartmentId ?? ""} onChange={createCategoryChangeHandler(0)} className={`...`}>
+          {departments.map(dept => 
+            <option key={dept.id} value={dept.id}>
+              {dept.name}
+            </option>
+          )}
+        </select>
+ 
+            {selectedDepartmentId && categories.length > 0 && (
+              <select value={selectedCategoryId ?? ""} onChange={createCategoryChangeHandler(1)} className={`p-2 border rounded text-sm ${theme === 'dark' ? 'bg-gray-700 border-gray-600 text-white focus:ring-emerald-500' : 'bg-white border-gray-300 text-gray-700 focus:ring-emerald-500 focus:border-emerald-500'}`}>
+                <option value="">All L1 Categories</option>
+                {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+              </select>
+            )}
 
-      {/* Search Bar */}
-      <div className="mb-6">
-      <GrocerySearch
-          mode={vendor}
-          onResults={r => {
-            setSearchResults(r);
-            setShowAllResults(false);
-          }}
-          onSelect={handleSearchSelect}
-          onShowAll={(query, allResults) => {
-            // when the user clicks “Display all”
-            setSearchResults(allResults);
-            setShowAllResults(true);
-          }}
+            {selectedCategoryId && subCategories.length > 0 && (
+              <select value={selectedSubCategoryId ?? ""} onChange={createCategoryChangeHandler(2)} className={`p-2 border rounded text-sm ${theme === 'dark' ? 'bg-gray-700 border-gray-600 text-white focus:ring-emerald-500' : 'bg-white border-gray-300 text-gray-700 focus:ring-emerald-500 focus:border-emerald-500'}`}>
+                <option value="">All L2 Sub-Categories</option>
+                {subCategories.map(subCat => <option key={subCat.id} value={subCat.id}>{subCat.name}</option>)}
+              </select>
+            )}
+        </div>
+        <GrocerySearch
+            mode={vendor} // Pass current vendor to search
+            onResults={() => {}}
+            onSelect={(item: OriginalSearchResult) => {
+                handleSearchSubmit(item.product_name); 
+            }}
+            onShowAll={(query) => { 
+              handleSearchSubmit(query); 
+            }}
+            theme={theme} // Pass theme if GrocerySearch supports it
         />
-
       </div>
 
-      {/* Loader / Products Grid */}
       {loading ? (
         <div className="flex justify-center items-center py-16">
           <Loader size={48} className="animate-spin text-emerald-500" />
         </div>
+      ) : products.length === 0 ? (
+        <div className={`text-center py-10 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
+            No products found matching your criteria. Try adjusting filters or search term.
+        </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {products.map(p => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          {products.map(p => ( // p is ShopProduct
             <ShopProductCard
-              key={p.id}
-              id={p.id}
+              key={`${p.vendor}-${p.db_id}`} // More unique key if db_id could overlap across vendors (though it shouldn't if it's a global product PK)
+              id={p.db_id} // This must be the SERIAL PK (db_id)
+              // db_id={p.db_id} // Redundant if 'id' prop is already db_id
               image_url={p.image_url ?? undefined}
               product_name={p.product_name}
-              price={p.price  ?? 0}
+              price={p.price ?? 0}
               was_price={p.was_price ?? undefined}
               save_amount={p.save_amount ?? undefined}
-              category={p.canonical_category_name}
-              selectedQuantity={selectedItems[p.id]?.quantity || 0}
-              onQuantityChange={(id, delta) =>
-                onQuantityChange(id, delta, p.price ?? 0)
+              category={p.category_path ?? "Uncategorized"} 
+              selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
+              onQuantityChange={(id, delta) => // id here will be p.db_id from ShopProductCard
+                onQuantityChange(id, delta, p.price ?? 0) // Call the main handler
               }
               theme={theme}
-              woolworths={!!p.woolworths_product_id}
-              coles={!!p.coles_product_id}
+              woolworths={p.vendor === 'woolworths'} // Set based on the product's vendor
+              coles={p.vendor === 'coles'}
             />
           ))}
         </div>
       )}
 
-
- {/* Pagination */}
-<nav className="mt-6 flex flex-col items-center space-y-2">
-  {/* Page X of Y */}
-  <div className="text-sm text-gray-600">
-    Page {currentPage} of {totalPages}
-  </div>
-
-  <div className="flex items-center space-x-2">
-    {/* Prev */}
-    <button
-      onClick={() => setCurrentPage((cp) => Math.max(1, cp - 1))}
-      disabled={currentPage === 1}
-      className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-    >
-      Prev
-    </button>
-
-    {/* Page buttons */}
-    {pagesToShow.map((p, idx) =>
-      p === "ellipsis" ? (
-        <span key={`ell-${idx}`} className="px-2 text-gray-500">
-          …
-        </span>
-      ) : (
-        <button
-          key={p}
-          onClick={() => setCurrentPage(p)}
-          className={`px-3 py-1 rounded ${
-            p === currentPage
-              ? "bg-blue-600 text-white"
-              : "bg-gray-200 text-gray-700"
-          }`}
-        >
-          {p}
-        </button>
-      )
-    )}
-
-    {/* Next */}
-    <button
-      onClick={() => setCurrentPage((cp) => Math.min(totalPages, cp + 1))}
-      disabled={currentPage === totalPages}
-      className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-    >
-      Next
-    </button>
-  </div>
-</nav>
-
-
+      {totalPages > 1 && !loading && products.length > 0 && ( // Also check products.length
+        <nav className="mt-8 flex flex-col items-center space-y-2">
+          <div className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+            Page {currentPage} of {totalPages}
+          </div>
+          <div className="flex items-center space-x-1 sm:space-x-2">
+            <button
+              onClick={() => setCurrentPage(cp => Math.max(1, cp - 1))}
+              disabled={currentPage === 1}
+              className={`px-3 py-1 rounded transition-colors ${theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 disabled:bg-gray-800 disabled:text-gray-500' : 'bg-gray-200 hover:bg-gray-300 disabled:bg-gray-100 disabled:text-gray-400'}`}
+            > Prev
+            </button>
+            {pagesToShow.map((pageNumber, idx) =>
+              pageNumber === "ellipsis" ? (
+                <span key={`ell-${idx}`} className={`px-2 py-1 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-400'}`}>…</span>
+              ) : (
+                <button
+                  key={pageNumber}
+                  onClick={() => setCurrentPage(pageNumber)}
+                  className={`px-3 py-1 rounded transition-colors ${
+                    pageNumber === currentPage
+                      ? "bg-emerald-500 text-white font-semibold"
+                      : `${theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'}`
+                  }`}
+                > {pageNumber}
+                </button>
+              )
+            )}
+            <button
+              onClick={() => setCurrentPage(cp => Math.min(totalPages, cp + 1))}
+              disabled={currentPage === totalPages}
+              className={`px-3 py-1 rounded transition-colors ${theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 disabled:bg-gray-800 disabled:text-gray-500' : 'bg-gray-200 hover:bg-gray-300 disabled:bg-gray-100 disabled:text-gray-400'}`}
+            > Next
+            </button>
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
