@@ -1,4 +1,8 @@
+// app/billing-success/page.tsx
 'use client'
+
+// ─── Prevent Next.js from static prerendering this route ───────────────────────
+export const dynamic = 'force-dynamic';
 
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -14,8 +18,9 @@ export default function BillingSuccessPage() {
     setStatus('success')
   }, [sessionId])
 
-  if(status==='loading') return <p>Finishing up…</p>
-  if(status==='error')   return <p>Something went wrong.</p>
+  if (status === 'loading') return <p>Finishing up…</p>
+  if (status === 'error')   return <p>Something went wrong.</p>
+  
   return (
     <div className="py-10 text-center">
       <h1 className="text-2xl font-bold">Thank you!</h1>
