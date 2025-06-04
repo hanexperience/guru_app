@@ -192,25 +192,55 @@ export default function SideCart(props: ExternalSideCartProps) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('You must be logged in to analyze your cart');
+
       const itemsForAnalysis = cartEntries.map(({ db_id, quantity, price }) => {
-        const item = getItemData(db_id); 
-        if (!item) return null;
-        let vendorForAnalysis: 'woolworths' | 'coles' | undefined;
-        let skuForAnalysis: string | undefined;
-        if (vendorFilter === 'woolworths' && item.woolworths_product_id) { vendorForAnalysis = 'woolworths'; skuForAnalysis = item.woolworths_product_id; }
-        else if (vendorFilter === 'coles' && item.coles_product_id) { vendorForAnalysis = 'coles'; skuForAnalysis = item.coles_product_id; }
-        else if (vendorFilter === 'all') { 
-          if (item.woolworths_product_id) { vendorForAnalysis = 'woolworths'; skuForAnalysis = item.woolworths_product_id; }
-          else if (item.coles_product_id) { vendorForAnalysis = 'coles'; skuForAnalysis = item.coles_product_id; }
-        } else { 
-           if (item.woolworths_product_id) { vendorForAnalysis = 'woolworths'; skuForAnalysis = item.woolworths_product_id; }
-           else if (item.coles_product_id) { vendorForAnalysis = 'coles'; skuForAnalysis = item.coles_product_id; }
+        const item = getItemData(db_id)
+        if (!item) return null
+
+        let vendorForAnalysis: 'woolworths' | 'coles' | undefined
+        let skuForAnalysis: string | undefined
+        if (vendorFilter === 'woolworths' && item.woolworths_product_id) {
+          vendorForAnalysis = 'woolworths'
+          skuForAnalysis = item.woolworths_product_id
+        } else if (vendorFilter === 'coles' && item.coles_product_id) {
+          vendorForAnalysis = 'coles'
+          skuForAnalysis = item.coles_product_id
+        } else if (vendorFilter === 'all') {
+          if (item.woolworths_product_id) {
+            vendorForAnalysis = 'woolworths'
+            skuForAnalysis = item.woolworths_product_id
+          } else if (item.coles_product_id) {
+            vendorForAnalysis = 'coles'
+            skuForAnalysis = item.coles_product_id
+          }
+        } else {
+          // fallback in case vendorFilter is missing
+          if (item.woolworths_product_id) {
+            vendorForAnalysis = 'woolworths'
+            skuForAnalysis = item.woolworths_product_id
+          } else if (item.coles_product_id) {
+            vendorForAnalysis = 'coles'
+            skuForAnalysis = item.coles_product_id
+          }
         }
-        if (!vendorForAnalysis || !skuForAnalysis) return null; 
-        return { db_id: item.id, product_id: skuForAnalysis, vendor: vendorForAnalysis, name: item.item_name || 'Unknown', quantity, price, image_url: item.image_url, category_path: item.category };
-      }).filter((x): x is NonNullable<typeof x> => x !== null);
-  
+
+        if (!vendorForAnalysis || !skuForAnalysis) return null
+
+        return {
+          db_id: item.id,                // <— make sure this is always defined
+          product_id: skuForAnalysis,
+          vendor: vendorForAnalysis,
+          name: item.item_name,
+          quantity,
+          price: item.price,
+          image_url: item.image_url,
+          category_path: item.category,  // you can also send item.canonical_category_id if you like
+        }
+      }).filter(Boolean)
+
       if (itemsForAnalysis.length === 0) throw new Error('No suitable items for analysis with current filter.');
+      console.log('[SideCart] ➡️ Sending to /analyzer/analyze_cart:', JSON.stringify({ user_id: user.id, items: itemsForAnalysis, axes: selectedAxes }, null, 2));
+
       const res = await fetch('/analyzer/analyze_cart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, items: itemsForAnalysis, axes: selectedAxes }) });
       const resultData = await res.json();
       if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
@@ -277,6 +307,7 @@ export default function SideCart(props: ExternalSideCartProps) {
         if (updateError) throw updateError;
     } catch (error) { console.error('Failed to save swap to DB:', error); }
   }
+  
 
   async function onApplyAll() {
     if (!analysis || !analysis.recommendations || !analysis.analysisId) return;

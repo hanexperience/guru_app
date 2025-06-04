@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react"; 
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -66,31 +66,50 @@ export default function SmartGroceries() {
   const router = useRouter();
 
   // 1) Session state
-  const { session, userId, loading: sessionLoading } = useSupabaseSession() // Renamed loading to avoid conflict
-  type ViewMode = "predicted" | "saved" | "shop";
+  const { session, userId, loading: sessionLoading } = useSupabaseSession();
+  const initialViewDeterminedRef = useRef(false);
+  const hasFetchedGroceriesRef = useRef(false);  
+  const fetchedForUserIdRef = useRef<string | null>(null); 
+
+
+  // CORRECTED: Single source of truth for the list view state
+  const [currentListView, setCurrentListView] = useState<"predicted" | "saved" | "shop">("predicted");
+
+  // Your logging wrapper for setting the list view state
+  const setListViewWrapper = (newView: "predicted" | "saved" | "shop", caller?: string) => {
+    const stackLines = new Error().stack?.split('\n') || [];
+    const callSite = stackLines.length > 2 ? stackLines[2].trim() : 'unknown location';
+    console.log(`[setListViewWrapper] Attempting to change from ${currentListView} to ${newView}. Called by: ${caller || 'unknown'}. From: ${callSite}`);
+    setCurrentListView(newView);
+  };
+
+  // REMOVED: const [listView] = useState<"predicted" | "saved" | "shop">("predicted");
+  // This was redundant and causing issues. Use currentListView and setListViewWrapper.
+
   const [loadingGroceries, setLoadingGroceries] = useState(false);
-  const [groceriesError,   setGroceriesError]   = useState<string | null>(null);
-  const [vendor, setVendor]   = useState<"woolworths"|"coles">("woolworths");
+  const [groceriesError, setGroceriesError] = useState<string | null>(null);
+  const [vendor, setVendor] = useState<"woolworths" | "coles">("woolworths");
   const [theme, setTheme] = useState("light"); // "dark" or "light"
-  const { 
-    selectedItems, 
-    setSelectedItems, 
-    vendorFilter, 
-    setVendorFilter, 
-    sendToStore, 
+  const {
+    selectedItems,
+    setSelectedItems,
+    vendorFilter,
+    setVendorFilter,
+    sendToStore,
     sendToBoth,
-    shopProductsByVendor, 
-    handleShopProductsUpdate: handleShopProductsUpdateFromContext, // Get from context
-    setPredictedItemsInContext, // Get new setter
-    setOrderedItemsInContext,   // Get new setter
+    shopProductsByVendor,
+    handleShopProductsUpdate: handleShopProductsUpdateFromContext,
+    setPredictedItemsInContext,
+    setOrderedItemsInContext,
   } = useCart();
   const [groceries, setGroceries] = useState<GroceriesData>({});
-  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({}); // Changed type
-  
+  const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
+
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
-  const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null); // This might be deprecated by viewMode in EnhancedControls
+  // const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null); // Likely deprecated, ensure it's not conflicting
   const [viewMode, setViewMode] = useState<"groceries" | "shop" | "comparison">("groceries");
+
   
   // listView is used by EnhancedControls, maps to "predicted", "saved", "shop"
   const [listView, setListView] = useState<"predicted" | "saved" | "shop">("predicted");
@@ -150,8 +169,9 @@ export default function SmartGroceries() {
     [orderedGroceries]
   );
 
-  // Determine items to list based on the 'listView' state managed by EnhancedControls
-  const itemsToList = listView === "predicted" ? predictedItemsFlat : orderedItemsFlat;
+    // CORRECTED: Use currentListView here
+  const itemsToList = currentListView === "predicted" ? predictedItemsFlat : orderedItemsFlat;
+
 
   const filteredItems = useMemo(() => {
     return filteredCategory === "all"
@@ -250,52 +270,78 @@ export default function SmartGroceries() {
     bootstrap();
 }, [userId, supabase]);
 
-
   useEffect(() => {
-    if (!session || !userId) return; // Ensure userId is also available
+    if (!session || !userId) {
+      console.log("[Grocery useEffect] No session or userId, returning.");
+      // Reset flags if session/user is lost, to allow re-fetch when they become available
+      hasFetchedGroceriesRef.current = false;
+      fetchedForUserIdRef.current = null;
+      return;
+    }
+
+    // Condition to skip fetching:
+    // If data has been successfully fetched before AND it was for the current userId
+    if (hasFetchedGroceriesRef.current && fetchedForUserIdRef.current === userId) {
+      console.log(`[Grocery useEffect] Groceries already fetched for userId: ${userId}. Skipping re-fetch.`);
+      // Ensure loading state is false if we skip fetching
+      setIsLoadingGroceries(false);
+      return;
+    }
 
     (async () => {
-      setIsLoadingGroceries(true); // Start grocery loading
+      console.log(`[Grocery useEffect] Starting to fetch groceries for userId: ${userId}. (Has fetched before for this session: ${hasFetchedGroceriesRef.current}, for user: ${fetchedForUserIdRef.current})`);
+      setIsLoadingGroceries(true);
       setGroceriesError(null);
       try {
-        // 1) Set the Flask cookie
-        await fetch(`${API_URL}/login`, { // Make sure this matches your Flask route
+        await fetch(`${API_URL}/login`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id: userId }), // Use userId from useSupabaseSession
+          body: JSON.stringify({ user_id: userId }),
         });
-
-        // 2) Now that the cookie is in place, fetch groceries
         const [predRes, ordRes] = await Promise.all([
           fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
-          fetch(`${API_URL}/get_ordered_groceries`,   { credentials: "include" }),
+          fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
         ]);
-        
+
         if (!predRes.ok) throw new Error(`Predicted groceries fetch failed: ${predRes.statusText}`);
         if (!ordRes.ok) throw new Error(`Ordered groceries fetch failed: ${ordRes.statusText}`);
 
         const { predicted_groceries } = await predRes.json();
-        const { ordered_groceries   } = await ordRes.json();
-        
+        const { ordered_groceries } = await ordRes.json();
+
         setGroceries(predicted_groceries || {});
         setOrderedGroceries(ordered_groceries || {});
+        console.log("[Grocery useEffect] Groceries data fetched and set successfully.");
 
-        // Determine active tab based on data presence
-        const hasPredicted = Object.values(predicted_groceries || {}).flat().length > 0;
-        setListView(hasPredicted ? "predicted" : "saved"); // Default to predicted if available
-        // setActiveTab(hasPredicted ? "predicted" : "ordered"); // If you still use activeTab for something
+        // Mark that data has been fetched successfully for this user
+        hasFetchedGroceriesRef.current = true;
+        fetchedForUserIdRef.current = userId;
+
+        // Logic to set the initial view tab (runs only once per component mount after first successful data load)
+        if (!initialViewDeterminedRef.current) {
+          const hasPredictedData = Object.values(predicted_groceries || {}).flat().length > 0;
+          console.log(`[Grocery useEffect] Initial view determination: hasPredictedData=${hasPredictedData}.`);
+          setListViewWrapper(hasPredictedData ? "predicted" : "saved", "Grocery useEffect initial load");
+          initialViewDeterminedRef.current = true;
+          console.log(`[Grocery useEffect] initialViewDeterminedRef.current set to true.`);
+        } else {
+          console.log(`[Grocery useEffect] Initial view already determined. Current view: ${currentListView}`);
+        }
 
       } catch (e: any) {
         console.error("[ERROR] fetching groceries:", e);
         setGroceriesError(e.message || "Failed to load groceries.");
+        // If fetching fails, we might want to allow another attempt next time.
+        // Keeping hasFetchedGroceriesRef.current as false (or resetting it) would achieve this.
+        // For simplicity, we are currently only setting it to true on success.
+        // If a fetch fails, it will try again if the effect re-runs (e.g. tab focus if deps change).
       } finally {
-        setIsLoadingGroceries(false); // Stop grocery loading
+        setIsLoadingGroceries(false);
+        console.log("[Grocery useEffect] Finished grocery fetching process.");
       }
     })();
-  }, [session, userId]); // Depend on userId as well
-
-
+  }, [session, userId, setListViewWrapper]);
 
   // New useEffect to update the CartContext when page-level data changes
   useEffect(() => {

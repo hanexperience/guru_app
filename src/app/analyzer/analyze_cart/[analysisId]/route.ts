@@ -8,7 +8,7 @@ export async function PATCH(
   { params }: { params: { analysisId: string } }
 ) {
   // — await the dynamic API before using it —
-  const { analysisId } = await params
+  const { analysisId } = params;
   const id = Number(analysisId)
 
   const { applied_swaps } = await request.json()
