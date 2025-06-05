@@ -677,7 +677,8 @@ export default function SmartGroceries() {
                 onShopProductsUpdate={handleShopProductsUpdate} // Pass the handler from context
                 theme={theme}
                 selectedItems={selectedItems}
-                onQuantityChange={handleQuantityChange} // Pass the page's quantity handler
+                onQuantityChange={handleQuantityChange}
+                userId={userId}
               />
         ) : (
           currentDisplayItems.length === 0 && !isLoadingGroceries ? (
@@ -725,6 +726,7 @@ export default function SmartGroceries() {
         theme={theme}
         selectedItems={selectedItems}
         onQuantityChange={handleQuantityChange} 
+        userId={userId}
       />
   );
 
