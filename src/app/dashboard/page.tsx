@@ -527,6 +527,8 @@ export default function Dashboard() {
             userName={userNickname}
             onboardingComplete={onboardingComplete}
             stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }}
+            subscriptionStatus={subscriptionStatus}
+            trialEndsAt={trialEndsAt}
           />
           <main className="flex-1 flex items-center justify-center">
             <Loader size={48} className="animate-spin text-emerald-500" />

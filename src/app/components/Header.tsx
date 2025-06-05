@@ -1,24 +1,32 @@
 // components/NavBar.tsx
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react"; // Added useState, useEffect
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
-import { Bell, Settings, Home, Sun, Moon, LogOut, ShoppingCart } from "lucide-react";
+import { Bell, Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap } from "lucide-react"; // Added Zap icon
 import { useCart } from "@/contexts/CartContext";
+import moment from "moment"; // Import moment for date calculations
 
 interface NavBarProps {
   theme: "light" | "dark";
   toggleTheme: () => void;
+  // --- NEW PROPS FOR SUBSCRIPTION STATUS ---
+  subscriptionStatus: string | null; // e.g., 'trialing', 'active', 'canceled'
+  trialEndsAt: string | null; // ISO string date
+  // -----------------------------------------
 }
 
-export default function NavBar({ theme, toggleTheme }: NavBarProps) {
+export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt }: NavBarProps) {
   const router = useRouter();
   const { cartOpen, toggleCart, selectedItems } = useCart();
 
   const cartCount = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
   const [cartBounce, setCartBounce] = React.useState(false);
+
+  // State for trial days left
+  const [daysLeft, setDaysLeft] = useState<number | null>(null);
 
   React.useEffect(() => {
     if (cartCount > 0) {
@@ -28,6 +36,19 @@ export default function NavBar({ theme, toggleTheme }: NavBarProps) {
     }
   }, [cartCount]);
 
+  // --- NEW useEffect for Trial Countdown ---
+  useEffect(() => {
+    if (subscriptionStatus === 'trialing' && trialEndsAt) {
+      const trialEndDate = moment(trialEndsAt);
+      const now = moment();
+      const diffDays = trialEndDate.diff(now, 'days');
+      setDaysLeft(diffDays >= 0 ? diffDays : 0); // Ensure it's not negative
+    } else {
+      setDaysLeft(null); // Reset if not trialing
+    }
+  }, [subscriptionStatus, trialEndsAt]);
+  // -----------------------------------------
+
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -36,6 +57,34 @@ export default function NavBar({ theme, toggleTheme }: NavBarProps) {
       router.replace("/auth/login");
     }
   };
+
+  const isSubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
+
+  // Determine tooltip message for premium icon
+  const getPremiumTooltip = () => {
+    if (subscriptionStatus === 'trialing' && daysLeft !== null) {
+      if (daysLeft > 0) {
+        return `Trial ends in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}!`;
+      } else {
+        return "Trial ended. Subscribe now!";
+      }
+    } else if (subscriptionStatus === 'active') {
+      return "Premium Member";
+    } else {
+      return "Go Premium - 1 Month Free Trial!";
+    }
+  };
+
+  const handlePremiumClick = () => {
+    // If not subscribed, navigate to dashboard or specific upgrade section
+    if (!isSubscribed) {
+      router.push("/dashboard"); // or a specific '/upgrade' page if you create one
+      // You could also scroll to the premium section on the dashboard
+    } else {
+      router.push("/dashboard"); // Or a page to manage subscription
+    }
+  };
+
 
   return (
     <nav className="fixed top-0 w-full backdrop-blur-md z-50" style={{
@@ -49,15 +98,50 @@ export default function NavBar({ theme, toggleTheme }: NavBarProps) {
           Dashboard
         </motion.div>
         <div className="flex items-center space-x-4">
+            {/* Premium Icon and Countdown */}
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            onClick={handlePremiumClick}
+            className={`relative flex items-center p-2 rounded-full transition-colors group ${
+              isSubscribed
+                ? "bg-purple-600 hover:bg-purple-700 text-white" // Premium color
+                : "bg-emerald-500 hover:bg-emerald-600 text-white" // Call to action color
+            }`}
+            title={getPremiumTooltip()} // Tooltip on hover
+          >
+            <Zap size={20} className="text-white" /> {/* Zap icon for premium */}
+            {!isSubscribed && ( // Show "New" badge if not subscribed
+              <span className="absolute top-0 right-0 -mt-1 -mr-1 px-1.5 py-0.5 text-xs font-semibold rounded-full bg-red-500 text-white group-hover:scale-110 transition-transform">
+                New
+              </span>
+            )}
+            {subscriptionStatus === 'trialing' && daysLeft !== null && daysLeft > 0 && (
+              <motion.span
+                key={daysLeft}
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: -10, opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                className="ml-1 text-sm font-semibold"
+              >
+                {daysLeft}d
+              </motion.span>
+            )}
+             {/* Tooltip for desktop hover */}
+             <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
+              {getPremiumTooltip()}
+            </div>
+          </motion.button>
           {/* Theme toggle */}
           <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
             {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
           </button>
 
           {/* Home */}
-          <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>  
+          <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>
             <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
           </motion.button>
+
 
           {/* Cart Button */}
           <motion.button
