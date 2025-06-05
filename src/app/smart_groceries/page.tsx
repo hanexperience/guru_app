@@ -422,27 +422,27 @@ export default function SmartGroceries() {
   }, [handleShopProductsUpdateFromContext]);
 
 
-  function selectAllDbItems() {
-    if (!orderedGroceries) return;
-    const allDb = Object.values(orderedGroceries).flat().filter((item): item is GroceryItem => item != null && item.id !== undefined);
-    setSelectedItems(prev => {
-      const next = { ...prev };
-      allDb.forEach(item => {
-        if (!(item.id in next)) { // item.id is db_id
-          next[item.id] = {
-            quantity: 1, // Default to 1 when selecting, or use predicted_quantity if available/relevant
-            price: item.price || 0 
-          };
-        } else { // If item already exists, ensure its quantity becomes at least 1 if it was 0
-          if (next[item.id].quantity === 0) {
-            next[item.id].quantity = 1;
-          }
+function selectAllDbItems() {
+  if (!orderedGroceries) return;
+  const allDb = Object.values(orderedGroceries)
+                     .flat()
+                     .filter((item): item is GroceryItem => item != null && item.id !== undefined);
+
+  setSelectedItems(prev => {
+    const next = { ...prev };
+    allDb.forEach(item => {
+      if (!(item.id in next)) {
+        next[item.id] = { quantity: 1, price: item.price || 0 };
+      } else {
+        if (next[item.id].quantity === 0) {
+          next[item.id].quantity = 1;
         }
-      });
-      return next;
+      }
     });
-  }
-  
+    return next;
+  });
+}
+
   const allDbPredicted = useMemo(() => 
     Object.values(groceries ?? {}).flat().filter((i): i is GroceryItem => i != null), 
     [groceries]
@@ -572,22 +572,20 @@ export default function SmartGroceries() {
   
   // This is the primary quantity change handler for the page.
   // It uses setSelectedItems from useCart context.
-  const handleQuantityChange = useCallback(
-    (id: number, change: number, price: number) => { // id is db_id
-      setSelectedItems(prev => {
-        const existing = prev[id] || { quantity: 0, price: price }; // Use NEWLY passed price if item is new
-        const newQuantity = Math.max(0, existing.quantity + change); // existing.quantity should be a number
-        
-        // If newQuantity is 0 and item existed, we can remove it or keep it with qty 0.
-        // Current behavior keeps it with qty 0.
-        return {
-          ...prev,
-          [id]: { quantity: newQuantity, price: existing.price } // Always use the price stored in cart once item is added.
-        };
-      });
-    },
-    [setSelectedItems] 
-  );
+const handleQuantityChange = useCallback(
+  (id: number, change: number, price: number) => {
+   console.log("[Debug] handleQuantityChange called with id:", id, " (type:", typeof id, ")");
+    setSelectedItems(prev => {
+      const existing = prev[id] || { quantity: 0, price: price };
+      const newQuantity = Math.max(0, existing.quantity + change);
+      return {
+        ...prev,
+        [id]: { quantity: newQuantity, price: existing.price }
+      };
+    });
+  },
+  [setSelectedItems]
+);
 
   const uniqueCartItemsForDisplay = deduplicateItems(allProductsForCart); // For SideCart's groceryItems prop
 
