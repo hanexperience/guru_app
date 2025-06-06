@@ -36,6 +36,7 @@ import PantryManager from "../components/PantryManager";
 import PantryAndMealPlanner from './PantryAndMealPlanner';
 import { supabase } from '@/lib/supabaseClient'
 import useSupabaseSession from '@/lib/useSupabaseSession'
+import moment from "moment"; 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
@@ -49,6 +50,9 @@ const ChatWindow = ({ isOpen, onClose, chatInput, setChatInput, chatResponse, ch
     e.preventDefault();
     handleChatSubmit();
   };
+
+
+
 
   return (
     <AnimatePresence>
@@ -189,8 +193,8 @@ export default function HealthNutritionDashboard() {
     totalCarbs: 0,
     totalFat: 0
   });
+  const [userNickname, setUserNickname] = useState<string>(""); // Added this state if not present
 
-  
 
     // NEW STATE: For tracking unused ingredients
     const [unusedIngredients, setUnusedIngredients] = useState<{name: string, category: string}[]>([]);
@@ -226,6 +230,7 @@ export default function HealthNutritionDashboard() {
     // Set unused ingredients
     setUnusedIngredients(allIngredients);
   };
+
 
 
   const calculateNutritionTotals = (meals) => {
@@ -585,7 +590,9 @@ const standardizeMealData = (meals) => {
       {/* Main Layout: Sidebar + Main Content */}
       <div className="flex h-screen pt-16">
        {/* Sidebar */}
-       <Sidebar theme={theme} userName={userName} />
+        <Sidebar
+          theme={theme}
+        />
        
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">

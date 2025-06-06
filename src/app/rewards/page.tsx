@@ -1,13 +1,48 @@
 "use client";
-import { useState } from "react";
+import React, { useState, useEffect } from "react"; // Added useEffect
 import NavBar from "../components/Header";
-import Sidebar from "../components/Sidebar";
+import Sidebar from "../components/Sidebar"; // Ensure correct import path
 import RewardsTabs from "../components/rewards/RewardsTabs";
 import Leaderboard from '../components/LeaderBoard';
-import { MapPin, Star, Users, TrendingUp, Award, Gift } from 'lucide-react';
+import { MapPin, Star, Loader, Users, TrendingUp, Award, Gift } from 'lucide-react';
+import { supabase } from '@/lib/supabaseClient'; // Import supabase
+import useSupabaseSession from '@/lib/useSupabaseSession'; // Import useSupabaseSession
+import moment from "moment"; // Import moment
+
 
 export default function RewardsPage() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const { session, userId, loading: sessionLoading } = useSupabaseSession(); // Get session and userId
+  const [userNickname, setUserNickname] = useState<string>(""); // State for username
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null); 
+
+ useEffect(() => {
+    if (!userId) return;
+
+    async function fetchUserDataForSidebar() {
+      const { data: userData, error: userError } = await supabase
+        .from("users")
+        .select("user_nickname, subscription_status, trial_ends_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (userError) {
+        console.error("[ERROR] fetching user data for rewards sidebar:", userError.message);
+      } else if (userData) {
+        setUserNickname(userData.user_nickname || "");
+      }
+    }
+    fetchUserDataForSidebar();
+  }, [userId]);
+
+  // Loading state if session is not ready
+  if (sessionLoading) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50"}`}>
+        <Loader size={48} className="animate-spin text-emerald-500" />
+      </div>
+    );
+  }
 
   const availableExperiences = [
     { 
@@ -102,7 +137,16 @@ export default function RewardsPage() {
     <div className={`min-h-screen ${theme === "light" ? "bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50" : "bg-gray-900"} text-gray-900`}>
       <NavBar theme={theme} toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))} />
       <div className="flex pt-16">
-        <Sidebar theme={theme} userName="Guest" />
+                <Sidebar
+          theme={theme}
+          userName={userNickname || "Guest"} // Use fetched nickname or "Guest"
+          stats={{
+            totalItems: 0, // Dummy stats if not fetched
+            totalPrice: 0,
+            predictedSavings: 0,
+          }}
+
+        />
         <main className="flex-1 p-6 space-y-8">
           
           {/* Hero Section */}

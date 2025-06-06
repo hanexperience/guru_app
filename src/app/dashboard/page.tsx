@@ -591,6 +591,8 @@ export default function Dashboard() {
               totalPrice: 0,
               predictedSavings: 0,
             }}
+            subscriptionStatus={subscriptionStatus}
+            trialEndsAt={trialEndsAt}
           />
 
           <main className="flex-1 overflow-y-auto p-1">

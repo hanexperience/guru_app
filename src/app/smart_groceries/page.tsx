@@ -118,6 +118,7 @@ export default function SmartGroceries() {
   const [selectPredictedMode, setSelectPredictedMode] = useState<"none"|"all">("none");
   const [sectionSelectMode, setSectionSelectMode] = useState<"none" | "all">("none");
   const [selectMode, setSelectMode] = useState<"all"|"none">("none"); // Generic select mode
+  const [userNickname, setUserNickname] = useState<string>("");
   
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
@@ -622,6 +623,7 @@ const handleQuantityChange = useCallback(
   };
 
 
+
   function renderGroceriesView() {
     // Use the memoized flat lists: predictedItemsFlat, orderedItemsFlat
     const itemsToDisplay = listView === 'predicted' ? predictedItemsFlat : orderedItemsFlat;
@@ -813,7 +815,7 @@ const handleQuantityChange = useCallback(
         <p className="mt-4 text-lg">{loadingText}</p>
       </div>
     );  
-  }   
+  }  
 
   // Main return
   return (
@@ -839,8 +841,17 @@ const handleQuantityChange = useCallback(
         cartCount={totalItemsInCart}
       />
 
-      <div className="flex h-[calc(100vh-4rem)] pt-16"> {/* Adjusted height for NavBar */}
-        <Sidebar theme={theme} userName={userName} stats={stats} />
+      <div className="flex h-[calc(100vh-4rem)] pt-16">
+        <Sidebar
+          theme={theme}
+          userName={userNickname} // Pass userNickname
+          stats={{
+            totalItems: totalItemsInCart,
+            totalPrice: totalPrice, 
+            predictedSavings: predictedSavings, 
+          }}
+
+        />
 
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-7xl mx-auto"> {/* Increased max-width slightly */}

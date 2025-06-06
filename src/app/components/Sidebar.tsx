@@ -8,9 +8,12 @@ import {
   Heart,
   Receipt,
   Gift,
-  Lock
+  Lock,
+  Zap, // Import Zap for premium icon
+  Clock, // Import Clock for trial countdown icon
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
+import moment from 'moment' // Import moment for date calculations
 
 export interface SidebarStats {
   totalItems: number
@@ -20,44 +23,55 @@ export interface SidebarStats {
 
 interface SidebarProps {
   theme: 'dark' | 'light'
-  userName: string
+  // userName is now fetched internally by sidebar or can be passed if preferred
   stats?: SidebarStats
+
+  // --------------------------------------------------------------------------------
 }
 
 const navItems = [
   { icon: <LayoutDashboard size={18} />, label: 'Dashboard', href: '/dashboard' },
-  { icon: <ShoppingCart size={18} />,    label: 'My Grocery Hub', href: '/smart_groceries' },
-  { icon: <Heart size={18} />,           label: 'Prep & Plate',     href: '/nutrition_dashboard' },
-  { icon: <Gift size={18} />,            label: 'Rewards',          href: '/rewards' },
-  { icon: <Receipt size={18} />,         label: 'Invoices',         href: '/invoices' },
+  { icon: <ShoppingCart size={18} />,    label: 'My Grocery Hub', href: '/smart_groceries' },
+  { icon: <Heart size={18} />,           label: 'Prep & Plate',     href: '/nutrition_dashboard' },
+  { icon: <Gift size={18} />,            label: 'Rewards',          href: '/rewards' },
+  { icon: <Receipt size={18} />,         label: 'Invoices',         href: '/invoices' },
 ]
 
 export default function Sidebar({
   theme,
-  userName,
   stats,
-}: SidebarProps) {
+}: SidebarProps) { // Removed userName from props as it will be fetched internally
   const router = useRouter()
   const pathname = usePathname()
 
-  const [nickname, setNickname] = useState('')
+  const [userNickname, setUserNickname] = useState('') // Changed to userNickname for clarity
   const [hasUploadedInvoices, setHasUploadedInvoices] = useState(false)
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null); // State for subscription status
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);             // State for trial end date
+  const [daysLeft, setDaysLeft] = useState<number | null>(null); // State for trial days left
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) return
+      if (!session) return // User is not logged in
+
       const userId = session.user.id
 
-      // fetch nickname
-      const { data: userInfo } = await supabase
+      // Fetch user profile data including nickname and subscription status
+      const { data: userInfo, error: userError } = await supabase
         .from('users')
-        .select('user_nickname')
+        .select('user_nickname, subscription_status, trial_ends_at') // Fetch subscription data
         .eq('user_id', userId)
         .maybeSingle()
 
-      setNickname(userInfo?.user_nickname ?? '')
+      if (userError) {
+        console.error("Error fetching user info for sidebar:", userError.message);
+      } else if (userInfo) {
+        setUserNickname(userInfo.user_nickname ?? ''); // Update nickname
+        setSubscriptionStatus(userInfo.subscription_status || null);
+        setTrialEndsAt(userInfo.trial_ends_at || null);
+      }
 
-      // check if user has uploaded any invoices
+      // Check if user has uploaded any invoices
       const invoiceCountRes = await supabase
         .from('invoices')
         .select('id', { head: true, count: 'exact' })
@@ -66,9 +80,61 @@ export default function Sidebar({
       const count = invoiceCountRes.count ?? 0
       setHasUploadedInvoices(count > 0)
     })
-  }, [])
+  }, []) // Empty dependency array means this runs once on component mount
 
-  const statCardClasses  = 'bg-black/30 rounded-lg p-3'
+  // Effect to calculate trial days left whenever subscription status or trial end date changes
+  useEffect(() => {
+    if (subscriptionStatus === 'trialing' && trialEndsAt) {
+      const trialEndDate = moment(trialEndsAt);
+      const now = moment();
+      const diffDays = trialEndDate.diff(now, 'days');
+      setDaysLeft(diffDays >= 0 ? diffDays : 0); // Ensure it's not negative
+    } else {
+      setDaysLeft(null); // Reset if not trialing or if trial ends date is missing
+    }
+  }, [subscriptionStatus, trialEndsAt]);
+
+  // Determine the user's status text (consistent across all pages)
+  const getUserStatusText = () => {
+    if (subscriptionStatus === 'active') {
+      return (
+        <span className="flex items-center text-emerald-400 dark:text-emerald-300 font-medium text-xs">
+          <Zap size={12} className="mr-1" /> Premium User
+        </span>
+      );
+    } else if (subscriptionStatus === 'trialing' && daysLeft !== null) {
+      if (daysLeft > 0) {
+        return (
+          <span className="flex items-center text-yellow-400 dark:text-yellow-300 font-medium text-xs">
+            <Clock size={12} className="mr-1" /> Trial: {daysLeft} day{daysLeft !== 1 ? 's' : ''} left
+          </span>
+        );
+      } else { // Trial ended (daysLeft <= 0)
+        return (
+          <span className="flex items-center text-red-400 dark:text-red-300 font-medium text-xs">
+            <Zap size={12} className="mr-1" /> Trial Ended
+          </span>
+        );
+      }
+    } else if (subscriptionStatus === 'canceled' ) { // Explicitly handle canceled
+      return (
+        <span className="flex items-center text-gray-500 dark:text-gray-400 text-xs">
+          Canceled
+        </span>
+      );
+    }
+    else { // This covers 'inactive' or null status
+      return (
+        <span className="flex items-center text-blue-400 dark:text-blue-300 font-medium text-xs">
+          <Zap size={12} className="mr-1" /> Trial User
+        </span>
+      );
+    }
+  };
+
+
+
+  const statCardClasses = 'bg-black/30 rounded-lg p-3'
   const statLabelClasses = 'text-sm text-gray-400'
   const statValueClasses = 'text-xl font-bold'
 
@@ -90,8 +156,10 @@ export default function Sidebar({
             <User size={24} />
           </div>
           <div>
-            <p className="font-medium">{userName}</p>
-            <p className="text-xs text-gray-400">{nickname}</p>
+            {/* Display the fetched userNickname or a default */}
+            <p className="font-medium">{userNickname || "Guest"}</p>
+            {/* Display the determined status */}
+            {getUserStatusText()}
           </div>
         </div>
 
@@ -101,11 +169,22 @@ export default function Sidebar({
               pathname === item.href ||
               (item.href !== '/' && pathname.startsWith(item.href))
 
-            // disable sections until invoices are uploaded—always allow Dashboard & Invoices
-            const disabled =
+            // Disable sections based on subscription status or invoice upload
+            // Only disable if NOT already active or trialing
+            const isPremiumFeature = [].includes(item.href);
+            const isSubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
+
+            // Only disable if not already a premium user/trial AND it's a premium feature
+            const disabledBySubscription = isPremiumFeature && !isSubscribed;
+
+            // Also disable if no invoices uploaded (except for dashboard & invoices)
+            const disabledByInvoices =
               item.href !== '/dashboard' &&
-           
-              !hasUploadedInvoices
+              item.href !== '/invoices' &&
+              !hasUploadedInvoices;
+
+            const disabled = disabledBySubscription || disabledByInvoices;
+
 
             return (
               <div key={item.href} className="relative">
@@ -114,6 +193,12 @@ export default function Sidebar({
                   onClick={(e) => {
                     if (disabled) {
                       e.preventDefault()
+                      // Optional: Alert user why it's disabled
+                      if (disabledBySubscription) {
+                        alert("Upgrade to Premium to access this feature!");
+                      } else if (disabledByInvoices) {
+                        alert("Upload invoices to unlock this section!");
+                      }
                     } else {
                       router.push(item.href)
                     }
@@ -134,9 +219,11 @@ export default function Sidebar({
                     }
                   `}
                   title={
-                    disabled
-                      ? 'Upload invoices to unlock this section'
-                      : item.label
+                    disabledBySubscription
+                      ? 'Upgrade to Premium to unlock this feature'
+                      : disabledByInvoices
+                        ? 'Upload invoices to unlock this section'
+                        : item.label
                   }
                 >
                   {item.icon}
@@ -148,6 +235,7 @@ export default function Sidebar({
           })}
         </nav>
 
+        {/* Conditional rendering for Shopping Stats - only for /smart_groceries */}
         {pathname === '/smart_groceries' && stats && (
           <div className="mt-8 p-3 ">
             <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
