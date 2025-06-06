@@ -96,75 +96,163 @@ interface FinalAnalyzeResponse {
 
 const MISTRAL_AGENT_ID = process.env.MISTRAL_AGENT_ID || ''
 
+function formatOriginalItem(item: ClientCartItem): EnrichedOriginalItem {
+  return {
+    db_id: item.db_id,
+    product_id: item.product_id,
+    name: item.name,
+    quantity: item.quantity,
+    price: item.price,
+    image_url: item.image_url || null,
+    vendor_product_code: item.product_id,
+    canonical_department: item.category_path || null,
+  };
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    const body = await request.json();
     console.log(
       '📦 [Analyzer Route] Received request. User ID:',
       body.user_id,
       'Items count:',
       body.items?.length ?? (body.items ? 1 : 0)
-    )
+    );
 
     const {
       user_id,
       items: clientCartItemsInput,
       axes = ['diet', 'budget', 'allergies'],
     } = body as {
-      user_id: string
-      items: ClientCartItem[] | ClientCartItem
-      axes?: string[]
-    }
+      user_id: string;
+      items: ClientCartItem[] | ClientCartItem;
+      axes?: string[];
+    };
 
     const clientCartItems: ClientCartItem[] = Array.isArray(clientCartItemsInput)
       ? clientCartItemsInput
       : (clientCartItemsInput ? [clientCartItemsInput] : []);
 
     if (!user_id || clientCartItems.length === 0) {
-      console.warn('[Analyzer Route] Missing user_id or items. UserID:', user_id, 'Items length:', clientCartItems.length);
       return NextResponse.json(
         { error: 'user_id and a non-empty array of items are required.' },
         { status: 400 }
-      )
+      );
     }
 
-    const userPrefs = await fetchUserPreferences(user_id)
+    // --- NEW HYBRID LOGIC ---
+    let finalRecommendations: EnrichedRecommendation[] = [];
+    let itemsForAI: ClientCartItem[] = [];
+    // This will hold the AI analysis result if the AI stage is run
+    let initialAIAnalysis: AIParsedResponse | null = null; 
 
-    const promptCartItemsForInitialAI: PromptCartItemForInitialAI[] =
-      clientCartItems.map((item) => ({
-        product_id: item.product_id,
-        name: item.name,
-        quantity: item.quantity,
-        price: item.price,
-        vendor: item.vendor,
-        category_path: item.category_path || null,
-      }))
-    const initialAnalysisPrompt = buildInitialAnalysisPrompt(
-      user_id,
-      promptCartItemsForInitialAI,
-      userPrefs,
-      axes
-    )
+    // --- STAGE 1: HEURISTICS (Fast DB Queries for "Easy Wins") ---
+    console.log(`[Analyzer Route] Starting Stage 1: Heuristics for ${clientCartItems.length} items.`);
+    for (const item of clientCartItems) {
+      let easyWinFound = false;
 
-    const rawInitialAIResponse = await callMistralAgent(
-      initialAnalysisPrompt,
-      MISTRAL_AGENT_ID
-    )
-    const initialAIAnalysis = parseJsonResponse<AIParsedResponse>(
-      rawInitialAIResponse,
-      'initial analysis'
-    )
+      // 1. Check for a direct price match at the competing store
+      const { data: priceMatch } = await supabase.rpc(
+        'find_direct_price_match',
+        { product_db_id: item.db_id, original_price: item.price }
+      );
 
-    if (!initialAIAnalysis || !Array.isArray(initialAIAnalysis.recommendations)) {
-      console.warn('[Analyzer Route] Initial AI analysis did not return valid recommendations array. Analysis:', initialAIAnalysis);
-      return NextResponse.json({
-        overall_alignment: initialAIAnalysis?.overall_alignment || 0,
-        alignment_breakdown: initialAIAnalysis?.alignment_breakdown || {},
-        recommendations: [],
-        message: "No recommendations could be generated from AI analysis."
-      });
+      if (priceMatch) {
+        finalRecommendations.push({
+          original_item: formatOriginalItem(item),
+          alternatives: [{
+            db_id: priceMatch.id,
+            product_id: priceMatch.product_id,
+            name: priceMatch.product_name,
+            price: priceMatch.price,
+            reason: `Found the same item for less at ${priceMatch.store}.`,
+            unit_price: priceMatch.unit_price,
+            image_url: priceMatch.image_url,
+            vendor_product_code: priceMatch.product_id,
+            store: priceMatch.store,
+            canonical_department: priceMatch.canonical_department,
+          }],
+        });
+        easyWinFound = true;
+      }
+
+      // 2. If no price match, check for a cheaper store-brand equivalent
+      if (!easyWinFound) {
+        const { data: storeBrand } = await supabase.rpc(
+          'find_store_brand_equivalent',
+          { product_db_id: item.db_id, original_price: item.price }
+        );
+
+        if (storeBrand) {
+          finalRecommendations.push({
+            original_item: formatOriginalItem(item),
+            alternatives: [{
+              db_id: storeBrand.id,
+              product_id: storeBrand.product_id,
+              name: storeBrand.product_name,
+              price: storeBrand.price,
+              reason: 'A cheaper store-brand alternative is available.',
+              unit_price: storeBrand.unit_price,
+              image_url: storeBrand.image_url,
+              vendor_product_code: storeBrand.product_id,
+              store: storeBrand.store,
+              canonical_department: storeBrand.canonical_department,
+            }],
+          });
+          easyWinFound = true;
+        }
+      }
+      
+      // If no "easy win" was found, this item is a candidate for AI analysis
+      if (!easyWinFound) {
+        itemsForAI.push(item);
+      }
     }
+    
+    // --- STAGE 2: AI ANALYSIS (for remaining "Hard" items) ---
+    if (itemsForAI.length > 0) {
+      console.log(`[Analyzer Route] Stage 1 complete. Found ${finalRecommendations.length} easy wins. Sending ${itemsForAI.length} items to AI for Stage 2.`);
+      
+      const userPrefs = await fetchUserPreferences(user_id);
 
+      // IMPORTANT: Map over the filtered `itemsForAI` list, not the original `clientCartItems`
+      const promptCartItemsForInitialAI: PromptCartItemForInitialAI[] =
+        itemsForAI.map((item) => ({
+          product_id: item.product_id,
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+          vendor: item.vendor,
+          category_path: item.category_path || null,
+        }));
+
+      const initialAnalysisPrompt = buildInitialAnalysisPrompt(
+        user_id,
+        promptCartItemsForInitialAI,
+        userPrefs,
+        axes
+      );
+
+      const rawInitialAIResponse = await callMistralAgent(
+        initialAnalysisPrompt,
+        MISTRAL_AGENT_ID
+      );
+      
+      // Store the parsed analysis to use its metadata later
+      initialAIAnalysis = parseJsonResponse<AIParsedResponse>(
+        rawInitialAIResponse,
+        'initial analysis'
+      );
+
+            // ADD THIS CRITICAL LOG:
+      console.log(
+        `[Debug] The initial AI analysis identified ${initialAIAnalysis?.recommendations?.length ?? 0} items to process further.`
+      );
+      
+      if (!initialAIAnalysis || !Array.isArray(initialAIAnalysis.recommendations)) {
+        console.warn('[Analyzer Route] AI analysis did not return valid recommendations. Skipping AI stage.');
+      } else {
+        // This is your full, existing enrichment logic that finds candidates and has AI pick the best ones
     const enrichedRecommendationsPromises = initialAIAnalysis.recommendations.map(
       async (recFromAI) => {
         if (!recFromAI || !recFromAI.original_item) {
@@ -388,14 +476,22 @@ export async function POST(request: NextRequest) {
       }
     );
 
-    const finalEnrichedRecommendations = (
-      await Promise.all(enrichedRecommendationsPromises)
-    ).filter((rec): rec is EnrichedRecommendation => rec !== null);
+   const successfulAIRecommendations = (
+          await Promise.all(enrichedRecommendationsPromises)
+        ).filter((rec): rec is EnrichedRecommendation => rec !== null);
 
+        // Add the successfully processed AI recommendations to our final list.
+        finalRecommendations.push(...successfulAIRecommendations);
+      }
+    } else {
+        console.log(`[Analyzer Route] Stage 1 complete. Found ${finalRecommendations.length} easy wins. No items remaining for AI analysis.`);
+    }
+
+    // --- FINALIZE AND RESPOND ---
     const finalResponsePayload: FinalAnalyzeResponse = {
-      overall_alignment: initialAIAnalysis.overall_alignment,
-      alignment_breakdown: initialAIAnalysis.alignment_breakdown,
-      recommendations: finalEnrichedRecommendations,
+      overall_alignment: initialAIAnalysis?.overall_alignment ?? 100,
+      alignment_breakdown: initialAIAnalysis?.alignment_breakdown ?? {},
+      recommendations: finalRecommendations,
     };
 
     const { data: savedAnalysis, error: saveError } = await supabase
@@ -416,24 +512,11 @@ export async function POST(request: NextRequest) {
       finalResponsePayload.analysisId = savedAnalysis.id;
     }
 
+    console.log(`[Analyzer Route] Responding with ${finalResponsePayload.recommendations.length} total recommendations.`);
     return NextResponse.json(finalResponsePayload);
 
   } catch (err: any) {
-    console.error(
-      '🛑 [Analyzer Route] Full unhandled error in POST:',
-      err.message,
-      err.cause ? `Cause: ${String(err.cause)}` : '', 
-      err.stack ? err.stack.substring(0, 1000) : 'No stack'
-    );
-    const errorDetail = err.cause
-      ? `${err.message} | Cause: ${String(err.cause).substring(0, 200)}`
-      : err.message;
-    return NextResponse.json(
-      {
-        error: `Analysis critical failure: ${String(err.message).substring(0, 100)}`,
-        detail: errorDetail.substring(0, 500),
-      },
-      { status: 500 }
-    );
+    console.error('🛑 [Analyzer Route] Full unhandled error in POST:', err);
+    return NextResponse.json({ error: 'An unexpected error occurred during analysis.' }, { status: 500 });
   }
 }

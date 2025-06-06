@@ -114,7 +114,7 @@ export default function SmartSetupSteps({
     return (
       <div className="w-full max-w-md mx-auto text-center py-4 px-4 bg-white rounded-xl shadow-sm">
         <h1 className="text-2xl font-bold text-gray-800">
-          Start your journey in <span className="text-green-600">three easy steps</span>+
+          Get your free month trial in <span className="text-green-600">three easy steps</span>+
         </h1>
         {earnedPoints > 0 && (
           <motion.div

@@ -162,16 +162,22 @@ export function buildInitialAnalysisPrompt(
   ].join('\n')
 
   return `
+You are a helpful shopping assistant. Your task is to analyze a user's shopping cart based on their preferences and the analysis axes provided.
+
 User ID: ${userId}
+
 User Preferences:
 ${prefsSection}
 
-Cart Items (product_id is vendor SKU, category is its display category/department):
+Analysis Axes: ${axes.join(', ')}
+
+Cart Items:
 ${itemsJsonForAI}
 
-Analyze the cart based on axes: ${axes.join(', ')}.
-1. For "overall_alignment" and each axis in "alignment_breakdown", provide a score from 0 to 100.
-2. For "recommendations", identify items that could be improved. For each "original_item" (identified by "product_id", "name", "quantity", "price"), suggest generic types of "alternatives" (with "product_id" as a placeholder like "SUGGESTED_ALT_SKU", "name" as type/description, "reason", "price").
+Your Instructions:
+1.  First, provide an "overall_alignment" score and a score for each axis in "alignment_breakdown" from 0 to 100.
+2.  Next, review EVERY SINGLE ITEM in the user's cart. For EACH ITEM where a better alternative is plausible based on the user's preferences and the analysis axes, you MUST include it in the "recommendations" array.
+3.  Do not be selective. Your goal is to return a recommendation object for every possible item that could be improved. If you believe no better alternative could exist for an item, you may omit it from the recommendations array.
 
 Respond ONLY with valid JSON in this exact format:
 {
@@ -186,14 +192,14 @@ Respond ONLY with valid JSON in this exact format:
         "price": <number>
       },
       "alternatives": [
-        { "product_id": <string>, "name": <string>, "reason": <string>, "price": <number> },
+        { "product_id": "SUGGESTED_ALT_SKU", "name": "e.g., 'A lower-sugar yogurt alternative'", "reason": "This would better align with a low-sugar diet.", "price": 0.0 },
         ...
       ]
     },
     ...
   ]
 }
-`.trim()
+`.trim();
 }
 
 /**
