@@ -15,17 +15,11 @@ import SideCart from "./SideCart";
 import Sidebar from "../components/Sidebar";
 import { supabase } from '@/lib/supabaseClient'
 import EnhancedControls from "../components/EnhancedControls";
-import EnhancedTabs from "../components/EnhancedTabs";
-import NextShopView from "./NextShopView";
 import NavBar from "../components/Header";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
-import InvoiceUploader from "../components/invoices/InvoiceUploader";
 import { useCart } from "@/contexts/CartContext";
 import ShopProductCard from '../components/ShopProductCard';
-import PersonalizedAdvisor from '../components/PersonalizedAdvisor';
-import CombinedShopView from "./CombinedShopview";
 import useSupabaseSession from '@/lib/useSupabaseSession'
-// import type { ShopProduct as ImportedShopProduct } from './ShopProductsSection'; // Use imported type - now ImportedShopProductType
 
 // Define your API endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -63,6 +57,7 @@ export type GroceriesData = Record<string, GroceryItem[]>; // Values are arrays 
 export type SelectedItem = { quantity: number; price: number }; // price here is number, good.
 
 export default function SmartGroceries() {
+  
   const router = useRouter();
 
   // 1) Session state
@@ -85,6 +80,7 @@ export default function SmartGroceries() {
 
   // REMOVED: const [listView] = useState<"predicted" | "saved" | "shop">("predicted");
   // This was redundant and causing issues. Use currentListView and setListViewWrapper.
+  const [vendorFilter, setVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
 
   const [loadingGroceries, setLoadingGroceries] = useState(false);
   const [groceriesError, setGroceriesError] = useState<string | null>(null);
@@ -93,8 +89,8 @@ export default function SmartGroceries() {
   const {
     selectedItems,
     setSelectedItems,
-    vendorFilter,
-    setVendorFilter,
+    vendorFilter: cartVendorFilter,
+    setVendorFilter: setCartVendorFilter,
     sendToStore,
     sendToBoth,
     shopProductsByVendor,
@@ -108,7 +104,8 @@ export default function SmartGroceries() {
   const [filteredCategory, setFilteredCategory] = useState("all");
   const [totalPrice, setTotalPrice] = useState(0);
   // const [activeTab, setActiveTab] = useState<"predicted" | "ordered" | null>(null); // Likely deprecated, ensure it's not conflicting
-  const [viewMode, setViewMode] = useState<"groceries" | "shop" | "comparison">("groceries");
+  const [viewMode, setViewMode] = useState<"predicted" | "shop">("predicted");
+
 
   
   // listView is used by EnhancedControls, maps to "predicted", "saved", "shop"
@@ -119,7 +116,7 @@ export default function SmartGroceries() {
   const [sectionSelectMode, setSectionSelectMode] = useState<"none" | "all">("none");
   const [selectMode, setSelectMode] = useState<"all"|"none">("none"); // Generic select mode
   const [userNickname, setUserNickname] = useState<string>("");
-  
+  const [predictedVendorFilter, setPredictedVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -135,6 +132,9 @@ export default function SmartGroceries() {
   const [predictedSavings, setPredictedSavings] = useState(0);
   const [userName, setUserName] = useState("Your Username"); // Consider fetching this
   const [showCart, setShowCart] = useState(false);
+  
+  // New state for top-level view and vendor filtering
+  const [mainView, setMainView] = useState<'lists' | 'shop' | 'comparison'>('lists');
   
   const toggleCart = () => setShowCart((prev) => !prev);
   const [redirectOnComplete, setRedirectOnComplete] = useState(true); // For onboarding/setup
@@ -159,45 +159,76 @@ export default function SmartGroceries() {
     ? true
     : (extensionInstalled && invoicesUploaded && onboardingComplete);
 
-
-  // Memoized flat lists (these are your processed GroceryItem[])
+// Memoized flat lists of all possible items
   const predictedItemsFlat: GroceryItem[] = useMemo(
-    () => Object.values(groceries ?? {}).flat().filter((item): item is GroceryItem => item != null && typeof item.id === 'number'),
+    () => Object.values(groceries ?? {}).flat().filter((item): item is GroceryItem => !!item?.id),
     [groceries]
   );
   const orderedItemsFlat: GroceryItem[] = useMemo(
-    () => Object.values(orderedGroceries ?? {}).flat().filter((item): item is GroceryItem => item != null && typeof item.id === 'number'),
+    () => Object.values(orderedGroceries ?? {}).flat().filter((item): item is GroceryItem => !!item?.id),
     [orderedGroceries]
   );
 
-    // CORRECTED: Use currentListView here
-  const itemsToList = currentListView === "predicted" ? predictedItemsFlat : orderedItemsFlat;
-
-
   const filteredItems = useMemo(() => {
-    return filteredCategory === "all"
-      ? itemsToList
-      : itemsToList.filter(item => item.category === filteredCategory);
-  }, [itemsToList, filteredCategory]);
+    if (viewMode !== 'predicted') {
+      return [];
+    }
+    
+    // 1. Determine which view is active inside "My Lists"
+    const isPastOrdersView = filteredCategory === 'All Past Orders';
+    const isDefaultPredictedView = filteredCategory === 'all' || filteredCategory === 'Next Shop Prediction';
+    
+    const sourceItems = isPastOrdersView ? orderedItemsFlat : predictedItemsFlat;
+
+    // 2. Filter by category if a specific one is chosen.
+    let items = (isDefaultPredictedView || isPastOrdersView)
+      ? sourceItems
+      : sourceItems.filter(item => item.category === filteredCategory);
+
+    // 3. Apply the vendor filter (this now works for Past Orders as well).
+    if (predictedVendorFilter !== 'all') {
+      items = items.filter(item => {
+        if (predictedVendorFilter === 'woolworths') {
+          return !!item.woolworths_product_id;
+        }
+        if (predictedVendorFilter === 'coles') {
+          return !!item.coles_product_id;
+        }
+        return false;
+      });
+    }
+
+    return items;
+
+  }, [
+    viewMode,
+    filteredCategory,
+    predictedVendorFilter,
+    predictedItemsFlat,
+    orderedItemsFlat
+  ]);
 
   const groupedItems = useMemo(() => {
-    return filteredItems.reduce((acc, item) => {
-      const cat = item.category || "Uncategorized";
-      if (!acc[cat]) acc[cat] = [];
-      acc[cat].push(item);
-      return acc;
-    }, {} as Record<string, GroceryItem[]>); // Ensure type correctness
+      return filteredItems.reduce((acc, item) => {
+        const cat = item.category || "Uncategorized";
+        if (!acc[cat]) acc[cat] = [];
+        acc[cat].push(item);
+        return acc;
+      }, {} as Record<string, GroceryItem[]>);
   }, [filteredItems]);
 
+  // Updated the category list to include the new option
   const categories = useMemo(() => {
     const cats = new Set<string>([
-      "all",
+      "all", // Represents "All Categories", but gets relabeled in the dropdown
+      "Next Shop Prediction",
+      "All Past Orders",
       ...Object.keys(groceries),
-      ...Object.keys(orderedGroceries),
     ]);
-    return Array.from(cats);
-  }, [groceries, orderedGroceries]);
+    return Array.from(cats).filter(c => c && c !== 'uncategorized' && c !== 'orderedGroceries');
+  }, [groceries]);
 
+  
   useEffect(() => {
     function handleExt(e: MessageEvent) {
       if (e.source === window && e.data?.action === "extensionLoaded") {
@@ -497,7 +528,7 @@ function selectAllDbItems() {
   }, [allProductsForCart]);
   
   // Select all items from the "predicted" list
-  function selectAllItems() { // Renamed from selectAllPredicted for clarity
+  function selectAllItems() {
     const itemsToSelect = Object.values(groceries ?? {}).flat().filter((item): item is GroceryItem => item != null && item.id !== undefined);
     const filled: { [key: number]: SelectedItem } = {};
     itemsToSelect.forEach(item => { 
@@ -573,20 +604,13 @@ function selectAllDbItems() {
   
   // This is the primary quantity change handler for the page.
   // It uses setSelectedItems from useCart context.
-const handleQuantityChange = useCallback(
-  (id: number, change: number, price: number) => {
-   console.log("[Debug] handleQuantityChange called with id:", id, " (type:", typeof id, ")");
+  const handleQuantityChange = useCallback((id: number, change: number, price: number) => {
     setSelectedItems(prev => {
       const existing = prev[id] || { quantity: 0, price: price };
       const newQuantity = Math.max(0, existing.quantity + change);
-      return {
-        ...prev,
-        [id]: { quantity: newQuantity, price: existing.price }
-      };
+      return { ...prev, [id]: { quantity: newQuantity, price: existing.price } };
     });
-  },
-  [setSelectedItems]
-);
+  }, [setSelectedItems]);
 
   const uniqueCartItemsForDisplay = deduplicateItems(allProductsForCart); // For SideCart's groceryItems prop
 
@@ -624,80 +648,39 @@ const handleQuantityChange = useCallback(
 
 
 
-  function renderGroceriesView() {
-    // Use the memoized flat lists: predictedItemsFlat, orderedItemsFlat
-    const itemsToDisplay = listView === 'predicted' ? predictedItemsFlat : orderedItemsFlat;
-  
-    // Filter these items by the selected category for display
-    const currentDisplayItems = filteredCategory === "all"
-      ? itemsToDisplay
-      : itemsToDisplay.filter(item => item.category === filteredCategory);
-  
-    const showInlineUploader = listView === 'predicted' && predictedItemsFlat.length === 0 && !isLoadingGroceries && !invoicesUploaded;
-  
-    return (
-      <div>
-        {showInlineUploader && (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-            <div className="p-6 bg-black/30 border border-white/10 rounded-xl backdrop-blur-md">
-              <h3 className="text-lg font-semibold mb-2 text-white">
-                No Predictions Yet
-              </h3>
-              <p className="mb-4 text-gray-200">
-                Upload your past invoices so we can generate your grocery predictions.
-              </p>
-              <InvoiceUploader
-                extensionInstalled={extensionInstalled}
-                onSuccess={handleInvoiceUploadSuccess} // Use the new handler
-              />
-            </div>
-          </motion.div>
-        )}
-  
-        {/* EnhancedControls uses 'listView' for its state of "predicted" | "saved" | "shop" */}
-        <EnhancedControls
-          filteredCategory={filteredCategory}
-          setFilteredCategory={setFilteredCategory}
-          categories={categories} // categories from useMemo
-          listView={listView}     // Current view state ("predicted", "saved", "shop")
-          setListView={setListView} // Setter for "predicted", "saved", "shop"
-          handleSelectAll={selectAllItems} // selectAllItems for "predicted" items
-          handleSelectNone={clearAllItems}
-          vendor={vendor} // This vendor is for the shop view in EnhancedControls if it's used there
-          setVendor={setVendor} // This setVendor is for the shop view
-        />
-  
-        {isLoadingGroceries && listView !== 'shop' ? (
-            <div className="flex justify-center py-8">
-              <Loader size={48} className="animate-spin text-emerald-500" />
-            </div>
-        ) : listView === 'shop' ? (
-              <ShopProductsSection
-                initialVendor={shopVendor} // Or simply `vendor` if `shopVendor` is the same as the general `vendor` state
-                onShopProductsUpdate={handleShopProductsUpdate} // Pass the handler from context
-                theme={theme}
-                selectedItems={selectedItems}
-                onQuantityChange={handleQuantityChange}
-                userId={userId}
-              />
-        ) : (
-          currentDisplayItems.length === 0 && !isLoadingGroceries ? (
-            <div className="text-center py-10 text-gray-500 dark:text-gray-400">
-              No {listView === 'predicted' ? 'predicted' : 'saved'} items found for this category.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 mt-4">
-              {currentDisplayItems.map(item => (
+function renderGroceriesView() {
+  // This function now only handles displaying the filtered list.
+  return (
+    <div>
+      {/* Check if there are any items to show after all filters are applied */}
+      {filteredItems.length === 0 ? (
+
+        <div className="text-center py-16 text-gray-500">
+          <h3 className="text-xl font-semibold">No Items Found</h3>
+          <p className="mt-2">Try adjusting your category or vendor filters.</p>
+        </div>
+
+      ) : (
+
+        // If there are items, map over `groupedItems` to create the sections
+        Object.keys(groupedItems).map(category => (
+          <section key={category} className="mb-8">
+            <h2 className="text-xl font-semibold mb-4 capitalize">
+              {category.replace(/_/g, " ")}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+              
+              {/* Map over the items inside each category */}
+              {groupedItems[category].map(item => (
                 <ShopProductCard
-                  key={item.id} // item.id is db_id
-                  id={item.id}  // item.id is db_id
-                  image_url={item.image_url} 
+                  key={item.id}
+                  id={item.id}
+                  image_url={item.image_url}
                   product_name={item.item_name}
-                  price={item.price || 0} // item.price is number
-                  // was_price and save_amount are not on GroceryItem type, add if needed or handle in card
+                  price={item.price || 0}
                   category={item.category}
                   selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                  onQuantityChange={handleQuantityChange} // page's handler
+                  onQuantityChange={handleQuantityChange}
                   theme={theme}
                   woolworths={!!item.woolworths_product_id}
                   coles={!!item.coles_product_id}
@@ -706,12 +689,12 @@ const handleQuantityChange = useCallback(
                 />
               ))}
             </div>
-          )
-        )}
-      </div>
-    );
-  }
-
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
   const handleCartVendorFilterChange = useCallback(
     (newVendor: Vendor) => { // Vendor here is 'woolworths' | 'coles'
       setVendorFilter(newVendor); // This is from useCart context for SideCart
@@ -817,85 +800,97 @@ const handleQuantityChange = useCallback(
     );  
   }  
 
-  // Main return
-  return (
-    <div className={`${ theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} relative z-0 min-h-screen overflow-hidden`}>
-      {/* Background Effects ... */}
-      <motion.div
-        animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
-        transition={{ duration: 10, repeat: Infinity }}
-        className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
-        style={{ background: theme === "dark" ? "linear-gradient(to right, #7dd3fc, #a78bfa)" : "linear-gradient(to right, #d1fae5, #cffafe)"}}
-      />
-      <motion.div
-        animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
-        transition={{ duration: 8, repeat: Infinity }}
-        className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
-        style={{ background: theme === "dark" ? "linear-gradient(to right, #60a5fa, #8b5cf6)" : "linear-gradient(to right, #e0f2fe, #c7d2fe)"}}
-      />
+        // Main return
+        return (
+          <div className={`${ theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} relative z-0 min-h-screen overflow-hidden`}>
+            {/* Background Effects ... */}
+            <motion.div
+              animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
+              transition={{ duration: 10, repeat: Infinity }}
+              className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
+              style={{ background: theme === "dark" ? "linear-gradient(to right, #7dd3fc, #a78bfa)" : "linear-gradient(to right, #d1fae5, #cffafe)"}}
+            />
+            <motion.div
+              animate={{ opacity: [0.2, 0.5, 0.2], scale: [1.2, 1, 1.2], rotate: [0, -45, 0] }}
+              transition={{ duration: 8, repeat: Infinity }}
+              className="pointer-events-none absolute z-[-10] top-40 right-1/4 w-96 h-96 rounded-full blur-3xl"
+              style={{ background: theme === "dark" ? "linear-gradient(to right, #60a5fa, #8b5cf6)" : "linear-gradient(to right, #e0f2fe, #c7d2fe)"}}
+            />
 
-      <NavBar
-        theme={theme}
-        toggleTheme={toggleTheme}
-        onCartClick={toggleCart}
-        cartCount={totalItemsInCart}
-      />
+            <NavBar
+              theme={theme}
+              toggleTheme={toggleTheme}
+              onCartClick={toggleCart}
+              cartCount={totalItemsInCart}
+            />
 
-      <div className="flex h-[calc(100vh-4rem)] pt-16">
-        <Sidebar
-          theme={theme}
-          userName={userNickname} // Pass userNickname
-          stats={{
-            totalItems: totalItemsInCart,
-            totalPrice: totalPrice, 
-            predictedSavings: predictedSavings, 
-          }}
-
-        />
-
-        <main className="flex-1 overflow-y-auto px-4 py-6">
-          <div className="max-w-7xl mx-auto"> {/* Increased max-width slightly */}
-            { !effectiveCompleteSetup && viewMode !== 'comparison' && (
-                 <SmartSetupSteps
-                    extensionInstalled={extensionInstalled}
-                    onboardingComplete={onboardingComplete}
-                    invoicesUploaded={invoicesUploaded}
-                    totalInvoices={totalInvoices}
-                    onUploadClick={() => {/* TODO: Trigger modal or view for InvoiceUploader */}}
-                    onGuideClick={() => {/* TODO: Link to guide */}}
-                    onRefresh={() => { /* TODO: Function to re-check setup status */ }}
-                 />
-            )}
-
-            { effectiveCompleteSetup && viewMode === "groceries" && renderGroceriesView() }
-            { effectiveCompleteSetup && viewMode === "shop" && renderShopView() }
-            
-            { viewMode === "comparison" && (
-              <GlobalPriceComparisonView
-                items={selectedGroceryItemsForComparison} // Already filtered for quantity > 0
-                catalog={catalog}                       
-                selectedItems={globalSelection} // This is for the checkboxes in comparison view
-                comparisons={priceComparisons}
-                onToggle={toggleItemSelectionHelper} // For comparison view checkboxes
+            <div className="flex h-[calc(100vh-4rem)] pt-16">
+              <Sidebar
                 theme={theme}
-                onBack={() => setViewMode("groceries")} // Or 'shop' if preferred
+                userName={userNickname} // Pass userNickname
+                stats={{
+                  totalItems: totalItemsInCart,
+                  totalPrice: totalPrice, 
+                  predictedSavings: predictedSavings, 
+                }}
+
               />
-            )}
 
-            { groceriesError && effectiveCompleteSetup && viewMode !== 'comparison' && (
-                <div className="text-center py-10 text-red-500 dark:text-red-400">
-                    <p>Error loading groceries: {groceriesError}</p>
-                    <button 
-                        onClick={handleInvoiceUploadSuccess} // Re-fetch groceries
-                        className="mt-2 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
-                    >
-                        Retry
-                    </button>
-                </div>
-            )}
+      <main className="flex-1 overflow-y-auto px-4 py-6">
+        <div className="max-w-7xl mx-auto">
+          
+          {/* SETUP STEPS (if needed) */}
+          {!effectiveCompleteSetup && viewMode !== 'comparison' && (
+            <SmartSetupSteps
+              extensionInstalled={extensionInstalled}
+              onboardingComplete={onboardingComplete}
+              invoicesUploaded={invoicesUploaded}
+              totalInvoices={totalInvoices}
+              onUploadClick={() => {}}
+              onGuideClick={() => {}}
+              onRefresh={() => {}}
+            />
+          )}
 
-          </div>
-        </main>
+          {/* RENDER CONTROLS (only when setup is complete) */}
+          {effectiveCompleteSetup && viewMode !== 'comparison' && (
+            <EnhancedControls
+              filteredCategory={filteredCategory}
+              setFilteredCategory={setFilteredCategory}
+              categories={categories}
+              listView={viewMode}
+              setListView={setViewMode}
+              handleSelectAll={selectAllItems}
+              handleSelectNone={clearAllItems}
+              predictedVendorFilter={predictedVendorFilter}
+              setPredictedVendorFilter={setPredictedVendorFilter}
+            />
+          )}
+
+          {/* RENDER VIEW CONTENT (based on viewMode) */}
+          {isLoadingGroceries && <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>}
+
+          {!isLoadingGroceries && effectiveCompleteSetup && viewMode === 'predicted' && renderGroceriesView()}
+          
+          {!isLoadingGroceries && effectiveCompleteSetup && viewMode === 'shop' && renderShopView()}
+
+          {viewMode === 'comparison' && (
+            <GlobalPriceComparisonView
+              items={selectedGroceryItemsForComparison}
+              catalog={catalog}
+              selectedItems={globalSelection}
+              comparisons={priceComparisons}
+              onToggle={toggleItemSelectionHelper}
+              theme={theme}
+              onBack={() => setViewMode("predicted")}
+            />
+          )}
+
+          {/* ERROR MESSAGE */}
+          {groceriesError && <div className="text-center py-10 text-red-500">Error: {groceriesError}</div>}
+
+        </div>
+      </main>
       </div>
 
       <motion.button

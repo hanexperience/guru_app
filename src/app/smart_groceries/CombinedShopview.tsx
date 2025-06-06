@@ -1,81 +1,86 @@
-import React, { useState, useMemo, useTransition } from "react";
+import React, { useMemo } from "react";
 import EnhancedControls from "../components/EnhancedControls";
 import ShopProductCard from "../components/ShopProductCard";
 import ShopProductsSection, { Vendor, ShopProduct } from "./ShopProductsSection";
 import { GroceriesData, SelectedItem } from "./smart_groceries";
 
-export type ViewMode = "predicted" | "saved" | "shop";
+export type ViewMode = "predicted" | "shop";
 
 export interface CombinedShopViewProps {
+  // Data
   groceries: GroceriesData;
   orderedGroceries: GroceriesData;
-  shopProductsByVendor: Record<Vendor, ShopProduct[]>;
-  handleShopProductsUpdate: (
-    items: (ShopProduct & { vendor: Vendor })[],
-    vendor: Vendor
-  ) => void;
   selectedItems: Record<number, SelectedItem>;
+  
+  // Handlers from parent
   handleQuantityChange: (id: number, delta: number, price?: number) => void;
+  handleShopProductsUpdate: (items: (ShopProduct & { vendor: Vendor })[], vendor: Vendor) => void;
+
+  // State for controls
+  viewMode: ViewMode;
+  setViewMode: (mode: ViewMode) => void;
   filteredCategory: string;
   setFilteredCategory: (cat: string) => void;
+  predictedVendorFilter: "all" | "woolworths" | "coles";
+  setPredictedVendorFilter: (val: "all" | "woolworths" | "coles") => void;
+  
+  // Selection handlers
   handleSelectAll: () => void;
   handleSelectNone: () => void;
+  
+  // Other props
   categories: string[];
   theme: "light" | "dark";
+  userId: string | null;
 }
 
 export default function CombinedShopView({
   groceries,
   orderedGroceries,
-  shopProductsByVendor,
-  handleShopProductsUpdate,
   selectedItems,
   handleQuantityChange,
+  handleShopProductsUpdate,
+  viewMode,
+  setViewMode,
   filteredCategory,
   setFilteredCategory,
+  predictedVendorFilter,
+  setPredictedVendorFilter,
   handleSelectAll,
   handleSelectNone,
   categories,
   theme,
+  userId,
 }: CombinedShopViewProps) {
-  const [selectedTab, setSelectedTab] = useState<ViewMode>("predicted");
-  const [viewMode, setViewMode] = useState<ViewMode>("predicted");
-  const [isPending, startTransition] = useTransition();
-  const [vendor, setVendor] = useState<Vendor>("woolworths");
+  
+  const isPastOrdersView = viewMode === 'predicted' && filteredCategory === "All Past Orders";
+  const sourceData = isPastOrdersView ? orderedGroceries : groceries;
 
-  const handleTabClick = (tab: ViewMode) => {
-    setSelectedTab(tab);
-    startTransition(() => setViewMode(tab));
-  };
+  const listItemsByCat = useMemo(() => {
+    let allItems = Object.values(sourceData).flat().filter(Boolean);
 
-  // Exclude "all" from category sections when in predicted/saved views
-  const visibleCategories = useMemo(
-    () =>
-      categories
-        .filter(cat => cat !== "all")
-        .filter(cat => filteredCategory === "all" || cat === filteredCategory),
-    [categories, filteredCategory]
-  );
-
-  const predictedItemsByCat = useMemo(() => {
-    const m: Record<string, ShopProduct[]> = {};
-    for (const cat of visibleCategories) {
-      const raw = groceries[cat] ?? [];
-      m[cat] = Array.isArray(raw) ? raw : Object.values(raw);
+    if (filteredCategory !== "All Categories" && !isPastOrdersView) {
+      allItems = allItems.filter(item => item.category === filteredCategory);
     }
-    return m;
-  }, [groceries, visibleCategories]);
-
-  const savedItemsByCat = useMemo(() => {
-    const m: Record<string, ShopProduct[]> = {};
-    for (const cat of visibleCategories) {
-      const raw = orderedGroceries[cat] ?? [];
-      m[cat] = Array.isArray(raw) ? raw : Object.values(raw);
+    
+    if (predictedVendorFilter !== "all" && !isPastOrdersView) {
+        allItems = allItems.filter(item => {
+            if (predictedVendorFilter === 'woolworths') return !!item.woolworths_product_id;
+            if (predictedVendorFilter === 'coles') return !!item.coles_product_id;
+            return false;
+        });
     }
-    return m;
-  }, [orderedGroceries, visibleCategories]);
 
-  const itemsByCat = viewMode === "predicted" ? predictedItemsByCat : savedItemsByCat;
+    const grouped: Record<string, any[]> = {};
+    for (const item of allItems) {
+        const cat = item.category || 'uncategorized';
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(item);
+    }
+    return grouped;
+  }, [sourceData, filteredCategory, predictedVendorFilter, isPastOrdersView]);
+  
+  const visibleCategories = Object.keys(listItemsByCat).sort();
 
   return (
     <div className={`p-4 ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
@@ -83,80 +88,61 @@ export default function CombinedShopView({
         filteredCategory={filteredCategory}
         setFilteredCategory={setFilteredCategory}
         categories={categories}
-        listView={selectedTab}
-        setListView={handleTabClick}
+        listView={viewMode}
+        setListView={setViewMode}
         handleSelectAll={handleSelectAll}
         handleSelectNone={handleSelectNone}
-        vendor={vendor}
-        setVendor={setVendor}
+        predictedVendorFilter={predictedVendorFilter}
+        setPredictedVendorFilter={setPredictedVendorFilter}
       />
 
-      {(selectedTab !== viewMode || isPending) ? (
-        <div className="py-8 text-center">Loading…</div>
-      ) : viewMode !== "shop" ? (
-        visibleCategories.map(cat => {
-          // 1) grab the raw array (or empty)
-          const items = itemsByCat[cat] || [];
-          // 2) early-skip empty
-          if (!items.length) return null;
-        
-          return (
-            <section key={cat} className="mb-8">
-              <h2 className="text-lg font-semibold mb-4 capitalize">
-                {cat.replace(/_/g, " ")}
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-                {/*
-                  3) FILTER OUT ANY null/undefined
-                     then safely map
-                */}
-                {items
-                  .filter((i): i is NonNullable<typeof i> => i != null)
-                  .map(item => {
-                    const priceNum = parseFloat(item.price as string) || 0;
-                    const imageUrl =
-                      item.image_url ||
-                      /* …fallback logic… */ "/api/placeholder/200/200";
-        
-                    return (
+      {viewMode === 'predicted' ? (
+         Object.keys(listItemsByCat).length === 0 ? (
+          <div className="py-16 text-center text-gray-500 dark:text-gray-400">
+            <h3 className="text-xl font-semibold">No Items Found</h3>
+            <p className="mt-2">Try adjusting your filters or upload an invoice to get started.</p>
+          </div>
+         ) : (
+            visibleCategories.map(cat => {
+              const items = listItemsByCat[cat] || [];
+              if (!items.length) return null;
+            
+              return (
+                <section key={cat} className="mb-8">
+                  <h2 className="text-xl font-semibold mb-4 capitalize">
+                    {cat.replace(/_/g, " ")}
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+                    {items.map(item => (
                       <ShopProductCard
                         key={item.id} 
                         id={item.id} 
-                        image_url={imageUrl}
+                        image_url={item.image_url}
                         product_name={item.item_name}
-                        price={priceNum}
+                        price={Number(item.price) || 0}
                         category={item.category}
-                        selectedQuantity={selectedItems[item.id]?.quantity || 0} // item.id must be db_id
-                        onQuantityChange={(id, delta) => // id from ShopProductCard is db_id
-                          handleQuantityChange(id, delta, priceNum)
-                        }
+                        selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                        onQuantityChange={handleQuantityChange}
                         theme={theme}
-                        woolworths={Boolean(item.woolworths_product_id)}
-                        coles={Boolean(item.coles_product_id)}
+                        woolworths={!!item.woolworths_product_id}
+                        coles={!!item.coles_product_id}
                         estimated_next_purchase={item.estimated_next_purchase}
-                        predicted_quantity={Math.ceil(
-                          Number(item.predicted_quantity) || 0
-                        )}
+                        predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
                       />
-                    );
-                  })}
-              </div>
-            </section>
-          );
-        })
-        
+                    ))}
+                  </div>
+                </section>
+              );
+            })
+         )
       ) : (
         <ShopProductsSection
-          initialVendor={vendor}
-          onShopProductsUpdate={items =>
-            handleShopProductsUpdate(
-              items.map(p => ({ ...p, vendor })),
-              vendor
-            )
-          }
+          initialVendor={"woolworths"}
+          onShopProductsUpdate={items => handleShopProductsUpdate(items.map(p => ({...p, vendor: "woolworths"})), "woolworths")}
           theme={theme}
           selectedItems={selectedItems}
           onQuantityChange={handleQuantityChange}
+          userId={userId}
         />
       )}
     </div>
