@@ -21,11 +21,20 @@ import ShopProductCard from '../components/ShopProductCard';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 const SPECIALS_DEPARTMENT_ID = -1;
 
+export type VendorPrice = {
+  price: number;
+  source: "woolworths" | "coles";
+};
+
 // --- TYPE DEFINITIONS ---
 export type GroceryItem = {
   id: number;
   item_name: string;
-  price: number;
+  price: number; // This will now hold the most current price based on the source
+  prices: {       // The new field with detailed prices
+    woolworths: VendorPrice[];
+    coles: VendorPrice[];
+  };
   predicted_quantity?: number;
   estimated_next_purchase?: string;
   woolworths_product_id?: string; 
@@ -33,8 +42,18 @@ export type GroceryItem = {
   category: string;
   image_url?: string;
 };
+
 export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
+
+const normalizeName = (name: string | null | undefined): string => {
+  if (!name) return "";
+  return name
+    .toLowerCase()
+    .replace(/['"’.,&-/]/g, "") // Removes ' " ’ . , & - /
+    .replace(/\s\s+/g, ' ')     // Replaces multiple spaces with a single one
+    .trim();
+};
 
 // =================================================================================
 // --- MAIN PAGE COMPONENT ---
@@ -94,6 +113,7 @@ export default function SmartGroceries() {
   // --- DATA FETCHING & LOGIC ---
 
   // ✅ RESTORED: Effect for initial setup status
+  // --- DATA FETCHING & LOGIC ---
   useEffect(() => {
     if (!userId) return;
     setIsSetupLoading(true);
@@ -116,27 +136,57 @@ export default function SmartGroceries() {
       console.error("Error bootstrapping setup:", err);
       setError("Could not verify your setup status.");
     }).finally(() => {
-      // ✅ THIS IS THE CRITICAL LINE THAT FIXES THE SPINNER
+      // ✅ This fixes the infinite loading spinner on the setup screen.
       setIsSetupLoading(false);
     });
   }, [userId]);
   
-  // Effect to fetch "My Lists" data
+// Effect to fetch "My Lists" data
   useEffect(() => {
     if (!userId) return;
     setIsLoadingGroceries(true);
-    fetch(`${API_URL}/login`, { method: "POST", credentials: "include", body: JSON.stringify({ user_id: userId }) })
-      .then(() => Promise.all([
-        fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
-        fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
-      ])).then(async ([predRes, ordRes]) => {
+    setError(null);
+    fetch(`${API_URL}/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId }),
+    })
+    .then(loginRes => {
+        if (!loginRes.ok) throw new Error('Backend login failed.');
+        return Promise.all([
+            fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
+            fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
+        ]);
+    })
+    .then(async ([predRes, ordRes]) => {
+        if (!predRes.ok || !ordRes.ok) throw new Error('Failed to fetch grocery lists.');
         const { predicted_groceries } = await predRes.json();
         const { ordered_groceries } = await ordRes.json();
         setGroceries(predicted_groceries || {});
         setOrderedGroceries(ordered_groceries || {});
-      }).catch(e => setError(e.message)).finally(() => setIsLoadingGroceries(false));
+    })
+    .catch(e => {
+        console.error("Error fetching groceries:", e);
+        setError(e.message);
+    })
+    .finally(() => setIsLoadingGroceries(false));
   }, [userId]);
 
+  const resetShopFilters = useCallback(() => {
+    setSelectedDepartmentId(SPECIALS_DEPARTMENT_ID);
+    setSelectedCategoryId(null);
+    setSelectedSubCategoryId(null);
+    setShopSearchQuery("");
+    setShopCurrentPage(1);
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
+      setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...(data || [])]);
+      resetShopFilters();
+    });
+  }, [shopVendor, resetShopFilters]);
   // Effect to fetch past order product IDs
   useEffect(() => {
     if (!userId) return;
@@ -153,15 +203,6 @@ export default function SmartGroceries() {
       }).catch(err => console.error("Error fetching past orders:", err)).finally(() => setLoadingPastOrders(false));
   }, [userId, shopVendor]);
   
-  // Shop Data Fetching Logic
-  const resetShopFilters = useCallback(() => {
-    setSelectedDepartmentId(SPECIALS_DEPARTMENT_ID);
-    setSelectedCategoryId(null);
-    setSelectedSubCategoryId(null);
-    setShopSearchQuery("");
-    setShopCurrentPage(1);
-  }, []);
-
   useEffect(() => {
     fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
       setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...(data || [])]);
@@ -194,6 +235,7 @@ export default function SmartGroceries() {
 
 // Main Effect to fetch shop products based on all filters
   useEffect(() => {
+    if (!viewMode || viewMode !== 'shop') return; // ✅ Only run this fetch when in shop mode
     setIsShopLoading(true);
     const limit = 20;
     let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
@@ -201,9 +243,6 @@ export default function SmartGroceries() {
 
     if (isShowingSpecials) {
       url += '&on_special=true';
-      if (specialsSubFilter === 'on_my_past_orders' && pastOrderProductIds.size > 0) {
-        url += `&past_order_ids=${Array.from(pastOrderProductIds).join(',')}`;
-      }
     } else {
       if (shopSearchQuery) url += `&query=${encodeURIComponent(shopSearchQuery)}`;
       if (activeShopCategoryId) url += `&category_db_id=${activeShopCategoryId}`;
@@ -214,21 +253,23 @@ export default function SmartGroceries() {
       .then(data => {
         const mappedProducts: ShopProduct[] = (data.results || []).map((p: any) => ({ ...p, vendor: shopVendor }));
         setShopProducts(mappedProducts);
-        
-        // Safely call the context update function via the ref
-        if (contextUpdater.current) {
-          contextUpdater.current(mappedProducts, shopVendor);
-        }
+        setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
       })
       .catch(err => setError(err.message))
       .finally(() => setIsShopLoading(false));
-
-  // The dependency array no longer includes the unstable context function, fixing the loop.
-  }, [shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, specialsSubFilter, pastOrderProductIds]);
+  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, specialsSubFilter, pastOrderProductIds]);
 
   // --- HANDLERS ---
   const handleQuantityChange = useCallback((id: number, delta: number, price: number) => {
-    setSelectedItems(prev => ({ ...prev, [id]: { quantity: Math.max(0, (prev[id]?.quantity || 0) + delta), price } }));
+    setSelectedItems(prev => {
+        const currentQuantity = prev[id]?.quantity || 0;
+        const newQuantity = Math.max(0, currentQuantity + delta);
+        if (newQuantity === 0) {
+            const { [id]: _, ...rest } = prev;
+            return rest;
+        }
+        return { ...prev, [id]: { quantity: newQuantity, price } };
+    });
   }, [setSelectedItems]);
   const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
     setShopSearchQuery("");
@@ -241,33 +282,44 @@ export default function SmartGroceries() {
     setSelectedDepartmentId(null);
   }, []);
   const selectAllItems = () => { /* your logic */ };
-  const clearAllItems = () => setSelectedItems({});
-  const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  const toggleCart = () => setShowCart(prev => !prev);
 
   // --- MEMOIZED VALUES FOR RENDERING ---
-    const predictedItemsFlat: GroceryItem[] = useMemo(
-    () => Object.values(groceries ?? {}).flat().filter((item): item is GroceryItem => !!item?.id),
-    [groceries]
-  );
-   const orderedItemsFlat: GroceryItem[] = useMemo(
-    () => Object.values(orderedGroceries ?? {}).flat().filter((item): item is GroceryItem => !!item?.id),
-    [orderedGroceries]
-  );
+  const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
+    const allItems = Object.values(sourceData ?? {}).flat().filter((item): item is GroceryItem => !!item?.id);
+    const uniqueItems = new Map<string, GroceryItem>();
+    for (const item of allItems) {
+      const key = normalizeName(item.item_name);
+      if (!key) continue;
+      if (uniqueItems.has(key)) {
+        const existingItem = uniqueItems.get(key)!;
+        const updatedItem = { ...item };
+        updatedItem.woolworths_product_id = item.woolworths_product_id || existingItem.woolworths_product_id;
+        updatedItem.coles_product_id = item.coles_product_id || existingItem.coles_product_id;
+        uniqueItems.set(key, updatedItem);
+      } else {
+        uniqueItems.set(key, { ...item });
+      }
+    }
+    return Array.from(uniqueItems.values());
+  }, [sourceData]);
 
+  const predictedItemsFlat = useFlattenAndDedupe(groceries);
+  const orderedItemsFlat = useFlattenAndDedupe(orderedGroceries);
+  
   const isPastOrdersView = viewMode === 'predicted' && filteredCategory === 'All Past Orders';
 
   const filteredItems = useMemo(() => {
     if (viewMode !== 'predicted') return [];
-    const isPast = filteredCategory === 'All Past Orders';
-    const isDefault = filteredCategory === 'all' || filteredCategory === 'Next Shop Prediction';
-    const source = isPast ? orderedItemsFlat : predictedItemsFlat;
-    let items = (isDefault || isPast) ? source : source.filter(i => i.category === filteredCategory);
-    if (predictedVendorFilter !== 'all') {
-      items = items.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
+    const sourceItems = isPastOrdersView ? orderedItemsFlat : predictedItemsFlat;
+    let itemsToDisplay = sourceItems;
+    if (filteredCategory !== 'all' && filteredCategory !== 'Next Shop Prediction' && !isPastOrdersView) {
+        itemsToDisplay = sourceItems.filter(i => i.category === filteredCategory);
     }
-    return items;
-  }, [viewMode, filteredCategory, predictedVendorFilter, predictedItemsFlat, orderedItemsFlat]);
+    if (predictedVendorFilter !== 'all') {
+      itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
+    }
+    return itemsToDisplay;
+  }, [viewMode, filteredCategory, predictedVendorFilter, predictedItemsFlat, orderedItemsFlat, isPastOrdersView]);
 
   const groupedItems = useMemo(() => filteredItems.reduce((acc, item) => {
     const cat = item.category || "Uncategorized";
@@ -275,52 +327,49 @@ export default function SmartGroceries() {
     return acc;
   }, {} as Record<string, GroceryItem[]>), [filteredItems]);
   
-  const predictedCategories = useMemo(() => Array.from(new Set(["all", "Next Shop Prediction", "All Past Orders", ...Object.keys(groceries)])).filter(Boolean), [groceries]);
-  const allProductsForCart: GroceryItem[] = useMemo(() => {
-    const uniqueMap: Record<number, GroceryItem> = {};
-    [...predictedItemsFlat, ...orderedItemsFlat, ...shopProducts.map(p => ({...p, id: p.db_id, item_name: p.product_name, category: p.category_path || ''}))].forEach(item => {
-      if (item.id !== undefined && !uniqueMap[item.id]) { uniqueMap[item.id] = item; }
-    });
-    return Object.values(uniqueMap);
-  }, [predictedItemsFlat, orderedItemsFlat, shopProducts]);
+  const allAvailableCategories = useMemo(() => {
+      const cats = new Set<string>(["all", "Next Shop Prediction", "All Past Orders"]);
+      Object.keys(groceries).forEach(cat => cats.add(cat));
+      Object.keys(orderedGroceries).forEach(cat => cats.add(cat));
+      return Array.from(cats).filter(Boolean);
+  }, [groceries, orderedGroceries]);
 
-    useEffect(() => {
-    if (predictedItemsFlat.length > 0) {
-        setPredictedItemsInContext(predictedItemsFlat);
-    }
-  }, [predictedItemsFlat, setPredictedItemsInContext]);
+  // Update cart context
+  useEffect(() => { setPredictedItemsInContext(predictedItemsFlat) }, [predictedItemsFlat, setPredictedItemsInContext]);
+  useEffect(() => { setOrderedItemsInContext(orderedItemsFlat) }, [orderedItemsFlat, setOrderedItemsInContext]);
 
-  // This useEffect now runs AFTER orderedItemsFlat has been created
-  useEffect(() => {
-    if (orderedItemsFlat.length > 0) {
-        setOrderedItemsInContext(orderedItemsFlat);
-    }
-  }, [orderedItemsFlat, setOrderedItemsInContext]);
   // --- RENDER HELPER FUNCTIONS ---
-  const renderPredictedView = () => (
-    filteredItems.length === 0 ? (
-      <div className="text-center py-16 text-gray-500">No items match your filters.</div>
-    ) : (
-      Object.keys(groupedItems).map(category => (
-        <section key={category} className="mb-8">
-          <h2 className="text-xl font-semibold mb-4 capitalize">{category.replace(/_/g, " ")}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
-            {groupedItems[category].map(item => <ShopProductCard key={item.id} {...item} price={item.price || 0} product_name={item.item_name} onQuantityChange={handleQuantityChange} selectedQuantity={selectedItems[item.id]?.quantity || 0} theme={theme} woolworths={!!item.woolworths_product_id} coles={!!item.coles_product_id} />)}
-          </div>
-        </section>
-      ))
-    )
-  );
+  const renderPredictedView = () => {
+    if (isLoadingGroceries) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    const categoriesToRender = Object.keys(groupedItems);
+    if (categoriesToRender.length === 0) return <div className="text-center py-16 text-gray-500">No items match your filters.</div>;
+
+    return categoriesToRender.map(category => (
+      <section key={category} className="mb-8">
+        <h2 className="text-xl font-semibold mb-4 capitalize">{category.replace(/_/g, " ")}</h2>
+        <motion.div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4" layout>
+          {groupedItems[category].map(item => {
+            const woolworthsPrice = item.prices?.woolworths?.[0]?.price;
+            const colesPrice = item.prices?.coles?.[0]?.price;
+            return (
+              <ShopProductCard 
+                key={item.id} {...item} price={item.price || 0} woolworthsPrice={woolworthsPrice} colesPrice={colesPrice}
+                product_name={item.item_name} onQuantityChange={handleQuantityChange} selectedQuantity={selectedItems[item.id]?.quantity || 0} 
+                theme={theme} woolworths={!!item.woolworths_product_id} coles={!!item.coles_product_id}
+                predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
+              />
+            );
+          })}
+        </motion.div>
+      </section>
+    ));
+  };
+  
   const renderShopView = () => (
     <ShopProductsSection
-      products={shopProducts}
-      isLoading={isShopLoading}
-      theme={theme}
-      selectedItems={selectedItems}
-      onQuantityChange={handleQuantityChange}
-      currentPage={shopCurrentPage}
-      totalPages={shopTotalPages}
-      onPageChange={setShopCurrentPage}
+      products={shopProducts} isLoading={isShopLoading} theme={theme}
+      selectedItems={selectedItems} onQuantityChange={handleQuantityChange}
+      currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage}
     />
   );
 
@@ -334,23 +383,27 @@ export default function SmartGroceries() {
     return <div className="flex items-center justify-center min-h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
   }
 
+  if (sessionLoading || isSetupLoading) {
+    return <div className="flex items-center justify-center min-h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+  }
+
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
-      <NavBar theme={theme} toggleTheme={toggleTheme} onCartClick={toggleCart} cartCount={Object.keys(selectedItems).length} />
+      <NavBar theme={theme} toggleTheme={() => setTheme(t => t === 'light' ? 'dark' : 'light')} onCartClick={() => setShowCart(c => !c)} cartCount={Object.keys(selectedItems).length} />
       <div className="flex h-[calc(100vh-4rem)] pt-16">
         <Sidebar theme={theme} userName={"User"} stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }} />
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-7xl mx-auto">
             {effectiveCompleteSetup ? (
               <>
-                <EnhancedControls
+                 <EnhancedControls
                   listView={viewMode} setListView={setViewMode} theme={theme}
                   filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
-                  predictedCategories={predictedCategories} handleSelectAll={selectAllItems}
-                  handleSelectNone={clearAllItems} predictedVendorFilter={predictedVendorFilter}
-                  setPredictedVendorFilter={setPredictedVendorFilter} isPastOrdersView={isPastOrdersView}
-                  shopVendor={shopVendor} setShopVendor={setShopVendor} departments={departments}
-                  categories={categories} subCategories={subCategories}
+                  predictedCategories={allAvailableCategories}
+                  handleSelectAll={selectAllItems} handleSelectNone={() => setSelectedItems({})}
+                  predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
+                  isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
+                  departments={departments} categories={categories} subCategories={subCategories}
                   selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
                   selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
                   specialsSubFilter={specialsSubFilter} onSpecialsSubFilterChange={setSpecialsSubFilter}
@@ -358,23 +411,21 @@ export default function SmartGroceries() {
                   loadingPastOrders={loadingPastOrders} userId={userId}
                 />
                 
-                {viewMode === 'predicted' && (isLoadingGroceries ? <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div> : renderPredictedView())}
+                {viewMode === 'predicted' && renderPredictedView()}
                 {viewMode === 'shop' && renderShopView()}
-                {viewMode === 'comparison' && <GlobalPriceComparisonView items={[]} catalog={[]} selectedItems={{}} comparisons={{}} onToggle={()=>{}} theme={theme} onBack={() => setViewMode("predicted")} />}
+                {/* Other views can be added here */}
               </>
             ) : (
-              <SmartSetupSteps
-                extensionInstalled={extensionInstalled}
-                onboardingComplete={onboardingComplete}
-                invoicesUploaded={invoicesUploaded}
-                totalInvoices={totalInvoices}
-                onUploadClick={()=>{}} onGuideClick={()=>{}} onRefresh={()=>{}}
-              />
+                <SmartSetupSteps
+                    extensionInstalled={extensionInstalled} onboardingComplete={onboardingComplete}
+                    invoicesUploaded={invoicesUploaded} totalInvoices={totalInvoices}
+                    onUploadClick={()=>{}} onGuideClick={()=>{}} onRefresh={()=>{}}
+                />
             )}
             {error && <div className="text-red-500 text-center">Error: {error}</div>}
           </div>
         </main>
-      </div>
+      </div>      
       <ChatWindow isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} handleChatSubmit={()=>{}} chatInput={""} setChatInput={()=>{}} chatResponse={""} chatLoading={false} />
     </div>
   );

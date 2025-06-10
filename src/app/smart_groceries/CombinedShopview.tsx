@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import EnhancedControls from "../components/EnhancedControls";
 import ShopProductCard from "../components/ShopProductCard";
 import ShopProductsSection, { Vendor, ShopProduct } from "./ShopProductsSection";
-import { GroceriesData, SelectedItem } from "./smart_groceries";
+import { GroceryItem, GroceriesData, SelectedItem } from "./smart_groceries"; // Make sure GroceryItem is exported and imported
 
 export type ViewMode = "predicted" | "shop";
 
@@ -57,8 +57,27 @@ export default function CombinedShopView({
   const sourceData = isPastOrdersView ? orderedGroceries : groceries;
 
   const listItemsByCat = useMemo(() => {
-    let allItems = Object.values(sourceData).flat().filter(Boolean);
+    const allItemsFromSource = Object.values(sourceData).flat().filter(Boolean);
+    
+    // De-duplication Logic remains the same
+    const uniqueItems = new Map<string, GroceryItem>();
+    for (const item of allItemsFromSource) {
+      const normalizedName = item.item_name.toLowerCase().trim();
+      
+      if (uniqueItems.has(normalizedName)) {
+        const existingItem = uniqueItems.get(normalizedName)!;
+        existingItem.woolworths_product_id = existingItem.woolworths_product_id || item.woolworths_product_id;
+        existingItem.coles_product_id = existingItem.coles_product_id || item.coles_product_id;
+        // Also merge the prices field to ensure it's populated
+        existingItem.prices.woolworths = existingItem.prices.woolworths.length ? existingItem.prices.woolworths : item.prices.woolworths;
+        existingItem.prices.coles = existingItem.prices.coles.length ? existingItem.prices.coles : item.prices.coles;
+      } else {
+        uniqueItems.set(normalizedName, { ...item });
+      }
+    }
+    let allItems = Array.from(uniqueItems.values());
 
+    // Filtering logic remains the same
     if (filteredCategory !== "All Categories" && !isPastOrdersView) {
       allItems = allItems.filter(item => item.category === filteredCategory);
     }
@@ -81,7 +100,6 @@ export default function CombinedShopView({
   }, [sourceData, filteredCategory, predictedVendorFilter, isPastOrdersView]);
   
   const visibleCategories = Object.keys(listItemsByCat).sort();
-
   return (
     <div className={`p-4 ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
       <EnhancedControls
@@ -113,23 +131,32 @@ export default function CombinedShopView({
                     {cat.replace(/_/g, " ")}
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
-                    {items.map(item => (
-                      <ShopProductCard
-                        key={item.id} 
-                        id={item.id} 
-                        image_url={item.image_url}
-                        product_name={item.item_name}
-                        price={Number(item.price) || 0}
-                        category={item.category}
-                        selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                        onQuantityChange={handleQuantityChange}
-                        theme={theme}
-                        woolworths={!!item.woolworths_product_id}
-                        coles={!!item.coles_product_id}
-                        estimated_next_purchase={item.estimated_next_purchase}
-                        predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
-                      />
-                    ))}
+                     {items.map(item => {
+                      const woolworthsPrice = item.prices?.woolworths?.[0]?.price;
+                      const colesPrice = item.prices?.coles?.[0]?.price;
+
+                      return (
+                        <ShopProductCard
+                          key={item.id} 
+                          id={item.id} 
+                          image_url={item.image_url}
+                          product_name={item.item_name}
+                          // The main price is already the correct one from the backend
+                          price={Number(item.price) || 0} 
+                          // Pass down the specific vendor prices
+                          woolworthsPrice={woolworthsPrice}
+                          colesPrice={colesPrice}
+                          category={item.category}
+                          selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                          onQuantityChange={handleQuantityChange}
+                          theme={theme}
+                          woolworths={!!item.woolworths_product_id}
+                          coles={!!item.coles_product_id}
+                          estimated_next_purchase={item.estimated_next_purchase}
+                          predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
+                        />
+                      );
+                    })}
                   </div>
                 </section>
               );

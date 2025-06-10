@@ -166,7 +166,7 @@ export default function SmartSetupSteps({
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        Start your journey in{" "}
+        Get 1 month free in{" "}
         <span className="text-green-600">three easy steps</span>
       </motion.h1>
 
