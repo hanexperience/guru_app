@@ -9,12 +9,16 @@ import { Bell, Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap } from "luci
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
 import UpgradePopup from './UpgradePopup'; // Import the new UpgradePopup component
-import { loadStripe } from "@stripe/stripe-js"; // ✅ NEW: Import loadStripe
+import { loadStripe, Stripe } from "@stripe/stripe-js"; // ✅ MODIFIED: Import Stripe type
 
 // Make sure to load Stripe.js outside of a component’s render to avoid
 // recreating the Stripe object on every render.
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
+// Define API_URL here as well, consistent with page.tsx
+// Make sure NEXT_PUBLIC_API_URL is correctly set in your .env.local file
+// (e.g., NEXT_PUBLIC_API_URL=http://127.0.0.1:5000 or your deployed Flask URL)
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000"; // ✅ Ensure this is correct
 
 interface NavBarProps {
   theme: "light" | "dark";
@@ -32,6 +36,9 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
 
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [showUpgradePopup, setShowUpgradePopup] = useState(false); // State for the upgrade popup
+
+  // ✅ REMOVED: No longer need stripeInstance state or the useEffect to manage it
+  // const [stripeInstance, setStripeInstance] = useState<Stripe | null>(null);
 
   React.useEffect(() => {
     if (cartCount > 0) {
@@ -51,6 +58,30 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       setDaysLeft(null);
     }
   }, [subscriptionStatus, trialEndsAt]);
+
+  // ✅ REMOVED: This useEffect is no longer needed as stripePromise is awaited directly
+  // useEffect(() => {
+  //   console.log("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:", process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+  //   if (!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
+  //       console.error("Stripe Publishable Key is not set. Please check your .env.local file or deployment environment.");
+  //       return;
+  //   }
+  //   const loadStripeClient = async () => {
+  //     try {
+  //       const stripeClient = await stripePromise;
+  //       if (stripeClient) {
+  //         setStripeInstance(stripeClient);
+  //         console.log("Stripe.js successfully loaded and instance set.");
+  //       } else {
+  //         console.error("Stripe.js failed to load, stripeClient is null.");
+  //       }
+  //     } catch (error) {
+  //       console.error("Error loading Stripe.js:", error);
+  //     }
+  //   };
+  //   loadStripeClient();
+  // }, []);
+
 
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
@@ -85,15 +116,16 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     if (isSubscribed) {
       // For active subscribers, trigger the customer portal session
       try {
-        const currentUser = await supabase.auth.getUser(); 
+        const currentUser = await supabase.auth.getUser();
         const userId = currentUser.data?.user?.id;
-        const userEmail = currentUser.data?.user?.email; 
+        const userEmail = currentUser.data?.user?.email;
 
         if (userId) {
-          const response = await fetch('/create-customer-portal-session', {
+          const response = await fetch(`${API_URL}/create-customer-portal-session`, { // ✅ Ensure API_URL is used here
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: userId })
+            body: JSON.stringify({ userId: userId }),
+            credentials: "include",
           });
           const data = await response.json();
           if (response.ok && data.url) {
@@ -109,8 +141,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       } catch (error) {
         console.error("Error creating customer portal session:", error);
       }
-    } else { // ✅ MODIFIED: This now covers isTrialing (daysLeft > 0), isTrialEnded, and isNotSubscribedAndNotTrialing
-      // If they are trialing (but not ended yet), or trial ended, or not subscribed/trialing, show the upgrade popup
+    } else {
       setShowUpgradePopup(true);
     }
   };
@@ -120,26 +151,39 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     setShowUpgradePopup(false); // Close the popup immediately
 
     try {
-      const currentUser = await supabase.auth.getUser(); 
+      const currentUser = await supabase.auth.getUser();
       const userId = currentUser.data?.user?.id;
       const userEmail = currentUser.data?.user?.email;
 
       if (userId && userEmail) {
-        const response = await fetch('/create-checkout-session', {
+        // ✅ NEW: Directly await stripePromise here to ensure Stripe object is ready
+        const stripe = await stripePromise;
+        if (!stripe) {
+            console.error("Stripe.js failed to load. Cannot proceed with checkout.");
+            alert("Payment service is not ready. Please try again in a moment.");
+            return; // Exit if Stripe is not loaded
+        }
+
+        const response = await fetch(`${API_URL}/create-checkout-session`, { // ✅ This is the critical line: make sure API_URL is used
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: userId, userEmail: userEmail })
+          body: JSON.stringify({ userId: userId, userEmail: userEmail }),
+          credentials: "include",
         });
         const data = await response.json();
+        
+        // ✅ NEW: Add logging for debugging
+        console.log("Stripe API Response Data (Checkout Session):", data);
+
         if (response.ok && data.sessionId) {
-          // Redirect to Stripe Checkout page
-          const stripe = await stripePromise; // ✅ Use stripePromise here
-          if (stripe) {
-            stripe.redirectToCheckout({ sessionId: data.sessionId });
-          }
+          console.log("Received sessionId:", data.sessionId);
+          
+          // ✅ MODIFIED: Use the 'stripe' object directly obtained above
+          console.log("Redirecting to Stripe Checkout with sessionId:", data.sessionId);
+          stripe.redirectToCheckout({ sessionId: data.sessionId });
         } else {
-          console.error('Failed to get Stripe Checkout Session ID:', data.error);
-          // Optionally show an error message to the user
+          console.error('Failed to get Stripe Checkout Session ID:', data.error || data.message || 'Unknown error');
+          alert("Failed to start subscription. Please try again later."); // User-friendly alert
         }
       } else {
         console.error("User ID or Email not available for checkout session.");
@@ -147,7 +191,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       }
     } catch (error) {
       console.error("Error creating Stripe checkout session:", error);
-      // Optionally show an error message to the user
+      alert("Failed to start subscription. Please try again later."); // User-friendly alert
     }
   };
 
