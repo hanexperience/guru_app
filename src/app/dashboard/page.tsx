@@ -1,4 +1,4 @@
-// pages.tsx (Dashboard file)
+// page.tsx (Dashboard file)
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence, animate } from "framer-motion";
@@ -49,7 +49,7 @@ import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import InvoiceUploader from "../components/invoices/InvoiceUploader";
 import StatsSection from "../components/dashboard/StatsSection";
 import type { GroceryItem } from "@/components/types";
-import SocialPromo from "../components/SocialPromo";
+import SocialPromo from "../components/SocialPromo"; // Ensure this import path is correct
 import useSupabaseSession from "@/lib/useSupabaseSession";
 import { supabase } from "@/lib/supabaseClient";
 import WrapUpCard from "../components/WrapUpCard";
@@ -145,12 +145,12 @@ const features = [
       }
     },
   },
-  // …other features…
+  // ...other features...
 ];
 
 export default function Dashboard() {
   const router = useRouter();
-  const { session, userId, loading } = useSupabaseSession();
+  const { session, userId, loading } = useSupabaseSession(); // userId is already available here!
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [theme, setTheme] = useState("light");
   const [userNickname, setUserNickname] = useState<string>("");
@@ -215,7 +215,11 @@ export default function Dashboard() {
   ];
 
   useEffect(() => {
-    if (!userId) {
+    // No need to set userId state here, it comes from useSupabaseSession
+    // const simulatedUserId = 'your-unique-user-id-here'; // REMOVE THIS LINE
+    // setUserId(simulatedUserId); // REMOVE THIS LINE IF userId is from hook
+
+    if (!userId) { // Use the userId from useSupabaseSession directly
       // Reset trialActivatedRef if userId becomes null (e.g., user logs out)
       trialActivatedRef.current = false;
       return;
@@ -228,7 +232,7 @@ export default function Dashboard() {
       const { data: userData, error: userError } = await supabase
         .from("users")
         .select("user_nickname, onboarding_complete, subscription_status, trial_ends_at")
-        .eq("user_id", userId)
+        .eq("user_id", userId) // Use the userId from useSupabaseSession
         .maybeSingle();
 
       if (userError) {
@@ -244,7 +248,7 @@ export default function Dashboard() {
       const { count, error: invoiceError } = await supabase
         .from("invoices")
         .select("id", { head: true, count: "exact" })
-        .eq("user_id", userId);
+        .eq("user_id", userId); // Use the userId from useSupabaseSession
 
       if (invoiceError) {
         console.error("[ERROR] loading invoice count:", invoiceError.message);
@@ -254,12 +258,17 @@ export default function Dashboard() {
       // 3) Fetch reward points
       setLoadingPointsState(true);
       try {
-        const response = await fetch(
-          `${API_URL}/points/get?user_id=${encodeURIComponent(userId)}`
-        );
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Failed to fetch points");
-        setReward(data.points);
+        // Ensure userId is available before making the fetch call
+        if (userId) { // Check userId again just in case, though useEffect dependency handles it
+          const response = await fetch(
+            `${API_URL}/points/get?user_id=${encodeURIComponent(userId)}` // Use the userId from useSupabaseSession
+          );
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Failed to fetch points");
+          setReward(data.points);
+        } else {
+          setReward(0); // Set to 0 or null if no userId
+        }
       } catch (err) {
         console.error("Error fetching points for RewardsTabs:", err);
         setReward(null);
@@ -270,12 +279,14 @@ export default function Dashboard() {
       setIsSetupLoading(false); // Ensure loading is set to false after all fetches
     }
 
+    // This useEffect will now run when userId changes (becomes available after loading)
     loadDashboardData().catch(console.error);
 
-  }, [userId]);
+  }, [userId]); // IMPORTANT: Keep userId in dependency array
 
   useEffect(() => {
     // Ensure all necessary data is loaded and conditions are met
+    // userId is now directly from useSupabaseSession, no need for redundant check here
     if (isSetupLoading || !userId || !session?.user?.email) {
       return; // Wait for setup data to load, and ensure user is authenticated
     }
@@ -293,7 +304,7 @@ export default function Dashboard() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              userId: userId,
+              userId: userId, // Use the userId from useSupabaseSession
               userEmail: session.user.email,
             }),
             credentials: "include", // Ensure cookies/session are sent
@@ -311,14 +322,11 @@ export default function Dashboard() {
           if (responseData.subscriptionStatus) {
             setSubscriptionStatus(responseData.subscriptionStatus);
             // Re-fetch dashboard data to ensure trialEndsAt is updated
-            // (or if responseData from backend included trialEndsAt, use that)
-            // Calling loadDashboardData will trigger a fresh fetch from Supabase
-            // to get the most up-to-date subscription details.
             async function refetchUserData() {
               const { data: userData, error: userError } = await supabase
                 .from("users")
                 .select("subscription_status, trial_ends_at")
-                .eq("user_id", userId)
+                .eq("user_id", userId) // Use the userId from useSupabaseSession
                 .maybeSingle();
 
               if (!userError && userData) {
@@ -341,12 +349,12 @@ export default function Dashboard() {
     }
   }, [
     isSetupLoading,
-    userId,
+    userId, // Keep userId here
     session,
     onboardingComplete,
     invoicesUploaded,
     subscriptionStatus,
-    trialActivatedRef, // Include ref in dependencies to avoid linting warnings
+    trialActivatedRef,
   ]);
   
   
@@ -763,25 +771,36 @@ export default function Dashboard() {
 
                   <FeaturesGrid features={features} router={router} theme={theme} />
 
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 my-8 items-start">
-                    <div className="lg:col-span-2">
-                      <PriceAlerts
-                        theme={theme}
-                        selectedItems={selectedItems}
-                        onQuantityChange={handleQuantityChange}
-                        onAlertsLoaded={setPriceAlertsData}
-                      />
-                    </div>
-                    <div className="lg:col-span-1 flex flex-col justify-start items-center space-y-6">
-                      <SocialPromo
-                        followLink="https://twitter.com/YourBrand"
-                        shareUrl={currentURL}
-                        followPoints={50}
-                        sharePoints={50}
-                      />
-                      <WrapUpCard />
-                    </div>
-                  </div>
+<div className="grid grid-cols-4 gap-6 my-8">
+  {/* Price Alerts: 3/4 width */}
+  <div className="col-span-4 md:col-span-3">
+    <PriceAlerts
+      theme={theme}
+      selectedItems={selectedItems}
+      onQuantityChange={handleQuantityChange}
+      onAlertsLoaded={setPriceAlertsData}
+    />
+  </div>
+
+  {/* Social Promo + WrapUpCard: 1/4 width, stacked vertically */}
+  <div className="col-span-4 md:col-span-1 flex flex-col gap-6">
+    <SocialPromo
+      // Pass the actual userId from useSupabaseSession
+      userId={userId as string} // Pass userId to SocialPromo
+      followLinkTwitter="https://twitter.com/YourBrand"
+      shareUrl={currentURL}
+      followLinkInstagram="https://www.instagram.com/yourbrand_profile/"
+      shareLinkFacebook="https://yourwebsite.com/your-amazing-post-to-share"
+      followPointsTwitter={50}
+      sharePointsGeneric={50}
+      followPointsInstagram={75}
+      sharePointsFacebook={60}
+    />
+
+  </div>
+</div>
+    <WrapUpCard />
+
 
                   <section
                     className={`p-6 rounded-xl shadow-lg ${theme === "dark" ? "bg-gray-800/80 backdrop-blur-md" : "bg-white/80 backdrop-blur-md"}`}

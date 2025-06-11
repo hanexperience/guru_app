@@ -419,7 +419,7 @@ useEffect(() => {
             <div className="relative z-10 flex flex-col flex-grow p-3 bg-black/40">
               {/* This inner div uses flex-grow to push the text to the center vertically */}
               <div className="flex-grow flex items-center justify-center">
-                <h2 className="text-base font-bold text-white text-center capitalize drop-shadow-lg">
+                <h2 className="text-3xl font-bold text-white text-center capitalize drop-shadow-lg">
                   {currentCategory.replace(/_/g, " ")}
                 </h2>
               </div>

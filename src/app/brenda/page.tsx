@@ -54,10 +54,10 @@ const energeticPulseVariants = {
 
 // --- Components ---
 
-const GlassMorphCard = ({ children, className = "", hoverEffect = true }) => {
-  return (
-    <motion.div
-      className={`bg-white/60 backdrop-blur-lg border border-white/20 shadow-xl rounded-2xl ${className}`}
+ const GlassMorphCard = ({ children, className = "", hoverEffect = true }) => {
+   return (
+     <motion.div
+       className={`bg-white/60 backdrop-blur-lg border border-white/20 shadow-xl rounded-2xl ${className}`}
       // ENHANCEMENT: More pronounced shadow and subtle border color change on hover
       whileHover={hoverEffect ? { 
         y: -10, // Increased lift
@@ -75,7 +75,7 @@ const Button = ({ onClick, children, primary = true, className = "", usePulse = 
   return (
     <motion.button
       onClick={onClick}
-      className={`px-8 py-4 rounded-full font-bold text-lg shadow-lg transition-all duration-300 ${className} ${
+      className={`px-8 py-4 rounded-full font-bold text-lg shadow-lg transition-all duration-300 ${className}' ${
         primary
           ? "bg-gradient-to-r from-emerald-400 to-green-400 text-white"
           : "bg-white/80 text-emerald-600 border border-emerald-200"
@@ -102,19 +102,24 @@ const FloatingElement = ({ x = 0, y = 0, delay = 0, size = "md", color = "green"
     blue: "bg-gradient-to-br from-teal-300/20 to-cyan-200/10", 
     yellow: "bg-gradient-to-br from-yellow-300/20 to-amber-200/10", 
   };
-  const baseX = typeof x === 'string' ? x : `${x}px`;
-  const baseY = typeof y === 'string' ? y : `${y}px`;
+ const baseX = typeof x === 'string' ? x : `${x}px`;
+ const baseY = typeof y === 'string' ? y : `${y}px`;
 
   // ENHANCEMENT: More dynamic and varied animation for floating elements
   return (
     <motion.div
-      className={`absolute rounded-full backdrop-blur-sm ${sizeClasses[size]} ${colorClasses[color]}`}
+      className={'absolute rounded-full backdrop-blur-sm ${sizeClasses[size]} ${colorClasses[color]}'}
       initial={{ opacity: 0, x: baseX, y: baseY, rotate: Math.random() * 60 - 30 }} // Added random initial rotation
       animate={{
         opacity: [0.15, 0.6, 0.15], // Slightly adjusted opacity pulse
         scale: [1, 1.08, 1, 1.03, 1], // More varied scale
-        x: [baseX, `calc(${baseX} + ${Math.random() * 30 - 15}px)`, baseX, `calc(${baseX} + ${Math.random() * -30 + 15}px)`, baseX], // More random x movement
-        y: [baseY, `calc(${baseY} - ${Math.random() * 30 - 15}px)`, baseY, `calc(${baseY} + ${Math.random() * -30 + 15}px)`, baseY], // More random y movement
+        x: [
+          baseX,
+          `calc(${baseX} + ${Math.random()*30-15}px)`,
+          baseX,
+          `calc(${baseX} - ${Math.random()*30-15}px)`,
+          baseX
+        ],
         rotate: [null, Math.random() * 20 - 10, null, Math.random() * -20 + 10, null] // More subtle continuous rotation
       }}
       transition={{ 
@@ -228,10 +233,10 @@ const FrontCoverPage = () => {
         >
           <motion.div className="md:w-1/2 flex flex-col items-start text-left space-y-8 mb-12 md:mb-0" initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 1, delay: 0.5 }}>
             <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.2, ease: "backOut" }} className="mb-4"> {/* ENHANCEMENT: Added ease */}
-              <span className="px-4 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800">Redefining Savings</span>
+              <span className="px-4 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800">Redefining Groceries</span>
             </motion.div>
             <motion.h1 className="text-5xl md:text-7xl font-bold tracking-tight" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 0.2 }}>
-              <span className="text-gray-800">Get</span>{" "}
+              <span className="text-purple-800">enjoy</span>{" "}
               {/* ENHANCEMENT: Added subtle scale animation to "Covered" */}
               <motion.span
                 className="inline-block" // Needed for transform
@@ -249,7 +254,7 @@ const FrontCoverPage = () => {
               </motion.span>
             </motion.h1>
             <motion.p className="text-xl md:text-2xl text-gray-600 max-w-lg font-light" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.8, ease: "easeOut" }}>
-              Your personalised <span className="font-medium text-emerald-600">grocery experience</span>.
+              <span className="font-medium text-emerald-600">Eat Well. Cut Waste. Enjoy More</span>.
             </motion.p>
             <motion.div className="flex flex-col sm:flex-row gap-4 mt-8" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2, duration: 0.8, ease: "easeOut" }}>
               <Button onClick={() => router.push("")} usePulse={true}>Coming Soon</Button>
@@ -326,16 +331,21 @@ const FrontCoverPage = () => {
                           <span className="text-emerald-600 font-medium">$500</span>
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-2.5 mb-6"> {/* ENHANCEMENT: Slightly thicker bar */}
-                          <motion.div 
-                              className="bg-gradient-to-r from-emerald-500 to-green-400 h-2.5 rounded-full" 
-                              initial={{ width: "0%" }}
-                              animate={heroSavingsInView ? { width: `${(heroSavedAmount/500)*100}%` } : { width: "0%"}} // ENHANCEMENT: Dynamic width based on saved amount
+                        <motion.div 
+                          initial={{ width: "0%" }}
+                          animate={
+                            heroSavingsInView
+                              ? { width: `${(heroSavedAmount/500)*100}%` }
+                              : { width: "0%" }
+                          } // ENHANCEMENT: Dynamic width based on saved amount
                               transition={{ duration: 1.8, ease: "circOut", delay: (currentHeroItem.id === 'savingsOverview' ? 0.2 : 0) }} 
                           />
                         </div>
                         <div className="flex justify-between items-center text-xs sm:text-sm">
                           <span className="text-gray-500">Savings Goal: Weekend Getaway</span>
-                          <span className="text-sm text-emerald-600 font-semibold">{Math.round((heroSavedAmount/500)*100)}%</span> {/* ENHANCEMENT: Dynamic percentage */}
+                           <span className="text-sm text-emerald-600 font-semibold">
+                            {Math.round((heroSavedAmount/500)*100)}%
+                          </span> {/* ENHANCEMENT: Dynamic percentage */}
                         </div>
                       </div>
                     )}
@@ -421,7 +431,7 @@ const FrontCoverPage = () => {
               animate={featuresInView ? { opacity: 1, y:0 } : {}}
               transition={{ duration: 0.8, delay: 0.6, ease: "easeOut" }}
             >
-              Join thousands who are not only saving money, but using those savings to reward themselves.
+              Join the Covered community, who are not only saving money, but using those savings to reward themselves.
             </motion.p>
           </motion.div>
 
@@ -432,9 +442,9 @@ const FrontCoverPage = () => {
             animate={featuresInView ? "visible" : "hidden"}
           >
             {[
-              { title: "Unified Store Access", description: "Browse Woolworths & Coles side-by-side—no more app-switching or missed deals.", icon: "🛒", stat: "All in one place", delay: 0, },
-              { title: "Next-Shop Predictions", description: "Your purchase history powers a list of what you’ll need next—so you never run out.", icon: "🔮", stat: "Save 20% weekly", delay: 0.15, }, // Adjusted delay
-              { title: "Treat-Yourself Rewards", description: "Every dollar saved goes toward exclusive experiences, vouchers, or local treats.", icon: "🎁", stat: "Earn as you shop", delay: 0.3, }, // Adjusted delay
+              { title: "Shop across different grocery stores", description: "Browse Woolworths & Coles side-by-side—no more app-switching or missed deals.", icon: "🛒", stat: "All in one place", delay: 0, },
+              { title: "Make your next shop easier", description: "Your purchase history powers a list of what you’ll need next—so you never run out.", icon: "🔮", stat: "Save 20% weekly", delay: 0.15, }, // Adjusted delay
+              { title: "Experience more", description: "Every dollar saved goes toward exclusive experiences, vouchers, or local treats.", icon: "🎁", stat: "Earn as you shop", delay: 0.3, }, // Adjusted delay
             ].map((feature, index) => (
               <motion.div
                 key={index}
