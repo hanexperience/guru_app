@@ -5,7 +5,7 @@ import { MessageCircle, Loader } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import { supabase } from '@/lib/supabaseClient';
-
+import Image from 'next/image';
 // Import Components
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
@@ -86,7 +86,9 @@ export default function SmartGroceries() {
   const [groceries, setGroceries] = useState<GroceriesData>({});
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
   const [predictedVendorFilter, setPredictedVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
-  const [filteredCategory, setFilteredCategory] = useState("all");
+
+  const [filteredCategory, setFilteredCategory] = useState("Next Shop Prediction");
+
 
   // 5. "Shop Online" View State
   const [isShopLoading, setIsShopLoading] = useState(false);
@@ -102,7 +104,7 @@ export default function SmartGroceries() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
   const [activeShopCategoryId, setActiveShopCategoryId] = useState<number | null>(null);
-  const [specialsSubFilter, setSpecialsSubFilter] = useState<string>("all_current_specials");
+  const [specialsSubFilter, setSpecialsSubFilter] = useState<string>("on_my_past_orders");
   const [pastOrderProductIds, setPastOrderProductIds] = useState<Set<string>>(new Set());
   const [loadingPastOrders, setLoadingPastOrders] = useState(false);
 
@@ -234,8 +236,19 @@ export default function SmartGroceries() {
   }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
 
 // Main Effect to fetch shop products based on all filters
-  useEffect(() => {
-    if (!viewMode || viewMode !== 'shop') return; // ✅ Only run this fetch when in shop mode
+// In page.tsx
+
+// Main Effect to fetch shop products based on all filters
+useEffect(() => {
+    // This guard ensures this fetch only runs when in 'shop' mode.
+    if (viewMode !== 'shop') return;
+    
+    // ✅ FIXED: Add this new guard clause.
+    // This line tells the code to wait if we need past order IDs but they are still loading.
+    if (specialsSubFilter === 'on_my_past_orders' && loadingPastOrders) {
+      return;
+    }
+
     setIsShopLoading(true);
     const limit = 20;
     let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
@@ -243,9 +256,15 @@ export default function SmartGroceries() {
 
     if (isShowingSpecials) {
       url += '&on_special=true';
+      if (specialsSubFilter === 'on_my_past_orders' && pastOrderProductIds.size > 0) {
+        url += `&past_order_ids=${Array.from(pastOrderProductIds).join(',')}`;
+      }
     } else {
-      if (shopSearchQuery) url += `&query=${encodeURIComponent(shopSearchQuery)}`;
-      if (activeShopCategoryId) url += `&category_db_id=${activeShopCategoryId}`;
+      if (shopSearchQuery) {
+        url += `&query=${encodeURIComponent(shopSearchQuery)}`;
+      } else if (activeShopCategoryId) {
+        url += `&category_db_id=${activeShopCategoryId}`;
+      }
     }
 
     fetch(url)
@@ -254,10 +273,24 @@ export default function SmartGroceries() {
         const mappedProducts: ShopProduct[] = (data.results || []).map((p: any) => ({ ...p, vendor: shopVendor }));
         setShopProducts(mappedProducts);
         setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
+        
+        if (contextUpdater.current) {
+          contextUpdater.current(mappedProducts, shopVendor);
+        }
       })
       .catch(err => setError(err.message))
       .finally(() => setIsShopLoading(false));
-  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, specialsSubFilter, pastOrderProductIds]);
+
+  // The dependency array is correct and does not need to change.
+  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, specialsSubFilter, pastOrderProductIds, loadingPastOrders]); // Added loadingPastOrders to dependencies
+  useEffect(() => {
+  // If we switch to shop mode and there are no products loaded yet,
+  // we can trigger a fetch by resetting the page to 1.
+  // This is efficient because the main fetch hook already depends on `shopCurrentPage`.
+  if (viewMode === 'shop' && shopProducts.length === 0) {
+    setShopCurrentPage(1);
+  }
+}, [viewMode, shopProducts.length]);
 
   // --- HANDLERS ---
   const handleQuantityChange = useCallback((id: number, delta: number, price: number) => {
@@ -338,34 +371,94 @@ export default function SmartGroceries() {
   useEffect(() => { setPredictedItemsInContext(predictedItemsFlat) }, [predictedItemsFlat, setPredictedItemsInContext]);
   useEffect(() => { setOrderedItemsInContext(orderedItemsFlat) }, [orderedItemsFlat, setOrderedItemsInContext]);
 
-  // --- RENDER HELPER FUNCTIONS ---
+
   const renderPredictedView = () => {
     if (isLoadingGroceries) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
-    const categoriesToRender = Object.keys(groupedItems);
-    if (categoriesToRender.length === 0) return <div className="text-center py-16 text-gray-500">No items match your filters.</div>;
+    if (filteredItems.length === 0) return <div className="text-center py-16 text-gray-500">No items match your filters.</div>;
 
-    return categoriesToRender.map(category => (
-      <section key={category} className="mb-8">
-        <h2 className="text-xl font-semibold mb-4 capitalize">{category.replace(/_/g, " ")}</h2>
-        <motion.div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4" layout>
-          {groupedItems[category].map(item => {
-            const woolworthsPrice = item.prices?.woolworths?.[0]?.price;
-            const colesPrice = item.prices?.coles?.[0]?.price;
-            return (
-              <ShopProductCard 
-                key={item.id} {...item} price={item.price || 0} woolworthsPrice={woolworthsPrice} colesPrice={colesPrice}
-                product_name={item.item_name} onQuantityChange={handleQuantityChange} selectedQuantity={selectedItems[item.id]?.quantity || 0} 
-                theme={theme} woolworths={!!item.woolworths_product_id} coles={!!item.coles_product_id}
-                predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
-              />
-            );
-          })}
-        </motion.div>
-      </section>
-    ));
-  };
-  
-  const renderShopView = () => (
+    const categoryImageMap: Record<string, string> = {
+      'fruit & veg': '/images/fruit_and_veg.png',
+      'bakery': '/images/bakery.png',
+      'dairy, eggs & fridge': '/images/dairy_eggs_fridge.png',
+      'deli & chilled meals': '/images/deli_chilled_meals.png',
+      'international foods': '/images/international_foods.png',
+      'health & wellness': '/images/health_wellness.png',
+      'poultry, meat & seafood': '/images/poultry_meat_seafood.png',
+      'lunch box': '/images/lunch_box.png',
+      'pantry': '/images/pantry.png',
+      'freezer': '/images/freezer.png',
+      'snacks & confectionery': '/images/snacks_confectionary.png',
+      'drinks': '/images/drinks.png'
+    };
+    const defaultCategoryImage = '/images/default_category.png';
+
+    const itemsWithHeaders: React.ReactNode[] = [];
+    let lastCategory: string | null = null;
+
+    filteredItems.forEach((item) => {
+      const currentCategory = item.category || "Uncategorized";
+      
+      if (currentCategory !== lastCategory) {
+        const categoryKey = currentCategory.toLowerCase().replace(/_/g, " ");
+        const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage;
+
+        // ✅ FIXED: This final version combines the cover image with the product card's flex structure.
+        itemsWithHeaders.push(
+          <div key={`header-${currentCategory}`} className="relative rounded-xl shadow-md overflow-hidden group flex flex-col bg-gray-900">
+            {/* 1. Background Image */}
+            <Image 
+              src={imageUrl}
+              alt={currentCategory}
+              fill
+              sizes="20vw"
+              style={{ objectFit: 'cover' }}
+              className="absolute inset-0 z-0 transition-transform duration-300 ease-in-out group-hover:scale-110"
+            />
+            {/* 2. Overlay and Content Container */}
+            <div className="relative z-10 flex flex-col flex-grow p-3 bg-black/40">
+              {/* This inner div uses flex-grow to push the text to the center vertically */}
+              <div className="flex-grow flex items-center justify-center">
+                <h2 className="text-base font-bold text-white text-center capitalize drop-shadow-lg">
+                  {currentCategory.replace(/_/g, " ")}
+                </h2>
+              </div>
+            </div>
+          </div>
+        );
+        lastCategory = currentCategory;
+      }
+
+      const woolworthsPrice = item.prices?.woolworths?.[0]?.price;
+      const colesPrice = item.prices?.coles?.[0]?.price;
+        
+      itemsWithHeaders.push(
+        <ShopProductCard
+          key={item.id}
+          {...item}
+          price={item.price || 0}
+          woolworthsPrice={woolworthsPrice}
+          colesPrice={colesPrice}
+          product_name={item.item_name}
+          onQuantityChange={handleQuantityChange}
+          selectedQuantity={selectedItems[item.id]?.quantity || 0}
+          theme={theme}
+          woolworths={!!item.woolworths_product_id}
+          coles={!!item.coles_product_id}
+          predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
+        />
+      );
+    });
+
+    return (
+      <motion.div
+        className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"
+        layout
+      >
+        {itemsWithHeaders}
+      </motion.div>
+    );
+    
+  };  const renderShopView = () => (
     <ShopProductsSection
       products={shopProducts} isLoading={isShopLoading} theme={theme}
       selectedItems={selectedItems} onQuantityChange={handleQuantityChange}

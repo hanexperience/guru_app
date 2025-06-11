@@ -176,7 +176,7 @@ export default function Dashboard() {
     string | null
   >(null); // New state for subscription status
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null); // New state for trial end date
-
+  const trialActivatedRef = useRef(false);
   const setupCompleted = extensionInstalled && invoicesUploaded && onboardingComplete;
   const currentURL = typeof window !== "undefined" ? window.location.href : "";
 
@@ -215,10 +215,15 @@ export default function Dashboard() {
   ];
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      // Reset trialActivatedRef if userId becomes null (e.g., user logs out)
+      trialActivatedRef.current = false;
+      return;
+    }
 
     async function loadDashboardData() {
       setIsSetupLoading(true);
+      
       // 1) nickname, onboarding flag & subscription status
       const { data: userData, error: userError } = await supabase
         .from("users")
@@ -226,13 +231,13 @@ export default function Dashboard() {
         .eq("user_id", userId)
         .maybeSingle();
 
-      if (userError)
+      if (userError) {
         console.error("[ERROR] loading user data:", userError.message);
-      if (userData) {
+      } else if (userData) {
         setUserNickname(userData.user_nickname || "");
-        setOnboardingComplete(!!userData.onboarding_complete);
-        setSubscriptionStatus(userData.subscription_status || null); // Set subscription status
-        setTrialEndsAt(userData.trial_ends_at || null); // Set trial end date
+        setOnboardingComplete(!!userData.onboarding_complete); // Update onboarding status
+        setSubscriptionStatus(userData.subscription_status || null); // Update subscription status
+        setTrialEndsAt(userData.trial_ends_at || null); // Update trial end date
       }
 
       // 2) invoice count
@@ -241,9 +246,10 @@ export default function Dashboard() {
         .select("id", { head: true, count: "exact" })
         .eq("user_id", userId);
 
-      if (invoiceError)
+      if (invoiceError) {
         console.error("[ERROR] loading invoice count:", invoiceError.message);
-      setTotalInvoices(count ?? 0);
+      }
+      setTotalInvoices(count ?? 0); // Update totalInvoices state
 
       // 3) Fetch reward points
       setLoadingPointsState(true);
@@ -260,15 +266,90 @@ export default function Dashboard() {
       } finally {
         setLoadingPointsState(false);
       }
+
+      setIsSetupLoading(false); // Ensure loading is set to false after all fetches
     }
 
-    loadDashboardData()
-      .catch(console.error)
-      .finally(() => {
-        setIsSetupLoading(false);
-      });
+    loadDashboardData().catch(console.error);
+
   }, [userId]);
 
+  useEffect(() => {
+    // Ensure all necessary data is loaded and conditions are met
+    if (isSetupLoading || !userId || !session?.user?.email) {
+      return; // Wait for setup data to load, and ensure user is authenticated
+    }
+
+    // Check conditions for trial activation
+    const setupCompleted = onboardingComplete && invoicesUploaded;
+    const isAlreadySubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
+
+    if (setupCompleted && !isAlreadySubscribed && !trialActivatedRef.current) {
+      console.log("[Dashboard] Onboarding and invoices complete, user not subscribed/trialing. Attempting to activate free trial...");
+
+      const activateTrial = async () => {
+        try {
+          const response = await fetch(`${API_URL}/activate-free-trial`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: userId,
+              userEmail: session.user.email,
+            }),
+            credentials: "include", // Ensure cookies/session are sent
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || "Failed to activate free trial");
+          }
+
+          const responseData = await response.json();
+          console.log("Free trial activation response:", responseData);
+
+          // Update local state based on successful activation
+          if (responseData.subscriptionStatus) {
+            setSubscriptionStatus(responseData.subscriptionStatus);
+            // Re-fetch dashboard data to ensure trialEndsAt is updated
+            // (or if responseData from backend included trialEndsAt, use that)
+            // Calling loadDashboardData will trigger a fresh fetch from Supabase
+            // to get the most up-to-date subscription details.
+            async function refetchUserData() {
+              const { data: userData, error: userError } = await supabase
+                .from("users")
+                .select("subscription_status, trial_ends_at")
+                .eq("user_id", userId)
+                .maybeSingle();
+
+              if (!userError && userData) {
+                setSubscriptionStatus(userData.subscription_status || null);
+                setTrialEndsAt(userData.trial_ends_at || null);
+              }
+            }
+            refetchUserData();
+          }
+
+          trialActivatedRef.current = true; // Mark trial as activated to prevent re-activation
+
+        } catch (error) {
+          console.error("Error activating free trial:", error);
+          // Optionally, display an error message to the user
+          // alert("Failed to activate free trial. Please try again later.");
+        }
+      };
+      activateTrial();
+    }
+  }, [
+    isSetupLoading,
+    userId,
+    session,
+    onboardingComplete,
+    invoicesUploaded,
+    subscriptionStatus,
+    trialActivatedRef, // Include ref in dependencies to avoid linting warnings
+  ]);
+  
+  
   useEffect(() => {
     function handleExtensionMessage(e: MessageEvent) {
       if (e.source !== window) return;
@@ -331,8 +412,9 @@ export default function Dashboard() {
 
   // Function to initiate Stripe Checkout
   const handleSubscribe = async () => {
+    // This button is now primarily for payment after trial or direct subscription
     if (!session?.user?.id || !session?.user?.email) {
-      router.push("/auth/login"); // Redirect to login if not authenticated
+      router.push("/auth/login");
       return;
     }
 

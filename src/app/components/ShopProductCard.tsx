@@ -9,11 +9,9 @@ export interface ShopProductCardProps {
   id: number;
   image_url?: string;
   product_name: string;
-  price: number; // This remains the primary price for sorting/actions
-  // --- NEW PROPS START ---
+  price: number;
   woolworthsPrice?: number;
   colesPrice?: number;
-  // --- NEW PROPS END ---
   was_price?: number | string;
   save_amount?: number | string;
   category: string;
@@ -30,37 +28,35 @@ const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = (
   const src = store === "woolworths" ? WoolLogo : ColesLogo;
   return (
     <motion.div 
-      className={`${className} w-7 h-7 rounded-full bg-white shadow-md p-1.5 flex items-center justify-center border border-gray-200`}
+      className={`${className} w-6 h-6 rounded-full bg-white shadow p-1 flex items-center justify-center border border-gray-200`}
       whileHover={{ scale: 1.1 }}
       initial={{ scale: 0 }}
       animate={{ scale: 1 }}
       transition={{ delay: 0.2 }}
     >
-      <Image src={src} alt={`${store} logo`} width={16} height={16} />
+      <Image src={src} alt={`${store} logo`} width={14} height={14} />
     </motion.div>
   );
 };
 
-// Component to display individual store prices
 const StorePrice: React.FC<{ store: 'woolworths' | 'coles'; price?: number }> = ({ store, price }) => {
   if (price === undefined) return null;
   return (
-    <div className="flex items-center gap-1.5">
-      <Image src={store === 'woolworths' ? WoolLogo : ColesLogo} alt={store} width={16} height={16} />
-      <span className="text-sm font-medium text-gray-600 dark:text-gray-300">${price.toFixed(2)}</span>
+    <div className="flex items-center gap-1">
+      <Image src={store === 'woolworths' ? WoolLogo : ColesLogo} alt={store} width={14} height={14} />
+      <span className="text-xs font-medium text-gray-600 dark:text-gray-300">${price.toFixed(2)}</span>
     </div>
   );
 };
+
 
 function ShopProductCard({
   id,
   image_url,
   product_name,
   price,
-  // --- NEW PROPS ---
   woolworthsPrice,
   colesPrice,
-  // ---
   was_price,
   save_amount,
   category,
@@ -83,51 +79,54 @@ function ShopProductCard({
 
   return (
     <motion.div 
-      className={`${cardBg} ${cardHoverEffect} relative rounded-xl shadow-md border border-gray-200 p-4 flex flex-col transition-all duration-300 w-full max-w-xs mx-auto`}
+      // ✅ CHANGED: Reduced padding from p-4 to p-3
+      className={`${cardBg} ${cardHoverEffect} relative rounded-xl shadow-md border border-gray-200 p-3 flex flex-col transition-all duration-300 w-full`}
       whileHover={{ 
-        y: -8, 
-        boxShadow: isDark ? '0 20px 40px rgba(0,0,0,0.3)' : '0 20px 40px rgba(0,0,0,0.12)',
-        scale: 1.02
+        y: -6, 
+        boxShadow: isDark ? '0 10px 20px rgba(0,0,0,0.25)' : '0 10px 20px rgba(0,0,0,0.1)',
+        scale: 1.03
       }}
       layout
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
+      transition={{ duration: 0.3, ease: "easeOut" }}
     >      
-      {/* Sale Badge & Store Badges... (no changes here) */}
-      <div className="absolute top-3 left-3 flex space-x-2 z-10">
+      {/* Store Badges */}
+      <div className="absolute top-2 left-2 flex space-x-1.5 z-10">
         {woolworths && <Badge store="woolworths" />}
         {coles && <Badge store="coles" />}
       </div>
       
-      {/* Product Image... (no changes here) */}
-      <div className="relative mb-3 flex items-center justify-center h-36 w-full">
-         {image_url ? (
+      {/* Product Image */}
+      {/* ✅ CHANGED: Reduced image container height from h-36 to h-24 */}
+      <div className="relative mb-2 flex items-center justify-center h-24 w-full">
+        {image_url ? (
           <Image 
             src={image_url} 
             alt={product_name} 
             fill 
-            sizes="(max-width: 640px) 100vw, 33vw"
-            style={{ objectFit: 'contain' }}
+            sizes="20vw"
+            style={{ objectFit: 'contain' }} 
             className="transition-all duration-300 drop-shadow-sm"
           />
         ) : (
-          <div className={`w-full h-full ${isDark ? 'bg-gray-700' : 'bg-gray-100'} rounded-lg flex items-center justify-center`}>
+          <div className={`w-full h-full ${isDark ? 'bg-gray-700' : 'bg-gray-100'} rounded-md flex items-center justify-center`}>
             <span className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>No Image</span>
           </div>
         )}
       </div>
 
       {/* Product Info */}
-      <div className="space-y-2 flex-grow flex flex-col">
-        <h3 className="text-sm font-semibold break-words line-clamp-2 leading-tight min-h-[2.5rem]">
+      <div className="space-y-1.5 flex-grow flex flex-col">
+        {/* ✅ CHANGED: Reduced font size and height for product name */}
+        <h3 className="text-xs font-semibold break-words line-clamp-2 leading-tight min-h-[2.1rem]">
           {product_name}
         </h3>
         
-        {/* --- NEW PRICE SECTION --- */}
         <div className="flex-grow space-y-1">
-          <div className="flex items-baseline gap-2">
-            <span className={`text-lg font-bold ${isOnSale ? 'text-red-500' : (isDark ? 'text-white' : 'text-black')}`}>
+          <div className="flex items-baseline gap-1.5">
+            {/* ✅ CHANGED: Reduced font size for price */}
+            <span className={`text-base font-bold ${isOnSale ? 'text-red-500' : (isDark ? 'text-white' : 'text-black')}`}>
               ${price.toFixed(2)}
             </span>
             {parsedWasPrice && (
@@ -136,9 +135,8 @@ function ShopProductCard({
               </span>
             )}
           </div>
-          {/* Render individual store prices if available */}
           {(woolworthsPrice || colesPrice) && (
-            <div className={`flex gap-3 pt-1 border-t ${isDark ? 'border-gray-700' : 'border-gray-100'}`}>
+            <div className={`flex gap-2.5 pt-1 border-t ${isDark ? 'border-gray-700' : 'border-gray-200/50'}`}>
               <StorePrice store="woolworths" price={woolworthsPrice} />
               <StorePrice store="coles" price={colesPrice} />
             </div>
@@ -149,30 +147,31 @@ function ShopProductCard({
           {category}
         </p>
       </div>
+
       {/* Quantity Controls */}
-      <div className={`mt-4 flex items-center justify-between ${isDark ? 'bg-gray-700' : 'bg-gray-100'} rounded-lg p-1 flex-shrink-0`}>
+      {/* ✅ CHANGED: Reduced padding and font size for quantity controls */}
+      <div className={`mt-auto pt-2 flex items-center justify-between ${isDark ? 'bg-gray-700/50' : 'bg-gray-100/70'} rounded-lg p-1`}>
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
           onClick={() => onQuantityChange(id, -1, price)}
           disabled={selectedQuantity <= 0}
-          className={`p-2 rounded-md transition-all duration-200 ${
+          // ✅ CHANGED: Reduced padding
+          className={`p-1.5 rounded-md transition-all duration-200 ${
             selectedQuantity <= 0 
-              ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+              ? 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-600 dark:text-gray-500' 
               : isDark 
-                ? 'bg-gray-600 text-white hover:bg-gray-500 shadow-sm' 
+                ? 'bg-gray-600 text-white hover:bg-gray-500' 
                 : 'bg-white hover:bg-gray-50 shadow-sm text-gray-700'
           }`}
         >
-          <Minus size={16} />
+          <Minus size={14} />
         </motion.button>
 
         <motion.span 
-          className="font-bold text-lg w-10 text-center"
+          // ✅ CHANGED: Reduced font size
+          className="font-bold text-base w-8 text-center"
           key={selectedQuantity}
-          initial={{ scale: 0.8, y: -10 }}
-          animate={{ scale: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 600, damping: 30 }}
         >
           {selectedQuantity}
         </motion.span>
@@ -181,29 +180,16 @@ function ShopProductCard({
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
           onClick={() => onQuantityChange(id, 1, price)}
-          className={`p-2 rounded-md transition-all duration-200 shadow-sm ${
+          // ✅ CHANGED: Reduced padding
+          className={`p-1.5 rounded-md transition-all duration-200 shadow-sm ${
             isDark 
-              ? 'bg-blue-600 text-white hover:bg-blue-500' 
-              : 'bg-blue-500 text-white hover:bg-blue-400'
+              ? 'bg-emerald-600 text-white hover:bg-emerald-500' 
+              : 'bg-emerald-500 text-white hover:bg-emerald-600'
           }`}
         >
-          <Plus size={16} />
+          <Plus size={14} />
         </motion.button>
       </div>
-
-      {/* Estimated Purchase Date */}
-      {estimated_next_purchase && (
-        <motion.div 
-          className={`mt-2 px-2 py-1 text-xs rounded-md text-center ${
-            isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'
-          }`}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-        >
-          Next: {estimated_next_purchase}
-        </motion.div>
-      )}
     </motion.div>
   );
 }

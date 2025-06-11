@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 
 
-
 export function FeaturesGrid({ features, router, theme }) {
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -23,6 +22,7 @@ export function FeaturesGrid({ features, router, theme }) {
   const featureTitleClass = theme === "dark" ? "text-xl font-semibold mt-2 mb-2 text-emerald-200" : "text-xl font-semibold mt-2 mb-2 text-emerald-700";
   const featureDescClass = theme === "dark" ? "text-gray-300" : "text-slate-600";
 
+  
   return (
     <motion.div
       variants={containerVariants}
