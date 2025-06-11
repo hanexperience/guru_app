@@ -77,7 +77,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     } else if (isSubscribed) {
       return "Premium Member - Manage Subscription";
     } else {
-      return "Go Premium - 1 Month Free Trial!";
+      return "Go Premium!";
     }
   };
 
@@ -190,8 +190,8 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
             <Zap size={20} className="text-white" />
 
             {(!isSubscribed && !isTrialing) || isTrialEnded ? ( // Show "New" badge if not subscribed OR if trial has ended
-              <span className="absolute top-0 right-0 -mt-1 -mr-1 px-1.5 py-0.5 text-xs font-semibold rounded-full bg-red-500 text-white group-hover:scale-110 transition-transform">
-                New
+              <span className="absolute top-0 right-0 -mt-2 -mr-1 px-8 py-0.5 text-xs font-semibold rounded-full bg-red-500 text-white group-hover:scale-110 transition-transform">
+                Premium
               </span>
             ) : null}
             

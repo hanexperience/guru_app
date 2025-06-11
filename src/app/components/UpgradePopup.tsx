@@ -78,7 +78,7 @@ export default function UpgradePopup({ isOpen, onClose, onUpgradeClick, isTrialE
               onClick={onUpgradeClick}
               className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-md shadow-lg transition-all duration-300 transform hover:scale-105"
             >
-              {isTrialEnded ? 'Subscribe Now' : 'Start Your 1-Month Free Trial!'}
+              {isTrialEnded ? 'Subscribe Now' : 'Go Premium!'}
             </button>
             <p className="text-center text-gray-500 dark:text-gray-400 text-sm mt-4">
               Cancel anytime. No commitments.
