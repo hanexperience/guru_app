@@ -228,10 +228,10 @@ const FrontCoverPage = () => {
         >
           <motion.div className="md:w-1/2 flex flex-col items-start text-left space-y-8 mb-12 md:mb-0" initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 1, delay: 0.5 }}>
             <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.2, ease: "backOut" }} className="mb-4"> {/* ENHANCEMENT: Added ease */}
-              <span className="px-4 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800">Redefining Savings</span>
+              <span className="px-4 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800">Redefining Groceries</span>
             </motion.div>
             <motion.h1 className="text-5xl md:text-7xl font-bold tracking-tight" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 0.2 }}>
-              <span className="text-gray-800">Get</span>{" "}
+              <span className="text-purple-800">enjoy</span>{" "}
               {/* ENHANCEMENT: Added subtle scale animation to "Covered" */}
               <motion.span
                 className="inline-block" // Needed for transform
@@ -249,7 +249,7 @@ const FrontCoverPage = () => {
               </motion.span>
             </motion.h1>
             <motion.p className="text-xl md:text-2xl text-gray-600 max-w-lg font-light" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.8, ease: "easeOut" }}>
-              Your personalised <span className="font-medium text-emerald-600">grocery experience</span>.
+              <span className="font-medium text-emerald-600">Eat Well. Cut Waste. Enjoy More</span>.
             </motion.p>
             <motion.div className="flex flex-col sm:flex-row gap-4 mt-8" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2, duration: 0.8, ease: "easeOut" }}>
               <Button onClick={() => router.push("")} usePulse={true}>Coming Soon</Button>
@@ -421,7 +421,7 @@ const FrontCoverPage = () => {
               animate={featuresInView ? { opacity: 1, y:0 } : {}}
               transition={{ duration: 0.8, delay: 0.6, ease: "easeOut" }}
             >
-              Join thousands who are not only saving money, but using those savings to reward themselves.
+              Join the Covered community, who are not only saving money, but using those savings to reward themselves.
             </motion.p>
           </motion.div>
 
@@ -432,9 +432,9 @@ const FrontCoverPage = () => {
             animate={featuresInView ? "visible" : "hidden"}
           >
             {[
-              { title: "Unified Store Access", description: "Browse Woolworths & Coles side-by-side—no more app-switching or missed deals.", icon: "🛒", stat: "All in one place", delay: 0, },
-              { title: "Next-Shop Predictions", description: "Your purchase history powers a list of what you’ll need next—so you never run out.", icon: "🔮", stat: "Save 20% weekly", delay: 0.15, }, // Adjusted delay
-              { title: "Treat-Yourself Rewards", description: "Every dollar saved goes toward exclusive experiences, vouchers, or local treats.", icon: "🎁", stat: "Earn as you shop", delay: 0.3, }, // Adjusted delay
+              { title: "Shop across different grocery stores", description: "Browse Woolworths & Coles side-by-side—no more app-switching or missed deals.", icon: "🛒", stat: "All in one place", delay: 0, },
+              { title: "Make your next shop easier", description: "Your purchase history powers a list of what you’ll need next—so you never run out.", icon: "🔮", stat: "Save 20% weekly", delay: 0.15, }, // Adjusted delay
+              { title: "Experience more", description: "Every dollar saved goes toward exclusive experiences, vouchers, or local treats.", icon: "🎁", stat: "Earn as you shop", delay: 0.3, }, // Adjusted delay
             ].map((feature, index) => (
               <motion.div
                 key={index}
