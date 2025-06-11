@@ -383,6 +383,7 @@ useEffect(() => {
       'deli & chilled meals': '/images/deli_chilled_meals.png',
       'international foods': '/images/international_foods.png',
       'health & wellness': '/images/health_wellness.png',
+      'drinks': '/images/drinks.png',
       'poultry, meat & seafood': '/images/poultry_meat_seafood.png',
       'lunch box': '/images/lunch_box.png',
       'pantry': '/images/pantry.png',
