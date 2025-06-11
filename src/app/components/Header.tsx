@@ -9,11 +9,16 @@ import { Bell, Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap } from "luci
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
 import UpgradePopup from './UpgradePopup'; // Import the new UpgradePopup component
-import { loadStripe, Stripe } from "@stripe/stripe-js"; // ✅ MODIFIED: Import Stripe type
+import { loadStripe, Stripe, StripeElementsOptions } from "@stripe/stripe-js"; // ✅ MODIFIED: Import Stripe type and StripeElementsOptions
 
 // Make sure to load Stripe.js outside of a component’s render to avoid
 // recreating the Stripe object on every render.
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
+// ✅ MODIFIED: Conditionally load Stripe based on the presence of the publishable key.
+// This prevents errors if the environment variable is not set during client-side execution.
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
+  : Promise.resolve(null); // Resolve with null if key is missing
 
 // Define API_URL here as well, consistent with page.tsx
 // Make sure NEXT_PUBLIC_API_URL is correctly set in your .env.local file
@@ -37,9 +42,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [showUpgradePopup, setShowUpgradePopup] = useState(false); // State for the upgrade popup
 
-  // ✅ REMOVED: No longer need stripeInstance state or the useEffect to manage it
-  // const [stripeInstance, setStripeInstance] = useState<Stripe | null>(null);
-
   React.useEffect(() => {
     if (cartCount > 0) {
       setCartBounce(true);
@@ -58,29 +60,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       setDaysLeft(null);
     }
   }, [subscriptionStatus, trialEndsAt]);
-
-  // ✅ REMOVED: This useEffect is no longer needed as stripePromise is awaited directly
-  // useEffect(() => {
-  //   console.log("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:", process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
-  //   if (!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
-  //       console.error("Stripe Publishable Key is not set. Please check your .env.local file or deployment environment.");
-  //       return;
-  //   }
-  //   const loadStripeClient = async () => {
-  //     try {
-  //       const stripeClient = await stripePromise;
-  //       if (stripeClient) {
-  //         setStripeInstance(stripeClient);
-  //         console.log("Stripe.js successfully loaded and instance set.");
-  //       } else {
-  //         console.error("Stripe.js failed to load, stripeClient is null.");
-  //       }
-  //     } catch (error) {
-  //       console.error("Error loading Stripe.js:", error);
-  //     }
-  //   };
-  //   loadStripeClient();
-  // }, []);
 
 
   const handleSignOut = async () => {
@@ -156,10 +135,10 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       const userEmail = currentUser.data?.user?.email;
 
       if (userId && userEmail) {
-        // ✅ NEW: Directly await stripePromise here to ensure Stripe object is ready
+        // ✅ MODIFIED: Directly await stripePromise here. If key was missing, stripe will be null.
         const stripe = await stripePromise;
         if (!stripe) {
-            console.error("Stripe.js failed to load. Cannot proceed with checkout.");
+            console.error("Stripe.js failed to load or publishable key is missing. Cannot proceed with checkout.");
             alert("Payment service is not ready. Please try again in a moment.");
             return; // Exit if Stripe is not loaded
         }
