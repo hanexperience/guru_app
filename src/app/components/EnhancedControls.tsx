@@ -8,10 +8,13 @@ import { ApiCategory, Vendor } from "./ShopProductsSection";
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 
+// Define a new type for the combined view modes
+export type AppViewMode = "predicted" | "shop" | "compare";
+
 interface EnhancedControlsProps {
-  // General State
-  listView: "predicted" | "shop";
-  setListView: (val: "predicted" | "shop") => void;
+  // General State - Updated to AppViewMode
+  viewMode: AppViewMode;
+  setViewMode: (val: AppViewMode) => void;
   theme: "light" | "dark";
 
   // "My Lists" (Predicted) View Props
@@ -43,8 +46,8 @@ interface EnhancedControlsProps {
 }
 
 export default function EnhancedControls({
-  // General
-  listView, setListView, theme,
+  // General - Renamed listView to viewMode
+  viewMode, setViewMode, theme,
   // Predicted
   filteredCategory, setFilteredCategory, predictedCategories = [],
   handleSelectAll, handleSelectNone,
@@ -59,8 +62,8 @@ export default function EnhancedControls({
   const isShowingSpecials = selectedDepartmentId === -1;
   const isDark = theme === 'dark';
 
-  // Theme-aware classes
-  const cardClasses = `bg-white rounded-xl shadow-md border overflow-hidden ${
+  // Theme-aware classes - FIX: Removed 'overflow-hidden'
+  const cardClasses = `bg-white rounded-xl shadow-md border ${
     isDark ? 'bg-gray-800 border-gray-600' : 'border-gray-200'
   }`;
   
@@ -86,9 +89,9 @@ export default function EnhancedControls({
             isDark ? 'bg-gray-600 border-gray-500' : 'bg-white border-gray-300'
           }`}>
             <button
-              onClick={() => setListView("predicted")}
+              onClick={() => setViewMode("predicted")} // Updated setListView to setViewMode
               className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
-                listView === "predicted"
+                viewMode === "predicted" // Updated listView to viewMode
                   ? "bg-blue-500 text-white shadow-sm"
                   : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"
               }`}
@@ -96,39 +99,53 @@ export default function EnhancedControls({
               Predictions
             </button>
             <button
-              onClick={() => setListView("shop")}
+              onClick={() => setViewMode("shop")} // Updated setListView to setViewMode
               className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
-                listView === "shop"
+                viewMode === "shop" // Updated listView to viewMode
                   ? "bg-emerald-500 text-white shadow-sm"
                   : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"
               }`}
             >
               Browse Store
             </button>
+            {/* New Price Comparison Button */}
+            <button
+              onClick={() => setViewMode("compare")}
+              className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
+                viewMode === "compare"
+                  ? "bg-purple-500 text-white shadow-sm"
+                  : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"
+              }`}
+            >
+              Price Comparison
+            </button>
           </div>
 
-          {/* Store Selection */}
+          {/* Store Selection (conditional based on viewMode) */}
           <div className={`flex items-center rounded-lg border overflow-hidden ${
             isDark ? 'bg-gray-600 border-gray-500' : 'bg-white border-gray-300'
           }`}>
             <div className={`px-3 py-2 text-xs font-semibold border-r ${
-              listView === "predicted" 
+              viewMode === "predicted" 
                 ? isDark ? "bg-blue-900 text-blue-200 border-gray-500" : "bg-blue-50 text-blue-700 border-gray-200"
-                : isDark ? "bg-emerald-900 text-emerald-200 border-gray-500" : "bg-emerald-50 text-emerald-700 border-gray-200"
+                : viewMode === "shop"
+                ? isDark ? "bg-emerald-900 text-emerald-200 border-gray-500" : "bg-emerald-50 text-emerald-700 border-gray-200"
+                : isDark ? "bg-purple-900 text-purple-200 border-gray-500" : "bg-purple-50 text-purple-700 border-gray-200" // For 'compare'
             }`}>
-              {listView === "predicted" ? "Available At" : "Shop At"}
+              {viewMode === "predicted" ? "Available At" : viewMode === "shop" ? "Shop At" : "Compare With"}
             </div>
             <div className="flex">
-              {listView === "predicted" ? (
+              {/* Conditional rendering for vendor filter based on viewMode */}
+              {viewMode === "predicted" || viewMode === "compare" ? ( // Also show for compare view
                 (["all", "woolworths", "coles"] as const).map(vendor => (
                   <button
                     key={vendor}
-                    onClick={() => setPredictedVendorFilter(vendor)}
+                    onClick={() => setPredictedVendorFilter(vendor)} // This filter will now also control 'compare' view's main filter
                     className={`flex items-center gap-2 px-3 py-2 text-sm border-r last:border-r-0 transition-all ${
                       isDark ? 'border-gray-500' : 'border-gray-200'
                     } ${
                       predictedVendorFilter === vendor
-                        ? "bg-blue-500 text-white"
+                        ? (viewMode === "predicted" ? "bg-blue-500" : "bg-purple-500") + " text-white" // Different color for compare
                         : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-700 hover:bg-gray-50"
                     }`}
                   >
@@ -159,8 +176,8 @@ export default function EnhancedControls({
             </div>
           </div>
 
-          {/* Actions (only for predictions) */}
-          {listView === "predicted" && (
+          {/* Actions (only for predictions, not for shop or compare) */}
+          {viewMode === "predicted" && (
             <div className="flex gap-2">
               <button 
                 onClick={handleSelectAll} 
@@ -185,9 +202,9 @@ export default function EnhancedControls({
           )}
         </div>
 
-        {/* Secondary Controls Row */}
+        {/* Secondary Controls Row (conditional based on viewMode) */}
         <div className="p-4">
-          {listView === "predicted" ? (
+          {viewMode === "predicted" ? (
             /* Category Filter for Predictions */
             <div className="flex items-center justify-center">
               <div className={`flex items-center rounded-lg border min-w-[280px] ${
@@ -219,7 +236,7 @@ export default function EnhancedControls({
                 </div>
               </div>
             </div>
-          ) : (
+          ) : viewMode === "shop" ? (
             /* Browse Controls */
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -277,6 +294,39 @@ export default function EnhancedControls({
                 onShowAll={onSearchSubmit} 
                 theme={theme} 
               />
+            </div>
+          ) : (
+            /* Controls for Price Comparison View (can be simple, or reuse existing filters) */
+            // For now, we'll just show the category filter, similar to "predicted" view
+            <div className="flex items-center justify-center">
+              <div className={`flex items-center rounded-lg border min-w-[280px] ${
+                isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-200'
+              }`}>
+                <div className={`flex items-center px-3 py-2 rounded-l-lg border-r ${
+                  isDark 
+                    ? 'bg-purple-900 text-purple-200 border-gray-600' 
+                    : 'bg-purple-50 text-purple-700 border-gray-200'
+                }`}>
+                  <Filter size={16} className="text-purple-600 mr-1" />
+                  <span className="text-sm font-medium">Category</span>
+                </div>
+                <div className="relative flex-1">
+                  <select 
+                    value={filteredCategory} 
+                    onChange={e => setFilteredCategory(e.target.value)}
+                    className={`appearance-none bg-transparent border-none px-3 py-2 text-sm font-medium w-full focus:outline-none ${
+                      isDark ? 'text-white' : 'text-gray-700'
+                    }`}
+                  >
+                    {predictedCategories.map(cat => ( // Reuse predicted categories for now
+                      <option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>
+                        {cat === 'all' ? 'All Categories' : cat.replace(/_/g, " ")}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-purple-600" />
+                </div>
+              </div>
             </div>
           )}
         </div>

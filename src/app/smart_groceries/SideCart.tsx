@@ -111,6 +111,7 @@ export default function SideCart(props: ExternalSideCartProps) {
   }, [groceryItems, analysis]);
 
 
+
   const vendorsInCart = useMemo(() => {
     const vendors = new Set<'woolworths' | 'coles'>();
     cartEntries.forEach(({ db_id }) => {
@@ -121,6 +122,7 @@ export default function SideCart(props: ExternalSideCartProps) {
     return Array.from(vendors);
   }, [cartEntries, getItemData]);
 
+  // 2. This creates the tabs based on the vendors in the cart. It MUST come before the useEffect.
   const vendorTabs: Vendor[] = useMemo(() => {
     const tabs: Vendor[] = [];
     const hasWoolies = vendorsInCart.includes('woolworths');
@@ -131,6 +133,7 @@ export default function SideCart(props: ExternalSideCartProps) {
     return tabs.length > 0 ? tabs : ['all'];
   }, [vendorsInCart]);
 
+  // 3. This effect, which USES vendorTabs, must come AFTER vendorTabs is defined.
   useEffect(() => {
     if (vendorTabs.length > 0 && !vendorTabs.includes(vendorFilter)) {
       setVendorFilter(vendorTabs[0] || 'all');
@@ -139,40 +142,66 @@ export default function SideCart(props: ExternalSideCartProps) {
     }
   }, [vendorTabs, vendorFilter, setVendorFilter]);
 
-const filteredCartEntries = useMemo(() => cartEntries.filter(({ db_id }) => {
+  useEffect(() => {
+    if (vendorTabs.length > 0 && !vendorTabs.includes(vendorFilter)) {
+      setVendorFilter(vendorTabs[0] || 'all');
+    } else if (vendorTabs.length === 0 && vendorFilter !== 'all') {
+      setVendorFilter('all');
+    }
+  }, [vendorTabs, vendorFilter, setVendorFilter]);
+
+  const filteredCartEntries = useMemo(() => cartEntries.filter(({ db_id }) => {
     const item = getItemData(db_id);
     if (!item) return false;
     if (vendorFilter === 'all') return true;
 
-    // Handle standard grocery items
-    if ('woolworths_product_id' in item || 'coles_product_id' in item) {
-        const gItem = item as GroceryItem;
-        if (vendorFilter === 'woolworths') return !!gItem.woolworths_product_id;
-        if (vendorFilter === 'coles') return !!gItem.coles_product_id;
-    }
+    let isWoolies = false;
+    let isColes = false;
+
+    // Prioritize explicit vendor/store properties
+    if ('vendor' in item && item.vendor === 'woolworths') isWoolies = true;
+    if ('vendor' in item && item.vendor === 'coles') isColes = true;
     
-    // Handle newly swapped-in items (alternatives)
-    if ('store' in item && item.store) {
-        const altItem = item as AlternativeFromAnalysis;
-        return altItem.store === vendorFilter;
+    if ('store' in item && item.store === 'woolworths') isWoolies = true;
+    if ('store' in item && item.store === 'coles') isColes = true;
+
+    // Fallback to product IDs if no explicit vendor found
+    if (!('vendor' in item) && !('store' in item)) {
+        if ('woolworths_product_id' in item && !!item.woolworths_product_id) isWoolies = true;
+        if ('coles_product_id' in item && !!item.coles_product_id) isColes = true;
     }
 
-    // If we're in a filtered view and the item has no vendor info, hide it.
+    if (vendorFilter === 'woolworths') return isWoolies;
+    if (vendorFilter === 'coles') return isColes;
+
     return false;
   }), [cartEntries, getItemData, vendorFilter]);
 
   const filteredRecommendations = useMemo(() => {
-      return analysis?.recommendations?.filter(rec => {
-        if (!rec?.original_item || typeof rec.original_item.db_id !== 'number') return false;
-        const origItem = getItemData(rec.original_item.db_id) as GroceryItem;
-        if (!origItem) return false;
-        if (vendorFilter === 'all') return true;
-        if (vendorFilter === 'woolworths') return !!origItem.woolworths_product_id;
-        if (vendorFilter === 'coles') return !!origItem.coles_product_id;
-        return true;
-      }) ?? [];
-    }, [analysis, getItemData, vendorFilter]);
+    return analysis?.recommendations?.filter(rec => {
+      if (!rec?.original_item || typeof rec.original_item.db_id !== 'number') return false;
+      
+      const origItem = getItemData(rec.original_item.db_id) as GroceryItem;
+      if (!origItem) return false;
+      if (vendorFilter === 'all') return true;
 
+      let isWoolies = false;
+      let isColes = false;
+
+      if ('vendor' in origItem && origItem.vendor === 'woolworths') isWoolies = true;
+      if ('vendor' in origItem && origItem.vendor === 'coles') isColes = true;
+
+      if (!('vendor' in origItem)) {
+        if (!!origItem.woolworths_product_id) isWoolies = true;
+        if (!!origItem.coles_product_id) isColes = true;
+      }
+      
+      if (vendorFilter === 'woolworths') return isWoolies;
+      if (vendorFilter === 'coles') return isColes;
+      
+      return false;
+    }) ?? [];
+  }, [analysis, getItemData, vendorFilter]);
   async function handleAnalyze() {
     setAnalysisLoading(true); setAnalysisError(null); setAnalysis(null);
     try {
@@ -209,15 +238,12 @@ const handleSend = (store: Exclude<Vendor, "all">) => {
 
       let code: string | undefined | null = null;
 
-      // Check if it's a standard GroceryItem from the main list
       if ('woolworths_product_id' in item || 'coles_product_id' in item) {
           const gItem = item as GroceryItem;
           code = store === 'woolworths' ? gItem.woolworths_product_id : gItem.coles_product_id;
       }
-      // Check if it's a newly swapped-in item (an Alternative)
       else if ('vendor_product_code' in item && 'store' in item) {
           const altItem = item as AlternativeFromAnalysis;
-          // Ensure the alternative item belongs to the store we're sending to
           if (altItem.store === store) {
               code = altItem.vendor_product_code;
           }
@@ -226,6 +252,10 @@ const handleSend = (store: Exclude<Vendor, "all">) => {
       if (!code) {
         console.warn(`[handleSend] Could not find product code for store '${store}' for item db_id: ${db_id}.`);
         return null;
+      }
+      
+      if (store === 'coles' && code.includes('_')) {
+        code = code.split('_')[0];
       }
       
       return { vendor_product_code: code, quantity: quantity };
@@ -244,6 +274,8 @@ const handleSend = (store: Exclude<Vendor, "all">) => {
       onConfirm: () => { 
         setPromptConfig(null); 
         if (typeof sendToStore === 'function') {
+          // Add this console.log to see the data in your browser's dev tools
+          console.log(`Sending to ${store}:`, itemsToSend);
           sendToStore(store, itemsToSend); 
         }
       },
@@ -612,7 +644,7 @@ const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({
     </div>
   );
 
- if (!isOpen) {
+if (!isOpen) {
     return null;
   }
 
@@ -621,9 +653,13 @@ const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({
   const canSendToColes = vendorsInCart.includes('coles') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.coles_product_id);
 
   return (
-    <AnimatePresence>
-    {promptConfig && (
+    // Use a standard fragment here as the main wrapper
+    <>
+      <AnimatePresence>
+        {/* AnimatePresence now only wraps the conditional prompt */}
+        {promptConfig && (
             <ActionPrompt
+              key="action-prompt" // Add a stable key
               title={promptConfig.title}
               message={promptConfig.message}
               gradientClass={promptConfig.gradientClass}
@@ -632,116 +668,117 @@ const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({
               actionLabel="Continue"
             />
           )}
-        <>
-<motion.div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.div className="fixed top-0 right-0 bottom-0 flex z-50" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
-            {analysis && analysis.recommendations && analysis.recommendations.length > 0 && (
-              <motion.div className={`border-l overflow-hidden ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'} w-[34rem]`} initial={{ x: '100%', opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: '100%', opacity: 0 }} transition={{ delay: 0.1, type: 'spring', stiffness: 300, damping: 30 }}>
-                {/* Header */}
-                <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex-shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div>
-                        <h3 className="text-lg font-bold">Smart Recommendations</h3>
-                        <p className="text-indigo-100 text-sm">{analysis.overall_alignment}% alignment • {filteredRecommendations.length} suggestions</p>
-                    </div>
-                    <button
-                        onClick={closeRecommendations}
-                        className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors"
-                        aria-label="Close recommendations"
-                    >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                  </div>
-                </div>
-                {/* Scrollable Content */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-3 h-[calc(100vh-5rem)]">
-                  {filteredRecommendations.map((rec, index) => (
-                    <CompactRecommendationCard
-                      key={`rec-${rec.original_item.db_id}`}
-                      recommendation={rec}
-                      index={index}
-                      onAcceptSwap={onAcceptSwap}
-                      onSwapBack={handleSwapBack} // Pass the new function
-                      isSwapped={!!appliedSwaps[rec.original_item.db_id]}
-                      selectedItems={selectedItems}
-                      isDark={isDark}
-                    />
-                  ))}
-                </div>
-              </motion.div>
-            )}
+      </AnimatePresence>
 
-            <motion.div className={`w-96 flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`} initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ delay: (analysis && analysis.recommendations?.length > 0) ? 0.2 : 0, type: 'spring', stiffness: 300, damping: 30 }}>
-              <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
-                <div className="flex items-center justify-between">
-                  <div><h3 className="text-xl font-bold">Your Cart</h3><p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p></div>
-                  <button onClick={onClose} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
+      {/* The rest of the SideCart UI is rendered normally */}
+      <motion.div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+      <motion.div className="fixed top-0 right-0 bottom-0 flex z-50" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+        {analysis && analysis.recommendations && analysis.recommendations.length > 0 && (
+          <motion.div className={`border-l overflow-hidden ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'} w-[34rem]`} initial={{ x: '100%', opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: '100%', opacity: 0 }} transition={{ delay: 0.1, type: 'spring', stiffness: 300, damping: 30 }}>
+            {/* Header */}
+            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex-shrink-0">
+              <div className="flex items-center justify-between">
+                <div>
+                    <h3 className="text-lg font-bold">Smart Recommendations</h3>
+                    <p className="text-indigo-100 text-sm">{analysis.overall_alignment}% alignment • {filteredRecommendations.length} suggestions</p>
                 </div>
-              </div>
-              <div className={`p-4 border-b ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
-                <div className={`flex p-1 rounded-lg ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
-                  {vendorTabs.map(v => (
-                    <button key={v} onClick={() => setVendorFilter(v)} className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 ${vendorFilter === v ? (isDark ? 'bg-blue-600 text-white' : 'bg-blue-600 text-white shadow-sm') : (isDark ? 'text-gray-400 hover:text-white hover:bg-gray-700' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50')}`}>{v === 'all' ? 'All Items' : v.charAt(0).toUpperCase() + v.slice(1)}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="flex-1 overflow-y-auto">
-                {visibleEntries.length === 0 ? (
-                  <div className={`flex flex-col items-center justify-center h-64 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-                    <svg className="w-16 h-16 mb-4 text-gray-300 dark:text-gray-600" /> <p>No items in this view</p>
-                  </div>
-                ) : (
-                  <div className="p-4 space-y-3"><AnimatePresence>
-                    {visibleEntries.map(({ db_id, ...selData }) => {
-                      if (typeof db_id !== 'number') return null;
-                      return (<ProductCard key={`cart-item-${db_id}`} id={String(db_id)} sel={selData as SelectedItem} />);
-                    })}
-                  </AnimatePresence></div>
-                )}
-              </div>
-              <AxisSelector />
-              <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
-                <motion.button
-                  onClick={handleAnalyze}
-                  disabled={visibleEntries.length === 0 || analysisLoading}
-                  className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${
-                    visibleEntries.length === 0 || analysisLoading
-                      ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed`
-                      : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl`
-                  }`}
-                  whileTap={{ scale: 0.95 }}
+                <button
+                    onClick={closeRecommendations}
+                    className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors"
+                    aria-label="Close recommendations"
                 >
-                  {analysisLoading ? ( <><svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><span>Analyzing...</span></> )
-                                  : ( <><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg><span>Get Smart Recommendations</span></> )}
-                </motion.button>
-                {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
-              </div>
-              <div className={`p-4 border-t flex items-center justify-between ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
-                <button onClick={onClearAll} className="flex items-center space-x-2 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                  <span>Clear Quantities</span>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                 </button>
-                {vendorFilter === 'all' || !vendorTabs.includes(vendorFilter as ('woolworths'|'coles')) ? (
-                  <button
-                    disabled
-                    className="flex items-center space-x-2 bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition-all cursor-not-allowed"
-                  > <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
-                    <span>Send</span>
-                  </button>
-                ) : (
-                  <button onClick={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)}
-
-                    className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
-                  > <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
-                    <span>Send to {vendorFilter.charAt(0).toUpperCase() + vendorFilter.slice(1)}</span>
-                  </button>
-                )}
               </div>
-            </motion.div>
+            </div>
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 h-[calc(100vh-5rem)]">
+              {filteredRecommendations.map((rec, index) => (
+                <CompactRecommendationCard
+                  key={`rec-${rec.original_item.db_id}`}
+                  recommendation={rec}
+                  index={index}
+                  onAcceptSwap={onAcceptSwap}
+                  onSwapBack={handleSwapBack} // Pass the new function
+                  isSwapped={!!appliedSwaps[rec.original_item.db_id]}
+                  selectedItems={selectedItems}
+                  isDark={isDark}
+                />
+              ))}
+            </div>
           </motion.div>
-        </>
-    </AnimatePresence>
+        )}
+
+        <motion.div className={`w-96 flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`} initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ delay: (analysis && analysis.recommendations?.length > 0) ? 0.2 : 0, type: 'spring', stiffness: 300, damping: 30 }}>
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
+            <div className="flex items-center justify-between">
+              <div><h3 className="text-xl font-bold">Your Cart</h3><p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p></div>
+              <button onClick={onClose} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
+            </div>
+          </div>
+          <div className={`p-4 border-b ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
+            <div className={`flex p-1 rounded-lg ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
+              {vendorTabs.map(v => (
+                <button key={v} onClick={() => setVendorFilter(v)} className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 ${vendorFilter === v ? (isDark ? 'bg-blue-600 text-white' : 'bg-blue-600 text-white shadow-sm') : (isDark ? 'text-gray-400 hover:text-white hover:bg-gray-700' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50')}`}>{v === 'all' ? 'All Items' : v.charAt(0).toUpperCase() + v.slice(1)}</button>
+              ))}
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {visibleEntries.length === 0 ? (
+              <div className={`flex flex-col items-center justify-center h-64 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+                <svg className="w-16 h-16 mb-4 text-gray-300 dark:text-gray-600" /> <p>No items in this view</p>
+              </div>
+            ) : (
+              <div className="p-4 space-y-3"><AnimatePresence>
+                {visibleEntries.map(({ db_id, ...selData }) => {
+                  if (typeof db_id !== 'number') return null;
+                  return (<ProductCard key={`cart-item-${db_id}`} id={String(db_id)} sel={selData as SelectedItem} />);
+                })}
+              </AnimatePresence></div>
+            )}
+          </div>
+          <AxisSelector />
+          <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
+            <motion.button
+              onClick={handleAnalyze}
+              disabled={visibleEntries.length === 0 || analysisLoading}
+              className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${
+                visibleEntries.length === 0 || analysisLoading
+                  ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed`
+                  : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl`
+              }`}
+              whileTap={{ scale: 0.95 }}
+            >
+              {analysisLoading ? ( <><svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><span>Analyzing...</span></> )
+                              : ( <><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg><span>Get Smart Recommendations</span></> )}
+            </motion.button>
+            {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
+          </div>
+          <div className={`p-4 border-t flex items-center justify-between ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
+            <button onClick={onClearAll} className="flex items-center space-x-2 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              <span>Clear Quantities</span>
+            </button>
+            {vendorFilter === 'all' || !vendorTabs.includes(vendorFilter as ('woolworths'|'coles')) ? (
+              <button
+                disabled
+                className="flex items-center space-x-2 bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition-all cursor-not-allowed"
+              > <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                <span>Send</span>
+              </button>
+            ) : (
+              <button onClick={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)}
+
+                className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+              > <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                <span>Send to {vendorFilter.charAt(0).toUpperCase() + vendorFilter.slice(1)}</span>
+              </button>
+            )}
+          </div>
+        </motion.div>
+      </motion.div>
+    </>
   )
 }

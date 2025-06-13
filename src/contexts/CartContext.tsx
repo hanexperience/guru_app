@@ -118,7 +118,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
                     const item = parsedItems[key];
                     const numKey = Number(key);
                     // Validate item structure before adding
-                    if (item && typeof item.quantity === 'number' && typeof item.price === 'number' && 
+                    if (item && typeof item.quantity === 'number' && typeof item.price === 'number' &&
                         !isNaN(item.quantity) && !isNaN(item.price) && !isNaN(numKey)) {
                         validatedItems[numKey] = {
                             quantity: Math.max(0, Math.floor(item.quantity)), // Ensure non-negative integer
@@ -138,7 +138,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         setSelectedItems({}); // Reset on error
       }
     }
-  }, []);
+  }, []); // The empty dependency array ensures this runs only once on mount
 
   // Persist selectedItems to localStorage when it changes
   useEffect(() => {

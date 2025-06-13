@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { motion, animate } from 'framer-motion'; // Added animate
+import { motion, animate } from 'framer-motion';
 import { FileText, DollarSign, ShoppingBag, Gift, MoreHorizontal } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -10,14 +10,10 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 interface StatsSectionProps {
   totalInvoices: number;
   totalGroceryItems: number;
-  // Removed userId as it's fetched internally now
-  // Removed monthlySavings as it was 'TBD' and not really used as a dynamic prop
 }
 
-// Animated Number Component
 function AnimatedNumber({ targetValue, isCurrency = false, isPoints = false }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [displayValue, setDisplayValue] = useState(0);
 
   useEffect(() => {
     if (typeof targetValue === 'number') {
@@ -33,12 +29,11 @@ function AnimatedNumber({ targetValue, isCurrency = false, isPoints = false }) {
         }
       });
       return () => controls.stop();
-    } else if (ref.current) { // For non-numeric initial values or errors
+    } else if (ref.current) {
         ref.current.textContent = String(targetValue);
     }
   }, [targetValue, isCurrency, isPoints]);
 
-  // Render initial value or placeholder before animation starts if needed
   return <span ref={ref}>{typeof targetValue === 'number' ? (isCurrency ? '$0.00' : '0') : String(targetValue)}</span>;
 }
 
@@ -47,29 +42,26 @@ export default function StatsSection({
   totalInvoices,
   totalGroceryItems,
 }: StatsSectionProps) {
-  const [rewardPoints, setRewardPoints] = useState<number | string | null>(null); // Allow string for '…' or '!'
+  const [rewardPoints, setRewardPoints] = useState<number | string | null>(null);
   const [loadingPoints, setLoadingPoints] = useState<boolean>(true);
   const [errorPoints, setErrorPoints] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
-  // Get user ID from Supabase session
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUserId(session?.user?.id || null);
     });
   }, []);
 
-  // Fetch user's reward points when userId is available
   useEffect(() => {
     if (!userId) {
-      // If no user ID yet, but we want to show loading for points specifically
       if (!rewardPoints && !errorPoints) setLoadingPoints(true);
       return;
     }
     
     setLoadingPoints(true);
-    setErrorPoints(null); // Reset error before new fetch
-    setRewardPoints('…'); // Initial loading indicator for points value
+    setErrorPoints(null);
+    setRewardPoints('…');
 
     fetch(`${API_URL}/points/get?user_id=${encodeURIComponent(userId)}`)
       .then(async res => {
@@ -80,12 +72,12 @@ export default function StatsSection({
         return res.json();
       })
       .then(data => {
-        setRewardPoints(data.points as number); // Assuming points is a number
+        setRewardPoints(data.points as number);
       })
       .catch(err => {
         console.error('Error fetching points:', err);
         setErrorPoints(err.message);
-        setRewardPoints('!'); // Error indicator
+        setRewardPoints('!');
       })
       .finally(() => {
         setLoadingPoints(false);
@@ -96,53 +88,68 @@ export default function StatsSection({
   const stats = [
     {
       label: 'Total Invoices',
-      value: totalInvoices, // Should be a number
-      icon: <FileText size={20} className="text-white/90" />, // Slightly larger, ensure color contrast
-      color: 'from-sky-500 to-cyan-400', // Original: from-blue-500
-      textColor: 'text-sky-700 dark:text-sky-300',
+      value: totalInvoices,
+      icon: <FileText size={20} className="text-white/90" />,
+      color: 'from-sky-500 to-cyan-400', // Blue/Cyan
+      textColor: 'text-white',
     },
     {
       label: 'Monthly Savings',
-      value: 'N/A', // Explicitly N/A or fetch actual data; AnimatedNumber handles string
+      value: 'N/A',
       icon: <DollarSign size={20} className="text-white/90" />,
-      color: 'from-emerald-500 to-green-400', // Original: from-green-500
-      textColor: 'text-emerald-700 dark:text-emerald-300',
+      color: 'from-emerald-500 to-green-400', // Green/Emerald
+      textColor: 'text-white',
       isCurrency: true,
     },
     {
       label: 'Grocery Items',
-      value: totalGroceryItems, // Should be a number
+      value: totalGroceryItems,
       icon: <ShoppingBag size={20} className="text-white/90" />,
-      color: 'from-amber-500 to-yellow-400',
-      textColor: 'text-amber-700 dark:text-amber-300',
+      color: 'from-amber-500 to-yellow-400', // Amber/Yellow
+      textColor: 'text-white',
     },
     {
       label: 'Reward Points',
       value: loadingPoints ? '…' : errorPoints ? '!' : (rewardPoints ?? '—'),
       icon: <Gift size={20} className="text-white/90" />,
-      color: 'from-rose-500 to-pink-400',
-      textColor: 'text-rose-700 dark:text-rose-300',
-      isPoints: true, // Custom flag for AnimatedNumber if needed for " pts" suffix
+      color: 'from-rose-500 to-pink-400', // Rose/Pink
+      textColor: 'text-white',
+      isPoints: true,
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8"> {/* Increased gap slightly */}
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
       {stats.map((stat, index) => (
         <motion.div
           key={stat.label}
           initial={{ opacity: 0, y: 30, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: index * 0.15, type: "spring", stiffness: 100, damping: 15 }}
-          className="rounded-xl p-4 bg-gradient-to-br from-blue-100 to-emerald-200" // More subtle background
+          className={`relative rounded-xl p-3 overflow-hidden shadow-lg transition-all duration-300
+            ${
+              stat.label === 'Total Invoices' && 'bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/50 dark:to-blue-800/50'
+            }
+            ${
+              stat.label === 'Monthly Savings' && 'bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/50 dark:to-emerald-800/50'
+            }
+            ${
+              stat.label === 'Grocery Items' && 'bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/50 dark:to-amber-800/50'
+            }
+            ${
+              stat.label === 'Reward Points' && 'bg-gradient-to-br from-rose-50 to-rose-100 dark:from-rose-900/50 dark:to-rose-800/50'
+            }
+          `}
         >
-          {/* Optional: Subtle background pattern or gradient overlay */}
-          <div className={`absolute -top-1/4 -right-1/4 w-32 h-32 rounded-full opacity-20 dark:opacity-10 ${stat.color.split(' ')[0].replace('from-','bg-')}-500 blur-2xl`}></div>
+          {/* Subtle background overlay with a color matching the card theme */}
+          <motion.div
+            className={`absolute inset-0 bg-gradient-to-br ${stat.color} opacity-50 group-hover:opacity-20 transition-opacity duration-300`}
+          />
 
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-3 relative z-10"> {/* Ensure content is above overlay */}
             <motion.div 
-              className={`w-10 h-10 rounded-lg bg-gradient-to-br ${stat.color} flex items-center justify-center shadow-md`}
-              whileHover={{ scale: 1.15, rotate: -10, boxShadow: "0px 5px 15px rgba(0,0,0,0.2)"}} // Icon interaction
+              className={`w-10 h-10 rounded-full bg-gradient-to-br ${stat.color} flex items-center justify-center shadow-lg`}
+              whileHover={{ scale: 1.15, rotate: -10, boxShadow: "0px 5px 15px rgba(0,0,0,0.2)"}}
             >
               {stat.icon}
             </motion.div>
@@ -153,10 +160,10 @@ export default function StatsSection({
               <MoreHorizontal size={18} />
             </motion.div>
           </div>
-          <p className={`text-sm mb-1 ${stat.textColor || 'text-gray-600 dark:text-gray-400'}`}>{stat.label}</p>
-          <p className={`text-3xl font-bold ${stat.textColor || 'text-gray-900 dark:text-white'}`}>
+          <p className={`text-sm mb-1 ${stat.textColor || 'text-gray-600 dark:text-gray-400'} relative z-10`}>{stat.label}</p>
+          <p className={`text-3xl font-bold ${stat.textColor || 'text-gray-900 dark:text-white'} relative z-10`}>
             <AnimatedNumber 
-                targetValue={stat.value as number} // Cast, ensure value is appropriate
+                targetValue={stat.value as number}
                 isCurrency={stat.isCurrency} 
                 isPoints={stat.isPoints}
             />

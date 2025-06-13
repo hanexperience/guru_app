@@ -1,10 +1,12 @@
 import React, { useMemo } from "react";
-import EnhancedControls from "../components/EnhancedControls";
+import EnhancedControls, { AppViewMode } from "../components/EnhancedControls"; // Import AppViewMode
 import ShopProductCard from "../components/ShopProductCard";
 import ShopProductsSection, { Vendor, ShopProduct } from "./ShopProductsSection";
+import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView"; // Import GlobalPriceComparisonView and CatalogEntry
 import { GroceryItem, GroceriesData, SelectedItem } from "./smart_groceries"; // Make sure GroceryItem is exported and imported
 
-export type ViewMode = "predicted" | "shop";
+// Update ViewMode to use AppViewMode from EnhancedControls
+export type ViewMode = AppViewMode;
 
 export interface CombinedShopViewProps {
   // Data
@@ -29,9 +31,15 @@ export interface CombinedShopViewProps {
   handleSelectNone: () => void;
   
   // Other props
-  categories: string[];
+  categories: string[]; // This refers to predicted categories (e.g., 'dairy', 'meat')
   theme: "light" | "dark";
   userId: string | null;
+
+  // Props specifically for GlobalPriceComparisonView
+  catalog: CatalogEntry[];
+  comparisons: Record<number, { woolworths?: number | string; coles?: number | string }>;
+  onComparisonToggle: (id: number, store: "woolworths" | "coles") => void;
+  // onBack is handled by setViewMode, so not explicitly passed here
 }
 
 export default function CombinedShopView({
@@ -40,8 +48,8 @@ export default function CombinedShopView({
   selectedItems,
   handleQuantityChange,
   handleShopProductsUpdate,
-  viewMode,
-  setViewMode,
+  viewMode, // Updated prop name
+  setViewMode, // Updated prop name
   filteredCategory,
   setFilteredCategory,
   predictedVendorFilter,
@@ -51,12 +59,18 @@ export default function CombinedShopView({
   categories,
   theme,
   userId,
+  catalog, // New prop
+  comparisons, // New prop
+  onComparisonToggle, // New prop
 }: CombinedShopViewProps) {
   
   const isPastOrdersView = viewMode === 'predicted' && filteredCategory === "All Past Orders";
   const sourceData = isPastOrdersView ? orderedGroceries : groceries;
 
   const listItemsByCat = useMemo(() => {
+    // Only process for 'predicted' view, not for 'shop' or 'compare'
+    if (viewMode !== 'predicted') return {}; 
+
     const allItemsFromSource = Object.values(sourceData).flat().filter(Boolean);
     
     // De-duplication Logic remains the same
@@ -97,21 +111,39 @@ export default function CombinedShopView({
         grouped[cat].push(item);
     }
     return grouped;
-  }, [sourceData, filteredCategory, predictedVendorFilter, isPastOrdersView]);
+  }, [sourceData, filteredCategory, predictedVendorFilter, isPastOrdersView, viewMode]); // Added viewMode to dependencies
   
   const visibleCategories = Object.keys(listItemsByCat).sort();
+
   return (
     <div className={`p-4 ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
       <EnhancedControls
         filteredCategory={filteredCategory}
         setFilteredCategory={setFilteredCategory}
-        categories={categories}
-        listView={viewMode}
-        setListView={setViewMode}
+        predictedCategories={categories} // Use predictedCategories prop for clarity
+        viewMode={viewMode} // Pass updated prop name
+        setViewMode={setViewMode} // Pass updated prop name
         handleSelectAll={handleSelectAll}
         handleSelectNone={handleSelectNone}
         predictedVendorFilter={predictedVendorFilter}
         setPredictedVendorFilter={setPredictedVendorFilter}
+        // These props are specifically for "Shop Online" view, will be passed but used conditionally
+        shopVendor={"woolworths"} // Placeholder, will be managed in page.tsx if needed
+        setShopVendor={() => {}} // Placeholder
+        departments={[]} // Placeholder
+        categories={[]} // Placeholder
+        subCategories={[]} // Placeholder
+        selectedDepartmentId={null} // Placeholder
+        selectedCategoryId={null} // Placeholder
+        selectedSubCategoryId={null} // Placeholder
+        onShopCategoryChange={() => {}} // Placeholder
+        specialsSubFilter={""} // Placeholder
+        onSpecialsSubFilterChange={() => {}} // Placeholder
+        onSearchSubmit={() => {}} // Placeholder
+        pastOrderProductIds={new Set()} // Placeholder
+        loadingPastOrders={false} // Placeholder
+        userId={userId} // Pass userId
+        isPastOrdersView={isPastOrdersView} // Pass isPastOrdersView
       />
 
       {viewMode === 'predicted' ? (
@@ -162,7 +194,7 @@ export default function CombinedShopView({
               );
             })
          )
-      ) : (
+      ) : viewMode === 'shop' ? ( // Conditional render for 'shop' view
         <ShopProductsSection
           initialVendor={"woolworths"}
           onShopProductsUpdate={items => handleShopProductsUpdate(items.map(p => ({...p, vendor: "woolworths"})), "woolworths")}
@@ -170,6 +202,16 @@ export default function CombinedShopView({
           selectedItems={selectedItems}
           onQuantityChange={handleQuantityChange}
           userId={userId}
+        />
+      ) : ( // Render GlobalPriceComparisonView for 'compare' view
+        <GlobalPriceComparisonView
+          items={Object.values(groceries).flat().filter(Boolean)} // Use all groceries for comparison
+          catalog={catalog}
+          selectedItems={comparisons} // Renamed for clarity in price comparison context
+          comparisons={comparisons}
+          onToggle={onComparisonToggle}
+          onBack={() => setViewMode("predicted")} // Go back to predicted view when "Back to List" is clicked
+          theme={theme}
         />
       )}
     </div>

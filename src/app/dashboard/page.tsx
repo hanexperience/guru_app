@@ -72,6 +72,7 @@ const features = [
     description: "Grocery predictions & shopping",
     icon: "🥗", // This can be animated in FeaturesGrid
     color: "from-emerald-300 to-teal-200",
+    backgroundImage: "/images/groceryhub.png",
     action: async (router) => {
       const {
         data: { session },
@@ -112,6 +113,7 @@ const features = [
     description: "Plan meals and prep ingredients",
     icon: "🍽️", // This can be animated in FeaturesGrid
     color: "from-emerald-300 to-teal-200",
+    backgroundImage: "/images/prepplate.png",
     action: async (router) => {
       const {
         data: { session },
@@ -784,18 +786,18 @@ export default function Dashboard() {
 
   {/* Social Promo + WrapUpCard: 1/4 width, stacked vertically */}
   <div className="col-span-4 md:col-span-1 flex flex-col gap-6">
-    <SocialPromo
-      // Pass the actual userId from useSupabaseSession
-      userId={userId as string} // Pass userId to SocialPromo
-      followLinkTwitter="https://twitter.com/YourBrand"
-      shareUrl={currentURL}
-      followLinkInstagram="https://www.instagram.com/yourbrand_profile/"
-      shareLinkFacebook="https://yourwebsite.com/your-amazing-post-to-share"
-      followPointsTwitter={50}
-      sharePointsGeneric={50}
-      followPointsInstagram={75}
-      sharePointsFacebook={60}
-    />
+<SocialPromo
+  userId={userId as string}
+  followLinkTwitter="https://twitter.com/wideawakebeets" // Your X profile URL
+  shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" // The URL of a specific tweet to share
+  shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" // The URL of a specific Facebook post to share
+  followLinkInstagram="https://www.instagram.com/yourbrand_profile/" // Your Instagram profile URL
+
+  followPointsTwitter={50}
+  followPointsInstagram={75}
+  sharePointsFacebook={60}
+  sharePointsTwitterShare={70} // Points for sharing on X
+/>
 
   </div>
 </div>

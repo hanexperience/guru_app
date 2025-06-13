@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useMemo, useEffect, useCallback, useRef } from "react"; 
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import { MessageCircle, Loader } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
@@ -12,9 +12,11 @@ import Sidebar from "../components/Sidebar";
 import SideCart from "./SideCart";
 import ChatWindow from "@/components/ChatWindow";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
-import EnhancedControls from "../components/EnhancedControls";
+// Import AppViewMode from EnhancedControls, as it now defines the overall view modes
+import EnhancedControls, { AppViewMode } from "../components/EnhancedControls";
 import ShopProductsSection, { Vendor, ShopProduct, ApiCategory } from './ShopProductsSection';
-import GlobalPriceComparisonView from "./GlobalPriceComparisonView";
+// Import CatalogEntry for the new catalog state
+import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView";
 import ShopProductCard from '../components/ShopProductCard';
 
 // --- CONSTANTS ---
@@ -37,8 +39,9 @@ export type GroceryItem = {
   };
   predicted_quantity?: number;
   estimated_next_purchase?: string;
-  woolworths_product_id?: string; 
-  coles_product_id?: string;    
+  woolworths_product_id?: string;
+  coles_product_id?: string;
+  vendor?: "woolworths" | "coles"; // Add this line
   category: string;
   image_url?: string;
 };
@@ -63,22 +66,22 @@ export default function SmartGroceries() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const { selectedItems, setSelectedItems, vendorFilter: cartVendorFilter, setVendorFilter: setCartVendorFilter, sendToStore, sendToBoth, handleShopProductsUpdate: contextHandleUpdate, setPredictedItemsInContext, setOrderedItemsInContext, } = useCart();
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  
+
   // --- STATE MANAGEMENT ---
 
-  // 1. View Controller State
-  const [viewMode, setViewMode] = useState<'predicted' | 'shop' | 'comparison'>("predicted");
+  // 1. View Controller State (updated to AppViewMode)
+  const [viewMode, setViewMode] = useState<AppViewMode>("predicted");
 
   // 2. General App State
   const [error, setError] = useState<string | null>(null);
   const [isSetupLoading, setIsSetupLoading] = useState(true); // Manages setup check loading
   const [showCart, setShowCart] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
-  
+
   // 3. Setup Status State
   const [extensionInstalled, setExtensionInstalled] = useState(false);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
-  const [invoicesUploaded, setInvoicesUploaded] = useState(false);
+  const [invoicesUploaded, setInvoicesUploaded] = useState(0); // Changed to number
   const [totalInvoices, setTotalInvoices] = useState(0);
 
   // 4. "My Lists" (Predicted) View State
@@ -108,17 +111,27 @@ export default function SmartGroceries() {
   const [pastOrderProductIds, setPastOrderProductIds] = useState<Set<string>>(new Set());
   const [loadingPastOrders, setLoadingPastOrders] = useState(false);
 
+  // 6. "Price Comparison" View State (NEW)
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(false); // Set to false initially, fetch when needed
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  // This state will track which store's product is "selected" in the comparison view.
+  // It's different from `selectedItems` which is for the cart.
+  const [selectedComparisonItems, setSelectedComparisonItems] = useState<Record<number, { woolworths: boolean; coles: boolean }>>({});
+  // This state will store the price data from both stores for each item, to be passed to GlobalPriceComparisonView
+  const [itemComparisons, setItemComparisons] = useState<Record<number, { woolworths?: number | string; coles?: number | string }>>({});
+
+
   // --- DERIVED STATE ---
-  // This value is now derived from state, not hardcoded.
-  const effectiveCompleteSetup = extensionInstalled && onboardingComplete && invoicesUploaded;
+  const effectiveCompleteSetup = extensionInstalled && onboardingComplete && invoicesUploaded > 0;
 
   // --- DATA FETCHING & LOGIC ---
 
-  // ✅ RESTORED: Effect for initial setup status
-  // --- DATA FETCHING & LOGIC ---
+  // Effect for initial setup status
   useEffect(() => {
     if (!userId) return;
     setIsSetupLoading(true);
+    console.log("Fetching setup status for userId:", userId); // Debugging log
     Promise.all([
       new Promise<boolean>(resolve => {
         function onMsg(e: MessageEvent) { if (e.data?.action === 'extensionLoaded') { window.removeEventListener('message', onMsg); resolve(true); } }
@@ -131,23 +144,24 @@ export default function SmartGroceries() {
     ]).then(([extInstalled, { data: prefsData }, { count: invCount }]) => {
       setExtensionInstalled(extInstalled);
       setOnboardingComplete(!!prefsData?.onboarding_complete);
-      const hasInvoices = (invCount ?? 0) > 0;
-      setInvoicesUploaded(hasInvoices);
+      setInvoicesUploaded(invCount ?? 0); // Directly set count
       setTotalInvoices(invCount ?? 0);
+      console.log("Setup status fetched:", { extInstalled, onboardingComplete: !!prefsData?.onboarding_complete, hasInvoices: (invCount ?? 0) > 0, totalInvoices: invCount }); // Debugging log
     }).catch(err => {
       console.error("Error bootstrapping setup:", err);
       setError("Could not verify your setup status.");
     }).finally(() => {
-      // ✅ This fixes the infinite loading spinner on the setup screen.
       setIsSetupLoading(false);
     });
   }, [userId]);
-  
-// Effect to fetch "My Lists" data
+
+  // Effect to fetch "My Lists" data (predicted and ordered groceries)
   useEffect(() => {
     if (!userId) return;
     setIsLoadingGroceries(true);
     setError(null);
+    console.log("Fetching groceries for userId:", userId); // Debugging log
+
     fetch(`${API_URL}/login`, {
         method: "POST",
         credentials: "include",
@@ -167,6 +181,7 @@ export default function SmartGroceries() {
         const { ordered_groceries } = await ordRes.json();
         setGroceries(predicted_groceries || {});
         setOrderedGroceries(ordered_groceries || {});
+        console.log("Groceries fetched:", { predicted: Object.keys(predicted_groceries || {}).length, ordered: Object.keys(ordered_groceries || {}).length }); // Debugging log
     })
     .catch(e => {
         console.error("Error fetching groceries:", e);
@@ -174,6 +189,39 @@ export default function SmartGroceries() {
     })
     .finally(() => setIsLoadingGroceries(false));
   }, [userId]);
+
+  // NEW: Effect to fetch product catalog only when viewMode is "compare"
+  useEffect(() => {
+    if (viewMode === "compare" && userId && catalog.length === 0 && !loadingCatalog) {
+      console.log("Fetching product catalog for comparison view...");
+      setLoadingCatalog(true);
+      setCatalogError(null);
+      fetch(`${API_URL}/api/product_catalog`)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          return response.json();
+        })
+        .then(data => {
+          setCatalog(data || []);
+          setCatalogError(null);
+          console.log("Product catalog fetched successfully, items:", (data || []).length);
+        })
+        .catch(e => {
+          console.error("Error fetching product catalog:", e);
+          setCatalogError(e.message || "Failed to load product catalog.");
+        })
+        .finally(() => {
+          setLoadingCatalog(false);
+        });
+    }
+    // If we switch away from compare mode, we can clear the catalog to save memory
+    if (viewMode !== "compare" && catalog.length > 0) {
+      setCatalog([]);
+      console.log("Cleared product catalog as not in comparison view.");
+    }
+  }, [viewMode, userId, catalog.length, loadingCatalog]); // Added catalog.length and loadingCatalog to dependencies
 
   const resetShopFilters = useCallback(() => {
     setSelectedDepartmentId(SPECIALS_DEPARTMENT_ID);
@@ -202,15 +250,9 @@ export default function SmartGroceries() {
           if (item.coles_product_id) ids.add(item.coles_product_id);
         });
         setPastOrderProductIds(ids);
+        console.log("Past order product IDs fetched:", ids.size); // Debugging log
       }).catch(err => console.error("Error fetching past orders:", err)).finally(() => setLoadingPastOrders(false));
   }, [userId, shopVendor]);
-  
-  useEffect(() => {
-    fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
-      setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...(data || [])]);
-      resetShopFilters();
-    });
-  }, [shopVendor, resetShopFilters]);
 
   useEffect(() => {
     if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID) { setCategories([]); setSelectedCategoryId(null); return; }
@@ -235,16 +277,11 @@ export default function SmartGroceries() {
     setShopCurrentPage(1);
   }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
 
-// Main Effect to fetch shop products based on all filters
-// In page.tsx
-
-// Main Effect to fetch shop products based on all filters
-useEffect(() => {
+  // Main Effect to fetch shop products based on all filters
+  useEffect(() => {
     // This guard ensures this fetch only runs when in 'shop' mode.
     if (viewMode !== 'shop') return;
-    
-    // ✅ FIXED: Add this new guard clause.
-    // This line tells the code to wait if we need past order IDs but they are still loading.
+
     if (specialsSubFilter === 'on_my_past_orders' && loadingPastOrders) {
       return;
     }
@@ -273,7 +310,7 @@ useEffect(() => {
         const mappedProducts: ShopProduct[] = (data.results || []).map((p: any) => ({ ...p, vendor: shopVendor }));
         setShopProducts(mappedProducts);
         setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
-        
+
         if (contextUpdater.current) {
           contextUpdater.current(mappedProducts, shopVendor);
         }
@@ -281,40 +318,69 @@ useEffect(() => {
       .catch(err => setError(err.message))
       .finally(() => setIsShopLoading(false));
 
-  // The dependency array is correct and does not need to change.
-  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, specialsSubFilter, pastOrderProductIds, loadingPastOrders]); // Added loadingPastOrders to dependencies
+  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, specialsSubFilter, pastOrderProductIds, loadingPastOrders]);
+
   useEffect(() => {
-  // If we switch to shop mode and there are no products loaded yet,
-  // we can trigger a fetch by resetting the page to 1.
-  // This is efficient because the main fetch hook already depends on `shopCurrentPage`.
   if (viewMode === 'shop' && shopProducts.length === 0) {
     setShopCurrentPage(1);
   }
 }, [viewMode, shopProducts.length]);
 
   // --- HANDLERS ---
-  const handleQuantityChange = useCallback((id: number, delta: number, price: number) => {
-    setSelectedItems(prev => {
-        const currentQuantity = prev[id]?.quantity || 0;
-        const newQuantity = Math.max(0, currentQuantity + delta);
-        if (newQuantity === 0) {
-            const { [id]: _, ...rest } = prev;
-            return rest;
-        }
-        return { ...prev, [id]: { quantity: newQuantity, price } };
-    });
-  }, [setSelectedItems]);
+const handleQuantityChange = useCallback((id: number, delta: number, price: number) => {
+  setSelectedItems(prev => {
+      const currentQuantity = prev[id]?.quantity || 0;
+      const newQuantity = Math.max(0, currentQuantity + delta);
+      if (newQuantity === 0) {
+          const { [id]: _, ...rest } = prev;
+          console.log("handleQuantityChange: Removing item, new selectedItems:", Object.keys(rest).length);
+          return rest;
+      }
+      const newState = { ...prev, [id]: { quantity: newQuantity, price } };
+      console.log("handleQuantityChange: Updating item, new selectedItems:", Object.keys(newState).length);
+      return newState;
+  });
+}, [setSelectedItems]);
   const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
     setShopSearchQuery("");
     if (level === 0) setSelectedDepartmentId(id);
     else if (level === 1) setSelectedCategoryId(id);
     else if (level === 2) setSelectedSubCategoryId(id);
   }, []);
+
   const handleSearchSubmit = useCallback((query: string) => {
     setShopSearchQuery(query);
     setSelectedDepartmentId(null);
   }, []);
-  const selectAllItems = () => { /* your logic */ };
+
+  const selectAllItems = useCallback(() => {
+    // Logic to select all predicted items
+    const allGroceries = Object.values(groceries).flat();
+    const newSelectedItems: Record<number, SelectedItem> = {};
+    allGroceries.forEach(item => {
+      if (item && item.id) {
+        newSelectedItems[item.id] = { quantity: 1, price: Number(item.price) || 0 };
+      }
+    });
+    setSelectedItems(newSelectedItems);
+  }, [groceries, setSelectedItems]);
+
+  // NEW: Handler for price comparison view item selection
+  const handleComparisonToggle = useCallback((id: number, store: "woolworths" | "coles") => {
+    setSelectedComparisonItems(prev => {
+      const current = prev[id] || { woolworths: false, coles: false };
+      const newSelection = {
+        ...current,
+        // Toggle the selected store for this item, and ensure only one is true
+        // If the selected store is already true, it will become false, making it unselected.
+        woolworths: store === 'woolworths' ? !current.woolworths : false,
+        coles: store === 'coles' ? !current.coles : false,
+      };
+      console.log(`Toggling comparison for item ${id} at ${store}. New state:`, newSelection); // Debugging log
+      return newSelection;
+    });
+  }, []);
+
 
   // --- MEMOIZED VALUES FOR RENDERING ---
   const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
@@ -328,21 +394,30 @@ useEffect(() => {
         const updatedItem = { ...item };
         updatedItem.woolworths_product_id = item.woolworths_product_id || existingItem.woolworths_product_id;
         updatedItem.coles_product_id = item.coles_product_id || existingItem.coles_product_id;
+        // Merge prices arrays, ensuring no duplicates and that both woolworths and coles prices are carried over
+        updatedItem.prices = {
+          woolworths: [...(existingItem.prices?.woolworths || []), ...(item.prices?.woolworths || [])].filter((value, index, self) => index === self.findIndex((t) => t.price === value.price && t.source === value.source)),
+          coles: [...(existingItem.prices?.coles || []), ...(item.prices?.coles || [])].filter((value, index, self) => index === self.findIndex((t) => t.price === value.price && t.source === value.source)),
+        };
+
         uniqueItems.set(key, updatedItem);
       } else {
         uniqueItems.set(key, { ...item });
       }
     }
+    console.log("Flattened and deduplicated items:", uniqueItems.size); // Debugging log
     return Array.from(uniqueItems.values());
   }, [sourceData]);
 
   const predictedItemsFlat = useFlattenAndDedupe(groceries);
   const orderedItemsFlat = useFlattenAndDedupe(orderedGroceries);
-  
+
   const isPastOrdersView = viewMode === 'predicted' && filteredCategory === 'All Past Orders';
 
   const filteredItems = useMemo(() => {
+    // This filter is primarily for 'predicted' view
     if (viewMode !== 'predicted') return [];
+
     const sourceItems = isPastOrdersView ? orderedItemsFlat : predictedItemsFlat;
     let itemsToDisplay = sourceItems;
     if (filteredCategory !== 'all' && filteredCategory !== 'Next Shop Prediction' && !isPastOrdersView) {
@@ -351,25 +426,90 @@ useEffect(() => {
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }
+    console.log("Filtered items for predicted view:", itemsToDisplay.length); // Debugging log
     return itemsToDisplay;
   }, [viewMode, filteredCategory, predictedVendorFilter, predictedItemsFlat, orderedItemsFlat, isPastOrdersView]);
 
+  // Grouped items is only used for `renderPredictedView`, so it correctly uses `filteredItems`
   const groupedItems = useMemo(() => filteredItems.reduce((acc, item) => {
     const cat = item.category || "Uncategorized";
     (acc[cat] = acc[cat] || []).push(item);
     return acc;
   }, {} as Record<string, GroceryItem[]>), [filteredItems]);
-  
+
   const allAvailableCategories = useMemo(() => {
       const cats = new Set<string>(["all", "Next Shop Prediction", "All Past Orders"]);
       Object.keys(groceries).forEach(cat => cats.add(cat));
       Object.keys(orderedGroceries).forEach(cat => cats.add(cat));
-      return Array.from(cats).filter(Boolean);
+      return Array.from(cats).filter(Boolean).sort();
   }, [groceries, orderedGroceries]);
 
   // Update cart context
   useEffect(() => { setPredictedItemsInContext(predictedItemsFlat) }, [predictedItemsFlat, setPredictedItemsInContext]);
   useEffect(() => { setOrderedItemsInContext(orderedItemsFlat) }, [orderedItemsFlat, setOrderedItemsInContext]);
+
+  const comparisonItems = useMemo(() => {
+    // We need to find the full GroceryItem object for each selected item in the cart.
+    const allKnownGroceryItems = predictedItemsFlat.concat(orderedItemsFlat); // Combine for a broader search
+
+    const itemsInCartForComparison: GroceryItem[] = [];
+    Object.keys(selectedItems).forEach(idStr => {
+      const itemId = Number(idStr);
+      // IMPORTANT CHANGE: Only include if quantity > 0
+      if (selectedItems[itemId] && selectedItems[itemId].quantity > 0) {
+        const itemInGroceryData = allKnownGroceryItems.find(item => item.id === itemId);
+        if (itemInGroceryData) {
+          itemsInCartForComparison.push(itemInGroceryData);
+        }
+      }
+    });
+    console.log("Comparison items (from cart, quantity > 0):", itemsInCartForComparison.length, itemsInCartForComparison); // Debugging log
+    return itemsInCartForComparison;
+  }, [selectedItems, predictedItemsFlat, orderedItemsFlat]);
+
+  // NEW: Memoized price comparison data for items in the cart
+  const comparisonPrices = useMemo(() => {
+    const prices: Record<number, { woolworths?: number | string; coles?: number | string }> = {};
+    comparisonItems.forEach(item => {
+      // Use the 'prices' field from the GroceryItem if available, otherwise fallback to 'price'
+      prices[item.id] = {
+        woolworths: item.prices?.woolworths?.[0]?.price ?? item.price, // Fallback to item.price if prices array is empty
+        coles: item.prices?.coles?.[0]?.price ?? item.price, // Fallback to item.price if prices array is empty
+      };
+    });
+    console.log("Comparison prices calculated:", prices); // Debugging log
+    return prices;
+  }, [comparisonItems]);
+
+  // NEW: Memoized initial selections for items in the cart in comparison view
+  const initialComparisonSelections = useMemo(() => {
+    const selections: Record<number, { woolworths: boolean; coles: boolean }> = {};
+    comparisonItems.forEach(item => {
+      // Use the prices from `comparisonPrices` for consistent logic
+      const woolPrice = Number(comparisonPrices[item.id]?.woolworths);
+      const colesPrice = Number(comparisonPrices[item.id]?.coles);
+
+      if (!isNaN(woolPrice) && !isNaN(colesPrice) && woolPrice > 0 && colesPrice > 0) {
+        selections[item.id] = {
+          woolworths: woolPrice <= colesPrice,
+          coles: colesPrice < woolPrice,
+        };
+      } else if (!isNaN(woolPrice) && woolPrice > 0) {
+        selections[item.id] = { woolworths: true, coles: false };
+      } else if (!isNaN(colesPrice) && colesPrice > 0) {
+        selections[item.id] = { woolworths: false, coles: true };
+      } else {
+        selections[item.id] = { woolworths: false, coles: false };
+      }
+    });
+    console.log("Initial comparison selections calculated:", selections); // Debugging log
+    return selections;
+  }, [comparisonItems, comparisonPrices]); // Added comparisonPrices to dependencies
+
+  // Effect to update selectedComparisonItems when the set of items in the cart changes
+  useEffect(() => {
+      setSelectedComparisonItems(initialComparisonSelections);
+  }, [initialComparisonSelections]);
 
 
   const renderPredictedView = () => {
@@ -389,25 +529,32 @@ useEffect(() => {
       'pantry': '/images/pantry.png',
       'freezer': '/images/freezer.png',
       'snacks & confectionery': '/images/snacks_confectionary.png',
-      'drinks': '/images/drinks.png'
+      // 'drinks' is duplicated, corrected to remove
     };
     const defaultCategoryImage = '/images/default_category.png';
 
     const itemsWithHeaders: React.ReactNode[] = [];
     let lastCategory: string | null = null;
 
-    filteredItems.forEach((item) => {
+    // Sort items by category for consistent grouping, then by name
+    const sortedFilteredItems = [...filteredItems].sort((a, b) => {
+      const catA = a.category || "Uncategorized";
+      const catB = b.category || "Uncategorized";
+      if (catA !== catB) return catA.localeCompare(catB);
+      return a.item_name.localeCompare(b.item_name);
+    });
+
+    sortedFilteredItems.forEach((item) => {
       const currentCategory = item.category || "Uncategorized";
-      
+
       if (currentCategory !== lastCategory) {
         const categoryKey = currentCategory.toLowerCase().replace(/_/g, " ");
         const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage;
 
-        // ✅ FIXED: This final version combines the cover image with the product card's flex structure.
         itemsWithHeaders.push(
           <div key={`header-${currentCategory}`} className="relative rounded-xl shadow-md overflow-hidden group flex flex-col bg-gray-900">
             {/* 1. Background Image */}
-            <Image 
+            <Image
               src={imageUrl}
               alt={currentCategory}
               fill
@@ -431,7 +578,7 @@ useEffect(() => {
 
       const woolworthsPrice = item.prices?.woolworths?.[0]?.price;
       const colesPrice = item.prices?.coles?.[0]?.price;
-        
+
       itemsWithHeaders.push(
         <ShopProductCard
           key={item.id}
@@ -458,8 +605,10 @@ useEffect(() => {
         {itemsWithHeaders}
       </motion.div>
     );
-    
-  };  const renderShopView = () => (
+
+  };
+
+  const renderShopView = () => (
     <ShopProductsSection
       products={shopProducts} isLoading={isShopLoading} theme={theme}
       selectedItems={selectedItems} onQuantityChange={handleQuantityChange}
@@ -467,16 +616,37 @@ useEffect(() => {
     />
   );
 
+  const renderPriceComparisonView = () => {
+    console.log("Rendering Price Comparison View.");
+    console.log("Loading Catalog:", loadingCatalog);
+    console.log("Catalog Error:", catalogError);
+    console.log("Selected Items in Cart (keys):", Object.keys(selectedItems).length);
+    console.log("Comparison Items (derived from cart):", comparisonItems.length);
+
+    if (loadingCatalog) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    if (catalogError) return <div className="text-red-500 text-center py-8">Error loading comparison data: {catalogError}</div>;
+    if (Object.keys(selectedItems).length === 0) return <div className="text-center py-16 text-gray-500">Add items to your cart to see price comparisons.</div>;
+
+
+    return (
+      <GlobalPriceComparisonView
+        items={comparisonItems} // CHANGED: Pass only items from the cart for comparison
+        catalog={catalog}
+        selectedItems={selectedComparisonItems}
+        comparisons={comparisonPrices}
+        onToggle={handleComparisonToggle}
+        onBack={() => setViewMode("predicted")}
+        theme={theme}
+      />
+    );
+  };
+
   const contextUpdater = useRef(contextHandleUpdate);
   useEffect(() => {
     contextUpdater.current = contextHandleUpdate;
   }, [contextHandleUpdate]);
-  
-  // --- MAIN RETURN STATEMENT ---
-  if (sessionLoading || isSetupLoading) {
-    return <div className="flex items-center justify-center min-h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
-  }
 
+  // --- MAIN RETURN STATEMENT ---
   if (sessionLoading || isSetupLoading) {
     return <div className="flex items-center justify-center min-h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
   }
@@ -491,9 +661,9 @@ useEffect(() => {
             {effectiveCompleteSetup ? (
               <>
                  <EnhancedControls
-                  listView={viewMode} setListView={setViewMode} theme={theme}
+                  viewMode={viewMode} setViewMode={setViewMode} theme={theme} // Updated prop names
                   filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
-                  predictedCategories={allAvailableCategories}
+                  predictedCategories={allAvailableCategories} // Used for predicted & comparison category filters
                   handleSelectAll={selectAllItems} handleSelectNone={() => setSelectedItems({})}
                   predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
                   isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
@@ -504,22 +674,22 @@ useEffect(() => {
                   onSearchSubmit={handleSearchSubmit} pastOrderProductIds={pastOrderProductIds}
                   loadingPastOrders={loadingPastOrders} userId={userId}
                 />
-                
+
                 {viewMode === 'predicted' && renderPredictedView()}
                 {viewMode === 'shop' && renderShopView()}
-                {/* Other views can be added here */}
+                {viewMode === 'compare' && renderPriceComparisonView()} {/* Corrected to 'compare' */}
               </>
             ) : (
                 <SmartSetupSteps
                     extensionInstalled={extensionInstalled} onboardingComplete={onboardingComplete}
-                    invoicesUploaded={invoicesUploaded} totalInvoices={totalInvoices}
+                    invoicesUploaded={invoicesUploaded > 0} totalInvoices={totalInvoices}
                     onUploadClick={()=>{}} onGuideClick={()=>{}} onRefresh={()=>{}}
                 />
             )}
             {error && <div className="text-red-500 text-center">Error: {error}</div>}
           </div>
         </main>
-      </div>      
+      </div>
       <ChatWindow isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} handleChatSubmit={()=>{}} chatInput={""} setChatInput={()=>{}} chatResponse={""} chatLoading={false} />
     </div>
   );

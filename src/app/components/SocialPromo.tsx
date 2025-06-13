@@ -3,17 +3,18 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { motion, animate, AnimatePresence } from "framer-motion";
-import { Twitter, Share2, Instagram, Facebook, Gift, CheckCircle, X, Trophy, Star } from "lucide-react"; // Added Trophy, Star
+import { Twitter, Share2, Instagram, Facebook, Gift, CheckCircle, X, Trophy, Star } from "lucide-react";
 import Confetti from 'react-confetti';
 import { useWindowSize } from '@uidotdev/usehooks';
 
 // Base URL for your Flask endpoint
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
-type ActionKey = 'followTwitter' | 'shareGeneric' | 'followInstagram' | 'shareFacebook';
+// FIX 2: Added 'shareTwitter' to ActionKey
+type ActionKey = 'followTwitter' | 'shareGeneric' | 'followInstagram' | 'shareFacebook' | 'shareTwitter';
 
 interface SocialPromoProps {
-  userId: string; // Add userId prop here
+  userId: string;
   followLinkTwitter: string;
   shareUrl: string;
   followLinkInstagram?: string;
@@ -22,6 +23,10 @@ interface SocialPromoProps {
   sharePointsGeneric?: number;
   followPointsInstagram?: number;
   sharePointsFacebook?: number;
+  // FIX 1: Corrected type and removed duplicate shareLinkTwitter
+  shareLinkTwitter?: string; // This is the URL of the tweet to share
+  // FIX 5: Added sharePointsTwitterShare to props interface
+  sharePointsTwitterShare?: number;
 }
 
 function AnimatedPoints({ points }: { points: number }) {
@@ -41,7 +46,7 @@ function AnimatedPoints({ points }: { points: number }) {
 }
 
 export default function SocialPromo({
-  userId, // Destructure userId prop
+  userId,
   followLinkTwitter,
   shareUrl,
   followLinkInstagram,
@@ -50,6 +55,8 @@ export default function SocialPromo({
   sharePointsGeneric = 50,
   followPointsInstagram = 50,
   sharePointsFacebook = 50,
+  shareLinkTwitter, // Now correctly typed as string (or undefined)
+  sharePointsTwitterShare = 50, // New prop for Twitter share points
 }: SocialPromoProps) {
   // persisted state from backend
   const [hasFollowedTwitter, setHasFollowedTwitter] = useState(false);
@@ -70,21 +77,24 @@ export default function SocialPromo({
     followInstagram: "from-purple-500 via-pink-500 to-orange-500", // Instagram gradient
     shareGeneric: "from-green-400 via-teal-500 to-emerald-600", // Generic share, a pleasant green (will not be used for display)
     shareFacebook: "from-blue-600 via-blue-700 to-blue-800", // Facebook blue
+    // FIX 3: Added shareTwitter gradient
+    shareTwitter: "from-blue-300 via-blue-400 to-blue-500", // A slightly lighter blue for sharing on X
   }), []);
 
   // Define button colors for each social media card for the disabled state
   const buttonColors: Record<ActionKey, { bg: string; text: string; spinner: string }> = useMemo(() => ({
     followTwitter: { bg: 'bg-blue-200', text: 'text-blue-700', spinner: 'border-blue-600' },
     followInstagram: { bg: 'bg-purple-200', text: 'text-purple-700', spinner: 'border-purple-600' },
-    shareGeneric: { bg: 'bg-green-200', text: 'text-green-700', spinner: 'border-green-600' }, // (will not be used for display)
+    shareGeneric: { bg: 'bg-green-200', text: 'text-green-700', spinner: 'border-green-600' },
     shareFacebook: { bg: 'bg-blue-200', text: 'text-blue-700', spinner: 'border-blue-600' },
+    // FIX 3: Added shareTwitter button colors
+    shareTwitter: { bg: 'bg-blue-200', text: 'text-blue-700', spinner: 'border-blue-600' }, // Same as followTwitter for consistency
   }), []);
 
   // Load persisted promo status once on mount
   useEffect(() => {
-    // Use the userId prop directly
     if (!userId) {
-      setStatusLoaded(true); // Treat as loaded if no user to track (e.g., if user not logged in yet)
+      setStatusLoaded(true);
       return;
     }
 
@@ -107,7 +117,7 @@ export default function SocialPromo({
       }
     }
     loadStatus();
-  }, [userId]); // Dependency on userId prop
+  }, [userId]);
 
   // Animation variants (remain unchanged)
   const cardVariants = {
@@ -120,7 +130,7 @@ export default function SocialPromo({
     tap: { scale: 0.95 }
   };
 
-  // Define steps in order (MODIFIED ORDER AND REMOVED GENERIC CARD)
+  // Define steps in order
   const steps = useMemo(() => {
     const list: Array<{
       key: ActionKey;
@@ -133,19 +143,67 @@ export default function SocialPromo({
       done: boolean;
       setter: React.Dispatch<React.SetStateAction<boolean>>;
     }> = [];
-    
-    // 1. Instagram
-    if (followLinkInstagram) list.push({ key: 'followInstagram', title: 'Follow on Instagram', ptsLabel: `${followPointsInstagram} PTS`, desc: 'Join our Instagram community and earn points!', icon: <Instagram size={40} />, link: followLinkInstagram, points: followPointsInstagram, done: hasFollowedInstagram, setter: setHasFollowedInstagram });
-    
-    // 2. Facebook
-    if (shareLinkFacebook) list.push({ key: 'shareFacebook', title: 'Share on Facebook', ptsLabel: `${sharePointsFacebook} PTS`, desc: 'Spread the word on Facebook and earn points.', icon: <Facebook size={40} />, link: shareLinkFacebook, points: sharePointsFacebook, done: hasSharedFacebook, setter: setHasSharedFacebook });
-    
-    // 3. Twitter
-    list.push({ key: 'followTwitter', title: 'Follow Us on X', ptsLabel: `${followPointsTwitter} PTS`, desc: 'Earn points by following our X account.', icon: <Twitter size={40} />, link: followLinkTwitter, points: followPointsTwitter, done: hasFollowedTwitter, setter: setHasFollowedTwitter });
-    
-    return list;
-  }, [hasFollowedTwitter, hasSharedGeneric, hasFollowedInstagram, hasSharedFacebook, followLinkInstagram, shareLinkFacebook, followLinkTwitter, followPointsTwitter, followPointsInstagram, sharePointsGeneric, sharePointsFacebook]);
 
+    // 1. Instagram (Follow)
+    if (followLinkInstagram) list.push({
+      key: 'followInstagram',
+      title: 'Follow on Instagram',
+      ptsLabel: `${followPointsInstagram} PTS`,
+      desc: 'Join our Instagram community and earn points!',
+      icon: <Instagram size={40} />,
+      link: followLinkInstagram,
+      points: followPointsInstagram,
+      done: hasFollowedInstagram,
+      setter: setHasFollowedInstagram
+    });
+
+    // 2. Facebook (Share an existing Facebook post)
+    if (shareLinkFacebook) list.push({
+      key: 'shareFacebook',
+      title: 'Share on Facebook',
+      ptsLabel: `${sharePointsFacebook} PTS`,
+      desc: 'Share our latest update on Facebook!',
+      icon: <Facebook size={40} />,
+      link: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLinkFacebook)}`,
+      points: sharePointsFacebook,
+      done: hasSharedFacebook,
+      setter: setHasSharedFacebook
+    });
+
+    // 3. X (formerly Twitter) (Share an existing Tweet)
+    // Use `shareLinkTwitter` prop for the URL of the specific tweet to share
+    if (shareLinkTwitter) list.push({
+      key: 'shareTwitter', // Use the new action key
+      title: 'Share on X',
+      ptsLabel: `${sharePointsTwitterShare} PTS`, // Use the new points prop
+      desc: 'Retweet our latest news and earn points!',
+      icon: <Twitter size={40} />,
+      // Construct the share link for an existing tweet
+      link: `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareLinkTwitter)}&text=${encodeURIComponent('Check out this amazing update from @WideawakeBeets!')}&via=WideawakeBeets`, // Added your brand handle
+      points: sharePointsTwitterShare,
+      done: hasSharedGeneric, // Re-using state for simplicity. Consider adding a new `hasSharedTwitter` state if logic becomes more complex.
+      setter: setHasSharedGeneric // Re-using setter
+    });
+
+    // 4. Original Follow on X (if you want to keep it separate)
+    list.push({
+      key: 'followTwitter',
+      title: 'Follow Us on X',
+      ptsLabel: `${followPointsTwitter} PTS`,
+      desc: 'Earn points by following our X account.',
+      icon: <Twitter size={40} />,
+      link: followLinkTwitter, // This is your X profile URL
+      points: followPointsTwitter,
+      done: hasFollowedTwitter,
+      setter: setHasFollowedTwitter
+    });
+
+    return list;
+  }, [
+    hasFollowedTwitter, hasSharedGeneric, hasFollowedInstagram, hasSharedFacebook,
+    followLinkInstagram, shareLinkFacebook, shareLinkTwitter, followLinkTwitter, // `shareLinkTwitter` is now correctly used here
+    followPointsTwitter, followPointsInstagram, sharePointsFacebook, sharePointsTwitterShare
+  ]);
 
   // Pick first incomplete step
   const current = steps.find(step => !step.done);
@@ -166,11 +224,14 @@ export default function SocialPromo({
     }
 
     // Open or share logic remains the same
-    if (key === 'followTwitter' || key === 'followInstagram') window.open(link, '_blank');
-    else if (key === 'shareGeneric') {
-      if (navigator.share) await navigator.share({ title, text: desc, url: link });
-      else { await navigator.clipboard.writeText(link); setMessage('Link copied!'); }
-    } else if (key === 'shareFacebook') window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`, '_blank', 'width=600,height=400');
+    if (key === 'followTwitter' || key === 'followInstagram') {
+      window.open(link, '_blank');
+    } else if (key === 'shareFacebook') {
+      window.open(link, '_blank', 'width=600,height=400'); // link is already encoded and contains the full share URL
+    } else if (key === 'shareTwitter') { // FIX 4: Explicitly handle shareTwitter (though falls through to default window.open)
+        window.open(link, '_blank', 'width=600,height=400'); // link is already the full X share intent URL
+    }
+    // No `else if (key === 'shareGeneric')` needed if it's removed from `steps`
 
     setLoadingKey(key);
     setMessage(null);
@@ -180,7 +241,7 @@ export default function SocialPromo({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: key, user_id: userId }) // Pass userId prop
+        body: JSON.stringify({ action: key, user_id: userId })
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Action failed');
@@ -202,10 +263,7 @@ export default function SocialPromo({
     }
   };
 
-  const dismiss = (setter: React.Dispatch<React.SetStateAction<boolean>>) => setter(true); // Modified to accept setter
-
-  // Get the specific colors for the current action's button
-  // const currentButtonColors = buttonColors[key]; // This line will be moved inside the `if (current)` block
+  const dismiss = (setter: React.Dispatch<React.SetStateAction<boolean>>) => setter(true);
 
   return (
     <div className="space-y-6 w-full">
@@ -218,7 +276,7 @@ export default function SocialPromo({
         )}
       </AnimatePresence>
       <div className="flex justify-center items-center p-4">
-        {current ? ( // Render the current task card if available
+        {current ? (
           <motion.div
             variants={cardVariants}
             initial="initial"
@@ -249,7 +307,7 @@ export default function SocialPromo({
             </motion.button>
             <button onClick={() => dismiss(current.setter)} className="absolute top-2 right-2 text-white opacity-50 hover:opacity-80"><X size={20}/></button>
           </motion.div>
-        ) : ( // Render the success card if all tasks are done
+        ) : (
           <motion.div
             variants={cardVariants}
             initial="initial"
@@ -296,11 +354,11 @@ export default function SocialPromo({
           )}
 
           {/* Connector for Facebook -> Twitter */}
-          {(shareLinkFacebook || followLinkTwitter) && (
+          {(shareLinkFacebook || followLinkTwitter) && ( // Note: This connector also applies to shareTwitter
             <div className={`w-10 h-1 rounded-full transition-colors duration-500 ${hasSharedFacebook || hasFollowedTwitter ? "bg-gradient-to-r from-blue-400 to-blue-500" : "bg-gray-200 dark:bg-gray-700"}`}></div>
           )}
 
-          {/* Twitter progress indicator */}
+          {/* Twitter progress indicator (applies to both follow and share on X) */}
           <motion.div
             className={`w-3 h-3 rounded-full transition-colors duration-300 ${hasFollowedTwitter ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`}
             animate={{ scale: hasFollowedTwitter ? [1, 1.2, 1] : 1}}

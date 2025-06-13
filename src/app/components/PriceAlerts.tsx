@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronDown, ChevronUp, Minus, Plus, ShoppingCart, Loader } from 'lucide-react' // Added ShoppingCart
+import { ChevronDown, ChevronUp, Minus, Plus, ShoppingCart, Loader } from 'lucide-react'
 import Image from 'next/image'
 import { supabase } from '@/lib/supabaseClient'
 
@@ -10,9 +10,9 @@ export interface PriceAlert {
   woolworths_product_id: string
   product_name: string
   image_url: string
-  was_price: string // Keep as string for display, parse for math
-  price: string       // Keep as string for display, parse for math
-  save_amount: string // Keep as string for display, parse for math
+  was_price: string
+  price: string
+  save_amount: string
 }
 
 export interface PriceAlertsProps {
@@ -31,8 +31,8 @@ export default function PriceAlerts({
   const [alerts, setAlerts] = useState<PriceAlert[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [showAll, setShowAll] = useState(false)
-  const [itemAddedFeedback, setItemAddedFeedback] = useState<number | null>(null); // For add to cart feedback
+  const [showAll, setShowAll] = useState(false) // Initial state for showing all or limited items
+  const [itemAddedFeedback, setItemAddedFeedback] = useState<number | null>(null);
 
   useEffect(() => {
     async function fetchPriceAlerts() {
@@ -48,12 +48,11 @@ export default function PriceAlerts({
       }
       const userId = sessionData.session.user.id;
 
-      // Corrected Supabase query for userItems
       const { data: userItems, error: uiErr } = await supabase
         .from('grocery_items')
         .select('woolworths_product_id')
         .eq('user_id', userId)
-        .not('woolworths_product_id', 'is', null); // Corrected filter
+        .not('woolworths_product_id', 'is', null);
 
       if (uiErr) {
         setError(`Failed to load your preferences: ${uiErr.message}`);
@@ -73,7 +72,6 @@ export default function PriceAlerts({
         userItems.map((i) => String(i.woolworths_product_id)).filter(Boolean)
       );
 
-      // Ensure savedIds is not empty before querying woolworths_products
       if (savedIds.size === 0) {
         setError("None of your saved items have valid product IDs for price tracking.");
         setLoading(false);
@@ -108,20 +106,19 @@ export default function PriceAlerts({
       setLoading(false);
       onAlertsLoaded?.(matched);
       if (matched.length === 0 && !error) {
-          // Check if there was an initial error loading preferences or specials
           if(!uiErr && !spErr) { 
             setError("No current specials found for your saved items. Check back later!");
           }
       }
     }
     fetchPriceAlerts();
-  }, [onAlertsLoaded]); // Keep dependency array minimal, or ensure onAlertsLoaded is memoized
+  }, [onAlertsLoaded]);
 
   const handleQtyChangeWithFeedback = (id: number, delta: number, price: number) => {
     onQuantityChange(id, delta, price);
     if (delta > 0) {
       setItemAddedFeedback(id);
-      setTimeout(() => setItemAddedFeedback(null), 1000); // Feedback duration
+      setTimeout(() => setItemAddedFeedback(null), 1000);
     }
   };
 
@@ -132,7 +129,7 @@ export default function PriceAlerts({
         Loading price alerts for your items…
       </div>
     )
-  if (error && alerts.length === 0) // Show error only if there are no alerts to display
+  if (error && alerts.length === 0)
     return (
       <div className={`py-6 px-4 text-center rounded-xl shadow-lg ${theme === 'dark' ? 'bg-gray-800 text-red-400' : 'bg-red-50 text-red-600'}`}>
         ⚠️ {error}
@@ -144,31 +141,35 @@ export default function PriceAlerts({
     </div>
   )
 
-
+  // This determines which alerts are displayed: the first 5 (for one row) or all
   const displayed = showAll ? alerts : alerts.slice(0, 5);
-  const canToggle = alerts.length > 5;
-  const cardBg = theme === 'dark' ? 'bg-gray-800/90 backdrop-blur-sm text-white border border-gray-700/70' : 'bg-white/90 backdrop-blur-sm text-gray-900 border border-gray-200/70';
+  // This determines if the "Show More/Less" button should be visible
+  const canToggle = alerts.length > 4;
+  const cardBg = theme === 'dark' 
+    ? 'bg-gradient-to-br from-gray-900 to-gray-800 backdrop-blur-sm text-white border border-gray-700/70' 
+    : 'bg-gradient-to-br from-white to-gray-50 backdrop-blur-sm text-gray-900 border border-gray-200/70';
+  
   const buttonBg = theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-200 hover:bg-gray-300';
   const buttonText = theme === 'dark' ? 'text-gray-300' : 'text-gray-700';
 
   return (
     <motion.div 
-      layout // Animate layout changes when items appear/disappear
-      className={`p-4 sm:p-6 rounded-xl shadow-2xl ${theme === 'dark' ? 'bg-gray-800/50' : 'bg-slate-100/50'} backdrop-blur-lg`} // Outer container with blur
+      layout
+      className={`p-4 sm:p-6 rounded-xl shadow-2xl ${theme === 'dark' ? 'bg-gray-800/50' : 'bg-slate-100/50'} backdrop-blur-lg`}
     >
       <h3 className={`text-2xl font-semibold mb-6 ${theme === 'dark' ? 'text-emerald-400' : 'text-emerald-600'}`}>
         Special Offers For You
       </h3>
 
-      {error && alerts.length > 0 && ( // Display error alongside alerts if some loaded but an error also occurred
+      {error && alerts.length > 0 && (
          <div className={`mb-4 py-3 px-4 text-center rounded-lg ${theme === 'dark' ? 'bg-yellow-700/50 text-yellow-300' : 'bg-yellow-50 text-yellow-700'}`}>
             ℹ️ {error} (some alerts may still be displayed)
          </div>
       )}
 
       <motion.div 
-        layout // Animate layout changes within the grid
-        className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5" // Responsive grid
+        layout
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5"
       >
         {displayed.map((alert) => {
           const priceNum = parseFloat(alert.price);
@@ -179,7 +180,7 @@ export default function PriceAlerts({
 
           return (
             <motion.div
-              layout // Animate individual card layout changes
+              layout
               key={id}
               initial={{ opacity: 0, y: 20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -187,6 +188,11 @@ export default function PriceAlerts({
               transition={{ type: "spring", stiffness: 150, damping: 20 }}
               className={`${cardBg} relative rounded-xl shadow-lg p-4 flex flex-col group overflow-hidden hover:shadow-emerald-500/30 transition-shadow duration-300`}
             >
+              {/* Subtle background overlay with a gradient for each card */}
+              <motion.div
+                className={`absolute inset-0 bg-gradient-to-br from-emerald-300/10 to-teal-200/10 opacity-0 group-hover:opacity-20 transition-opacity duration-300`}
+              />
+
               {/* Sale Badge */}
               <div className="absolute top-0 right-0 bg-emerald-500 text-white text-xs font-semibold px-3 py-1 rounded-bl-lg z-10">
                 SAVE ${parseFloat(alert.save_amount).toFixed(2)}
@@ -195,20 +201,20 @@ export default function PriceAlerts({
               {alert.image_url && (
                 <motion.div 
                   className="w-full h-36 relative mb-3 overflow-hidden rounded-md cursor-pointer"
-                  whileHover={{ scale: 1.05 }} // Slight zoom for the container
+                  whileHover={{ scale: 1.05 }}
                 >
                   <Image
                     src={alert.image_url}
                     alt={alert.product_name}
                     fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw" // Example sizes
-                    className="object-contain group-hover:scale-110 transition-transform duration-300 ease-in-out" // Image zoom on group hover
+                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
+                    className="object-cover group-hover:scale-110 transition-transform duration-300 ease-in-out"
                   />
                 </motion.div>
               )}
 
               <div className="flex-1 space-y-1 mb-3">
-                <h4 className="text-sm font-semibold truncate h-10" title={alert.product_name}> {/* Fixed height for title */}
+                <h4 className="text-sm font-semibold truncate h-10" title={alert.product_name}>
                   {alert.product_name}
                 </h4>
                 <div className="flex items-baseline gap-2">
@@ -236,18 +242,18 @@ export default function PriceAlerts({
 
                 <motion.span
                 key={qty}
-                initial={{ opacity: 0, y: isAdded ? -10 : 0, scale: isAdded ? 1.5 : 1 }} // Ensure y is a number
-                animate={{ opacity: 1, y: 0, scale: 1 }} // Ensure y is a number
-                exit={{ opacity: 0, y: isAdded ? 10 : 0 }} // Ensure y is a number
+                initial={{ opacity: 0, y: isAdded ? -10 : 0, scale: isAdded ? 1.5 : 1 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: isAdded ? 10 : 0 }}
                 transition={{ type: "spring", stiffness: 300, damping: 15 }}
                 className="font-medium text-lg tabular-nums w-8 text-center"
             >
                 {qty}
             </motion.span>
-                {isAdded && ( // Visual feedback for adding item
+                {isAdded && (
                   <motion.span
-                  initial={{ opacity:1, y:0, scale:1, color: theme === 'dark' ? '#34D399' : '#10B981' }} // Ensure y is a number
-                  animate={{ opacity:0, y:-20, scale:1.5 }} // Ensure y is a number
+                  initial={{ opacity:1, y:0, scale:1, color: theme === 'dark' ? '#34D399' : '#10B981' }}
+                  animate={{ opacity:0, y:-20, scale:1.5 }}
                   transition={{ duration: 0.7, ease: "easeOut" }}
                   className="absolute left-1/2 -translate-x-1/2 -top-5 text-emerald-500 font-bold"
               >
