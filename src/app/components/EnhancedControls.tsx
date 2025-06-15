@@ -46,6 +46,7 @@ interface EnhancedControlsProps {
   // "Price Comparison" View Props
   comparisonStoreFilter: "all" | "woolworths" | "coles";
   setComparisonStoreFilter: (val: "all" | "woolworths" | "coles") => void;
+  onNavigateToCompare: () => void;
 }
 
 export default function EnhancedControls({
@@ -57,7 +58,7 @@ export default function EnhancedControls({
   selectedDepartmentId, selectedCategoryId, selectedSubCategoryId,
   onShopCategoryChange, specialsSubFilter, onSpecialsSubFilterChange,
   onSearchSubmit, pastOrderProductIds, loadingPastOrders, userId,
-  comparisonStoreFilter, setComparisonStoreFilter,
+  comparisonStoreFilter, setComparisonStoreFilter, onNavigateToCompare,
 }: EnhancedControlsProps) {
 
   const isShowingSpecials = selectedDepartmentId === -1;
@@ -85,7 +86,7 @@ export default function EnhancedControls({
             <button onClick={() => setViewMode("shop")} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "shop" ? "bg-emerald-500 text-white shadow-sm" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"}`}>
               Browse Store
             </button>
-            <button onClick={() => setViewMode("compare")} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "compare" ? "bg-purple-500 text-white shadow-sm" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"}`}>
+            <button onClick={onNavigateToCompare}  className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "compare" ? "bg-purple-500 text-white shadow-sm" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"}`}>
               Price Comparison
             </button>
           </div>

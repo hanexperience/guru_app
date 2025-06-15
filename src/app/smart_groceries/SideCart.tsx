@@ -18,6 +18,9 @@ type Vendor = AppVendorFromTypes;
 const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const
 type Axis   = typeof allAxes[number]
 
+export interface SideCartProps extends ExternalSideCartProps {
+    onAddDynamicProducts: (products: GroceryItem[]) => void;
+}
 // --- Analysis Related Type Definitions ---
 interface OriginalItemFromAnalysis {
   db_id: number;
@@ -70,6 +73,7 @@ export default function SideCart(props: ExternalSideCartProps) {
     setVendorFilter,
     sendToStore,
     sendToBoth,
+    onAddDynamicProducts,
   } = props;
 
   const [promptConfig, setPromptConfig] = useState<{
@@ -202,6 +206,7 @@ export default function SideCart(props: ExternalSideCartProps) {
       return false;
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
+
   async function handleAnalyze() {
     setAnalysisLoading(true); setAnalysisError(null); setAnalysis(null);
     try {
@@ -223,6 +228,29 @@ export default function SideCart(props: ExternalSideCartProps) {
       const resultData = await res.json();
       if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
       setAnalysis(resultData); setAppliedSwaps({});
+
+            if (resultData && resultData.recommendations) {
+        const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
+        
+        const newProductsForContext: GroceryItem[] = allAlternatives.map((alt: AlternativeFromAnalysis) => ({
+          id: alt.db_id,
+          item_name: alt.name,
+          price: alt.price,
+          vendor: alt.store,
+          image_url: alt.image_url ?? undefined,
+          woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
+          coles_product_id: alt.store === 'coles' ? alt.product_id : undefined,
+          prices: {
+            woolworths: alt.store === 'woolworths' ? [{ price: alt.price, source: 'woolworths' as const }] : [],
+            coles: alt.store === 'coles' ? [{ price: alt.price, source: 'coles' as const }] : [],
+          },
+          category: alt.canonical_department || 'Alternatives',
+        }));
+
+        if (newProductsForContext.length > 0) {
+          onAddDynamicProducts(newProductsForContext);
+        }
+      }
     } catch (e: any) { setAnalysisError(e.message || "Failed to analyze cart."); setAnalysis(null); }
     finally { setAnalysisLoading(false); }
   }

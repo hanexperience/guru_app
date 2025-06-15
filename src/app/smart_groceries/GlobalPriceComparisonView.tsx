@@ -53,7 +53,8 @@ type ComparisonVariant = GroceryItem | CatalogEntry;
 
 export type GlobalPriceComparisonViewProps = {
   items: GroceryItem[];
-  catalog: CatalogEntry[];
+  // catalog: CatalogEntry[]; // No longer needed here
+  comparisonVariants: Record<number, ComparisonVariant[]>; // RECEIVE the calculated variants
   selectedItems: Record<number, { quantity: number; price: number }>;
   onBack: () => void;
   theme: "light" | "dark";
@@ -400,48 +401,12 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
 
 // --- ENHANCED MAIN VIEW COMPONENT ---
 const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
-  items, catalog, selectedItems, onBack, theme, storeFilter, onUpdateCart,
+  items, 
+  // catalog, // No longer needed
+  comparisonVariants, // USE the new prop
+  selectedItems, onBack, theme, storeFilter, onUpdateCart,
 }) => {
-    const initialItemsRef = useRef<GroceryItem[] | null>(null);
-    if (initialItemsRef.current === null && items.length > 0) {
-        initialItemsRef.current = items;
-    }
-    const originalItems = initialItemsRef.current || [];
-
-    const fuse = useMemo(() => {
-        if (!catalog || catalog.length === 0) return null;
-        return new Fuse(catalog, {
-            keys: [{ name: 'name', weight: 0.6 }, { name: 'brand', weight: 0.4 }],
-            includeScore: true, 
-            minMatchCharLength: 3, 
-            threshold: 0.5, 
-            ignoreLocation: true,
-        });
-    }, [catalog]);
-
-    const comparisonVariants = useMemo(() => {
-        if (!fuse || originalItems.length === 0) return {};
-        const data: Record<number, ComparisonVariant[]> = {};
-
-        for (const cartItem of originalItems) {
-            const searchResults = fuse.search(cartItem.item_name);
-
-            let storeFilteredResults = searchResults.map(r => ({ ...r.item, matchScore: r.score }));
-            if (storeFilter !== 'all') {
-                storeFilteredResults = storeFilteredResults.filter(item => item.store === storeFilter);
-            }
-
-            const originalUnitType = getUnitPriceText(cartItem)?.split('/')[1]?.trim();
-            const relevantResults = storeFilteredResults.filter(item => {
-                const variantUnitType = getUnitPriceText(item)?.split('/')[1]?.trim();
-                return !originalUnitType || !variantUnitType || originalUnitType === variantUnitType;
-            })
-            .sort((a, b) => (a.price / (a.unitSize || 1)) - (b.price / (b.unitSize || 1)));
-
-            data[cartItem.id] = relevantResults.slice(0, 20); // Increased from 10 to 20
-        }
-        return data;
-    }, [originalItems, fuse, storeFilter]);
+    const originalItems = items;
 
     // Calculate total potential savings
     const totalSavings = useMemo(() => {

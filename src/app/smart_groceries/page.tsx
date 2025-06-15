@@ -18,6 +18,7 @@ import ShopProductsSection, { Vendor, ShopProduct, ApiCategory } from './ShopPro
 // Import CatalogEntry for the new catalog state
 import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView";
 import ShopProductCard from '../components/ShopProductCard';
+import Fuse from "fuse.js";
 
 // --- CONSTANTS ---
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
@@ -64,7 +65,7 @@ const normalizeName = (name: string | null | undefined): string => {
 export default function SmartGroceries() {
   // --- SESSION & CORE HOOKS ---
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
-  const { selectedItems, setSelectedItems, vendorFilter: cartVendorFilter, setVendorFilter: setCartVendorFilter, sendToStore, sendToBoth, handleShopProductsUpdate: contextHandleUpdate, setPredictedItemsInContext, setOrderedItemsInContext, allProductsForCart } = useCart();
+  const { selectedItems, setSelectedItems, vendorFilter: cartVendorFilter, setVendorFilter: setCartVendorFilter, sendToStore, sendToBoth, handleShopProductsUpdate: contextHandleUpdate, setPredictedItemsInContext, setOrderedItemsInContext, addDynamicProducts, allProductsForCart } = useCart();
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   // --- STATE MANAGEMENT ---
@@ -89,6 +90,7 @@ export default function SmartGroceries() {
   const [groceries, setGroceries] = useState<GroceriesData>({});
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
   const [predictedVendorFilter, setPredictedVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
+  const [itemsForComparison, setItemsForComparison] = useState<GroceryItem[]>([]);
 
   const [filteredCategory, setFilteredCategory] = useState("Next Shop Prediction");
 
@@ -127,6 +129,37 @@ export default function SmartGroceries() {
   const effectiveCompleteSetup = extensionInstalled && onboardingComplete && invoicesUploaded > 0;
 
   // --- DATA FETCHING & LOGIC ---
+
+      const fuse = useMemo(() => {
+        if (!catalog || catalog.length === 0) return null;
+        return new Fuse(catalog, {
+            keys: [{ name: 'name', weight: 0.6 }, { name: 'brand', weight: 0.4 }],
+            includeScore: true,
+            minMatchCharLength: 3,
+            threshold: 0.5,
+            ignoreLocation: true,
+        });
+    }, [catalog]);
+
+const comparisonVariants = useMemo(() => {
+    if (!fuse || itemsForComparison.length === 0) return {};
+    const data: Record<number, CatalogEntry[]> = {};
+
+    for (const cartItem of itemsForComparison) {
+        const searchResults = fuse.search(cartItem.item_name);
+        let storeFilteredResults = searchResults.map(r => ({ ...r.item, matchScore: r.score }));
+        
+        // CORRECTED: Use 'comparisonStoreFilter' here
+        if (comparisonStoreFilter !== 'all') {
+            // AND HERE
+            storeFilteredResults = storeFilteredResults.filter(item => item.store === comparisonStoreFilter);
+        }
+        
+        data[cartItem.id] = storeFilteredResults.slice(0, 20);
+    }
+    return data;
+}, [itemsForComparison, fuse, comparisonStoreFilter]); // CORRECTED: Also in the dependency array
+
 
   // Effect for initial setup status
   useEffect(() => {
@@ -277,6 +310,49 @@ export default function SmartGroceries() {
     setActiveShopCategoryId(activeId);
     setShopCurrentPage(1);
   }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
+
+const handleNavigateToCompareView = () => {
+    const itemsInCartRightNow: GroceryItem[] = [];
+    Object.keys(selectedItems).forEach(idStr => {
+      const itemId = Number(idStr);
+      if (selectedItems[itemId] && selectedItems[itemId].quantity > 0) {
+        const itemDetails = allProductsForCart.find(item => item.id === itemId);
+        if (itemDetails) {
+          itemsInCartRightNow.push(itemDetails);
+        }
+      }
+    });
+
+    // First, set the stable list for comparison
+    setItemsForComparison(itemsInCartRightNow);
+    // THEN, switch the view
+    setViewMode('compare');
+};
+
+    useEffect(() => {
+        if (Object.keys(comparisonVariants).length > 0) {
+            const allAlternatives = Object.values(comparisonVariants).flat();
+
+            const newProductsForContext: GroceryItem[] = allAlternatives.map(alt => ({
+                id: alt.id, // Use the db_id from the catalog entry
+                item_name: alt.name,
+                price: alt.price,
+                vendor: alt.store,
+                image_url: alt.image_url ?? undefined,
+                woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
+                coles_product_id: alt.store === 'coles' ? alt.product_id : undefined,
+                prices: {
+                    woolworths: alt.store === 'woolworths' ? [{ price: alt.price, source: 'woolworths' as const }] : [],
+                    coles: alt.store === 'coles' ? [{ price: alt.price, source: 'coles' as const }] : [],
+                },
+                category: 'Alternatives', // Or another suitable category
+            }));
+
+            if (newProductsForContext.length > 0) {
+                addDynamicProducts(newProductsForContext);
+            }
+        }
+    }, [comparisonVariants, addDynamicProducts]);
 
   // Main Effect to fetch shop products based on all filters
   useEffect(() => {
@@ -459,39 +535,25 @@ const handleUpdateCart = (
   useEffect(() => { setPredictedItemsInContext(predictedItemsFlat) }, [predictedItemsFlat, setPredictedItemsInContext]);
   useEffect(() => { setOrderedItemsInContext(orderedItemsFlat) }, [orderedItemsFlat, setOrderedItemsInContext]);
 
-  const comparisonItems = useMemo(() => {
-    const itemsInCartForComparison: GroceryItem[] = [];
-    Object.keys(selectedItems).forEach(idStr => {
-      const itemId = Number(idStr);
-      if (selectedItems[itemId] && selectedItems[itemId].quantity > 0) {
-        // Find the full item details from the master list provided by the context
-        const itemInGroceryData = allProductsForCart.find(item => item.id === itemId);
-        if (itemInGroceryData) {
-          itemsInCartForComparison.push(itemInGroceryData);
-        } else {
-          console.warn(`Item with ID ${itemId} is in the cart but not found in allProductsForCart.`);
-        }
-      }
-    });
-    console.log("Comparison items (from all sources, quantity > 0):", itemsInCartForComparison.length, itemsInCartForComparison);
-    return itemsInCartForComparison;
-  }, [selectedItems, allProductsForCart]);
 
-  const comparisonPrices = useMemo(() => {
+// page.tsx
+
+const comparisonPrices = useMemo(() => {
     const prices: Record<number, { woolworths?: number | string; coles?: number | string }> = {};
-    comparisonItems.forEach(item => {
+    // Use the new stable state variable here
+    itemsForComparison.forEach(item => {
       prices[item.id] = {
         woolworths: item.prices?.woolworths?.[0]?.price,
         coles: item.prices?.coles?.[0]?.price,
       };
     });
     return prices;
-  }, [comparisonItems]);
+  }, [itemsForComparison]); // And also update the dependency array
 
-  // NEW: Memoized initial selections for items in the cart in comparison view
-  const initialComparisonSelections = useMemo(() => {
+const initialComparisonSelections = useMemo(() => {
     const selections: Record<number, { woolworths: boolean; coles: boolean }> = {};
-    comparisonItems.forEach(item => {
+    // Use the new stable state variable here
+    itemsForComparison.forEach(item => {
       // Use the prices from `comparisonPrices` for consistent logic
       const woolPrice = Number(comparisonPrices[item.id]?.woolworths);
       const colesPrice = Number(comparisonPrices[item.id]?.coles);
@@ -511,7 +573,7 @@ const handleUpdateCart = (
     });
     console.log("Initial comparison selections calculated:", selections); // Debugging log
     return selections;
-  }, [comparisonItems, comparisonPrices]); // Added comparisonPrices to dependencies
+  }, [itemsForComparison, comparisonPrices]); // And update the dependency array here
 
   // Effect to update selectedComparisonItems when the set of items in the cart changes
   useEffect(() => {
@@ -623,6 +685,8 @@ const handleUpdateCart = (
     />
   );
 
+// page.tsx
+
 const renderPriceComparisonView = () => {
     if (loadingCatalog) {
         return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
@@ -630,27 +694,29 @@ const renderPriceComparisonView = () => {
     if (catalogError) {
         return <div className="text-red-500 text-center py-8">Error loading comparison data: {catalogError}</div>;
     }
-    if (comparisonItems.length === 0) {
+    // Use the new stable state here
+    if (itemsForComparison.length === 0) {
         return <div className="text-center py-16 text-gray-500">Add items to your cart to see price comparisons.</div>;
     }
 
-    // The return statement is now corrected
     return (
       <GlobalPriceComparisonView
-        items={comparisonItems}
+        // Pass the stable list from our new state
+        items={itemsForComparison}
         catalog={catalog}
-        selectedItems={selectedComparisonItems}
-        comparisons={comparisonPrices}
+        // Still pass the LIVE selectedItems for tracking which item is active
+        selectedItems={selectedItems}
+        comparisons={comparisonPrices} // This can stay as is
+        comparisonVariants={comparisonVariants}
         onToggle={handleComparisonToggle}
         onBack={() => setViewMode("predicted")}
         theme={theme}
         storeFilter={comparisonStoreFilter}
-        // This is the only change needed from my previous answer.
-        // It directly passes the 'handleUpdateCart' function.
         onUpdateCart={handleUpdateCart}
       />
     );
 };
+
   const contextUpdater = useRef(contextHandleUpdate);
   useEffect(() => {
     contextUpdater.current = contextHandleUpdate;
@@ -685,6 +751,7 @@ const renderPriceComparisonView = () => {
                   loadingPastOrders={loadingPastOrders} userId={userId}
                   comparisonStoreFilter={comparisonStoreFilter}
                   setComparisonStoreFilter={setComparisonStoreFilter}
+                  onNavigateToCompare={handleNavigateToCompareView}
                 />
 
                 {viewMode === 'predicted' && renderPredictedView()}

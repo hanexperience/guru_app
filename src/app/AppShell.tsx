@@ -18,6 +18,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     allProductsForCart,
     handleQuantityChange,
     clearAll,
+    addDynamicProducts,
   } = cartContextValue;
 
   // Log values from context in AppShell
@@ -54,6 +55,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         setVendorFilter={setVendorFilter}
         sendToStore={sendToStore}
         sendToBoth={sendToBoth} // Make sure SideCartProps includes this if used
+        onAddDynamicProducts={addDynamicProducts}
       />
     </>
   );

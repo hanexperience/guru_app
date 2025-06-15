@@ -47,6 +47,7 @@ interface CartContextType {
   clearAll: () => void; 
   setPredictedItemsInContext: (items: GroceryItem[]) => void;
   setOrderedItemsInContext: (items: GroceryItem[]) => void;
+  addDynamicProducts: (newProducts: GroceryItem[]) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -71,7 +72,8 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   // State for predicted and ordered items, to be set by page.tsx via context setters
   const [predicted, setPredicted] = useState<GroceryItem[]>([]);
   const [ordered, setOrdered] = useState<GroceryItem[]>([]);
-  
+  const [dynamicProducts, setDynamicProducts] = useState<GroceryItem[]>([]);
+
   const [shopProductsByVendor, setShopProductsByVendor] = useState<{
     woolworths: ShopProduct[];
     coles: ShopProduct[];
@@ -182,59 +184,83 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, []); // setShopProductsByVendor is stable
 
+  const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => {
+    if (!newProducts || newProducts.length === 0) return;
+    
+    setDynamicProducts(currentDynamicProducts => {
+      const productMap = new Map(currentDynamicProducts.map(p => [p.id, p]));
+      newProducts.forEach(product => {
+        if (!productMap.has(product.id)) {
+          productMap.set(product.id, product);
+        }
+      });
+      const updatedList = Array.from(productMap.values());
+      console.log(`[CartContext] Added ${updatedList.length - currentDynamicProducts.length} new dynamic products. Total: ${updatedList.length}`);
+      return updatedList;
+    });
+  }, []);
+
+
 const allProductsForCart: GroceryItem[] = useMemo(() => {
-    // FIX: This mapping was creating an incomplete 'prices' object.
-    // It's now corrected to provide a full structure consistent with GroceryItem.
     const shopItemsAsGroceryItems: GroceryItem[] = 
       Object.values(shopProductsByVendor).flat()
+      // ... mapping logic remains the same
       .map((p: ShopProduct): GroceryItem | null => {
-        if (typeof p.db_id !== 'number') return null; 
-        
-        const price = typeof p.price === 'number' ? p.price : 0;
-        // Correctly create price entries based on the product's vendor
-        const woolworthsPriceEntry = p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [];
-        const colesPriceEntry = p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [];
-
-        return { 
-          id: p.db_id, 
-          item_name: p.product_name ?? 'Unknown Shop Product',
-          price: price, 
-          category: p.category_path ?? 'Shop Products',
-          image_url: p.image_url ?? undefined,
-          woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
-          coles_product_id: p.vendor === 'coles' ? p.id : undefined,
-          // Ensure the structured prices object is correctly populated
-          prices: {
-            woolworths: woolworthsPriceEntry,
-            coles: colesPriceEntry,
-          },
-          // Mark this as a potential swap target, not an original item from a list
-          isSwap: true, 
-        };
+          if (typeof p.db_id !== 'number') return null;
+          const price = typeof p.price === 'number' ? p.price : 0;
+          const woolworthsPriceEntry = p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [];
+          const colesPriceEntry = p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [];
+          return {
+              id: p.db_id, item_name: p.product_name ?? 'Unknown', price,
+              category: p.category_path ?? 'Shop', image_url: p.image_url ?? undefined,
+              woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined,
+              coles_product_id: p.vendor === 'coles' ? p.id : undefined,
+              vendor: p.vendor,
+              prices: { woolworths: woolworthsPriceEntry, coles: colesPriceEntry },
+          };
       }).filter((item): item is GroceryItem => item !== null);
 
     const uniqueMap: Record<number, GroceryItem> = {};
-    
-    // Combine predicted, ordered, and the mapped shop items
-    [...predicted, ...ordered, ...shopItemsAsGroceryItems].forEach(item => {
-      if (item && typeof item.id === 'number') { 
+
+    // Combine all sources
+    [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => {
+      if (item && typeof item.id === 'number') {
+        // *** NEW MERGING LOGIC STARTS HERE ***
         if (!uniqueMap[item.id]) {
-            uniqueMap[item.id] = item;
+            // If it's the first time we see this ID, just add it.
+            uniqueMap[item.id] = { ...item };
         } else {
-            // Merge price information if the item already exists
+            // If we've seen this ID before, merge the new info into the existing record.
             const existing = uniqueMap[item.id];
-            existing.prices.woolworths = [...existing.prices.woolworths, ...item.prices.woolworths];
-            existing.prices.coles = [...existing.prices.coles, ...item.prices.coles];
+
+            // Merge product IDs
+            existing.woolworths_product_id = existing.woolworths_product_id || item.woolworths_product_id;
+            existing.coles_product_id = existing.coles_product_id || item.coles_product_id;
+
+            // Merge vendor property (useful for display)
+            existing.vendor = existing.vendor || item.vendor;
+
+            // Merge prices, ensuring no duplicates per store
+            const existingWoolPrices = new Map((existing.prices?.woolworths || []).map(p => [p.price, p]));
+            (item.prices?.woolworths || []).forEach(p => { if (!existingWoolPrices.has(p.price)) existingWoolPrices.set(p.price, p); });
+            existing.prices.woolworths = Array.from(existingWoolPrices.values());
+
+            const existingColesPrices = new Map((existing.prices?.coles || []).map(p => [p.price, p]));
+            (item.prices?.coles || []).forEach(p => { if (!existingColesPrices.has(p.price)) existingColesPrices.set(p.price, p); });
+            existing.prices.coles = Array.from(existingColesPrices.values());
+
+            // If the existing item's name is generic, prefer the new one
+            if (existing.item_name === 'Unknown' || existing.item_name === 'Alternatives') {
+                existing.item_name = item.item_name;
+            }
         }
-      } else if (item && typeof item.id !== 'number') {
-        console.warn("[CartContext] allProductsForCart uniqueMap: Item missing valid numeric id:", item);
+
       }
     });
     
-    const result = Object.values(uniqueMap);
-    // console.log(`[CartContext] allProductsForCart computed. Total unique items: ${result.length}.`);
-    return result;
-  }, [predicted, ordered, shopProductsByVendor]);
+    return Object.values(uniqueMap);
+  }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
+
 
   const [cartOpen, setCartOpen] = useState(false);
   const toggleCart = useCallback(() => {
@@ -340,20 +366,21 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
   }, [sendToStoreCallback, sendToBothCallback, toggleCart]);
 
 
-  return (
-    <CartContext.Provider value={{
-      selectedItems, setSelectedItems, allProductsForCart, cartOpen, toggleCart,
-      vendorFilter, setVendorFilter, 
-      sendToStore: sendToStoreCallback, // Pass the function
-      sendToBoth: sendToBothCallback,   // Pass the function
-      shopProductsByVendor, handleShopProductsUpdate,
-      handleQuantityChange, clearAll,
-      setPredictedItemsInContext, 
-      setOrderedItemsInContext,   
-    }}>  
-      {children}
-    </CartContext.Provider>
-  );
+return (
+    <CartContext.Provider value={{
+      selectedItems, setSelectedItems, allProductsForCart, cartOpen, toggleCart,
+      vendorFilter, setVendorFilter, 
+      sendToStore: sendToStoreCallback,
+      sendToBoth: sendToBothCallback,
+      shopProductsByVendor, handleShopProductsUpdate,
+      handleQuantityChange, clearAll,
+      setPredictedItemsInContext, 
+      setOrderedItemsInContext,
+      addDynamicProducts, // <-- This is the only line that has been added
+    }}>  
+      {children}
+    </CartContext.Provider>
+  );
 };
 
 export const useCart = () => {
