@@ -182,16 +182,18 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, []); // setShopProductsByVendor is stable
 
-   const allProductsForCart: GroceryItem[] = useMemo(() => {
+const allProductsForCart: GroceryItem[] = useMemo(() => {
+    // FIX: This mapping was creating an incomplete 'prices' object.
+    // It's now corrected to provide a full structure consistent with GroceryItem.
     const shopItemsAsGroceryItems: GroceryItem[] = 
       Object.values(shopProductsByVendor).flat()
       .map((p: ShopProduct): GroceryItem | null => {
         if (typeof p.db_id !== 'number') return null; 
         
-        // **FIX: Create a 'prices' object for shop items**
         const price = typeof p.price === 'number' ? p.price : 0;
-        const woolworthsPrice = p.vendor === 'woolworths' ? [{ price, source: 'woolworths' }] : [];
-        const colesPrice = p.vendor === 'coles' ? [{ price, source: 'coles' }] : [];
+        // Correctly create price entries based on the product's vendor
+        const woolworthsPriceEntry = p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [];
+        const colesPriceEntry = p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [];
 
         return { 
           id: p.db_id, 
@@ -201,25 +203,36 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
           image_url: p.image_url ?? undefined,
           woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
           coles_product_id: p.vendor === 'coles' ? p.id : undefined,
-          // Add the structured prices object
+          // Ensure the structured prices object is correctly populated
           prices: {
-            woolworths: woolworthsPrice,
-            coles: colesPrice,
-          }
+            woolworths: woolworthsPriceEntry,
+            coles: colesPriceEntry,
+          },
+          // Mark this as a potential swap target, not an original item from a list
+          isSwap: true, 
         };
       }).filter((item): item is GroceryItem => item !== null);
 
     const uniqueMap: Record<number, GroceryItem> = {};
+    
     // Combine predicted, ordered, and the mapped shop items
     [...predicted, ...ordered, ...shopItemsAsGroceryItems].forEach(item => {
-      if (item && typeof item.id === 'number' && !uniqueMap[item.id]) { 
-        uniqueMap[item.id] = item;
+      if (item && typeof item.id === 'number') { 
+        if (!uniqueMap[item.id]) {
+            uniqueMap[item.id] = item;
+        } else {
+            // Merge price information if the item already exists
+            const existing = uniqueMap[item.id];
+            existing.prices.woolworths = [...existing.prices.woolworths, ...item.prices.woolworths];
+            existing.prices.coles = [...existing.prices.coles, ...item.prices.coles];
+        }
       } else if (item && typeof item.id !== 'number') {
-        console.warn("[CartContext] allProductsForCart uniqueMap: Item missing valid numeric id or already added:", JSON.stringify(item).substring(0, 150));
+        console.warn("[CartContext] allProductsForCart uniqueMap: Item missing valid numeric id:", item);
       }
     });
+    
     const result = Object.values(uniqueMap);
-    console.log(`[CartContext] allProductsForCart computed. Total unique items: ${result.length}.`);
+    // console.log(`[CartContext] allProductsForCart computed. Total unique items: ${result.length}.`);
     return result;
   }, [predicted, ordered, shopProductsByVendor]);
 

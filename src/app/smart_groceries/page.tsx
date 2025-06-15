@@ -376,14 +376,22 @@ const handleQuantityChange = useCallback((id: number, delta: number, price: numb
     }));
   }, []);
 
-  const handleUpdateCart = (originalItemId: number, newItem: CatalogEntry) => {
-    const originalItemQuantity = selectedItems[originalItemId]?.quantity || 1;
-    // FIX: Use the correctly named function `handleQuantityChange`
-    handleQuantityChange(originalItemId, -originalItemQuantity, 0);
-    handleQuantityChange(newItem.id, originalItemQuantity, newItem.price);
-    handleComparisonToggle(newItem.id, newItem.store);
-  };
+const handleUpdateCart = (
+  originalItemId: number,
+  currentlySelectedId: number,
+  newItem: CatalogEntry
+) => {
+  setSelectedItems(prev => {
+    const quantity = prev[currentlySelectedId]?.quantity || 1;
+    const newState = { ...prev };
+    delete newState[currentlySelectedId];
+    newState[newItem.id] = { quantity, price: newItem.price };
+    return newState;
+  });
 
+  // Add this line to ensure the selection state in the comparison view updates
+  handleComparisonToggle(newItem.id, newItem.store);
+};
 
   // --- MEMOIZED VALUES FOR RENDERING ---
   const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
@@ -615,12 +623,18 @@ const handleQuantityChange = useCallback((id: number, delta: number, price: numb
     />
   );
 
-  const renderPriceComparisonView = () => {
-    if (loadingCatalog) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
-    if (catalogError) return <div className="text-red-500 text-center py-8">Error loading comparison data: {catalogError}</div>;
-    // **FIX: Check comparisonItems length instead of selectedItems keys**
-    if (comparisonItems.length === 0) return <div className="text-center py-16 text-gray-500">Add items to your cart to see price comparisons.</div>;
+const renderPriceComparisonView = () => {
+    if (loadingCatalog) {
+        return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    }
+    if (catalogError) {
+        return <div className="text-red-500 text-center py-8">Error loading comparison data: {catalogError}</div>;
+    }
+    if (comparisonItems.length === 0) {
+        return <div className="text-center py-16 text-gray-500">Add items to your cart to see price comparisons.</div>;
+    }
 
+    // The return statement is now corrected
     return (
       <GlobalPriceComparisonView
         items={comparisonItems}
@@ -630,21 +644,13 @@ const handleQuantityChange = useCallback((id: number, delta: number, price: numb
         onToggle={handleComparisonToggle}
         onBack={() => setViewMode("predicted")}
         theme={theme}
-        // **FIX: Pass down the lifted state for filters**
         storeFilter={comparisonStoreFilter}
-        filteredCategory={filteredCategory}
-        onUpdateCart={(originalId, newItem) => {
-        contextHandleUpdate && contextHandleUpdate([newItem], newItem.store); // Optional: update shop cache
-        const originalQty = selectedItems[originalId]?.quantity || 0;
-        const newQty = originalQty > 0 ? originalQty : 1;
-        handleQuantityChange(originalId, -originalQty, 0);
-        handleQuantityChange(newItem.id, newQty, newItem.price);
-      }}
-
+        // This is the only change needed from my previous answer.
+        // It directly passes the 'handleUpdateCart' function.
+        onUpdateCart={handleUpdateCart}
       />
     );
-  };
-
+};
   const contextUpdater = useRef(contextHandleUpdate);
   useEffect(() => {
     contextUpdater.current = contextHandleUpdate;
