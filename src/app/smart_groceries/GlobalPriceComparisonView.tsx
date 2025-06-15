@@ -2,13 +2,13 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { 
-  ArrowLeftRight, 
-  Check, 
-  ChevronLeft, 
-  ChevronRight, 
-  Undo2, 
-  RefreshCw, 
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Undo2,
+  RefreshCw,
   Star,
   TrendingDown,
   TrendingUp,
@@ -18,7 +18,6 @@ import {
   Eye,
   X
 } from "lucide-react";
-import Fuse from "fuse.js";
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 
@@ -53,8 +52,7 @@ type ComparisonVariant = GroceryItem | CatalogEntry;
 
 export type GlobalPriceComparisonViewProps = {
   items: GroceryItem[];
-  // catalog: CatalogEntry[]; // No longer needed here
-  comparisonVariants: Record<number, ComparisonVariant[]>; // RECEIVE the calculated variants
+  comparisonVariants: Record<number, ComparisonVariant[]>;
   selectedItems: Record<number, { quantity: number; price: number }>;
   onBack: () => void;
   theme: "light" | "dark";
@@ -79,14 +77,14 @@ const getUnitPriceText = (item: ComparisonVariant) => {
 
 const calculateSavings = (originalPrice: number, newPrice: number) => {
     const savings = originalPrice - newPrice;
-    const percentage = ((savings / originalPrice) * 100).toFixed(0);
+    const percentage = originalPrice > 0 ? ((savings / originalPrice) * 100).toFixed(0) : "0";
     return { amount: savings, percentage: parseInt(percentage) };
 };
 
-const StoreLogo = ({ store, isDarkMode, size = 24 }: { 
-  store: 'woolworths' | 'coles', 
+const StoreLogo = ({ store, isDarkMode, size = 24 }: {
+  store: 'woolworths' | 'coles',
   isDarkMode: boolean,
-  size?: number 
+  size?: number
 }) => (
     <div className={`flex items-center justify-center w-8 h-8 rounded-full shadow-sm ${
       isDarkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'
@@ -112,7 +110,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
     const isSwapped = currentItemInCart && currentItemInCart.id !== originalItem.id;
     const activeVariant = variants[activeIndex];
 
-    // Get best deals (top 3 cheapest per unit)
     const bestDeals = useMemo(() => {
         return variants
             .map(v => ({
@@ -126,7 +123,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
     const handleSwap = (variant?: ComparisonVariant) => {
         const itemToSwap = variant || activeVariant;
         if (itemToSwap) {
-            const currentIdToRemove = currentItemInCart ? currentItemInCart.id : 0;
+            const currentIdToRemove = currentItemInCart ? currentItemInCart.id : originalItem.id;
             onUpdateCart(originalItem.id, currentIdToRemove, itemToSwap);
         }
     };
@@ -137,26 +134,25 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
         }
     };
 
-    const CompactItemCard = ({ item, isOriginal, savings, rank }: { 
-        item: ComparisonVariant, 
+    const CompactItemCard = ({ item, isOriginal, savings, rank }: {
+        item: ComparisonVariant,
         isOriginal?: boolean,
         savings?: { amount: number; percentage: number },
-        rank?: number 
+        rank?: number
     }) => {
         const name = 'name' in item ? item.name : item.item_name;
         const unitPrice = getUnitPriceText(item);
 
         return (
-            <motion.div 
+            <motion.div
                 className={`relative group cursor-pointer rounded-xl border-2 transition-all duration-200 ${
-                    isOriginal 
+                    isOriginal
                         ? (isDarkMode ? 'bg-gradient-to-br from-blue-900/20 to-blue-800/10 border-blue-500/30' : 'bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200')
                         : (isDarkMode ? 'bg-gray-800/50 border-gray-700 hover:border-purple-500/50' : 'bg-white border-gray-200 hover:border-purple-300')
                 } ${currentItemInCart?.id === item.id ? 'ring-2 ring-purple-500 shadow-lg' : 'shadow-sm hover:shadow-md'}`}
                 whileHover={{ scale: 1.02 }}
                 onClick={() => !isOriginal && handleSwap(item)}
             >
-                {/* Rank Badge */}
                 {rank && rank <= 3 && (
                     <div className={`absolute -top-2 -right-2 z-10 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                         rank === 1 ? 'bg-yellow-400 text-yellow-900' :
@@ -167,14 +163,12 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                     </div>
                 )}
 
-                {/* Store Logo */}
                 {'store' in item && (
                     <div className="absolute top-3 left-3 z-10">
                         <StoreLogo store={item.store} isDarkMode={isDarkMode} size={20} />
                     </div>
                 )}
 
-                {/* Savings Badge */}
                 {savings && savings.amount > 0 && (
                     <div className="absolute top-3 right-3 z-10 flex items-center gap-1 bg-green-500 text-white px-2 py-1 rounded-full text-xs font-bold shadow-lg">
                         <TrendingDown size={10} />
@@ -182,31 +176,30 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                     </div>
                 )}
 
-                {/* Match Score */}
+                {/* --- FIX IS HERE --- */}
                 {'matchScore' in item && typeof item.matchScore === 'number' && !isOriginal && (
                     <div className="absolute top-3 right-3 z-10 flex items-center gap-1 bg-blue-500/90 text-white px-2 py-1 rounded-full text-xs font-medium shadow-lg">
                         <Star size={10} fill="currentColor" />
-                        {((1 - item.matchScore) * 100).toFixed(0)}%
+                        {/* Simply display the score directly, as it's already a percentage */}
+                        {item.matchScore.toFixed(0)}% Match
                     </div>
                 )}
 
                 <div className="p-4">
-                    {/* Image */}
                     <div className="relative w-full h-24 mb-3 bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden">
-                        <Image 
-                            src={getImageUrl(item)} 
-                            alt={name} 
-                            fill 
-                            className="object-contain p-2" 
+                        <Image
+                            src={getImageUrl(item)}
+                            alt={name}
+                            fill
+                            className="object-contain p-2"
                         />
                     </div>
 
-                    {/* Content */}
                     <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
                                 <p className={`text-xs font-medium uppercase tracking-wide ${
-                                    isOriginal 
+                                    isOriginal
                                         ? (isDarkMode ? 'text-blue-400' : 'text-blue-600')
                                         : 'text-gray-500 dark:text-gray-400'
                                 }`}>
@@ -218,7 +211,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                             </div>
                         </div>
 
-                        {/* Price Info */}
                         <div className="flex items-end justify-between">
                             <div>
                                 <p className={`text-lg font-bold ${
@@ -238,8 +230,8 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                                     whileHover={{ scale: 1.1 }}
                                     whileTap={{ scale: 0.95 }}
                                     className={`p-2 rounded-full transition-colors ${
-                                        isDarkMode 
-                                            ? 'bg-purple-600 hover:bg-purple-500 text-white' 
+                                        isDarkMode
+                                            ? 'bg-purple-600 hover:bg-purple-500 text-white'
                                             : 'bg-purple-100 hover:bg-purple-200 text-purple-700'
                                     }`}
                                     onClick={(e) => {
@@ -254,7 +246,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                     </div>
                 </div>
 
-                {/* Selection Indicator */}
                 {currentItemInCart?.id === item.id && (
                     <div className="absolute inset-0 bg-purple-500/10 rounded-xl flex items-center justify-center">
                         <div className="bg-purple-500 text-white p-2 rounded-full shadow-lg">
@@ -275,7 +266,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
         >
-            {/* Header */}
             <div className={`px-6 py-4 border-b ${
                 isDarkMode ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'
             }`}>
@@ -313,9 +303,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                 </div>
             </div>
 
-            {/* Content */}
             <div className="p-6">
-                {/* Best Deals Section */}
                 {bestDeals.length > 0 && (
                     <div className="mb-6">
                         <div className="flex items-center gap-2 mb-4">
@@ -326,10 +314,8 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                         </div>
                         
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            {/* Original Item */}
                             <CompactItemCard item={originalItem} isOriginal />
                             
-                            {/* Top 3 Alternatives */}
                             {bestDeals.slice(0, 3).map((variant, index) => {
                                 const savings = calculateSavings(originalItem.price, variant.price);
                                 return (
@@ -345,7 +331,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                     </div>
                 )}
 
-                {/* All Alternatives Toggle */}
                 {variants.length > 3 && (
                     <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
                         <button
@@ -356,7 +341,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                         >
                             <Eye size={16} />
                             {showAllAlternatives ? 'Show Less' : `View All ${variants.length} Alternatives`}
-                            {showAllAlternatives ? <ChevronRight className="rotate-90" size={16} /> : <ChevronRight size={16} />}
+                            <ChevronRight className={showAllAlternatives ? "rotate-90" : ""} size={16} />
                         </button>
 
                         <AnimatePresence>
@@ -386,7 +371,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                     </div>
                 )}
 
-                {/* No Alternatives Message */}
                 {variants.length === 0 && (
                     <div className={`text-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
                         <Filter size={48} className="mx-auto mb-3 opacity-50" />
@@ -399,16 +383,12 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
     );
 };
 
-// --- ENHANCED MAIN VIEW COMPONENT ---
+// --- MAIN VIEW COMPONENT ---
 const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
-  items, 
-  // catalog, // No longer needed
-  comparisonVariants, // USE the new prop
-  selectedItems, onBack, theme, storeFilter, onUpdateCart,
+  items, comparisonVariants, selectedItems, onBack, theme, storeFilter, onUpdateCart,
 }) => {
     const originalItems = items;
 
-    // Calculate total potential savings
     const totalSavings = useMemo(() => {
         let totalAmount = 0;
         let itemsWithSavings = 0;
@@ -416,7 +396,7 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
         originalItems.forEach(item => {
             const variants = comparisonVariants[item.id];
             if (variants && variants.length > 0) {
-                const bestDeal = variants.reduce((best, current) => 
+                const bestDeal = variants.reduce((best, current) =>
                     (current.price / (current.unitSize || 1)) < (best.price / (best.unitSize || 1)) ? current : best
                 );
                 const savings = item.price - bestDeal.price;
@@ -432,19 +412,18 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
 
     return (
         <div className="min-h-screen">
-            {/* Enhanced Header */}
             <div className={`sticky top-0 z-50 border-b backdrop-blur-sm ${
-                theme === 'dark' 
-                    ? 'bg-gray-900/80 border-gray-700' 
+                theme === 'dark'
+                    ? 'bg-gray-900/80 border-gray-700'
                     : 'bg-white/80 border-gray-200'
             }`}>
                 <div className="px-6 py-4">
                     <div className="flex items-center justify-between">
-                        <button 
-                            onClick={onBack} 
+                        <button
+                            onClick={onBack}
                             className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all hover:scale-105 ${
-                                theme === 'dark' 
-                                    ? 'text-gray-300 hover:text-white hover:bg-gray-800' 
+                                theme === 'dark'
+                                    ? 'text-gray-300 hover:text-white hover:bg-gray-800'
                                     : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
                             }`}
                         >
@@ -452,7 +431,6 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
                             Back to List
                         </button>
 
-                        {/* Savings Summary */}
                         {totalSavings.amount > 0 && (
                             <motion.div
                                 initial={{ opacity: 0, scale: 0.9 }}
@@ -477,7 +455,6 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
                 </div>
             </div>
 
-            {/* Content */}
             <div className="px-6 py-8 space-y-8">
                 {originalItems.map((cartItem, index) => {
                     const variants = comparisonVariants[cartItem.id] || [];
