@@ -182,28 +182,32 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, []); // setShopProductsByVendor is stable
 
-  const allProductsForCart: GroceryItem[] = useMemo(() => {
-    console.log("[CartContext] Recomputing allProductsForCart. Current shopProductsByVendor counts - WW:", shopProductsByVendor.woolworths.length, "CO:", shopProductsByVendor.coles.length, "Predicted:", predicted.length, "Ordered:", ordered.length);
-    
+   const allProductsForCart: GroceryItem[] = useMemo(() => {
     const shopItemsAsGroceryItems: GroceryItem[] = 
-      (Object.values(shopProductsByVendor).flat() as ShopProduct[]) 
-    .map((p: ShopProduct): GroceryItem | null => {
-      if (typeof p.db_id !== 'number') {
-        console.warn("[CartContext] Mapping ShopProduct: Encountered ShopProduct without valid numeric db_id:", p);
-        return null; 
-      }
-      return { 
-        id: p.db_id, 
-        item_name: p.product_name ?? 'Unknown Shop Product',
-        price: typeof p.price === 'number' ? p.price : 0, 
-        category: p.category_path ?? 'Shop Products',
-        image_url: p.image_url ?? undefined,
-        woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
-        coles_product_id: p.vendor === 'coles' ? p.id : undefined,
-        predicted_quantity: undefined, 
-        estimated_next_purchase: undefined,
-      };
-    }).filter((item): item is GroceryItem => item !== null);
+      Object.values(shopProductsByVendor).flat()
+      .map((p: ShopProduct): GroceryItem | null => {
+        if (typeof p.db_id !== 'number') return null; 
+        
+        // **FIX: Create a 'prices' object for shop items**
+        const price = typeof p.price === 'number' ? p.price : 0;
+        const woolworthsPrice = p.vendor === 'woolworths' ? [{ price, source: 'woolworths' }] : [];
+        const colesPrice = p.vendor === 'coles' ? [{ price, source: 'coles' }] : [];
+
+        return { 
+          id: p.db_id, 
+          item_name: p.product_name ?? 'Unknown Shop Product',
+          price: price, 
+          category: p.category_path ?? 'Shop Products',
+          image_url: p.image_url ?? undefined,
+          woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
+          coles_product_id: p.vendor === 'coles' ? p.id : undefined,
+          // Add the structured prices object
+          prices: {
+            woolworths: woolworthsPrice,
+            coles: colesPrice,
+          }
+        };
+      }).filter((item): item is GroceryItem => item !== null);
 
     const uniqueMap: Record<number, GroceryItem> = {};
     // Combine predicted, ordered, and the mapped shop items

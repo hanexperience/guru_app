@@ -64,7 +64,7 @@ const normalizeName = (name: string | null | undefined): string => {
 export default function SmartGroceries() {
   // --- SESSION & CORE HOOKS ---
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
-  const { selectedItems, setSelectedItems, vendorFilter: cartVendorFilter, setVendorFilter: setCartVendorFilter, sendToStore, sendToBoth, handleShopProductsUpdate: contextHandleUpdate, setPredictedItemsInContext, setOrderedItemsInContext, } = useCart();
+  const { selectedItems, setSelectedItems, vendorFilter: cartVendorFilter, setVendorFilter: setCartVendorFilter, sendToStore, sendToBoth, handleShopProductsUpdate: contextHandleUpdate, setPredictedItemsInContext, setOrderedItemsInContext, allProductsForCart } = useCart();
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   // --- STATE MANAGEMENT ---
@@ -120,6 +120,7 @@ export default function SmartGroceries() {
   const [selectedComparisonItems, setSelectedComparisonItems] = useState<Record<number, { woolworths: boolean; coles: boolean }>>({});
   // This state will store the price data from both stores for each item, to be passed to GlobalPriceComparisonView
   const [itemComparisons, setItemComparisons] = useState<Record<number, { woolworths?: number | string; coles?: number | string }>>({});
+  const [comparisonStoreFilter, setComparisonStoreFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
 
 
   // --- DERIVED STATE ---
@@ -365,21 +366,23 @@ const handleQuantityChange = useCallback((id: number, delta: number, price: numb
     setSelectedItems(newSelectedItems);
   }, [groceries, setSelectedItems]);
 
-  // NEW: Handler for price comparison view item selection
   const handleComparisonToggle = useCallback((id: number, store: "woolworths" | "coles") => {
-    setSelectedComparisonItems(prev => {
-      const current = prev[id] || { woolworths: false, coles: false };
-      const newSelection = {
-        ...current,
-        // Toggle the selected store for this item, and ensure only one is true
-        // If the selected store is already true, it will become false, making it unselected.
-        woolworths: store === 'woolworths' ? !current.woolworths : false,
-        coles: store === 'coles' ? !current.coles : false,
-      };
-      console.log(`Toggling comparison for item ${id} at ${store}. New state:`, newSelection); // Debugging log
-      return newSelection;
-    });
+    setSelectedComparisonItems(prev => ({
+      ...prev,
+      [id]: {
+        woolworths: store === 'woolworths',
+        coles: store === 'coles',
+      }
+    }));
   }, []);
+
+  const handleUpdateCart = (originalItemId: number, newItem: CatalogEntry) => {
+    const originalItemQuantity = selectedItems[originalItemId]?.quantity || 1;
+    // FIX: Use the correctly named function `handleQuantityChange`
+    handleQuantityChange(originalItemId, -originalItemQuantity, 0);
+    handleQuantityChange(newItem.id, originalItemQuantity, newItem.price);
+    handleComparisonToggle(newItem.id, newItem.store);
+  };
 
 
   // --- MEMOIZED VALUES FOR RENDERING ---
@@ -449,35 +452,31 @@ const handleQuantityChange = useCallback((id: number, delta: number, price: numb
   useEffect(() => { setOrderedItemsInContext(orderedItemsFlat) }, [orderedItemsFlat, setOrderedItemsInContext]);
 
   const comparisonItems = useMemo(() => {
-    // We need to find the full GroceryItem object for each selected item in the cart.
-    const allKnownGroceryItems = predictedItemsFlat.concat(orderedItemsFlat); // Combine for a broader search
-
     const itemsInCartForComparison: GroceryItem[] = [];
     Object.keys(selectedItems).forEach(idStr => {
       const itemId = Number(idStr);
-      // IMPORTANT CHANGE: Only include if quantity > 0
       if (selectedItems[itemId] && selectedItems[itemId].quantity > 0) {
-        const itemInGroceryData = allKnownGroceryItems.find(item => item.id === itemId);
+        // Find the full item details from the master list provided by the context
+        const itemInGroceryData = allProductsForCart.find(item => item.id === itemId);
         if (itemInGroceryData) {
           itemsInCartForComparison.push(itemInGroceryData);
+        } else {
+          console.warn(`Item with ID ${itemId} is in the cart but not found in allProductsForCart.`);
         }
       }
     });
-    console.log("Comparison items (from cart, quantity > 0):", itemsInCartForComparison.length, itemsInCartForComparison); // Debugging log
+    console.log("Comparison items (from all sources, quantity > 0):", itemsInCartForComparison.length, itemsInCartForComparison);
     return itemsInCartForComparison;
-  }, [selectedItems, predictedItemsFlat, orderedItemsFlat]);
+  }, [selectedItems, allProductsForCart]);
 
-  // NEW: Memoized price comparison data for items in the cart
   const comparisonPrices = useMemo(() => {
     const prices: Record<number, { woolworths?: number | string; coles?: number | string }> = {};
     comparisonItems.forEach(item => {
-      // Use the 'prices' field from the GroceryItem if available, otherwise fallback to 'price'
       prices[item.id] = {
-        woolworths: item.prices?.woolworths?.[0]?.price ?? item.price, // Fallback to item.price if prices array is empty
-        coles: item.prices?.coles?.[0]?.price ?? item.price, // Fallback to item.price if prices array is empty
+        woolworths: item.prices?.woolworths?.[0]?.price,
+        coles: item.prices?.coles?.[0]?.price,
       };
     });
-    console.log("Comparison prices calculated:", prices); // Debugging log
     return prices;
   }, [comparisonItems]);
 
@@ -617,26 +616,31 @@ const handleQuantityChange = useCallback((id: number, delta: number, price: numb
   );
 
   const renderPriceComparisonView = () => {
-    console.log("Rendering Price Comparison View.");
-    console.log("Loading Catalog:", loadingCatalog);
-    console.log("Catalog Error:", catalogError);
-    console.log("Selected Items in Cart (keys):", Object.keys(selectedItems).length);
-    console.log("Comparison Items (derived from cart):", comparisonItems.length);
-
     if (loadingCatalog) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     if (catalogError) return <div className="text-red-500 text-center py-8">Error loading comparison data: {catalogError}</div>;
-    if (Object.keys(selectedItems).length === 0) return <div className="text-center py-16 text-gray-500">Add items to your cart to see price comparisons.</div>;
-
+    // **FIX: Check comparisonItems length instead of selectedItems keys**
+    if (comparisonItems.length === 0) return <div className="text-center py-16 text-gray-500">Add items to your cart to see price comparisons.</div>;
 
     return (
       <GlobalPriceComparisonView
-        items={comparisonItems} // CHANGED: Pass only items from the cart for comparison
+        items={comparisonItems}
         catalog={catalog}
         selectedItems={selectedComparisonItems}
         comparisons={comparisonPrices}
         onToggle={handleComparisonToggle}
         onBack={() => setViewMode("predicted")}
         theme={theme}
+        // **FIX: Pass down the lifted state for filters**
+        storeFilter={comparisonStoreFilter}
+        filteredCategory={filteredCategory}
+        onUpdateCart={(originalId, newItem) => {
+        contextHandleUpdate && contextHandleUpdate([newItem], newItem.store); // Optional: update shop cache
+        const originalQty = selectedItems[originalId]?.quantity || 0;
+        const newQty = originalQty > 0 ? originalQty : 1;
+        handleQuantityChange(originalId, -originalQty, 0);
+        handleQuantityChange(newItem.id, newQty, newItem.price);
+      }}
+
       />
     );
   };
@@ -673,6 +677,8 @@ const handleQuantityChange = useCallback((id: number, delta: number, price: numb
                   specialsSubFilter={specialsSubFilter} onSpecialsSubFilterChange={setSpecialsSubFilter}
                   onSearchSubmit={handleSearchSubmit} pastOrderProductIds={pastOrderProductIds}
                   loadingPastOrders={loadingPastOrders} userId={userId}
+                  comparisonStoreFilter={comparisonStoreFilter}
+                  setComparisonStoreFilter={setComparisonStoreFilter}
                 />
 
                 {viewMode === 'predicted' && renderPredictedView()}
