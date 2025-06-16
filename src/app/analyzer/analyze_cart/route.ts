@@ -34,21 +34,20 @@ interface EnrichedOriginalItem {
   canonical_department?: string | null;
 }
 
-// FIX: This interface now matches the exact structure the frontend expects.
 interface EnrichedAlternative {
   db_id: number;
   product_id: string;
-  item_name: string; // Used by modern components
-  name: string; // FIX: Added for backwards compatibility with SideCart
+  item_name: string;
+  name: string;
   price: number;
   unit_price?: any;
   image_url?: string | null;
   reason: string;
   vendor_product_code: string;
   store?: 'woolworths' | 'coles';
-  vendor?: 'woolworths' | 'coles'; // Added for consistency
-  woolworths_product_id?: string; // Added
-  coles_product_id?: string; // Added
+  vendor?: 'woolworths' | 'coles';
+  woolworths_product_id?: string;
+  coles_product_id?: string;
   canonical_department?: string | null;
 }
 
@@ -67,7 +66,7 @@ interface FinalAnalyzeResponse {
 interface AIParsedResponse {
   overall_alignment: number;
   alignment_breakdown: Record<string, number>;
-  recommendations: any[]; // Using 'any' as its structure is internal to this file
+  recommendations: any[];
 }
 
 interface DbCandidate {
@@ -86,7 +85,7 @@ const MISTRAL_AGENT_ID = process.env.MISTRAL_AGENT_ID || '';
 
 // --- HELPER FUNCTIONS ---
 
-function formatOriginalItem(item: ClientCartItem): EnrichedOriginalItem {
+function formatOriginalItem(item: ClientCartItem, specificDepartment?: string | null): EnrichedOriginalItem {
   return {
     db_id: item.db_id,
     product_id: item.product_id,
@@ -95,29 +94,24 @@ function formatOriginalItem(item: ClientCartItem): EnrichedOriginalItem {
     price: item.price,
     image_url: item.image_url || null,
     vendor_product_code: item.product_id,
-    canonical_department: item.category_path || null,
+    canonical_department: specificDepartment || item.category_path || null,
   };
 }
 
-/**
- * NEW: Formats any alternative candidate into the consistent frontend-facing structure.
- */
 function formatAlternative(
-  altCandidate: any, // Can be from RPC or a DB candidate object
+  altCandidate: any,
   reason: string,
   pickedSku?: string
 ): EnrichedAlternative {
   const store = altCandidate.store as 'woolworths' | 'coles' | undefined;
-  // Use the AI's picked SKU if available, otherwise fallback to the candidate's product_id
   const product_sku = pickedSku || altCandidate.product_id;
-  // FIX: Add a fallback to prevent "unnamed product" issues from null data
   const productName = altCandidate.product_name || 'Unnamed Product';
 
   return {
     db_id: altCandidate.id,
     product_id: product_sku,
     item_name: productName,
-    name: productName, // FIX: Added this duplicate field for compatibility with SideCart
+    name: productName,
     price: altCandidate.price,
     unit_price: altCandidate.unit_price,
     image_url: altCandidate.image_url,
@@ -160,7 +154,7 @@ export async function POST(request: NextRequest) {
     let itemsForAI: ClientCartItem[] = [];
     let initialAIAnalysis: AIParsedResponse | null = null; 
 
-    // --- STAGE 1: HEURISTICS (Fast DB Queries for "Easy Wins") ---
+    // --- STAGE 1: HEURISTICS ---
     for (const item of clientCartItems) {
       let easyWinFound = false;
 
@@ -168,7 +162,6 @@ export async function POST(request: NextRequest) {
         'find_direct_price_match',
         { product_db_id: item.db_id, original_price: item.price }
       );
-
       if (priceMatch) {
         finalRecommendations.push({
           original_item: formatOriginalItem(item),
@@ -196,19 +189,16 @@ export async function POST(request: NextRequest) {
       }
     }
     
-    // --- STAGE 2: AI ANALYSIS (for remaining "Hard" items) ---
+    // --- STAGE 2: AI ANALYSIS ---
     if (itemsForAI.length > 0) {
       const userPrefs = await fetchUserPreferences(user_id);
       const initialAnalysisPrompt = buildInitialAnalysisPrompt(user_id, itemsForAI, userPrefs, axes);
       const rawInitialAIResponse = await callMistralAgent(initialAnalysisPrompt, MISTRAL_AGENT_ID);
       
-      // DEBUG: Log the raw initial AI response concisely
       console.log(`[AI Initial Raw Response] Length: ${rawInitialAIResponse.length}`);
-
       initialAIAnalysis = parseJsonResponse<AIParsedResponse>(rawInitialAIResponse, 'initial analysis');
       
       if (initialAIAnalysis && Array.isArray(initialAIAnalysis.recommendations)) {
-        // DEBUG: Log the number of recommendations the AI returned
         console.log(`[AI Initial Parsed] Found ${initialAIAnalysis.recommendations.length} items to check for alternatives.`);
 
         const enrichedRecommendationsPromises = initialAIAnalysis.recommendations.map(
@@ -216,10 +206,28 @@ export async function POST(request: NextRequest) {
             if (!recFromAI || !recFromAI.original_item) return null;
             const originalClientItemData = itemsForAI.find(cItem => cItem.product_id === recFromAI.original_item.product_id);
             if (!originalClientItemData) return null;
+
+            // --- NEW: ADVANCED CATEGORY LOOKUP ---
+            let departmentFilter = originalClientItemData.category_path || null;
+            const { data: catAssignData, error: catError } = await supabase
+              .from('product_category_assignments')
+              .select('categories!inner(id, name, level)')
+              .eq('product_id', originalClientItemData.db_id)
+              .order('level', { foreignTable: 'categories', ascending: false })
+              .limit(1)
+              .single();
+
+            if (catError) {
+                console.warn(`[Category Lookup] Could not find specific category for product ${originalClientItemData.db_id}. Falling back to broad category. Error: ${catError.message}`);
+            } else if (catAssignData && catAssignData.categories) {
+                console.log(`[Category Lookup] Found specific category "${catAssignData.categories.name}" for product ${originalClientItemData.db_id}.`);
+                departmentFilter = catAssignData.categories.name;
+            }
+            // --- END NEW LOGIC ---
             
             const { data: dbCandidatesRpc, error: rpcError } = await supabase.rpc('get_products_with_similarity', {
                 search_term: originalClientItemData.name,
-                department_filter: originalClientItemData.category_path,
+                department_filter: departmentFilter, // USE THE NEW, MORE SPECIFIC FILTER
                 store_filter: originalClientItemData.vendor,
                 price_min: originalClientItemData.price * 0.7,
                 price_max: originalClientItemData.price * 1.3,
@@ -234,12 +242,9 @@ export async function POST(request: NextRequest) {
             
             let enrichedAlts: EnrichedAlternative[] = [];
             if (validDbCandidates.length > 0) {
-              const candidatePickingPrompt = buildCandidatePickingPrompt(originalClientItemData.name, originalClientItemData.product_id, originalClientItemData.price, originalClientItemData.vendor, originalClientItemData.category_path || null, validDbCandidates, userPrefs, axes);
+              const candidatePickingPrompt = buildCandidatePickingPrompt(originalClientItemData.name, originalClientItemData.product_id, originalClientItemData.price, originalClientItemData.vendor, departmentFilter, validDbCandidates, userPrefs, axes);
               const pickRaw = await callMistralAgent(candidatePickingPrompt, MISTRAL_AGENT_ID);
-
-              // DEBUG: Log the second AI's response for picking candidates
               console.log(`[AI Pick for "${originalClientItemData.name}"] Raw Response (first 100 chars): ${pickRaw.substring(0, 100)}...`);
-              
               const picksFromAI = parseJsonResponse<any[]>(pickRaw, 'candidate picks');
 
               if (picksFromAI.length > 0) {
@@ -254,7 +259,7 @@ export async function POST(request: NextRequest) {
             }
 
             return {
-              original_item: formatOriginalItem(originalClientItemData),
+              original_item: formatOriginalItem(originalClientItemData, departmentFilter),
               alternatives: enrichedAlts,
             };
           }
