@@ -38,7 +38,8 @@ interface EnrichedOriginalItem {
 interface EnrichedAlternative {
   db_id: number;
   product_id: string;
-  item_name: string; // Changed from 'name'
+  item_name: string; // Used by modern components
+  name: string; // FIX: Added for backwards compatibility with SideCart
   price: number;
   unit_price?: any;
   image_url?: string | null;
@@ -109,18 +110,21 @@ function formatAlternative(
   const store = altCandidate.store as 'woolworths' | 'coles' | undefined;
   // Use the AI's picked SKU if available, otherwise fallback to the candidate's product_id
   const product_sku = pickedSku || altCandidate.product_id;
+  // FIX: Add a fallback to prevent "unnamed product" issues from null data
+  const productName = altCandidate.product_name || 'Unnamed Product';
 
   return {
     db_id: altCandidate.id,
     product_id: product_sku,
-    item_name: altCandidate.product_name, // Use 'item_name' for frontend consistency
+    item_name: productName,
+    name: productName, // FIX: Added this duplicate field for compatibility with SideCart
     price: altCandidate.price,
     unit_price: altCandidate.unit_price,
     image_url: altCandidate.image_url,
     reason: reason,
     vendor_product_code: product_sku,
     store: store,
-    vendor: store, // Add 'vendor' for consistency
+    vendor: store,
     woolworths_product_id: store === 'woolworths' ? product_sku : undefined,
     coles_product_id: store === 'coles' ? product_sku : undefined,
     canonical_department: altCandidate.canonical_department,
@@ -168,7 +172,6 @@ export async function POST(request: NextRequest) {
       if (priceMatch) {
         finalRecommendations.push({
           original_item: formatOriginalItem(item),
-          // FIX: Use the new formatter
           alternatives: [formatAlternative(priceMatch, `Found the same item for less at ${priceMatch.store}.`)],
         });
         easyWinFound = true;
@@ -182,7 +185,6 @@ export async function POST(request: NextRequest) {
         if (storeBrand) {
           finalRecommendations.push({
             original_item: formatOriginalItem(item),
-            // FIX: Use the new formatter
             alternatives: [formatAlternative(storeBrand, 'A cheaper store-brand alternative is available.')],
           });
           easyWinFound = true;
@@ -199,16 +201,22 @@ export async function POST(request: NextRequest) {
       const userPrefs = await fetchUserPreferences(user_id);
       const initialAnalysisPrompt = buildInitialAnalysisPrompt(user_id, itemsForAI, userPrefs, axes);
       const rawInitialAIResponse = await callMistralAgent(initialAnalysisPrompt, MISTRAL_AGENT_ID);
+      
+      // DEBUG: Log the raw initial AI response concisely
+      console.log(`[AI Initial Raw Response] Length: ${rawInitialAIResponse.length}`);
+
       initialAIAnalysis = parseJsonResponse<AIParsedResponse>(rawInitialAIResponse, 'initial analysis');
       
       if (initialAIAnalysis && Array.isArray(initialAIAnalysis.recommendations)) {
+        // DEBUG: Log the number of recommendations the AI returned
+        console.log(`[AI Initial Parsed] Found ${initialAIAnalysis.recommendations.length} items to check for alternatives.`);
+
         const enrichedRecommendationsPromises = initialAIAnalysis.recommendations.map(
           async (recFromAI) => {
             if (!recFromAI || !recFromAI.original_item) return null;
             const originalClientItemData = itemsForAI.find(cItem => cItem.product_id === recFromAI.original_item.product_id);
             if (!originalClientItemData) return null;
             
-            // This is the full, complex lookup logic from your original script, preserved.
             const { data: dbCandidatesRpc, error: rpcError } = await supabase.rpc('get_products_with_similarity', {
                 search_term: originalClientItemData.name,
                 department_filter: originalClientItemData.category_path,
@@ -220,7 +228,7 @@ export async function POST(request: NextRequest) {
             });
 
             if (rpcError) {
-              console.error(`[Enrich] RPC failed for "${originalClientItemData.name}":`, rpcError);
+              console.error(`[Enrich] RPC failed for "${originalClientItemData.name}":`, rpcError.message);
             }
             const validDbCandidates: DbCandidate[] = (dbCandidatesRpc || []).filter((c: any) => c.similarity_score >= 0.1);
             
@@ -228,13 +236,16 @@ export async function POST(request: NextRequest) {
             if (validDbCandidates.length > 0) {
               const candidatePickingPrompt = buildCandidatePickingPrompt(originalClientItemData.name, originalClientItemData.product_id, originalClientItemData.price, originalClientItemData.vendor, originalClientItemData.category_path || null, validDbCandidates, userPrefs, axes);
               const pickRaw = await callMistralAgent(candidatePickingPrompt, MISTRAL_AGENT_ID);
+
+              // DEBUG: Log the second AI's response for picking candidates
+              console.log(`[AI Pick for "${originalClientItemData.name}"] Raw Response (first 100 chars): ${pickRaw.substring(0, 100)}...`);
+              
               const picksFromAI = parseJsonResponse<any[]>(pickRaw, 'candidate picks');
 
               if (picksFromAI.length > 0) {
                 enrichedAlts = picksFromAI.map((pick) => {
                   const pickedDbCandidate = validDbCandidates.find(c => c.product_id === pick.product_id && c.product_name === pick.name);
                   if (pickedDbCandidate) {
-                    // FIX: Use the formatter for AI-picked items too
                     return formatAlternative(pickedDbCandidate, pick.reason, pick.product_id);
                   }
                   return null;
@@ -278,7 +289,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(finalResponsePayload);
 
   } catch (err: any) {
-    console.error('🛑 [Analyzer Route] Full unhandled error in POST:', err);
+    console.error('🛑 [Analyzer Route] Full unhandled error in POST:', err.message);
     const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
     return NextResponse.json({ error: 'An unexpected error occurred during analysis.', details: errorMessage }, { status: 500 });
   }
