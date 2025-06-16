@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
+      // Your existing patterns
       {
         protocol: "https",
         hostname: "assets.woolworths.com.au",
@@ -24,6 +25,11 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "cdn.productimages.coles.com.au",
+      },
+      // --- ADD THIS OBJECT ---
+      {
+        protocol: "https",
+        hostname: "placehold.co",
       },
     ],
   },
