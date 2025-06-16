@@ -1,3 +1,4 @@
+// page.tsx
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
@@ -147,16 +148,14 @@ export default function SmartGroceries() {
     if (!userId) return;
     setIsLoadingGroceries(true);
     setError(null);
-    // RESTORED: This login call is crucial for setting the session cookie
     fetch(`${API_URL}/login`, {
         method: "POST",
-        credentials: "include", // Important for cookie-based sessions
+        credentials: "include",
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: userId }),
     })
     .then(loginRes => {
         if (!loginRes.ok) throw new Error('Backend login failed, could not authenticate.');
-        // Now that login is successful, proceed to fetch data
         return Promise.all([
             fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
             fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
@@ -199,7 +198,7 @@ export default function SmartGroceries() {
     setActiveShopCategoryId(activeId);
     setShopCurrentPage(1);
   }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
-  
+
   // Effect to fetch past order product IDs for specials filter
   useEffect(() => {
     if (!userId) return;
@@ -253,11 +252,21 @@ export default function SmartGroceries() {
       setComparisonError(null);
       const fetchAlternatives = async () => {
         try {
-          const itemIds = itemsForComparison.map(item => ({ id: item.id }));
+          // Pass a richer object to the API, not just the ID.
+          const itemsForApi = itemsForComparison.map(item => ({
+            id: item.id,
+            name: item.item_name,
+            woolworths_product_id: item.woolworths_product_id,
+            coles_product_id: item.coles_product_id,
+          }));
+
           const response = await fetch(`${API_URL}/api/find_alternatives`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ items: itemIds }),
+              body: JSON.stringify({
+                items: itemsForApi, // Send the enriched items
+                storeFilter: comparisonStoreFilter
+              }),
           });
           if (!response.ok) throw new Error(`Server responded with status: ${response.status}`);
           const data = await response.json();
@@ -272,7 +281,8 @@ export default function SmartGroceries() {
       };
       fetchAlternatives();
     }
-  }, [viewMode, itemsForComparison, addDynamicProducts]);
+  }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
+  
 
   // --- HANDLERS ---
   const handleQuantityChange = useCallback((id: number, delta: number, price: number) => {
@@ -349,11 +359,9 @@ export default function SmartGroceries() {
   const filteredPredictedItems = useMemo(() => {
     if (viewMode !== 'predicted') return [];
     
-    // Determine the source based on the filter
     const sourceData = filteredCategory === 'All Past Orders' ? orderedGroceries : groceries;
     let itemsToDisplay = Object.values(sourceData).flat().filter(Boolean);
 
-    // If a specific category (other than the main ones) is selected, filter by that category name
     if (filteredCategory !== 'Next Shop Prediction' && filteredCategory !== 'All Past Orders') {
         itemsToDisplay = sourceData[filteredCategory] || [];
     }
@@ -365,7 +373,6 @@ export default function SmartGroceries() {
   }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries]);
 
   const allAvailableCategories = useMemo(() => {
-      // This now correctly gathers all category keys from both predicted and ordered groceries
       const cats = new Set<string>(["Next Shop Prediction", "All Past Orders"]);
       Object.keys(groceries).forEach(cat => cats.add(cat));
       Object.keys(orderedGroceries).forEach(cat => cats.add(cat));
@@ -378,86 +385,37 @@ export default function SmartGroceries() {
     if (filteredPredictedItems.length === 0) return <div className="text-center py-16 text-gray-500">No items match your filters.</div>;
 
     const categoryImageMap: Record<string, string> = {
-      'fruit & veg': '/images/fruit_and_veg.png',
-      'bakery': '/images/bakery.png',
-      'dairy, eggs & fridge': '/images/dairy_eggs_fridge.png',
-      'deli & chilled meals': '/images/deli_chilled_meals.png',
-      'international foods': '/images/international_foods.png',
-      'health & wellness': '/images/health_wellness.png',
-      'drinks': '/images/drinks.png',
-      'poultry, meat & seafood': '/images/poultry_meat_seafood.png',
-      'lunch box': '/images/lunch_box.png',
-      'pantry': '/images/pantry.png',
-      'freezer': '/images/freezer.png',
-      'snacks & confectionery': '/images/snacks_confectionary.png',
+      'fruit & veg': '/images/fruit_and_veg.png', 'fruit/veg': '/images/fruit_and_veg.png', 'bakery': '/images/bakery.png', 'dairy/eggs/fridge': '/images/dairy_eggs_fridge.png', 'deli & chilled meats': '/images/deli_chilled_meals.png', 'international / dietary': '/images/international_foods.png', 'international foods': '/images/international_foods.png', 'health & wellness': '/images/health_wellness.png','health/beauty': '/images/health_wellness.png', 'drinks': '/images/drinks.png', 'poultry, meat & seafood': '/images/poultry_meat_seafood.png', 'lunch box': '/images/lunch_box.png', 'pantry': '/images/pantry.png', 'freezer': '/images/freezer.png',  'frozen': '/images/freezer.png', 'snacks & confectionery': '/images/snacks_confectionary.png',
     };
     const defaultCategoryImage = '/images/default_category.png';
-
     const itemsWithHeaders: React.ReactNode[] = [];
     let lastCategory: string | null = null;
 
     const sortedFilteredItems = [...filteredPredictedItems].sort((a, b) => {
-      const catA = a.category || "Uncategorized";
-      const catB = b.category || "Uncategorized";
+      const catA = a.category || "Uncategorized"; const catB = b.category || "Uncategorized";
       if (catA !== catB) return catA.localeCompare(catB);
       return a.item_name.localeCompare(b.item_name);
     });
 
     sortedFilteredItems.forEach((item) => {
       const currentCategory = item.category || "Uncategorized";
-
       if (currentCategory !== lastCategory) {
         const categoryKey = currentCategory.toLowerCase().replace(/_/g, " ");
         const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage;
-
         itemsWithHeaders.push(
           <div key={`header-${currentCategory}`} className="relative rounded-xl shadow-md overflow-hidden group flex flex-col bg-gray-900">
-            <Image
-              src={imageUrl}
-              alt={currentCategory}
-              fill
-              sizes="20vw"
-              style={{ objectFit: 'cover' }}
-              className="absolute inset-0 z-0 transition-transform duration-300 ease-in-out group-hover:scale-110"
-            />
-            <div className="relative z-10 flex flex-col flex-grow p-3 bg-black/40">
-              <div className="flex-grow flex items-center justify-center">
-                <h2 className="text-3xl font-bold text-white text-center capitalize drop-shadow-lg">
-                  {currentCategory.replace(/_/g, " ")}
-                </h2>
-              </div>
-            </div>
+            <Image src={imageUrl} alt={currentCategory} fill sizes="20vw" style={{ objectFit: 'cover' }} className="absolute inset-0 z-0 transition-transform duration-300 ease-in-out group-hover:scale-110" />
+            <div className="relative z-10 flex flex-col flex-grow p-3 bg-black/40"> <div className="flex-grow flex items-center justify-center"> <h2 className="text-3xl font-bold text-white text-center capitalize drop-shadow-lg"> {currentCategory.replace(/_/g, " ")} </h2> </div> </div>
           </div>
         );
         lastCategory = currentCategory;
       }
-
-      itemsWithHeaders.push(
-        <ShopProductCard
-          key={item.id}
-          {...item}
-          price={item.price || 0}
-          product_name={item.item_name}
-          onQuantityChange={handleQuantityChange}
-          selectedQuantity={selectedItems[item.id]?.quantity || 0}
-          theme={theme}
-          woolworths={!!item.woolworths_product_id}
-          coles={!!item.coles_product_id}
-          predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
-        />
-      );
+      itemsWithHeaders.push( <ShopProductCard key={item.id} {...item} price={item.price || 0} product_name={item.item_name} onQuantityChange={handleQuantityChange} selectedQuantity={selectedItems[item.id]?.quantity || 0} theme={theme} woolworths={!!item.woolworths_product_id} coles={!!item.coles_product_id} predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)} /> );
     });
-
-    return (
-      <motion.div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3" layout>
-        {itemsWithHeaders}
-      </motion.div>
-    );
+    return ( <motion.div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3" layout> {itemsWithHeaders} </motion.div> );
   };
 
-  const renderShopView = () => (
-    <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} />
-  );
+  const renderShopView = () => ( <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} /> );
 
   const renderPriceComparisonView = () => {
     if (loadingAlternatives) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;

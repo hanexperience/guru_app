@@ -1,3 +1,4 @@
+// GlobalPriceComparisonView.tsx
 "use client";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -175,12 +176,10 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                         Save {savings.percentage}%
                     </div>
                 )}
-
-                {/* --- FIX IS HERE --- */}
+                
                 {'matchScore' in item && typeof item.matchScore === 'number' && !isOriginal && (
                     <div className="absolute top-3 right-3 z-10 flex items-center gap-1 bg-blue-500/90 text-white px-2 py-1 rounded-full text-xs font-medium shadow-lg">
                         <Star size={10} fill="currentColor" />
-                        {/* Simply display the score directly, as it's already a percentage */}
                         {item.matchScore.toFixed(0)}% Match
                     </div>
                 )}

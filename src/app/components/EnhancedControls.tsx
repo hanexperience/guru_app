@@ -81,7 +81,7 @@ export default function EnhancedControls({
         <div className={headerClasses}>
           <div className={`flex rounded-lg p-1 border ${isDark ? 'bg-gray-600 border-gray-500' : 'bg-white border-gray-300'}`}>
             <button onClick={() => setViewMode("predicted")} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "predicted" ? "bg-blue-500 text-white shadow-sm" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"}`}>
-              My Lists
+              My Predictions
             </button>
             <button onClick={() => setViewMode("shop")} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "shop" ? "bg-emerald-500 text-white shadow-sm" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"}`}>
               Browse Store
