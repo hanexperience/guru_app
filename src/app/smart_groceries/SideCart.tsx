@@ -612,12 +612,33 @@ const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({
 };
 
 
+
   const ProductCard = ({ id: db_id_str, sel }: { id: string, sel: SelectedItem }) => {
     const numericId = Number(db_id_str);
     const item = getItemData(numericId);
-    if (!item) { return ( <motion.div className="p-2 text-xs text-red-400">Item ID: {numericId} details missing (Qty: {sel.quantity})</motion.div> ); }
+
+    // FIX: Add this loading state check
+    if (!item) {
+      return (
+        <motion.div
+          layout
+          className={`p-4 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}
+        >
+          <div className="flex items-center space-x-4">
+            <div className="w-20 h-20 bg-gray-200 dark:bg-gray-700 rounded-lg animate-pulse"></div>
+            <div className="flex-1">
+              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2 animate-pulse"></div>
+              <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2 animate-pulse"></div>
+            </div>
+          </div>
+        </motion.div>
+      );
+    }
+
+    // The rest of your component logic remains the same
     const imageUrl = item.image_url || (item.woolworths_product_id ? `https://cdn0.woolworths.media/content/wowproductimages/large/${item.woolworths_product_id}.jpg` : '/api/placeholder/400/400');
     const displayName = item.item_name || 'Unnamed Product';
+
     return (
       <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
         className={`p-4 rounded-xl border shadow-sm hover:shadow-md transition-all duration-200 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
