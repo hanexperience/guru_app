@@ -64,7 +64,8 @@ export default function SmartGroceries() {
     setPredictedItemsInContext,
     setOrderedItemsInContext,
     addDynamicProducts,
-    allProductsForCart
+    allProductsForCart,
+    handleShopProductsUpdate
   } = useCart();
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
@@ -238,7 +239,10 @@ export default function SmartGroceries() {
     fetch(url)
       .then(res => res.json())
       .then(data => {
-        setShopProducts(data.results || []);
+        const results = data.results || [];
+        setShopProducts(results);
+        // Update cart context so SideCart has item details
+        handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
         setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
       })
       .catch(err => setError(err.message))
