@@ -7,7 +7,8 @@ import Image from 'next/image'
 import { supabase } from '@/lib/supabaseClient'
 
 export interface PriceAlert {
-  woolworths_product_id: string
+  product_id: string
+  vendor: 'woolworths' | 'coles'
   product_name: string
   image_url: string
   was_price: string
@@ -50,9 +51,8 @@ export default function PriceAlerts({
 
       const { data: userItems, error: uiErr } = await supabase
         .from('grocery_items')
-        .select('woolworths_product_id')
-        .eq('user_id', userId)
-        .not('woolworths_product_id', 'is', null);
+        .select('woolworths_product_id, coles_product_id')
+        .eq('user_id', userId);
 
       if (uiErr) {
         setError(`Failed to load your preferences: ${uiErr.message}`);
@@ -62,15 +62,26 @@ export default function PriceAlerts({
       }
 
       if (!userItems || userItems.length === 0) {
-        setError("You haven't saved any Woolworths items yet to track for specials. Add some from My Grocery Hub!");
+        setError("You haven't saved any items yet to track for specials. Add some from My Grocery Hub!");
         setLoading(false);
         onAlertsLoaded?.([]);
         return;
       }
-      
-      const savedIds = new Set(
-        userItems.map((i) => String(i.woolworths_product_id)).filter(Boolean)
-      );
+
+      const savedIds = new Set<string>();
+      const idToVendor = new Map<string, 'woolworths' | 'coles'>();
+      userItems.forEach((i) => {
+        if (i.woolworths_product_id) {
+          const id = String(i.woolworths_product_id);
+          savedIds.add(id);
+          idToVendor.set(id, 'woolworths');
+        }
+        if (i.coles_product_id) {
+          const id = String(i.coles_product_id);
+          savedIds.add(id);
+          idToVendor.set(id, 'coles');
+        }
+      });
 
       if (savedIds.size === 0) {
         setError("None of your saved items have valid product IDs for price tracking.");
@@ -81,7 +92,7 @@ export default function PriceAlerts({
 
       const { data: specials, error: spErr } = await supabase
         .from('grocery_products')
-        .select('product_id, product_name, was_price, price, save_amount, image_url')
+        .select('product_id, product_name, was_price, price, save_amount, image_url, store')
         .eq('special', true)
         .in('product_id', Array.from(savedIds));
 
@@ -93,8 +104,9 @@ export default function PriceAlerts({
       }
 
       const matched: PriceAlert[] = (specials || [])
-        .map((s) => ({
-          woolworths_product_id: String(s.product_id),
+        .map((s: any) => ({
+          product_id: String(s.product_id),
+          vendor: (s.store as 'woolworths' | 'coles') || idToVendor.get(String(s.product_id)) || 'woolworths',
           product_name: s.product_name,
           image_url: s.image_url || '/placeholder-image.png',
           was_price: String(s.was_price),
@@ -174,7 +186,7 @@ export default function PriceAlerts({
         {displayed.map((alert) => {
           const priceNum = parseFloat(alert.price);
           const wasPriceNum = parseFloat(alert.was_price);
-          const id = parseInt(alert.woolworths_product_id, 10);
+          const id = parseInt(alert.product_id, 10);
           const qty = selectedItems[id]?.quantity || 0;
           const isAdded = itemAddedFeedback === id;
 

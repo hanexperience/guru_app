@@ -37,7 +37,7 @@ import {
 import AnimatedLogo from "@/components/AnimatedLogo2";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
-import PriceAlerts from "../components/PriceAlerts";
+import PriceAlerts, { type PriceAlert } from "../components/PriceAlerts";
 import { useCart } from "@/contexts/CartContext";
 import SideCart from "../smart_groceries/SideCart";
 import ChatWindow from "@/components/ChatWindow";
@@ -202,17 +202,16 @@ export default function Dashboard() {
   const mergedCartItems = [
     ...allProductsForCart,
     ...priceAlertsData.map((alert) => ({
-      id: parseInt(alert.woolworths_product_id, 10),
+      id: parseInt(alert.product_id, 10),
       item_name: alert.product_name,
       price: alert.price,
       estimated_next_purchase: "",
-      woolworths_product_id: alert.woolworths_product_id,
-      coles_product_id: undefined,
+      woolworths_product_id: alert.vendor === 'woolworths' ? alert.product_id : undefined,
+      coles_product_id: alert.vendor === 'coles' ? alert.product_id : undefined,
       category: "Price Alerts",
       image_url: alert.image_url,
       quantity:
-        selectedItems[parseInt(alert.woolworths_product_id, 10)]?.quantity ||
-        0,
+        selectedItems[parseInt(alert.product_id, 10)]?.quantity || 0,
     })),
   ];
 
