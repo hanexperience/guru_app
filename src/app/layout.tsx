@@ -18,13 +18,13 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Covered",
   description: "Shop wisely",
-  // …your other metadata…
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      {/* ✅ Add background classes to the body */}
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gradient-to-br from-green-50 to-blue-50`}>
         <RootClient>{children}</RootClient>
         <Toaster position="top-right" />
       </body>

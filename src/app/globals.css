@@ -27,7 +27,7 @@ html, body {
 /* ✅ Ensure background covers everything */
 /* Ensure only a dark background, without a large gradient */
 body {
-  background-color: #000; /* Dark background */
+
   font-family: 'Roboto', sans-serif;
 }
 

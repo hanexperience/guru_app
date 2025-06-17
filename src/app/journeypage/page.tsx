@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FileText,
@@ -10,31 +10,38 @@ import {
   TrendingUp,
   Award,
   BookOpen,
+  PieChart, // New icon for wrap-up details
+  ShoppingBag, // New icon for wrap-up details
 } from "lucide-react";
 
 // --- Component & Hook Imports ---
-// These imports assume the components exist at these paths in your project.
+import { supabase } from "@/lib/supabaseClient"; // Assuming supabase client is here
 import useSupabaseSession from "@/lib/useSupabaseSession";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
 
-
+// This URL is kept for fetching wrap-up data, which is separate from invoices
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
-// --- Data Interfaces ---
+// --- Data Interfaces (Updated) ---
+
+// Represents an item within an invoice, based on your grocery_items table
 interface InvoiceItem {
-  name: string;
+  item_name: string;
   quantity: number;
   price: number;
 }
 
+// Represents a single invoice from your 'invoices' table, enriched with items
 interface Invoice {
   id: string;
-  date: string;
+  purchase_date: string;
+  source: string; // e.g., 'Woolworths', 'Coles'
   total: number;
   items: InvoiceItem[];
 }
 
+// Represents a past wrap-up with more detailed data fields
 interface PastWrapUp {
   id: string;
   created_at: string;
@@ -44,22 +51,17 @@ interface PastWrapUp {
     total_spent: number;
     points: number;
     diet_score: string;
+    // --- NEW: More detailed fields for the modal ---
+    top_categories?: { category: string; amount: number }[];
+    most_frequent_item?: { name: string; count: number };
   };
 }
 
-// --- Sub-Components ---
+// --- Sub-Components (With Updates) ---
 
-// 1. Collapsible Invoice Card
+// 1. Collapsible Invoice Card (Updated to handle new data structure)
 const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
   const [isExpanded, setIsExpanded] = useState(false);
-
-  if (!invoice) {
-    return (
-      <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-md text-center">
-        <p className="text-gray-500 dark:text-gray-400">No recent invoice found.</p>
-      </div>
-    );
-  }
 
   return (
     <motion.div
@@ -76,10 +78,10 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
           </div>
           <div>
             <h3 className="text-lg font-semibold text-gray-800 dark:text-white">
-              Invoice #{invoice.id.slice(0, 8)}
+              {invoice.source} Purchase
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {new Date(invoice.date).toLocaleDateString()} - $
+              {new Date(invoice.purchase_date).toLocaleDateString()} - $
               {invoice.total.toFixed(2)}
             </p>
           </div>
@@ -98,6 +100,7 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
             className="px-6 pb-6"
           >
             <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+              <h4 className="font-semibold text-sm mb-3 text-gray-600 dark:text-gray-300">Items ({invoice.items.length})</h4>
               <ul className="space-y-2">
                 {invoice.items.map((item, index) => (
                   <li
@@ -105,7 +108,7 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
                     className="flex justify-between items-center text-sm"
                   >
                     <span className="text-gray-700 dark:text-gray-300">
-                      {item.name} (x{item.quantity})
+                      {item.item_name} (x{item.quantity})
                     </span>
                     <span className="font-medium text-gray-800 dark:text-gray-200">
                       ${(item.price * item.quantity).toFixed(2)}
@@ -121,32 +124,32 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
   );
 };
 
-// 2. Wrap-Up Card for the Grid
+// 2. Wrap-Up Card for the Grid (No changes needed)
 const WrapUpCard = ({ wrapUp, onClick }: { wrapUp: PastWrapUp; onClick: () => void; }) => (
-  <motion.div
-    whileHover={{ y: -5, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" }}
-    className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-md cursor-pointer group"
-    onClick={onClick}
-  >
-    <div className="flex justify-between items-start">
-      <div>
-        <h3 className="font-bold text-lg text-gray-800 dark:text-white mb-2">{wrapUp.title}</h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {new Date(wrapUp.created_at).toLocaleDateString()}
-        </p>
+    <motion.div
+      whileHover={{ y: -5, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)" }}
+      className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-md cursor-pointer group"
+      onClick={onClick}
+    >
+      <div className="flex justify-between items-start">
+        <div>
+          <h3 className="font-bold text-lg text-gray-800 dark:text-white mb-2">{wrapUp.title}</h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {new Date(wrapUp.created_at).toLocaleDateString()}
+          </p>
+        </div>
+         <Sparkles className="w-6 h-6 text-purple-400 group-hover:text-purple-500 transition-colors" />
       </div>
-       <Sparkles className="w-6 h-6 text-purple-400 group-hover:text-purple-500 transition-colors" />
-    </div>
-    <p className="text-sm text-gray-600 dark:text-gray-300 mt-4 line-clamp-2">
-      {wrapUp.summary}
-    </p>
-     <div className="text-right mt-4 text-sm font-semibold text-emerald-600 dark:text-emerald-400 group-hover:underline">
-      View Details &rarr;
-    </div>
-  </motion.div>
-);
+      <p className="text-sm text-gray-600 dark:text-gray-300 mt-4 line-clamp-2">
+        {wrapUp.summary}
+      </p>
+       <div className="text-right mt-4 text-sm font-semibold text-emerald-600 dark:text-emerald-400 group-hover:underline">
+        View Details &rarr;
+      </div>
+    </motion.div>
+  );
 
-// 3. Modal to display a past wrap-up's details
+// 3. Modal to display a past wrap-up's details (Updated for more details)
 const WrapUpDetailModal = ({
   isOpen,
   onClose,
@@ -196,7 +199,7 @@ const WrapUpDetailModal = ({
             <h2 className="text-center text-3xl font-bold text-gray-800 dark:text-white mb-2">{title}</h2>
             <p className="text-center text-gray-500 dark:text-gray-400 mb-8">A look back at your shopping highlights.</p>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                <DetailItem 
                 icon={<TrendingUp className="w-6 h-6 text-white"/>} 
                 label="Total Spent" 
@@ -216,6 +219,42 @@ const WrapUpDetailModal = ({
                 color="from-sky-400 to-blue-500"
               />
             </div>
+
+            {/* --- NEW: Added details section --- */}
+            <div className="space-y-6 bg-white/50 dark:bg-gray-900/50 p-6 rounded-2xl">
+                {wrapup_data.most_frequent_item && (
+                    <div className="flex items-center gap-4">
+                        <div className="p-3 rounded-full bg-gradient-to-br from-purple-400 to-pink-500">
+                           <ShoppingBag className="w-6 h-6 text-white"/>
+                        </div>
+                        <div>
+                            <p className="text-sm text-gray-600 dark:text-gray-300">Top Purchase</p>
+                            <p className="font-bold text-lg text-gray-800 dark:text-white">{wrapup_data.most_frequent_item.name}</p>
+                        </div>
+                    </div>
+                )}
+                {wrapup_data.top_categories && wrapup_data.top_categories.length > 0 && (
+                     <div>
+                        <div className="flex items-center gap-4 mb-3">
+                            <div className="p-3 rounded-full bg-gradient-to-br from-cyan-400 to-teal-500">
+                                <PieChart className="w-6 h-6 text-white"/>
+                            </div>
+                            <div>
+                                <p className="text-sm text-gray-600 dark:text-gray-300">Top Categories</p>
+                            </div>
+                        </div>
+                        <ul className="space-y-2 text-sm">
+                            {wrapup_data.top_categories.map(cat => (
+                                <li key={cat.category} className="flex justify-between items-center bg-gray-100 dark:bg-gray-800 p-2 rounded-lg">
+                                    <span className="text-gray-700 dark:text-gray-200">{cat.category}</span>
+                                    <span className="font-medium text-gray-800 dark:text-white">${cat.amount.toFixed(2)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+            </div>
+            
              <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-8">
               Full details are available on the main Wrap-Up page.
             </p>
@@ -226,7 +265,7 @@ const WrapUpDetailModal = ({
   );
 };
 
-// --- Main Page Component ---
+// --- Main Page Component (Updated Data Fetching) ---
 export default function JourneyPage() {
   const { session } = useSupabaseSession();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -234,6 +273,7 @@ export default function JourneyPage() {
   const [selectedWrapUp, setSelectedWrapUp] = useState<PastWrapUp | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   // Load and apply theme from localStorage
@@ -249,27 +289,59 @@ export default function JourneyPage() {
   
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
-  // Fetch all data on component mount
+  // --- NEW: Rewritten data fetching logic ---
   useEffect(() => {
-    if (!session) return;
+    if (!session?.user?.id) return;
     
     const fetchData = async () => {
       setLoading(true);
+      setError(null);
       try {
-        const [invoiceRes, wrapUpRes] = await Promise.all([
-          fetch(`${API_URL}/get_invoices`, { credentials: "include" }),
+        const userId = session.user.id;
+
+        // --- Step 1: Fetch invoices and past wrap-ups in parallel ---
+        const [invoiceListRes, wrapUpRes] = await Promise.all([
+           supabase
+            .from('invoices')
+            .select('id, purchase_date, source')
+            .eq('user_id', userId)
+            .order('purchase_date', { ascending: false }),
           fetch(`${API_URL}/get_past_wrapups`, { credentials: "include" }),
         ]);
 
-        if (invoiceRes.ok) setInvoices(await invoiceRes.json());
+        if (invoiceListRes.error) throw new Error(`Failed to fetch invoices: ${invoiceListRes.error.message}`);
         if (wrapUpRes.ok) setPastWrapUps(await wrapUpRes.json());
+        
+        // --- Step 2: Fetch items for each invoice ---
+        // Note: Assumes 'grocery_items' has an 'invoice_id' column.
+        // If not, you'd need to link by user_id and purchase_date, which can be less reliable.
+        const enrichedInvoices = await Promise.all(
+            (invoiceListRes.data || []).map(async (invoice) => {
+                const { data: items, error: itemsError } = await supabase
+                    .from('grocery_items')
+                    .select('item_name, quantity, price')
+                    .eq('invoice_id', invoice.id); // This is the crucial link
 
-      } catch (error) {
-        console.error("Failed to fetch journey data:", error);
+                if (itemsError) {
+                    console.error(`Failed to fetch items for invoice ${invoice.id}:`, itemsError);
+                    return { ...invoice, items: [], total: 0 };
+                }
+
+                const total = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                return { ...invoice, items, total };
+            })
+        );
+        
+        setInvoices(enrichedInvoices as Invoice[]);
+
+      } catch (err: any) {
+        console.error("Failed to fetch journey data:", err);
+        setError("Could not load your journey data. Please try again later.");
       } finally {
         setLoading(false);
       }
     };
+
     fetchData();
   }, [session]);
 
@@ -306,11 +378,26 @@ export default function JourneyPage() {
 
             {loading ? (
                 <p className="text-center text-gray-500 dark:text-gray-400">Loading your history...</p>
+            ) : error ? (
+                <p className="text-center text-red-500">{error}</p>
             ) : (
               <div className="space-y-12">
                 <section>
-                  <h2 className="text-2xl font-semibold mb-6">Recent Invoice</h2>
-                  <InvoiceCard invoice={invoices[0]} />
+                  <h2 className="text-2xl font-semibold mb-6">Recent Invoices</h2>
+                   {/* --- NEW: Display a list of invoices --- */}
+                  {invoices.length > 0 ? (
+                    <div className="space-y-6">
+                        {invoices.map((invoice) => (
+                           <InvoiceCard key={invoice.id} invoice={invoice} />
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-10 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+                       <FileText className="mx-auto w-12 h-12 text-gray-300 dark:text-gray-600 mb-4"/>
+                       <p className="text-gray-500 dark:text-gray-400">No invoices found.</p>
+                       <p className="text-sm text-gray-400 dark:text-gray-500">Your purchases will appear here once an invoice is processed.</p>
+                    </div>
+                  )}
                 </section>
 
                 <section>
