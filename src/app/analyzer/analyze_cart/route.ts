@@ -193,6 +193,12 @@ export async function POST(request: NextRequest) {
     if (itemsForAI.length > 0) {
       const userPrefs = await fetchUserPreferences(user_id);
       const initialAnalysisPrompt = buildInitialAnalysisPrompt(user_id, itemsForAI, userPrefs, axes);
+      
+      // DEBUG: Log the initial prompt being sent to Mistral
+      console.log('--- Sending Initial Analysis Prompt to Mistral ---');
+      console.log(initialAnalysisPrompt);
+      console.log('--------------------------------------------------');
+
       const rawInitialAIResponse = await callMistralAgent(initialAnalysisPrompt, MISTRAL_AGENT_ID);
       
       console.log(`[AI Initial Raw Response] Length: ${rawInitialAIResponse.length}`);
@@ -243,8 +249,18 @@ export async function POST(request: NextRequest) {
             let enrichedAlts: EnrichedAlternative[] = [];
             if (validDbCandidates.length > 0) {
               const candidatePickingPrompt = buildCandidatePickingPrompt(originalClientItemData.name, originalClientItemData.product_id, originalClientItemData.price, originalClientItemData.vendor, departmentFilter, validDbCandidates, userPrefs, axes);
+              
+              // DEBUG: Log the candidate picking prompt
+              console.log(`--- Sending Candidate Pick Prompt for "${originalClientItemData.name}" ---`);
+              console.log(candidatePickingPrompt);
+              console.log('--------------------------------------------------');
+
               const pickRaw = await callMistralAgent(candidatePickingPrompt, MISTRAL_AGENT_ID);
               console.log(`[AI Pick for "${originalClientItemData.name}"] Raw Response (first 100 chars): ${pickRaw.substring(0, 100)}...`);
+              
+              // DEBUG: Log the full raw response for picking for easier debugging
+              console.log(`[AI Pick for "${originalClientItemData.name}"] Full Raw Response:`, pickRaw);
+
               const picksFromAI = parseJsonResponse<any[]>(pickRaw, 'candidate picks');
 
               if (picksFromAI.length > 0) {
