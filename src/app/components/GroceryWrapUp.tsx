@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronRight,
@@ -55,30 +55,51 @@ export default function GroceryWrapUp() {
   const [currentSlide, setCurrentSlide] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(false)
 
-  // fetch wrap-up + summary
-  useEffect(() => {
-    async function fetchWrapUp() {
-      try {
-        const res = await fetch(`${API_URL}/grocery_wrapup`, { credentials: 'include' })
-        if (!res.ok) throw new Error('Failed to fetch wrap-up data')
-        const wrap: WrapUpData = await res.json()
-        setData(wrap)
+const effectRan = useRef(false);
 
-        const sumRes = await fetch(`${API_URL}/grocery_wrapup_summary`, { credentials: 'include' })
-        if (sumRes.ok) {
-          const json = await sumRes.json() as { summary: string; diet_alignment?: string }
-          setSummary(json.summary)
-          if (json.diet_alignment) setDietAlignment(json.diet_alignment)
-        }
-      } catch (e: any) {
-        setError(e.message)
-      } finally {
-        setLoading(false)
+useEffect(() => {
+  // In React 18's Strict Mode, this effect will run twice in development.
+  // We use the ref to ensure our code only runs on the second, "real" mount.
+  // In production, it will only run once anyway.
+  if (effectRan.current === true) {
+    return;
+  }
+
+  // Mark the effect as having run
+  effectRan.current = true;
+
+  async function generateAndFetchWrapUp() {
+    try {
+      const res = await fetch(`${API_URL}/generate_wrapup`, {
+        method: 'POST',
+        credentials: 'include'
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.error || 'Failed to generate wrap-up data');
       }
-    }
-    fetchWrapUp()
-  }, [])
 
+      const wrapUp = await res.json();
+      
+      // Set all state from the single response
+      setData(wrapUp);
+      setSummary(wrapUp.summary);
+      if (wrapUp.diet_alignment) {
+        setDietAlignment(wrapUp.diet_alignment);
+      }
+
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  generateAndFetchWrapUp();
+
+// The empty dependency array is correct, as we only want this to run on mount.
+}, []);
   // autoplay
   useEffect(() => {
     if (!isAutoPlaying) return

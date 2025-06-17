@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabaseClient'
 import useSupabaseSession from '@/lib/useSupabaseSession'
 import GroceryWrapUp from '../components/GroceryWrapUp'
 
+
 interface Invoice {
   id: number
   purchase_date: string

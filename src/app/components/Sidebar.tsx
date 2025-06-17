@@ -31,7 +31,7 @@ const navItems = [
   { icon: <ShoppingCart size={18} />, label: 'My Grocery Hub', href: '/smart_groceries' },
   { icon: <Heart size={18} />, label: 'Prep & Plate', href: '/nutrition_dashboard' },
   { icon: <Gift size={18} />, label: 'Rewards', href: '/rewards' },
-  { icon: <Receipt size={18} />, label: 'Invoices', href: '/invoices' },
+  { icon: <Receipt size={18} />, label: 'My Journal', href: '/journeypage' },
 ];
 
 export default function Sidebar({

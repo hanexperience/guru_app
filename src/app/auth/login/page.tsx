@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
+import AnimatedLogo from '../../components/AnimatedLogo'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -62,11 +63,14 @@ export default function LoginPage() {
       </div>
       
       <div className="p-8 bg-white rounded-2xl shadow-lg w-full max-w-md border border-gray-100">
+        {/* --- Start of Changed Code --- */}
         <div className="flex items-center justify-center mb-6">
-          <div className="bg-emerald-100 p-3 rounded-full">
-            <span className="text-amber-400 text-2xl">✨</span>
+          {/* Adjust w-24 and h-24 to any size you like (e.g., w-20, h-20) */}
+          <div className="w-48 h-48">
+            <AnimatedLogo />
           </div>
         </div>
+        {/* --- End of Changed Code --- */}
         
         <h2 className="text-2xl font-bold mb-6 text-center text-gray-800">Welcome Back</h2>
 
