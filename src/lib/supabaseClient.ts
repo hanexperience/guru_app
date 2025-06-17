@@ -1,18 +1,9 @@
-import { createClient, SupabaseClientOptions } from '@supabase/supabase-js'
+// lib/supabaseClient.ts
 
-const SUPABASE_URL       = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const SUPABASE_ANON_KEY  = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+import { createBrowserClient } from '@supabase/ssr'
 
-const options: SupabaseClientOptions = {
-  auth: {
-    persistSession:   true,
-    detectSessionInUrl: true,
-  }
-}
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-// ← named export supabase
-export const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY,
-  options
-)
+// This creates a client specifically for use in browser components.
+export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey)
