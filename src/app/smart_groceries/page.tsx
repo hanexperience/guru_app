@@ -426,7 +426,15 @@ export default function SmartGroceries() {
 
   // Determine default shop vendor based on user's most common store
   useEffect(() => {
-    if (viewMode !== 'shop' || shopVendorInitialized) return;
+    if (viewMode !== 'shop') return;
+
+    // wait until we have any grocery data before deciding
+    if (!shopVendorInitialized && predictedItemsFlat.length + orderedItemsFlat.length === 0) {
+      return;
+    }
+
+    if (shopVendorInitialized) return;
+
     const countItems = (items: GroceryItem[]) => items.reduce((acc, itm) => {
       if (itm.woolworths_product_id) acc.woolworths++;
       if (itm.coles_product_id) acc.coles++;
