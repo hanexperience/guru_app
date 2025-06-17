@@ -92,6 +92,7 @@ export default function SmartGroceries() {
   const [isShopLoading, setIsShopLoading] = useState(false);
   const [shopProducts, setShopProducts] = useState<any[]>([]);
   const [shopVendor, setShopVendor] = useState<Vendor>('woolworths');
+  const [shopVendorInitialized, setShopVendorInitialized] = useState(false);
   const [shopCurrentPage, setShopCurrentPage] = useState(1);
   const [shopTotalPages, setShopTotalPages] = useState(1);
   const [shopSearchQuery, setShopSearchQuery] = useState("");
@@ -241,7 +242,7 @@ export default function SmartGroceries() {
 
           const { data, error } = await supabase
             .from('grocery_products')
-            .select('id, product_id, product_name, price, was_price, save_amount, image_url, store, availability')
+            .select('id, product_id, product_name, price, was_price, save_amount, image_url, store, availability, category_path')
             .eq('special', true)
             .in('product_id', ids)
             .eq('store', shopVendor);
@@ -257,11 +258,14 @@ export default function SmartGroceries() {
             was_price: p.was_price ?? null,
             save_amount: p.save_amount ?? null,
             image_url: p.image_url ?? undefined,
+            category_path: p.category_path ?? undefined,
             availability: p.availability ?? null,
             woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
             coles_product_id: p.store === 'coles' ? p.product_id : undefined,
           }))
-          .filter(p => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
+          .filter(p => (p.price ?? 0) > 0 &&
+            !String(p.availability).toLowerCase().includes('unavailable') &&
+            (p.was_price ?? 0) > (p.price ?? 0));
 
           setShopProducts(results);
           handleShopProductsUpdate(results.map(p => ({ ...p, vendor: shopVendor })), shopVendor);
@@ -290,7 +294,13 @@ export default function SmartGroceries() {
       fetch(url)
         .then(res => res.json())
         .then(data => {
-          const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
+          const results = (data.results || [])
+            .map((p: any) => ({ ...p, category_path: p.category_path ?? p.category }))
+            .filter((p: any) => {
+              const baseValid = (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable');
+              const specialsCheck = selectedDepartmentId === SPECIALS_DEPARTMENT_ID ? ((p.was_price ?? 0) > (p.price ?? 0)) : true;
+              return baseValid && specialsCheck;
+            });
           setShopProducts(results);
           // Update cart context so SideCart has item details
           handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
@@ -413,6 +423,24 @@ export default function SmartGroceries() {
   const orderedItemsFlat = useFlattenAndDedupe(orderedGroceries);
   useEffect(() => { setPredictedItemsInContext(predictedItemsFlat) }, [predictedItemsFlat, setPredictedItemsInContext]);
   useEffect(() => { setOrderedItemsInContext(orderedItemsFlat) }, [orderedItemsFlat, setOrderedItemsInContext]);
+
+  // Determine default shop vendor based on user's most common store
+  useEffect(() => {
+    if (viewMode !== 'shop' || shopVendorInitialized) return;
+    const countItems = (items: GroceryItem[]) => items.reduce((acc, itm) => {
+      if (itm.woolworths_product_id) acc.woolworths++;
+      if (itm.coles_product_id) acc.coles++;
+      return acc;
+    }, { woolworths: 0, coles: 0 });
+
+    const predictedCounts = countItems(predictedItemsFlat);
+    const orderedCounts = countItems(orderedItemsFlat);
+    const totalWoolies = predictedCounts.woolworths + orderedCounts.woolworths;
+    const totalColes = predictedCounts.coles + orderedCounts.coles;
+    if (totalColes > totalWoolies) setShopVendor('coles');
+    else setShopVendor('woolworths');
+    setShopVendorInitialized(true);
+  }, [viewMode, shopVendorInitialized, predictedItemsFlat, orderedItemsFlat]);
 
   const isPastOrdersView = viewMode === 'predicted' && filteredCategory === 'All Past Orders';
 
