@@ -260,7 +260,8 @@ export default function SmartGroceries() {
             availability: p.availability ?? null,
             woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
             coles_product_id: p.store === 'coles' ? p.product_id : undefined,
-          })).filter(p => (p.price ?? 0) > 0 && !(p as any).availability?.toLowerCase()?.includes('unavailable'));
+          }))
+          .filter(p => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
 
           setShopProducts(results);
           handleShopProductsUpdate(results.map(p => ({ ...p, vendor: shopVendor })), shopVendor);
@@ -289,7 +290,7 @@ export default function SmartGroceries() {
       fetch(url)
         .then(res => res.json())
         .then(data => {
-          const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !(p.availability ?? '').toLowerCase().includes('unavailable'));
+          const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
           setShopProducts(results);
           // Update cart context so SideCart has item details
           handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
@@ -375,7 +376,7 @@ export default function SmartGroceries() {
         }
         return undefined;
       })
-      .filter((item): item is GroceryItem => !!item);
+    .filter((item): item is GroceryItem => !!item?.id && (item.price ?? 0) > 0 && !String((item as any).availability).toLowerCase().includes('unavailable'));
     setItemsForComparison(itemsInCartRightNow);
     setViewMode('compare');
   };
@@ -428,7 +429,8 @@ export default function SmartGroceries() {
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }
-    itemsToDisplay = itemsToDisplay.filter(i => (i.price ?? 0) > 0 && !(i as any).availability?.toLowerCase()?.includes('unavailable'));
+// page.tsx: around line 454
+    itemsToDisplay = itemsToDisplay.filter(i => (i.price ?? 0) > 0 && !String((i as any).availability).toLowerCase().includes('unavailable'));    
     return itemsToDisplay;
   }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries]);
 
