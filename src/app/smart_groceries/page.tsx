@@ -439,40 +439,101 @@ export default function SmartGroceries() {
       return Array.from(cats).filter(Boolean).sort();
   }, [groceries, orderedGroceries]);
 
+  const groupedPredictedItems = useMemo(() => {
+      const map = new Map<string, GroceryItem[]>();
+      filteredPredictedItems.forEach((item) => {
+        const cat = item.category || 'Uncategorized';
+        if (!map.has(cat)) map.set(cat, []);
+        map.get(cat)!.push(item);
+      });
+      return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [filteredPredictedItems]);
+
   // --- RENDER FUNCTIONS ---
   const renderPredictedView = () => {
-    if (isLoadingGroceries) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
-    if (filteredPredictedItems.length === 0) return <div className="text-center py-16 text-gray-500">No items match your filters.</div>;
+    if (isLoadingGroceries)
+      return (
+        <div className="flex justify-center py-8">
+          <Loader size={48} className="animate-spin text-emerald-500" />
+        </div>
+      );
+    if (filteredPredictedItems.length === 0)
+      return (
+        <div className="text-center py-16 text-gray-500">
+          No items match your filters.
+        </div>
+      );
 
     const categoryImageMap: Record<string, string> = {
-      'fruit & veg': '/images/fruit_and_veg.png', 'fruit/veg': '/images/fruit_and_veg.png', 'bakery': '/images/bakery.png', 'dairy/eggs/fridge': '/images/dairy_eggs_fridge.png', 'deli & chilled meats': '/images/deli_chilled_meals.png', 'international / dietary': '/images/international_foods.png', 'international foods': '/images/international_foods.png', 'health & wellness': '/images/health_wellness.png','health/beauty': '/images/health_wellness.png', 'drinks': '/images/drinks.png', 'poultry, meat & seafood': '/images/poultry_meat_seafood.png', 'lunch box': '/images/lunch_box.png', 'pantry': '/images/pantry.png', 'freezer': '/images/freezer.png',  'frozen': '/images/freezer.png', 'snacks & confectionery': '/images/snacks_confectionary.png',
+      'fruit & veg': '/images/fruit_and_veg.png',
+      'fruit/veg': '/images/fruit_and_veg.png',
+      bakery: '/images/bakery.png',
+      'dairy/eggs/fridge': '/images/dairy_eggs_fridge.png',
+      'deli & chilled meats': '/images/deli_chilled_meals.png',
+      'international / dietary': '/images/international_foods.png',
+      'international foods': '/images/international_foods.png',
+      'health & wellness': '/images/health_wellness.png',
+      'health/beauty': '/images/health_wellness.png',
+      drinks: '/images/drinks.png',
+      'poultry, meat & seafood': '/images/poultry_meat_seafood.png',
+      'lunch box': '/images/lunch_box.png',
+      pantry: '/images/pantry.png',
+      freezer: '/images/freezer.png',
+      frozen: '/images/freezer.png',
+      'snacks & confectionery': '/images/snacks_confectionary.png',
     };
     const defaultCategoryImage = '/images/default_category.png';
-    const itemsWithHeaders: React.ReactNode[] = [];
-    let lastCategory: string | null = null;
 
-    const sortedFilteredItems = [...filteredPredictedItems].sort((a, b) => {
-      const catA = a.category || "Uncategorized"; const catB = b.category || "Uncategorized";
-      if (catA !== catB) return catA.localeCompare(catB);
-      return a.item_name.localeCompare(b.item_name);
-    });
-
-    sortedFilteredItems.forEach((item) => {
-      const currentCategory = item.category || "Uncategorized";
-      if (currentCategory !== lastCategory) {
-        const categoryKey = currentCategory.toLowerCase().replace(/_/g, " ");
-        const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage;
-        itemsWithHeaders.push(
-          <div key={`header-${currentCategory}`} className="relative rounded-xl shadow-md overflow-hidden group flex flex-col bg-gray-900">
-            <Image src={imageUrl} alt={currentCategory} fill sizes="20vw" style={{ objectFit: 'cover' }} className="absolute inset-0 z-0 transition-transform duration-300 ease-in-out group-hover:scale-110" />
-            <div className="relative z-10 flex flex-col flex-grow p-3 bg-black/40"> <div className="flex-grow flex items-center justify-center"> <h2 className="text-3xl font-bold text-white text-center capitalize drop-shadow-lg"> {currentCategory.replace(/_/g, " ")} </h2> </div> </div>
-          </div>
-        );
-        lastCategory = currentCategory;
-      }
-      itemsWithHeaders.push( <ShopProductCard key={item.id} {...item} price={item.price || 0} product_name={item.item_name} onQuantityChange={handleQuantityChange} selectedQuantity={selectedItems[item.id]?.quantity || 0} theme={theme} woolworths={!!item.woolworths_product_id} coles={!!item.coles_product_id} predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)} /> );
-    });
-    return ( <motion.div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3" layout> {itemsWithHeaders} </motion.div> );
+    return (
+      <div className="space-y-6">
+        {groupedPredictedItems.map(([cat, items]) => {
+          const categoryKey = cat.toLowerCase().replace(/_/g, ' ');
+          const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage;
+          return (
+            <div key={cat} className="flex items-start gap-4">
+              <div className="relative w-40 h-40 shrink-0 rounded-xl overflow-hidden shadow-md bg-gray-900">
+                <Image
+                  src={imageUrl}
+                  alt={cat}
+                  fill
+                  sizes="20vw"
+                  style={{ objectFit: 'cover' }}
+                  className="absolute inset-0 z-0 transition-transform duration-300 ease-in-out"
+                />
+                <div className="relative z-10 flex items-center justify-center w-full h-full bg-black/40">
+                  <h2 className="text-xl font-bold text-white capitalize drop-shadow-lg text-center">
+                    {cat.replace(/_/g, ' ')}
+                  </h2>
+                </div>
+              </div>
+              <motion.div
+                layout
+                className="flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"
+              >
+                {items.map((item) => (
+                  <ShopProductCard
+                    key={item.id}
+                    {...item}
+                    price={item.price || 0}
+                    product_name={item.item_name}
+                    onQuantityChange={handleQuantityChange}
+                    selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                    theme={theme}
+                    woolworths={!!item.woolworths_product_id}
+                    coles={!!item.coles_product_id}
+                    predicted_quantity={
+                      isPastOrdersView
+                        ? undefined
+                        : Math.ceil(Number(item.predicted_quantity) || 0)
+                    }
+                  />
+                ))}
+              </motion.div>
+            </div>
+          );
+        })}
+      </div>
+    );
   };
 
   const renderShopView = () => ( <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} /> );
