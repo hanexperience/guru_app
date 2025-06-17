@@ -204,16 +204,22 @@ export default function SmartGroceries() {
   useEffect(() => {
     if (!userId) return;
     setLoadingPastOrders(true);
-    supabase.from('grocery_items').select('woolworths_product_id, coles_product_id').eq('user_id', userId)
+    supabase
+      .from('grocery_items')
+      .select('woolworths_product_id, coles_product_id')
+      .eq('user_id', userId)
       .then(({ data, error }) => {
         if (error) throw error;
         const ids = new Set<string>();
         data?.forEach(item => {
-          if (item.woolworths_product_id) ids.add(item.woolworths_product_id);
-          if (item.coles_product_id) ids.add(item.coles_product_id);
+          if (item.woolworths_product_id)
+            ids.add(String(item.woolworths_product_id));
+          if (item.coles_product_id) ids.add(String(item.coles_product_id));
         });
         setPastOrderProductIds(ids);
-      }).catch(err => console.error("Error fetching past orders:", err)).finally(() => setLoadingPastOrders(false));
+      })
+      .catch(err => console.error('Error fetching past orders:', err))
+      .finally(() => setLoadingPastOrders(false));
   }, [userId, shopVendor]);
 
   // Main effect to fetch shop products based on all filters
@@ -221,32 +227,97 @@ export default function SmartGroceries() {
     if (viewMode !== 'shop') return;
     if (specialsSubFilter === 'on_my_past_orders' && loadingPastOrders) return;
 
-    setIsShopLoading(true);
-    const limit = 20;
-    let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
+    const fetchProducts = async () => {
+      setIsShopLoading(true);
+      const limit = 20;
 
-    if (shopSearchQuery) {
-      url += `&query=${encodeURIComponent(shopSearchQuery)}`;
-    } else if (activeShopCategoryId) {
-      url += `&category_db_id=${activeShopCategoryId}`;
-    } else if (selectedDepartmentId === SPECIALS_DEPARTMENT_ID) {
-      url += '&on_special=true';
-      if (specialsSubFilter === 'on_my_past_orders' && pastOrderProductIds.size > 0) {
-        url += `&past_order_ids=${Array.from(pastOrderProductIds).join(',')}`;
+      if (
+        selectedDepartmentId === SPECIALS_DEPARTMENT_ID &&
+        specialsSubFilter === 'on_my_past_orders' &&
+        !shopSearchQuery &&
+        !activeShopCategoryId
+      ) {
+        try {
+          const ids = Array.from(pastOrderProductIds);
+          if (ids.length === 0) {
+            setShopProducts([]);
+            setShopTotalPages(1);
+            return;
+          }
+
+          const { data, error } = await supabase
+            .from('grocery_products')
+            .select('id, product_id, product_name, price, was_price, save_amount, image_url, store, availability')
+            .eq('special', true)
+            .in('product_id', ids)
+            .eq('store', shopVendor);
+
+          if (error) throw error;
+
+          const results = (data || []).map((p: any) => ({
+            db_id: p.id,
+            id: p.product_id,
+            vendor: p.store as Vendor,
+            product_name: p.product_name,
+            price: p.price,
+            was_price: p.was_price ?? null,
+            save_amount: p.save_amount ?? null,
+            image_url: p.image_url ?? undefined,
+            availability: p.availability ?? null,
+            woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
+            coles_product_id: p.store === 'coles' ? p.product_id : undefined,
+          })).filter(
+            p =>
+              (p.price ?? 0) > 0 &&
+              !String((p as any).availability ?? '')
+                .toLowerCase()
+                .includes('unavailable')
+          );
+
+          setShopProducts(results);
+          handleShopProductsUpdate(results.map(p => ({ ...p, vendor: shopVendor })), shopVendor);
+          setShopTotalPages(1);
+        } catch (err: any) {
+          setError(err.message);
+        } finally {
+          setIsShopLoading(false);
+        }
+        return;
       }
-    }
 
-    fetch(url)
-      .then(res => res.json())
-      .then(data => {
-        const results = data.results || [];
-        setShopProducts(results);
-        // Update cart context so SideCart has item details
-        handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
-        setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
-      })
-      .catch(err => setError(err.message))
-      .finally(() => setIsShopLoading(false));
+      let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
+
+      if (shopSearchQuery) {
+        url += `&query=${encodeURIComponent(shopSearchQuery)}`;
+      } else if (activeShopCategoryId) {
+        url += `&category_db_id=${activeShopCategoryId}`;
+      } else if (selectedDepartmentId === SPECIALS_DEPARTMENT_ID) {
+        url += '&on_special=true';
+        if (specialsSubFilter === 'on_my_past_orders' && pastOrderProductIds.size > 0) {
+          url += `&past_order_ids=${Array.from(pastOrderProductIds).join(',')}`;
+        }
+      }
+
+      fetch(url)
+        .then(res => res.json())
+        .then(data => {
+          const results = (data.results || []).filter(
+            (p: any) =>
+              (p.price ?? 0) > 0 &&
+              !String(p.availability ?? '')
+                .toLowerCase()
+                .includes('unavailable')
+          );
+          setShopProducts(results);
+          // Update cart context so SideCart has item details
+          handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
+          setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
+        })
+        .catch(err => setError(err.message))
+        .finally(() => setIsShopLoading(false));
+    };
+
+    fetchProducts();
   }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders]);
 
   // Effect for category-based comparison
@@ -343,7 +414,16 @@ export default function SmartGroceries() {
 
   // --- MEMOIZED VALUES & CONTEXT UPDATES ---
   const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
-    const allItems = Object.values(sourceData ?? {}).flat().filter((item): item is GroceryItem => !!item?.id);
+    const allItems = Object.values(sourceData ?? {})
+      .flat()
+      .filter(
+        (item): item is GroceryItem =>
+          !!item?.id &&
+          (item.price ?? 0) > 0 &&
+          !String((item as any).availability ?? '')
+            .toLowerCase()
+            .includes('unavailable')
+      );
     const uniqueItems = new Map<string, GroceryItem>();
     for (const item of allItems) {
       const key = normalizeName(item.item_name);
@@ -362,7 +442,7 @@ export default function SmartGroceries() {
 
   const filteredPredictedItems = useMemo(() => {
     if (viewMode !== 'predicted') return [];
-    
+
     const sourceData = filteredCategory === 'All Past Orders' ? orderedGroceries : groceries;
     let itemsToDisplay = Object.values(sourceData).flat().filter(Boolean);
 
@@ -373,6 +453,13 @@ export default function SmartGroceries() {
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }
+    itemsToDisplay = itemsToDisplay.filter(
+      i =>
+        (i.price ?? 0) > 0 &&
+        !String((i as any).availability ?? '')
+          .toLowerCase()
+          .includes('unavailable')
+    );
     return itemsToDisplay;
   }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries]);
 
