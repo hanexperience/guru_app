@@ -483,6 +483,9 @@ export default function SmartGroceries() {
       freezer: '/images/freezer.png',
       frozen: '/images/freezer.png',
       'snacks & confectionery': '/images/snacks_confectionary.png',
+      'Specials': '/images/specials.png',
+      'pets': '/images/pets.jpg',
+      'beer, wine & spirits': '/images/alc.jpg',
     };
     const defaultCategoryImage = '/images/default_category.png';
 
