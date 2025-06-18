@@ -48,6 +48,8 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   type ColesQueueItem = { base64PDF: string; invoiceId: string };
   const colesQueue = useRef<ColesQueueItem[]>([]);
   const processingColes = useRef(false);
+  const [colesTotal, setColesTotal] = useState(0);
+  const [colesProcessed, setColesProcessed] = useState(0);
   const totalInvoices = useRef(0);
   const processedInvoices = useRef(0);
 
@@ -82,109 +84,134 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   // --- Core Sync Functions ---
 
   const handleWoolworthsSync = () => {
-    if (!extensionInstalled) {
-      toast.error("Please install the browser extension to sync your shopping history.");
-      return;
-    }
+    if (!extensionInstalled) return toast.error("Please install the browser extension first.");
     setUploading(true);
     setUploadingStore("woolworths");
-    // ✅ CORRECTED: Sending the new action for the scraping flow
     window.postMessage({ action: "syncWoolworthsPastShops" }, "*");
   };
 
   const handleColesSync = () => {
-    if (!extensionInstalled) {
-      toast.error("Please install the browser extension to sync your shopping history.");
-      return;
-    }
+    if (!extensionInstalled) return toast.error("Please install the browser extension first.");
     setUploading(true);
     setUploadingStore("coles");
-    processedInvoices.current = 0;
     window.postMessage({ action: "getColesInvoices" }, "*");
   };
 
-  // --- UI Handlers for Prompts ---
+  // --- UI Handlers ---
 
-  const startWoolworths = () => {
-    setPromptConfig({
-      title: 'Sync Woolworths History',
-      message: (
-        <>
-          <p className="font-bold text-red-500 mb-2">Important: Please log in to Woolworths in another browser tab before continuing.</p>
-          <p>This process will open a new tab to securely access your purchase history. If you are not logged in, the sync will fail.</p>
-        </>
-      ),
-      gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
-      onConfirm: () => {
-        setPromptConfig(null);
-        handleWoolworthsSync(); // This function is already correct from our previous fix
-      },
-    });
-  };
+  const startWoolworths = () => setPromptConfig({
+    title: 'Sync Woolworths History',
+    message: "Please ensure you are logged into Woolworths in another browser tab before continuing.",
+    gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
+    onConfirm: () => { setPromptConfig(null); handleWoolworthsSync(); },
+  });
   
-  const startColes = () => {
-    setPromptConfig({
-      title: 'Sync Coles History',
-      message: (
-        <>
-          This will open the extension to sync your Coles purchase history.<br/>
-          Please make sure you are logged into Coles first.
-        </>
-      ),
-      gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
-      onConfirm: () => {
-        setPromptConfig(null);
-        handleColesSync();
-      },
-    });
-  };
+  const startColes = () => setPromptConfig({
+    title: 'Sync Coles History',
+    message: "This will open the extension to sync your Coles purchase history. Please ensure you are logged in.",
+    gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
+    onConfirm: () => { setPromptConfig(null); handleColesSync(); },
+  });
 
-  // --- Coles Processing Logic (Unchanged) ---
-  const processNextColes = async () => {
-    if (processingColes.current || colesQueue.current.length === 0) return;
-    processingColes.current = true;
-    setUploading(true);
-    totalInvoices.current = colesQueue.current.length;
+  useEffect(() => {
+    // Check if a batch was started and if all invoices have been processed
+    if (colesTotal > 0 && colesProcessed > 0 && colesProcessed === colesTotal) {
+      console.log("[React] Coles batch processing complete. Navigating...");
+      toast.success("Coles sync complete!");
 
-    while (colesQueue.current.length > 0) {
-      const { base64PDF, invoiceId } = colesQueue.current.shift()!;
-      await fetch(`${API_URL}/sync_coles_invoices`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ invoices: [{ invoice_base64: base64PDF, invoice_id: invoiceId }] })
-      });
+      // Reset component state and navigate to the results page
+      setUploading(false);
+      setUploadingStore(null);
+      setColesTotal(0);
+      setColesProcessed(0);
+      totalInvoices.current = 0;
+      processedInvoices.current = 0;
+      
+      router.push('/smart_groceries'); // Navigate to the desired page
     }
+  }, [colesProcessed, colesTotal, router, onSuccess]);
 
-    let keepGoing = true;
-    while (keepGoing) {
-      const procRes = await fetch(`${API_URL}/process_coles_invoices`, { method: "POST", credentials: "include" });
-      if (!procRes.ok) break;
-      const body = await procRes.json();
-      if (!body.invoice_id) {
-        keepGoing = false;
-        break;
-      }
-      processedInvoices.current += 1;
-      setProgress(Math.round((processedInvoices.current / totalInvoices.current) * 100));
-    }
 
-    await fetch(`${API_URL}/process_coles_predictions`, { method: "POST", credentials: "include" });
 
-    onSuccess?.();
-    processingColes.current = false;
-    setUploading(false);
-    setUploadingStore(null);
-    setProgress(0);
-    toast.success("Coles invoices processed successfully!");
-  };
-
-  // ✅ CONSOLIDATED: Single useEffect for all messages from the extension
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (event.source !== window || !event.data.action) return;
-      const { action, status, base64PDF, invoice_id, message } = event.data;
 
-      switch(action) {
-        // NEW: Handles the completion signal from the new Woolworths scraping flow
+      const {
+        action,
+        status,
+        message,
+        invoice_id,
+        base64Pdf,
+        total,
+        site, // from our new loginRequired message
+        loginUrl // from our new loginRequired message
+      } = event.data;
+
+      switch (action) {
+        // <<< NEW: Handle the login required message using the ActionPrompt component >>>
+        case "loginRequired":
+          console.log(`[React] Login required for ${site}.`);
+          setUploading(false); // Stop the loading spinner
+          setUploadingStore(null);
+          
+          // Use the existing ActionPrompt component for a seamless UI
+          setPromptConfig({
+            title: `Login Required`, // The title for the prompt
+            message: ( // The message content for the prompt
+              <>
+                Please log in to your <strong>{site}</strong> account to continue.
+                <br />
+                <br />
+                We'll open their official website for you in a new tab.
+              </>
+            ),
+            actionLabel: `Open ${site} Login Page`, // The text for the main button
+            gradientClass: site === 'Coles' 
+              ? 'bg-gradient-to-br from-red-400 to-pink-600'
+              : 'bg-gradient-to-br from-green-400 to-emerald-600',
+            onConfirm: () => { // The action for the main button
+              window.open(loginUrl, '_blank'); // Open login page in new tab
+              setPromptConfig(null); // Close the prompt
+            },
+          });
+          break;
+
+        case "startColesBatch":
+            console.log(`[React] Coles batch started. Total invoices: ${total}`);
+            setUploading(true);
+            setUploadingStore("coles");
+            totalInvoices.current = total;
+            processedInvoices.current = 0;
+            setProgress(0);
+            setColesTotal(total);
+            setColesProcessed(0);
+            break;
+        
+        case "processColesInvoiceBase64":
+          fetch(`${API_URL}/process_coles_base64`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                invoice_id: invoice_id,
+                pdf_base64: base64Pdf
+            })
+          }).then(res => {
+            if (res.ok) {
+              console.log(`[React] Successfully processed invoice ${invoice_id}.`);
+              setColesProcessed(prev => prev + 1);
+              processedInvoices.current += 1;
+              setProgress(p => p + (100 / totalInvoices.current));
+            } else {
+              setColesProcessed(prev => prev + 1);
+              processedInvoices.current += 1;
+              setProgress(p => p + (100 / totalInvoices.current));
+              toast.error(`Error with invoice ${invoice_id}.`);
+            }
+          });
+          break;
+
         case "woolworthsSyncComplete":
           console.log("[React] Received Woolworths sync completion status:", status);
           setUploading(false);
@@ -192,35 +219,23 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
           if (status === 'success') {
             toast.success('Woolworths history synced successfully! 🎉');
             if (onSuccess) onSuccess();
+            router.push('/smart_groceries');
           } else {
-            toast.error('There was an error syncing your Woolworths history.');
+            toast.error(message || 'An error occurred during Woolworths sync.');
           }
           break;
 
-        // EXISTING: Handles incoming Coles invoice data (base64 PDFs)
-        case "colesInvoiceFetched":
-          console.log(`[React] Received Coles invoice data for ID: ${invoice_id}`);
-          if (!uploading) setUploading(true);
-          if (colesQueue.current.length < MAX_COLES_INVOICES) {
-            colesQueue.current.push({ base64PDF: base64PDF, invoiceId: invoice_id });
-            processNextColes();
-          } else {
-            toast.error(`Invoice limit reached (max: ${MAX_COLES_INVOICES})`);
-          }
-          break;
-
-        // EXISTING: Handles generic messages
         case "showMessage":
-           if(typeof message === "string") toast(message);
+           if(typeof message === "string") toast.error(message);
            break;
       }
     };
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [uploading, onSuccess]); // Dependencies for the hook
-
-
+    
+  }, [onSuccess, router]);
+  
   const isDark = theme === "dark";
 
   return (
