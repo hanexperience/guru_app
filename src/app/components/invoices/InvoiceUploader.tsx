@@ -2,9 +2,8 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageCircle, Receipt, ShoppingCart, ArrowRight, X, Loader2 } from "lucide-react";
+import { MessageCircle, Receipt, ShoppingCart, ArrowRight, X, Loader2, PartyPopper } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { MAX_COLES_INVOICES } from "@/config/invoiceConfig";
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
 import ActionPrompt from './ActionPrompt';
@@ -23,11 +22,11 @@ interface InvoiceUploaderProps {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 const quotes = [
-  "Processing your invoice... 📝",
-  "Matching your purchases with your goals... 🎯",
-  "Analyzing your purchases... 📊",
-  "Finding patterns in your pantry... 🔍",
-  "Transforming receipts into recommendations... 💡",
+  "Processing your invoice...",
+  "Matching your purchases with your goals...",
+  "Analyzing your purchases...",
+  "Finding patterns in your pantry...",
+  "Transforming receipts into recommendations...",
 ];
 
 export default function InvoiceUploader({ onSuccess, completedSteps = {}, extensionInstalled }: InvoiceUploaderProps) {
@@ -38,16 +37,18 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   const [session, setSession] = useState<any>(null);
   const [currentQuote, setCurrentQuote] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState("");
   const [promptConfig, setPromptConfig] = useState<{
     title: string;
     message: React.ReactNode;
+    actionLabel?: string;
     gradientClass?: string;
     onConfirm: () => void;
   } | null>(null);
 
-  type ColesQueueItem = { base64PDF: string; invoiceId: string };
-  const colesQueue = useRef<ColesQueueItem[]>([]);
-  const processingColes = useRef(false);
+  const [showCompletionPrompt, setShowCompletionPrompt] = useState(false);
+  const [completedStore, setCompletedStore] = useState<"coles" | "woolworths" | null>(null);
+
   const [colesTotal, setColesTotal] = useState(0);
   const [colesProcessed, setColesProcessed] = useState(0);
   const totalInvoices = useRef(0);
@@ -81,8 +82,6 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     }
   }, [uploading]);
 
-  // --- Core Sync Functions ---
-
   const handleWoolworthsSync = () => {
     if (!extensionInstalled) return toast.error("Please install the browser extension first.");
     setUploading(true);
@@ -97,15 +96,13 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     window.postMessage({ action: "getColesInvoices" }, "*");
   };
 
-  // --- UI Handlers ---
-
   const startWoolworths = () => setPromptConfig({
     title: 'Sync Woolworths History',
     message: "Please ensure you are logged into Woolworths in another browser tab before continuing.",
     gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
     onConfirm: () => { setPromptConfig(null); handleWoolworthsSync(); },
   });
-  
+
   const startColes = () => setPromptConfig({
     title: 'Sync Coles History',
     message: "This will open the extension to sync your Coles purchase history. Please ensure you are logged in.",
@@ -114,65 +111,39 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   });
 
   useEffect(() => {
-    // Check if a batch was started and if all invoices have been processed
     if (colesTotal > 0 && colesProcessed > 0 && colesProcessed === colesTotal) {
-      console.log("[React] Coles batch processing complete. Navigating...");
+      console.log("[React] Coles batch processing complete. Showing completion prompt.");
       toast.success("Coles sync complete!");
-
-      // Reset component state and navigate to the results page
       setUploading(false);
-      setUploadingStore(null);
+      setCompletedStore("coles");
+      setShowCompletionPrompt(true);
+      // Reset state for next run
       setColesTotal(0);
       setColesProcessed(0);
       totalInvoices.current = 0;
       processedInvoices.current = 0;
-      
-      router.push('/smart_groceries'); // Navigate to the desired page
+      if (onSuccess) onSuccess();
     }
   }, [colesProcessed, colesTotal, router, onSuccess]);
-
-
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (event.source !== window || !event.data.action) return;
-
-      const {
-        action,
-        status,
-        message,
-        invoice_id,
-        base64Pdf,
-        total,
-        site, // from our new loginRequired message
-        loginUrl // from our new loginRequired message
-      } = event.data;
+      const { action, status, message, invoice_id, base64Pdf, total, site, loginUrl, processed } = event.data;
 
       switch (action) {
-        // <<< NEW: Handle the login required message using the ActionPrompt component >>>
         case "loginRequired":
           console.log(`[React] Login required for ${site}.`);
-          setUploading(false); // Stop the loading spinner
+          setUploading(false);
           setUploadingStore(null);
-          
-          // Use the existing ActionPrompt component for a seamless UI
           setPromptConfig({
-            title: `Login Required`, // The title for the prompt
-            message: ( // The message content for the prompt
-              <>
-                Please log in to your <strong>{site}</strong> account to continue.
-                <br />
-                <br />
-                We'll open their official website for you in a new tab.
-              </>
-            ),
-            actionLabel: `Open ${site} Login Page`, // The text for the main button
-            gradientClass: site === 'Coles' 
-              ? 'bg-gradient-to-br from-red-400 to-pink-600'
-              : 'bg-gradient-to-br from-green-400 to-emerald-600',
-            onConfirm: () => { // The action for the main button
-              window.open(loginUrl, '_blank'); // Open login page in new tab
-              setPromptConfig(null); // Close the prompt
+            title: `Login Required`,
+            message: (<>Please log in to your <strong>{site}</strong> account to continue.<br /><br />We'll open their official website for you in a new tab.</>),
+            actionLabel: `Open ${site} Login Page`,
+            gradientClass: site === 'Coles' ? 'bg-gradient-to-br from-red-400 to-pink-600' : 'bg-gradient-to-br from-green-400 to-emerald-600',
+            onConfirm: () => {
+              window.open(loginUrl, '_blank');
+              setPromptConfig(null);
             },
           });
           break;
@@ -186,56 +157,77 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
             setProgress(0);
             setColesTotal(total);
             setColesProcessed(0);
+            setStatusText("");
             break;
-        
+
+      case "startWoolworthsBatch":
+            console.log(`[React] Woolworths batch started. Total invoices: ${total}`);
+            setUploading(true);
+            setUploadingStore("woolworths");
+            totalInvoices.current = total;
+            processedInvoices.current = 0;
+            setProgress(0);
+            setStatusText("");
+            break;
+
+        case "updateWoolworthsProgress":
+            processedInvoices.current = processed;
+            if (totalInvoices.current > 0) {
+              setProgress((processed / totalInvoices.current) * 100);
+            }
+            break;
+
+        case "setWoolworthsStatus":
+            console.log("[React] Received new status text:", text);
+            setStatusText(text);
+            break;
+
         case "processColesInvoiceBase64":
           fetch(`${API_URL}/process_coles_base64`, {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                invoice_id: invoice_id,
-                pdf_base64: base64Pdf
-            })
+            body: JSON.stringify({ invoice_id, pdf_base64: base64Pdf })
           }).then(res => {
-            if (res.ok) {
-              console.log(`[React] Successfully processed invoice ${invoice_id}.`);
-              setColesProcessed(prev => prev + 1);
               processedInvoices.current += 1;
-              setProgress(p => p + (100 / totalInvoices.current));
-            } else {
-              setColesProcessed(prev => prev + 1);
-              processedInvoices.current += 1;
-              setProgress(p => p + (100 / totalInvoices.current));
-              toast.error(`Error with invoice ${invoice_id}.`);
-            }
+              if (totalInvoices.current > 0) {
+                setProgress((processedInvoices.current / totalInvoices.current) * 100);
+              }
+              if (res.ok) {
+                console.log(`[React] Successfully processed invoice ${invoice_id}.`);
+                setColesProcessed(prev => prev + 1);
+              } else {
+                setColesProcessed(prev => prev + 1);
+                toast.error(`Error with invoice ${invoice_id}.`);
+              }
           });
           break;
 
         case "woolworthsSyncComplete":
           console.log("[React] Received Woolworths sync completion status:", status);
-          setUploading(false);
-          setUploadingStore(null);
           if (status === 'success') {
-            toast.success('Woolworths history synced successfully! 🎉');
+            toast.success('Woolworths history synced successfully! ✨');
+            setUploading(false);
+            setCompletedStore("woolworths");
+            setShowCompletionPrompt(true); // Show prompt instead of redirecting
             if (onSuccess) onSuccess();
-            router.push('/smart_groceries');
           } else {
             toast.error(message || 'An error occurred during Woolworths sync.');
+            setUploading(false);
           }
+          // Reset progress for next time
+          setUploadingStore(null);
+          totalInvoices.current = 0;
+          processedInvoices.current = 0;
+          setProgress(0);
+          setStatusText("");
           break;
-
-        case "showMessage":
-           if(typeof message === "string") toast.error(message);
-           break;
       }
     };
-
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-    
-  }, [onSuccess, router]);
-  
+  }, [onSuccess, router, colesTotal]);
+
   const isDark = theme === "dark";
 
   return (
@@ -261,13 +253,13 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
         <ActionPrompt
           title={promptConfig.title}
           message={promptConfig.message}
+          actionLabel={promptConfig.actionLabel}
           gradientClass={promptConfig.gradientClass}
           onConfirm={promptConfig.onConfirm}
           onCancel={() => setPromptConfig(null)}
         />
       )}
 
-      {/* Uploading Overlay */}
       <AnimatePresence>
         {uploading && (
           <motion.div
@@ -281,36 +273,32 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
               >
                 <X className="w-5 h-5" />
               </button>
-
               {uploadingStore && (
                 <div className="flex justify-center mb-4">
                   <img src={uploadingStore === "woolworths" ? "/logos/woolworths.svg" : "/logos/coles.svg"} alt={uploadingStore} className="h-10 object-contain" />
                 </div>
               )}
-
               <div className="mb-4">
                 <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
                   <motion.div
                     className="h-full bg-green-500"
                     initial={{ width: "0%" }}
-                    animate={{ width: uploadingStore === "coles" && progress > 0 ? `${progress}%` : "100%" }}
-                    transition={{
-                      duration: uploadingStore === "coles" ? 0.3 : 1.5,
-                      repeat: uploadingStore === "woolworths" ? Infinity : 0,
-                      repeatType: "reverse",
-                    }}
+                    animate={{ width: `${progress}%` }}
+                    transition={{ duration: 0.3 }}
                   />
                 </div>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 text-center">
-                  {uploadingStore === "coles" ? `${processedInvoices.current} / ${Math.max(totalInvoices.current, 1)} invoices processed`
-                    : "Syncing your Woolworths history…"}
+                {/* --- FIX 3: Display correct text for both stores --- */}
+                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 text-center h-5">
+                  {statusText ? statusText : (
+                    totalInvoices.current > 0
+                      ? `Processing ${processedInvoices.current} / ${totalInvoices.current} invoices...`
+                      : "Initializing sync..."
+                  )}
                 </p>
               </div>
-
               <div className="flex justify-center mb-4">
                 <Loader2 className="w-8 h-8 text-green-500 animate-spin" />
               </div>
-
               <motion.p className="text-center text-lg font-medium text-gray-800 dark:text-gray-100"
                 key={currentQuote} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.3 }}
               >
@@ -321,7 +309,63 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
         )}
       </AnimatePresence>
 
-      {/* Store Cards */}
+            <AnimatePresence>
+        {showCompletionPrompt && completedStore && (
+          <motion.div
+            key="completion-prompt"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center"
+            style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className="relative bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-2xl w-full max-w-md mx-4 text-center"
+            >
+              <button
+                onClick={() => setShowCompletionPrompt(false)}
+                className="absolute top-3 right-3 text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white transition-colors"
+              >
+                <X className="w-6 h-6" />
+              </button>
+              
+              <div className="flex justify-center mb-4">
+                <div className={`p-3 rounded-full bg-gradient-to-br ${completedStore === 'woolworths' ? 'from-green-400 to-emerald-500' : 'from-red-400 to-pink-500'}`}>
+                  <PartyPopper className="w-8 h-8 text-white" />
+                </div>
+              </div>
+              
+              <h2 className="text-2xl font-bold mb-2 capitalize dark:text-white">
+                {completedStore} Sync Complete!
+              </h2>
+              <p className="text-gray-600 dark:text-gray-300 mb-6">
+                Your purchase history has been successfully analyzed. What would you like to do next?
+              </p>
+              
+              <div className="flex flex-col sm:flex-row gap-4">
+                  <button
+                    onClick={() => router.push('/invoices')}
+                    className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-all transform hover:scale-105"
+                  >
+                    Check out Grocery Unwrapped
+                  </button>
+                  <button
+                    onClick={() => router.push('/smart_groceries')}
+                    className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white transition-all transform hover:scale-105"
+                  >
+                    Start Shopping
+                  </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+
       <div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8">
         <StoreCard title="Woolworths" description="Connect your Woolworths account to access your recent purchase history and receipts." icon={<ShoppingCart className="w-8 h-8 text-green-400" />} color="from-green-400 to-emerald-600" onClick={startWoolworths} theme={theme} />
         <StoreCard title="Coles" description="Sync your Coles orders to analyze your shopping patterns and get personalized recommendations." icon={<Receipt className="w-8 h-8 text-blue-400" />} color="from-blue-400 to-indigo-600" onClick={startColes} theme={theme} />
@@ -335,6 +379,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     </div>
   );
 }
+
 
 function StoreCard({ title, description, icon, color, onClick, theme }: { title: string; description: string; icon: React.ReactNode; color: string; onClick: () => void; theme: "light" | "dark"; }) {
   const isDark = theme === "dark";
