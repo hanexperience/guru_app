@@ -173,13 +173,15 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
         case "updateWoolworthsProgress":
             processedInvoices.current = processed;
             if (totalInvoices.current > 0) {
-              setProgress((processed / totalInvoices.current) * 100);
+              const scrapingProgress = (processed / totalInvoices.current) * 75;
+              setProgress(scrapingProgress);
             }
             break;
 
         case "setWoolworthsStatus":
             console.log("[React] Received new status text:", text);
             setStatusText(text);
+            setProgress(75);
             break;
 
         case "processColesInvoiceBase64":
@@ -207,20 +209,22 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
           console.log("[React] Received Woolworths sync completion status:", status);
           if (status === 'success') {
             toast.success('Woolworths history synced successfully! ✨');
-            setUploading(false);
-            setCompletedStore("woolworths");
-            setShowCompletionPrompt(true); // Show prompt instead of redirecting
+            // --- FIX 3: Animate to 100% on completion ---
+            setProgress(100);
+            setStatusText("Analysis complete!"); // Update text
+            
+            // Use a short timeout to let the animation play before showing the prompt
+            setTimeout(() => {
+                setUploading(false);
+                setCompletedStore("woolworths");
+                setShowCompletionPrompt(true);
+            }, 1000); // 1-second delay
+            
             if (onSuccess) onSuccess();
           } else {
             toast.error(message || 'An error occurred during Woolworths sync.');
-            setUploading(false);
+            setUploading(false); // Close overlay on error
           }
-          // Reset progress for next time
-          setUploadingStore(null);
-          totalInvoices.current = 0;
-          processedInvoices.current = 0;
-          setProgress(0);
-          setStatusText("");
           break;
       }
     };
@@ -348,13 +352,13 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
               
               <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => router.push('/invoices')}
+                    onClick={() => { window.location.href = '/invoices'; }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-all transform hover:scale-105"
                   >
                     Check out Grocery Unwrapped
                   </button>
                   <button
-                    onClick={() => router.push('/smart_groceries')}
+                    onClick={() => { window.location.href = '/smart_groceries'; }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white transition-all transform hover:scale-105"
                   >
                     Start Shopping
