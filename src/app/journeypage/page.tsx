@@ -500,6 +500,7 @@ export default function JourneyPage() {
   
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
+
   useEffect(() => {
     if (!session?.user?.id) return;
     
@@ -508,40 +509,26 @@ export default function JourneyPage() {
       setError(null);
       try {
         const userId = session.user.id;
-        const [invoiceListRes, wrapUpRes] = await Promise.all([
-          supabase
-            .from('invoices')
-            .select('id, purchase_date, source')
-            .eq('user_id', userId)
-            .order('purchase_date', { ascending: false }),
+        
+        // --- FIX: Use RPC for efficient data fetching ---
+        const [invoicesRes, wrapUpRes] = await Promise.all([
+          supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
           fetch(`${API_URL}/get_past_wrapups`, { credentials: "include" }),
         ]);
 
-        if (invoiceListRes.error) throw new Error(`Failed to fetch invoices: ${invoiceListRes.error.message}`);
+        if (invoicesRes.error) {
+          throw new Error(`Failed to fetch invoices: ${invoicesRes.error.message}`);
+        }
+        
+        // The data from the RPC directly matches our Invoice interface
+        setInvoices(invoicesRes.data as Invoice[]);
+        // --- END FIX ---
+
         if (wrapUpRes.ok) {
           setPastWrapUps(await wrapUpRes.json());
         } else {
           console.error("Failed to fetch past wrap-ups");
         }
-        
-        const enrichedInvoices = await Promise.all(
-          (invoiceListRes.data || []).map(async (invoice) => {
-            const { data: items, error: itemsError } = await supabase
-              .from('grocery_items')
-              .select('item_name, quantity, price')
-              .eq('invoice_id', invoice.id);
-
-            if (itemsError) {
-              console.error(`Failed to fetch items for invoice ${invoice.id}:`, itemsError);
-              return { ...invoice, items: [], total: 0 };
-            }
-
-            const total = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-            return { ...invoice, items, total };
-          })
-        );
-        
-        setInvoices(enrichedInvoices as Invoice[]);
 
       } catch (err: any) {
         console.error("Failed to fetch journey data:", err);

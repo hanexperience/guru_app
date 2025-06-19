@@ -81,6 +81,8 @@ useEffect(() => {
       }
 
       const wrapUp = await res.json();
+      console.log("Received Wrap-Up Data from Server:", wrapUp); // <-- ADD THIS LINE
+
       
       // Set all state from the single response
       setData(wrapUp);
@@ -147,10 +149,10 @@ useEffect(() => {
   }
 
   // safe data references
-  const breakdown = data.category_breakdown
+  const breakdown = data.top_categories || []; // Use the correct key: 'top_categories'
   const maxSpent  = breakdown.length > 0
-    ? Math.max(...breakdown.map((c) => c.spent))
-    : 0
+    ? Math.max(...breakdown.map((c) => c.amount)) // And the correct nested key: 'amount'
+    : 0;
 
   const slideVariants = {
     enter: { opacity: 0, x: 30, scale: 0.98 },
@@ -264,7 +266,7 @@ useEffect(() => {
                 </div>
                 <h2 className="text-2xl font-semibold text-gray-800 mb-4">Rewards Earned</h2>
                 <div className="text-5xl font-bold bg-gradient-to-r from-yellow-600 to-orange-600 bg-clip-text text-transparent mb-2">
-                  {data.points.toLocaleString()}
+                  {(data.points_earned || 0).toLocaleString()}
                 </div>
                 <p className="text-gray-600">points collected this year! 🏆</p>
               </GlassCard>
@@ -355,7 +357,7 @@ useEffect(() => {
           </div>
         );
 
-      case "categories":
+case "categories":
         return (
           <div className="max-w-2xl mx-auto space-y-8">
             <div className="text-center">
@@ -364,7 +366,7 @@ useEffect(() => {
               <p className="text-gray-600">Where your grocery budget went</p>
             </div>
             <div className="space-y-3 max-h-80 overflow-y-auto">
-              {data.category_breakdown.map((cat, i) => (
+              {data.top_categories.map((cat, i) => (
                 <motion.div
                   key={i}
                   custom={i}
@@ -375,12 +377,12 @@ useEffect(() => {
                   <GlassCard className="p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-lg font-semibold text-gray-800">{cat.category}</h3>
-                      <span className="text-xl font-bold text-gray-800">${cat.spent.toFixed(0)}</span>
+                      <span className="text-xl font-bold text-gray-800">${(cat.amount || 0).toFixed(0)}</span>
                     </div>
                     <div className="w-full bg-gray-200/50 rounded-full h-2">
                       <motion.div
                         initial={{ width: 0 }}
-                        animate={{ width: `${(cat.spent / maxSpent) * 100}%` }}
+                        animate={{ width: `${((cat.amount || 0) / (data.total_spent || 1)) * 100}%` }}
                         transition={{ delay: i * 0.1, duration: 0.8 }}
                         className="bg-gradient-to-r from-emerald-400 to-teal-400 h-2 rounded-full shadow-sm"
                       />
@@ -391,7 +393,6 @@ useEffect(() => {
             </div>
           </div>
         );
-
       case "fun-fact":
         return (
           <div className="text-center space-y-8">
