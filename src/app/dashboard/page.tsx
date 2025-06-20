@@ -187,6 +187,7 @@ export default function Dashboard() {
   const {
     selectedItems,
     handleQuantityChange,
+    addDynamicProducts, 
     setSelectedItems,
     clearAll,
     cartOpen,
@@ -526,6 +527,32 @@ export default function Dashboard() {
     }
   };
 
+    const handleAlertsLoaded = useCallback((alerts: PriceAlert[]) => {
+    // Transform the alerts into the format the cart context expects (GroceryItem[])
+    const newProducts: GroceryItem[] = alerts.map(alert => {
+        const priceNum = parseFloat(alert.price);
+        return {
+            id: parseInt(alert.product_id, 10),
+            item_name: alert.product_name,
+            price: priceNum,
+            vendor: alert.vendor,
+            image_url: alert.image_url,
+            woolworths_product_id: alert.vendor === 'woolworths' ? alert.product_id : undefined,
+            coles_product_id: alert.vendor === 'coles' ? alert.product_id : undefined,
+            prices: {
+                woolworths: alert.vendor === 'woolworths' ? [{ price: priceNum, source: 'woolworths' as const }] : [],
+                coles: alert.vendor === 'coles' ? [{ price: priceNum, source: 'coles' as const }] : [],
+            },
+            category: 'Specials', // Assign a category for these items
+        };
+    });
+
+    // Add these new products to the global context so the SideCart can see them
+    if (newProducts.length > 0) {
+        addDynamicProducts(newProducts);
+    }
+  }, [addDynamicProducts]);
+
   const upcomingCardClasses =
     theme === "dark" ? "lg:col-span-2 bg-gray-800" : "";
   const featureCardClasses =
@@ -780,6 +807,7 @@ export default function Dashboard() {
       selectedItems={selectedItems}
       onQuantityChange={handleQuantityChange}
       onAlertsLoaded={setPriceAlertsData}
+      onAlertsLoaded={handleAlertsLoaded}
     />
   </div>
 
