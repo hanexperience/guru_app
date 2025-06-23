@@ -1,5 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
 import {
     motion,
     useScroll,
@@ -14,38 +16,34 @@ import {
     Rocket,
 } from "lucide-react";
 import Link from "next/link";
-import AnimatedLogo from "../components/AnimatedLogo"; // Ensure this path is correct
-// CORRECTED: Switched to a named import to match the hook's export.
-import { useIsMobileApp } from "../hooks/useIsMobileApp"; // Ensure this path is correct
+import AnimatedLogo from "../components/AnimatedLogo";
+import { useIsMobileApp } from "../hooks/useIsMobileApp";
 
-// Custom hook for feature cycling with smooth transitions
-const useFeatureCycle = (featureCount, intervalTime) => {
-    const [activeIndex, setActiveIndex] = useState(0);
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setActiveIndex((prev) => (prev + 1) % featureCount);
-        }, intervalTime);
-        return () => clearInterval(interval);
-    }, [featureCount, intervalTime]);
-    return [activeIndex, setActiveIndex];
-};
+// --- START: HELPER COMPONENTS AND HOOKS ---
 
-// A new component for the mobile-only splash screen
+// 1. Splash Screen Component
 const SplashScreen = () => (
-    <div className="flex items-center justify-center h-screen w-screen bg-gray-50">
+    <div className="flex flex-col items-center justify-center h-screen w-screen bg-gradient-to-br from-green-50 to-blue-50">
         <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1, ease: "easeOut" }}
-            className="w-64 h-64"
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="w-48 h-48"
         >
             <AnimatedLogo />
         </motion.div>
+        <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.3 }}
+            className="mt-4 text-lg font-medium text-gray-600"
+        >
+            Loading...
+        </motion.p>
     </div>
 );
 
-
-// Sticky Header Component
+// 2. Header Component
 const Header = ({ isVisible }) => {
     return (
         <motion.header
@@ -84,7 +82,7 @@ const Header = ({ isVisible }) => {
     );
 };
 
-// InfoCard Component
+// 3. InfoCard Component
 const InfoCard = ({ title, description, imageUrl, index = 0 }) => {
     const ref = useRef(null);
     const isInView = useInView(ref, { once: true, amount: 0.3 });
@@ -115,21 +113,80 @@ const InfoCard = ({ title, description, imageUrl, index = 0 }) => {
     );
 };
 
+// 4. useFeatureCycle Custom Hook
+const useFeatureCycle = (featureCount, intervalTime) => {
+    const [activeIndex, setActiveIndex] = useState(0);
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setActiveIndex((prev) => (prev + 1) % featureCount);
+        }, intervalTime);
+        return () => clearInterval(interval);
+    }, [featureCount, intervalTime]);
+    return [activeIndex, setActiveIndex];
+};
 
+// --- END: HELPER COMPONENTS AND HOOKS ---
+
+
+// --- MAIN PAGE COMPONENT ---
 export default function Home() {
+    const router = useRouter();
+    const isMobileApp = useIsMobileApp();
+    const [isLoading, setIsLoading] = useState(isMobileApp);
+
+    useEffect(() => {
+        // This effect will run when isMobileApp becomes true.
+        if (isMobileApp) {
+            setIsLoading(true);
+
+            // --- TASK 1: THE AUTHENTICATION CHECK ---
+            // This function will check the user's status and return if they were redirected.
+            const performAuthCheck = async () => {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (session?.user) {
+                    const { data: userProfile } = await supabase
+                        .from('users')
+                        .select('is_premium')
+                        .eq('id', session.user.id)
+                        .single();
+                    
+                    if (userProfile?.is_premium === true) {
+                        router.replace('/dashboard');
+                        return { redirected: true }; // Signal that we are navigating away.
+                    }
+                }
+                return { redirected: false }; // Signal to stay on this page.
+            };
+
+            // --- TASK 2: THE 3-SECOND TIMER ---
+            // This promise resolves after 3000 milliseconds (3 seconds).
+            const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 3000));
+
+            // --- RUN BOTH TASKS CONCURRENTLY ---
+            Promise.all([
+                performAuthCheck(),
+                minimumDisplayPromise
+            ]).then(([authResult]) => {
+                // This code only runs after BOTH the auth check AND the 3-second timer are finished.
+                
+                // If the auth check already redirected the user, we don't need to do anything.
+                if (!authResult.redirected) {
+                    // Otherwise, we can now safely hide the splash screen.
+                    setIsLoading(false);
+                }
+            });
+
+        } else {
+            // If it's not a mobile app, ensure loading is always false.
+            setIsLoading(false);
+        }
+    }, [isMobileApp, router]);
+
+    
     const heroRef = useRef(null);
     const [showNav, setShowNav] = useState(false);
     const { scrollYProgress } = useScroll();
-    const isMobileApp = useIsMobileApp();
-    const [isShowingSplash, setIsShowingSplash] = useState(isMobileApp);
     
-    useEffect(() => {
-        if (isMobileApp) {
-            const timer = setTimeout(() => setIsShowingSplash(false), 3000);
-            return () => clearTimeout(timer);
-        }
-    }, [isMobileApp]);
-
     useEffect(() => {
         const handleScroll = () => {
             if (window.scrollY > 100) setShowNav(true);
@@ -149,14 +206,16 @@ export default function Home() {
     ], []);
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
 
-    if (isShowingSplash) {
+    console.log(`[DEBUG] Rendering page... Is Mobile App? -> ${isMobileApp}`);
+    console.log(`[DEBUG] isLoading state is currently -> ${isLoading}`);
+
+    if (isLoading) {
         return <SplashScreen />;
     }
 
     return (
         <div className="min-h-screen bg-gray-50 text-slate-800 font-sans overflow-x-hidden relative">
             <Header isVisible={showNav} />
-
             <motion.section ref={heroRef} className="relative h-screen min-h-[800px]">
                 <AnimatePresence>
                    <motion.div

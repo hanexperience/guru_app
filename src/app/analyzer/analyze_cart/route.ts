@@ -1,7 +1,8 @@
 // File: src/app/api/analyzer/analyze_cart/route.ts
+export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabaseClient';
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   fetchUserPreferences,
   buildInitialAnalysisPrompt,
@@ -129,6 +130,7 @@ function formatAlternative(
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    const supabase = createSupabaseServerClient();
     const {
       user_id,
       items: clientCartItemsInput,

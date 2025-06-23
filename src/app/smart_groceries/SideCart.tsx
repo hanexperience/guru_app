@@ -10,6 +10,8 @@ import { supabase } from '@/lib/supabaseClient'
 import type { SideCartProps as ExternalSideCartProps } from './types'
 import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
+import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 
 // ... (all type definitions remain the same)
 type SelectedItem = CartSelectedItemLocal;
@@ -71,6 +73,9 @@ export default function SideCart(props: ExternalSideCartProps) {
     startGuidedSearch, // Now TypeScript knows this function exists
   } = props;
 
+  const [showMobileRecs, setShowMobileRecs] = useState(false);
+
+
   const [promptConfig, setPromptConfig] = useState<{
     title: string; message: React.ReactNode; gradientClass?: string; onConfirm: () => void;
   } | null>(null);
@@ -79,7 +84,10 @@ export default function SideCart(props: ExternalSideCartProps) {
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  
   const isMobileApp = useIsMobileApp();
+  const [recommendations, setRecommendations] = useState<AnalyzeResponse['recommendations'] | null>(null);
+
   const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet','budget','allergies']);
   const [appliedSwaps, setAppliedSwaps] = useState<Record<number, { replacement_db_id: number; price: number, replacement_vendor_sku: string }>>({});
   const isDark = false;
@@ -168,56 +176,80 @@ export default function SideCart(props: ExternalSideCartProps) {
       return false;
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
-  async function handleAnalyze() {
-    setAnalysisLoading(true); setAnalysisError(null); setAnalysis(null);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('You must be logged in to analyze your cart');
-      const itemsForAnalysis = cartEntries.map(({ db_id, quantity }) => {
-        const item = getItemData(db_id) as GroceryItem;
-        if (!item) return null;
-        let vendorForAnalysis: 'woolworths' | 'coles' | undefined;
-        let skuForAnalysis: string | undefined;
-        if (vendorFilter === 'woolworths' && item.woolworths_product_id) { vendorForAnalysis = 'woolworths'; skuForAnalysis = item.woolworths_product_id; }
-        else if (vendorFilter === 'coles' && item.coles_product_id) { vendorForAnalysis = 'coles'; skuForAnalysis = item.coles_product_id; }
-        else { vendorForAnalysis = item.woolworths_product_id ? 'woolworths' : 'coles'; skuForAnalysis = item.woolworths_product_id || item.coles_product_id; }
-        if (!vendorForAnalysis || !skuForAnalysis) return null;
-        return { db_id: item.id, product_id: skuForAnalysis, vendor: vendorForAnalysis, name: item.item_name, quantity, price: item.price, image_url: item.image_url, category_path: item.category };
-      }).filter(Boolean);
-      if (itemsForAnalysis.length === 0) throw new Error('No suitable items for analysis with current filter.');
-      const res = await fetch('/analyzer/analyze_cart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, items: itemsForAnalysis, axes: selectedAxes }) });
-      const resultData = await res.json();
-      if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
-      setAnalysis(resultData); setAppliedSwaps({});
 
-            if (resultData && resultData.recommendations) {
-        const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
-        const newProductsForContext: GroceryItem[] = allAlternatives.map((alt: AlternativeFromAnalysis) => ({
-          id: alt.db_id,
-          item_name: alt.name,
-          price: alt.price,
-          vendor: alt.store,
-          image_url: alt.image_url ?? undefined,
-          woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
-          coles_product_id: alt.store === 'coles' ? alt.product_id : undefined,
-          prices: {
-            woolworths: alt.store === 'woolworths' ? [{ price: alt.price, source: 'woolworths' as const }] : [],
-            coles: alt.store === 'coles' ? [{ price: alt.price, source: 'coles' as const }] : [],
-          },
-          category: alt.canonical_department || 'Alternatives',
-        }));
-        if (newProductsForContext.length > 0) {
-          onAddDynamicProducts(newProductsForContext);
+
+async function handleAnalyze() {
+    setAnalysisLoading(true); 
+    setAnalysisError(null); 
+    setAnalysis(null); 
+    setRecommendations(null); // Good practice to reset this state too
+
+    try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error('You must be logged in to analyze your cart');
+        
+        // Your existing, working logic to prepare the items. No changes needed here.
+        const itemsForAnalysis = cartEntries.map(({ db_id, quantity }) => {
+            const item = getItemData(db_id) as GroceryItem;
+            if (!item) return null;
+            let vendorForAnalysis: 'woolworths' | 'coles' | undefined;
+            let skuForAnalysis: string | undefined;
+            if (vendorFilter === 'woolworths' && item.woolworths_product_id) { vendorForAnalysis = 'woolworths'; skuForAnalysis = item.woolworths_product_id; }
+            else if (vendorFilter === 'coles' && item.coles_product_id) { vendorForAnalysis = 'coles'; skuForAnalysis = item.coles_product_id; }
+            else { vendorForAnalysis = item.woolworths_product_id ? 'woolworths' : 'coles'; skuForAnalysis = item.woolworths_product_id || item.coles_product_id; }
+            if (!vendorForAnalysis || !skuForAnalysis) return null;
+            return { db_id: item.id, product_id: skuForAnalysis, vendor: vendorForAnalysis, name: item.item_name, quantity, price: item.price, image_url: item.image_url, category_path: item.category };
+        }).filter(Boolean);
+
+        if (itemsForAnalysis.length === 0) throw new Error('No suitable items for analysis with current filter.');
+        
+        const res = await fetch('/analyzer/analyze_cart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, items: itemsForAnalysis, axes: selectedAxes }) });
+        const resultData = await res.json();
+        
+        if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
+
+        // --- THIS IS THE ONLY MODIFICATION ---
+        // We check if it's mobile and has recommendations
+        if (isMobileApp && resultData.recommendations && resultData.recommendations.length > 0) {
+            // On mobile, we set the 'recommendations' state to trigger the overlay
+            setRecommendations(resultData.recommendations);
+        } else {
+            // On desktop, we run your existing logic to show the side panel
+            setAnalysis(resultData);
+            setAppliedSwaps({});
         }
-      }
-    } catch (e: any) { setAnalysisError(e.message || "Failed to analyze cart."); setAnalysis(null); }
+        // --- END OF MODIFICATION ---
+
+        // This part that adds new products to the context can run for both platforms
+        if (resultData && resultData.recommendations) {
+            const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
+            const newProductsForContext: GroceryItem[] = allAlternatives.map((alt: AlternativeFromAnalysis) => ({
+                id: alt.db_id,
+                item_name: alt.name,
+                price: alt.price,
+                vendor: alt.store,
+                image_url: alt.image_url ?? undefined,
+                woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
+                coles_product_id: alt.store === 'coles' ? alt.product_id : undefined,
+                prices: {
+                    woolworths: alt.store === 'woolworths' ? [{ price: alt.price, source: 'woolworths' as const }] : [],
+                    coles: alt.store === 'coles' ? [{ price: alt.price, source: 'coles' as const }] : [],
+                },
+                category: alt.canonical_department || 'Alternatives',
+            }));
+            if (newProductsForContext.length > 0) {
+                onAddDynamicProducts(newProductsForContext);
+            }
+        }
+    } catch (e: any) { 
+        setAnalysisError(e.message || "Failed to analyze cart."); 
+        setAnalysis(null); 
+    }
     finally { setAnalysisLoading(false); }
-  }
+}
   const closeRecommendations = () => {
     setAnalysis(null);
   };
-
-
     const handleSend = (store: Exclude<Vendor, "all">) => {
     const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
       const item = getItemData(db_id);
@@ -569,125 +601,150 @@ export default function SideCart(props: ExternalSideCartProps) {
   const canSendToWoolworths = vendorsInCart.includes('woolworths') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.woolworths_product_id);
   const canSendToColes = vendorsInCart.includes('coles') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.coles_product_id);
 
-  return (
+return (
     <>
-      {/* --- Z-INDEX FIX: Wrap prompt in a positioned div with a higher z-index --- */}
-      <div className="relative z-[60]">
-        <AnimatePresence>
-          {promptConfig && (
-              <ActionPrompt
-                key="action-prompt"
-                title={promptConfig.title}
-                message={promptConfig.message}
-                gradientClass={promptConfig.gradientClass}
-                onConfirm={promptConfig.onConfirm}
-                onCancel={() => setPromptConfig(null)}
-                actionLabel="Continue"
-              />
-            )}
-        </AnimatePresence>
-      </div>
-
-      <motion.div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-      
-      <motion.div className="fixed top-0 right-0 bottom-0 flex z-50" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
-        {analysis && analysis.recommendations && analysis.recommendations.length > 0 && (
-          <motion.div className={`border-l overflow-hidden ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'} w-[34rem]`} initial={{ x: '100%', opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: '100%', opacity: 0 }} transition={{ delay: 0.1, type: 'spring', stiffness: 300, damping: 30 }}>
-            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex-shrink-0">
-              <div className="flex items-center justify-between">
-                <div>
-                    <h3 className="text-lg font-bold">Smart Recommendations</h3>
-                    <p className="text-indigo-100 text-sm">{analysis.overall_alignment}% alignment • {filteredRecommendations.length} suggestions</p>
-                </div>
-                <button onClick={closeRecommendations} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors" aria-label="Close recommendations" >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 h-[calc(100vh-5rem)]">
-              {filteredRecommendations.map((rec, index) => (
-                <CompactRecommendationCard key={`rec-${rec.original_item.db_id}`} recommendation={rec} index={index} onAcceptSwap={onAcceptSwap} onSwapBack={handleSwapBack} isSwapped={!!appliedSwaps[rec.original_item.db_id]} selectedItems={selectedItems} isDark={isDark} />
-              ))}
-            </div>
-          </motion.div>
+      {/* 1. The Mobile Recommendations Overlay - this is separate and overlays everything */}
+      <AnimatePresence>
+        {isMobileApp && recommendations && (
+          <RecommendationsOverlay 
+            recommendations={recommendations}
+            onClose={() => setRecommendations(null)}
+          />
         )}
+      </AnimatePresence>
 
-        <motion.div className={`w-96 flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`} initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ delay: (analysis && analysis.recommendations?.length > 0) ? 0.2 : 0, type: 'spring', stiffness: 300, damping: 30 }}>
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
-            <div className="flex items-center justify-between">
-              <div><h3 className="text-xl font-bold">Your Cart</h3><p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p></div>
-              <button onClick={onClose} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
-            </div>
-          </div>
-          <div className={`p-4 border-b ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
-            <div className={`flex p-1 rounded-lg ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
-              {vendorTabs.map(v => (
-                <button key={v} onClick={() => setVendorFilter(v)} className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 ${vendorFilter === v ? (isDark ? 'bg-blue-600 text-white' : 'bg-blue-600 text-white shadow-sm') : (isDark ? 'text-gray-400 hover:text-white hover:bg-gray-700' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50')}`}>{v === 'all' ? 'All Items' : v.charAt(0).toUpperCase() + v.slice(1)}</button>
-              ))}
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            {visibleEntries.length === 0 ? (
-              <div className={`flex flex-col items-center justify-center h-64 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-                <svg className="w-16 h-16 mb-4 text-gray-300 dark:text-gray-600" /> <p>No items in this view</p>
-              </div>
-            ) : (
-              <div className="p-4 space-y-3"><AnimatePresence>
-                {visibleEntries.map(({ db_id, ...selData }) => {
-                  if (typeof db_id !== 'number') return null;
-                  return (<ProductCard key={`cart-item-${db_id}`} id={String(db_id)} sel={selData as SelectedItem} />);
-                })}
-              </AnimatePresence></div>
-            )}
-          </div>
-          <AxisSelector />
-          <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
-            <motion.button onClick={handleAnalyze} disabled={visibleEntries.length === 0 || analysisLoading} className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${ visibleEntries.length === 0 || analysisLoading ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed` : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl` }`} whileTap={{ scale: 0.95 }} >
-              {analysisLoading ? ( <><svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><span>Analyzing...</span></> )
-                              : ( <><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg><span>Get Smart Recommendations</span></> )}
-            </motion.button>
-            {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
-          </div>
-<div className={`p-4 border-t flex items-center justify-between ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
-            {/* Clear All Button */}
-            <button
-              onClick={onClearAll}
-              className="flex items-center space-x-2 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+      {/* 2. AnimatePresence now controls all elements that appear when the cart is open */}
+      <AnimatePresence>
+        {isOpen && (
+          // We use a single React Fragment (<>) here so AnimatePresence has a direct child
+          <>
+            {/* This is the faded background overlay */}
+            <motion.div 
+              key="side-cart-backdrop"
+              className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={onClose}
+            />
+
+            {/* This is the main container for all sliding panels (cart, desktop recs) */}
+            <motion.div 
+              key="side-cart-panels"
+              className="fixed top-0 right-0 bottom-0 flex z-50"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-              <span>Clear</span>
-            </button>
-
-            {/* Right-side Actions: Send Button and Contextual Login */}
-            <div className="flex flex-col items-end space-y-1">
-              {vendorFilter === 'all' || !vendorTabs.includes(vendorFilter as ('woolworths'|'coles')) ? (
-                // Disabled "Send" button when no specific vendor is selected
-                <button
-                  disabled
-                  className="flex items-center space-x-2 bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition-all cursor-not-allowed"
+              {/* This is your existing DESKTOP recommendations panel */}
+              {analysis && analysis.recommendations && analysis.recommendations.length > 0 && !isMobileApp && (
+                <motion.div 
+                  className={`border-l overflow-hidden ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'} w-[34rem]`}
+                  initial={{ x: '100%', opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={{ x: '100%', opacity: 0 }}
+                  transition={{ delay: 0.1, type: 'spring', stiffness: 300, damping: 30 }}
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
-                  <span>Select a Store</span>
-                </button>
-              ) : (
-                // Active "Send" button for the selected vendor
-                <button
-                  onClick={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)}
-                  className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
-                  <span>Send to {vendorFilter.charAt(0).toUpperCase() + vendorFilter.slice(1)}</span>
-                </button>
+                  <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex-shrink-0">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-lg font-bold">Smart Recommendations</h3>
+                        <p className="text-indigo-100 text-sm">{analysis.overall_alignment}% alignment • {filteredRecommendations.length} suggestions</p>
+                      </div>
+                      <button onClick={closeRecommendations} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors" aria-label="Close recommendations" >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3 h-[calc(100vh-5rem)]">
+                    {filteredRecommendations.map((rec, index) => (
+                      <CompactRecommendationCard key={`rec-${rec.original_item.db_id}`} recommendation={rec} index={index} onAcceptSwap={onAcceptSwap} onSwapBack={handleSwapBack} isSwapped={!!appliedSwaps[rec.original_item.db_id]} selectedItems={selectedItems} isDark={isDark} />
+                    ))}
+                  </div>
+                </motion.div>
               )}
 
-              {/* Contextual Login Button - only shows when a specific store is selected */}
-              {(vendorFilter === 'woolworths' || vendorFilter === 'coles') && (
-                <LoginButton store={vendorFilter} />
-              )}
-            </div>
-          </div>         
-        </motion.div>
-      </motion.div>
+              {/* This is your main CART panel */}
+              <motion.div className={`w-96 flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`}>
+                <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
+                  <div className="flex items-center justify-between">
+                    <div><h3 className="text-xl font-bold">Your Cart</h3><p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p></div>
+                    <button onClick={onClose} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
+                  </div>
+                </div>
+                <div className={`p-4 border-b ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
+                  <div className={`flex p-1 rounded-lg ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
+                    {vendorTabs.map(v => (
+                      <button key={v} onClick={() => setVendorFilter(v)} className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 ${vendorFilter === v ? (isDark ? 'bg-blue-600 text-white' : 'bg-blue-600 text-white shadow-sm') : (isDark ? 'text-gray-400 hover:text-white hover:bg-gray-700' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50')}`}>{v === 'all' ? 'All Items' : v.charAt(0).toUpperCase() + v.slice(1)}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  {visibleEntries.length === 0 ? (
+                    <div className={`flex flex-col items-center justify-center h-64 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+                      <svg className="w-16 h-16 mb-4 text-gray-300 dark:text-gray-600" /> <p>No items in this view</p>
+                    </div>
+                  ) : (
+                    <div className="p-4 space-y-3">
+                      <AnimatePresence>
+                        {visibleEntries.map(({ db_id, ...selData }) => {
+                          if (typeof db_id !== 'number') return null;
+                          return (<ProductCard key={`cart-item-${db_id}`} id={String(db_id)} sel={selData as SelectedItem} />);
+                        })}
+                      </AnimatePresence>
+                    </div>
+                  )}
+                </div>
+                <AxisSelector />
+                <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
+                  <motion.button onClick={handleAnalyze} disabled={visibleEntries.length === 0 || analysisLoading} className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${ visibleEntries.length === 0 || analysisLoading ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed` : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl` }`} whileTap={{ scale: 0.95 }} >
+                      {analysisLoading ? 'Analyzing...' : 'Get Smart Recommendations' }
+                  </motion.button>
+                  {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
+                </div>
+                <div className={`p-4 border-t flex items-center justify-between ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
+                    <button onClick={onClearAll} className="flex items-center space-x-2 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                      <span>Clear</span>
+                    </button>
+                    <div className="flex flex-col items-end space-y-1">
+                      {vendorFilter === 'all' || !vendorTabs.includes(vendorFilter as ('woolworths'|'coles')) ? (
+                        <button disabled className="flex items-center space-x-2 bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition-all cursor-not-allowed">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                          <span>Select a Store</span>
+                        </button>
+                      ) : (
+                        <button onClick={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)} className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                          <span>Send to {vendorFilter.charAt(0).toUpperCase() + vendorFilter.slice(1)}</span>
+                        </button>
+                      )}
+                      {(vendorFilter === 'woolworths' || vendorFilter === 'coles') && (
+                        <LoginButton store={vendorFilter} />
+                      )}
+                    </div>
+                </div>
+              </motion.div>
+            </motion.div>
+            
+            {/* The ActionPrompt now sits inside the isOpen block, but as a sibling to the main panel container */}
+            {promptConfig && (
+              <div className="relative z-[60]">
+                <ActionPrompt
+                    key="action-prompt"
+                    title={promptConfig.title}
+                    message={promptConfig.message}
+                    gradientClass={promptConfig.gradientClass}
+                    onConfirm={promptConfig.onConfirm}
+                    onCancel={() => setPromptConfig(null)}
+                    actionLabel="Continue"
+                />
+              </div>
+            )}
+          </>
+        )}
+      </AnimatePresence>
     </>
-  )
+  );
 }
