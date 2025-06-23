@@ -64,9 +64,9 @@ export default function EnhancedControls({
   const isShowingSpecials = selectedDepartmentId === -1;
   const isDark = theme === 'dark';
 
-  const cardClasses = `bg-white rounded-xl shadow-md border ${isDark ? 'bg-gray-800 border-gray-600' : 'border-gray-200'}`;
-  const headerClasses = `flex items-center justify-between p-4 border-b ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-200'}`;
-  const selectClasses = `p-2 border rounded-lg text-sm focus:ring-2 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-emerald-500' : 'bg-white border-gray-300 text-gray-700 focus:ring-emerald-500'}`;
+   const cardClasses = `bg-white rounded-xl shadow-md border ${isDark ? 'bg-gray-800 border-gray-600' : 'border-gray-200'}`;
+  const headerClasses = `flex flex-col lg:flex-row items-stretch lg:items-center justify-between p-4 border-b gap-4 ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-200'}`;
+  const selectClasses = `p-2 border rounded-lg text-sm focus:ring-2 w-full ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-emerald-500' : 'bg-white border-gray-300 text-gray-700 focus:ring-emerald-500'}`;
 
   // Helper object for comparison filter labels
   const comparisonFilterLabels: Record<typeof comparisonStoreFilter, string> = {
@@ -75,11 +75,13 @@ export default function EnhancedControls({
     coles: "Coles Only",
   };
 
+  
   return (
     <div className="mb-6">
       <div className={cardClasses}>
         <div className={headerClasses}>
-          <div className={`flex rounded-lg p-1 border ${isDark ? 'bg-gray-600 border-gray-500' : 'bg-white border-gray-300'}`}>
+          {/* ✅ IMPROVED: This group now stacks vertically on mobile */}
+          <div className={`flex flex-col sm:flex-row rounded-lg p-1 border ${isDark ? 'bg-gray-600 border-gray-500' : 'bg-white border-gray-300'}`}>
             <button onClick={() => setViewMode("predicted")} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${viewMode === "predicted" ? "bg-blue-500 text-white shadow-sm" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-600 hover:bg-gray-50"}`}>
               My Predictions
             </button>
@@ -90,15 +92,15 @@ export default function EnhancedControls({
               Price Comparison
             </button>
           </div>
-
           <div className={`flex items-center rounded-lg border overflow-hidden ${isDark ? 'bg-gray-600 border-gray-500' : 'bg-white border-gray-300'}`}>
             <div className={`px-3 py-2 text-xs font-semibold border-r ${viewMode === "predicted" ? (isDark ? "bg-blue-900 text-blue-200 border-gray-500" : "bg-blue-50 text-blue-700 border-gray-200") : viewMode === "shop" ? (isDark ? "bg-emerald-900 text-emerald-200 border-gray-500" : "bg-emerald-50 text-emerald-700 border-gray-200") : (isDark ? "bg-purple-900 text-purple-200 border-gray-500" : "bg-purple-50 text-purple-700 border-gray-200")}`}>
               {viewMode === "predicted" ? "Available At" : viewMode === "shop" ? "Shop At" : "Compare"}
             </div>
-            <div className="flex">
+            <div className="flex flex-col sm:flex-row flex-1">
               {viewMode === "predicted" ? (
                 (["all", "woolworths", "coles"] as const).map(vendor => (
-                  <button key={vendor} onClick={() => setPredictedVendorFilter(vendor)} className={`flex items-center gap-2 px-3 py-2 text-sm border-r last:border-r-0 transition-all ${isDark ? 'border-gray-500' : 'border-gray-200'} ${predictedVendorFilter === vendor ? "bg-blue-500 text-white" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-700 hover:bg-gray-50"}`}>
+                  <button key={vendor} onClick={() => setPredictedVendorFilter(vendor)}                     
+                  className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all ${isDark ? 'border-gray-500' : 'border-gray-200'} ${predictedVendorFilter === vendor ? "bg-blue-500 text-white" : isDark ? "text-gray-300 hover:bg-gray-500" : "text-gray-700 hover:bg-gray-50"}`}>
                     {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}
                     {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}
                     {vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}
@@ -130,7 +132,7 @@ export default function EnhancedControls({
           </div>
 
           {viewMode === "predicted" && (
-            <div className="flex gap-2">
+            <div className="hidden md:flex gap-2 justify-center">
               <button onClick={handleSelectAll} disabled={isPastOrdersView} className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${!isPastOrdersView ? "bg-blue-500 hover:bg-blue-600 text-white" : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}>
                 <CheckSquare size={14} /> All
               </button>

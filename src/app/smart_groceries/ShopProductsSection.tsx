@@ -61,7 +61,8 @@ export default function ShopProductsSection({
 
   return (
     <div className="w-full">
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+      {/* ✅ IMPROVED: Changed grid-cols-1 to grid-cols-2 for a better mobile default */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
           <ShopProductCard
             key={`${p.vendor}-${p.db_id}`}

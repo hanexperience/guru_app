@@ -6,9 +6,7 @@ import { motion, animate, AnimatePresence } from "framer-motion";
 import { Twitter, Share2, Instagram, Facebook, Gift, CheckCircle, X, Trophy, Star } from "lucide-react";
 import Confetti from 'react-confetti';
 import { useWindowSize } from '@uidotdev/usehooks';
-
-// Base URL for your Flask endpoint
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+import { API_URL } from '@/lib/config';
 
 // FIX 2: Added 'shareTwitter' to ActionKey
 type ActionKey = 'followTwitter' | 'shareGeneric' | 'followInstagram' | 'shareFacebook' | 'shareTwitter';

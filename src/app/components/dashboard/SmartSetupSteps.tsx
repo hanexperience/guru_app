@@ -13,9 +13,8 @@ import {
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useRouter } from "next/navigation";
 
-import InvoiceUploader from "../invoices/InvoiceUploader";            // ← import the uploader
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
+import InvoiceUploader from "../invoices/InvoiceUploader";
+import { API_URL } from '@/lib/config';
 
 interface SmartSetupStepsProps {
   userId: string;
@@ -25,6 +24,7 @@ interface SmartSetupStepsProps {
   redirectOnComplete?: boolean;
   onUploadClick?: () => void;
   headerOnly?: boolean;
+  isMobileView?: boolean; // <--- 1. ADD THE NEW PROP
 }
 
 export default function SmartSetupSteps({
@@ -35,12 +35,13 @@ export default function SmartSetupSteps({
   redirectOnComplete = true,
   onUploadClick,
   headerOnly = false,
+  isMobileView = false, // <--- 2. SET A DEFAULT VALUE
 }: SmartSetupStepsProps) {
   const router = useRouter();
 
-  // Apply any debug overrides here if needed…
+  // On mobile, the extension step is considered complete automatically.
   const effectiveOnboarding = onboardingComplete;
-  const effectiveExtension  = extensionInstalled;
+  const effectiveExtension  = extensionInstalled || isMobileView;
   const effectiveInvoices   = invoicesUploaded;
 
   // Track points
@@ -76,6 +77,9 @@ export default function SmartSetupSteps({
 
   useEffect(() => {
     async function awardExt() {
+      // Don't award points for the extension on mobile, as it's not user-installed
+      if(isMobileView) return;
+      
       const res = await fetch(`${API_URL}/points/add`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -87,7 +91,7 @@ export default function SmartSetupSteps({
       }
     }
     if (effectiveExtension) awardExt();
-  }, [effectiveExtension, userId]);
+  }, [effectiveExtension, userId, isMobileView]);
 
   useEffect(() => {
     async function awardInv() {
@@ -108,13 +112,17 @@ export default function SmartSetupSteps({
   useEffect(() => {
     points.set(earnedPoints);
   }, [earnedPoints, points]);
+  
+  // The number of steps is now dynamic based on the view
+  const totalStepsForHeaderText = isMobileView ? "two" : "three";
+
 
   // If headerOnly, just show the title + points
   if (headerOnly) {
     return (
       <div className="w-full max-w-md mx-auto text-center py-4 px-4 bg-white rounded-xl shadow-sm">
         <h1 className="text-2xl font-bold text-gray-800">
-          Get your free month trial in <span className="text-green-600">three easy steps</span>+
+          Get your free month trial in <span className="text-green-600">{totalStepsForHeaderText} easy steps</span>+
         </h1>
         {earnedPoints > 0 && (
           <motion.div
@@ -167,7 +175,7 @@ export default function SmartSetupSteps({
         animate={{ opacity: 1, y: 0 }}
       >
         Get 1 month free in{" "}
-        <span className="text-green-600">three easy steps</span>
+        <span className="text-green-600">{totalStepsForHeaderText} easy steps</span>
       </motion.h1>
 
       {/* Points Earned (always visible once >0) */}
@@ -186,7 +194,7 @@ export default function SmartSetupSteps({
         <InvoiceUploader
           extensionInstalled={effectiveExtension}
           completedSteps={{
-            profile: effectiveOnboarding,   // repurposed flags
+            profile: effectiveOnboarding,
             goals:   effectiveExtension,
             woolworths: effectiveExtension,
             coles:   effectiveInvoices
@@ -194,7 +202,6 @@ export default function SmartSetupSteps({
           onSuccess={onUploadClick}
         />
       ) : (
-        // Otherwise show the normal step cards for steps 1 & 2 (and final summary at step 4)
         <motion.div
           className="space-y-6 w-full max-w-xl"
           initial="hidden"
@@ -204,7 +211,6 @@ export default function SmartSetupSteps({
             visible: { opacity: 1, transition: { staggerChildren: 0.3 } }
           }}
         >
-          {/* When all done, show a single “All Complete” card */}
           {activeStep === 4 ? (
             <motion.div
               className="bg-green-50 rounded-2xl p-6 text-center shadow"
@@ -225,9 +231,16 @@ export default function SmartSetupSteps({
               </button>
             </motion.div>
           ) : (
-            // Otherwise list step 1 & step 2 cards
             [1, 2].map((stepNum) => {
-              const { title, description, icon, action } = getStepContent(stepNum)!;
+              // 3. We filter out the "Install Extension" step on mobile
+              if (isMobileView && stepNum === 2) {
+                return null;
+              }
+
+              const stepContent = getStepContent(stepNum);
+              if (!stepContent) return null;
+
+              const { title, description, icon, action } = stepContent;
               const isActive = stepNum === activeStep;
               return (
                 <motion.div
@@ -242,6 +255,7 @@ export default function SmartSetupSteps({
                       {icon}
                     </div>
                     <div>
+                      {/* On mobile, re-number Step 3 to appear as Step 2 */}
                       <h4 className="text-lg font-semibold">{stepNum}. {title}</h4>
                       <p className="text-gray-600">{description}</p>
                     </div>
@@ -266,11 +280,12 @@ export default function SmartSetupSteps({
         </motion.div>
       )}
       <div className="mt-8 flex justify-center items-center space-x-2">
-        {[1, 2, 3].map((step) => (
+        {/* 4. The progress dots are now dynamic based on the platform */}
+        {(isMobileView ? [1, 3] : [1, 2, 3]).map((step) => (
           <div
             key={step}
             className={`h-2 w-8 rounded-full transition-colors ${
-              activeStep === step ? "bg-green-600" : "bg-gray-300"
+              activeStep >= step ? "bg-green-600" : "bg-gray-300"
             }`}
           />
         ))}

@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat } from 'lucide-react';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
+import { API_URL } from '@/lib/config';
 
 interface Ingredient {
   name: string;

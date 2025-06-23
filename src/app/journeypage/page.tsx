@@ -26,8 +26,7 @@ import { supabase } from "@/lib/supabaseClient";
 import useSupabaseSession from "@/lib/useSupabaseSession";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+import { API_URL } from '@/lib/config';
 
 // --- Data Interfaces ---
 interface InvoiceItem {
@@ -551,7 +550,8 @@ export default function JourneyPage() {
   
   return (
     <div className={`flex min-h-screen ${theme === 'light' ? 'bg-gradient-to-br from-gray-50 to-gray-100' : 'bg-gradient-to-br from-gray-900 to-gray-800'}`}>
-      <Sidebar theme={theme} userName={session?.user?.id || 'User'} />
+      <div className="hidden lg:block">
+      <Sidebar theme={theme} userName={session?.user?.id || 'User'} /></div>
       <div className="flex-1 flex flex-col">
         <NavBar theme={theme} toggleTheme={toggleTheme} />
         <main className="flex-1 p-6 lg:p-10 overflow-y-auto">

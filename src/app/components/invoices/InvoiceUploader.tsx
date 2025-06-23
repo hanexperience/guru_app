@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
 import ActionPrompt from './ActionPrompt';
+import { API_URL } from '@/lib/config';
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
@@ -19,7 +20,6 @@ interface InvoiceUploaderProps {
   extensionInstalled: boolean;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 const quotes = [
   "Processing your invoice...",

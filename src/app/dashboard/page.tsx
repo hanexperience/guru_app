@@ -55,6 +55,8 @@ import { supabase } from "@/lib/supabaseClient";
 import WrapUpCard from "../components/WrapUpCard";
 import { loadStripe } from "@stripe/stripe-js"; // Import loadStripe
 import moment from "moment"; // For date formatting/comparison
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+import { API_URL } from '@/lib/config';  
 
 // Make sure to load Stripe.js outside of a component’s render to avoid
 // recreating the Stripe object on every render.
@@ -63,7 +65,7 @@ const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
 );
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+
 
 // Enhanced features with icon animation (example)
 const features = [
@@ -152,7 +154,8 @@ const features = [
 
 export default function Dashboard() {
   const router = useRouter();
-  const { session, userId, loading } = useSupabaseSession(); // userId is already available here!
+  const isMobileApp = useIsMobileApp(); 
+  const { session, userId, loading } = useSupabaseSession();
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [theme, setTheme] = useState("light");
   const [userNickname, setUserNickname] = useState<string>("");
@@ -169,6 +172,7 @@ export default function Dashboard() {
   const [showOnboarding, setShowOnboarding] = useState(true);
   const [totalInvoices, setTotalInvoices] = useState(0);
   const invoicesUploaded = totalInvoices > 0;
+  // 3. The extension is considered "installed" on mobile view by default.
   const [extensionInstalled, setExtensionInstalled] = useState(false);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [rewardPoints, setReward] = useState<number | null>(null);
@@ -179,8 +183,13 @@ export default function Dashboard() {
   >(null); // New state for subscription status
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null); // New state for trial end date
   const trialActivatedRef = useRef(false);
+  
+
+
+  // The 'setupCompleted' logic now correctly works for mobile, as extensionInstalled will be true.
   const setupCompleted = extensionInstalled && invoicesUploaded && onboardingComplete;
   const currentURL = typeof window !== "undefined" ? window.location.href : "";
+
 
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
 
@@ -215,6 +224,14 @@ export default function Dashboard() {
         selectedItems[parseInt(alert.product_id, 10)]?.quantity || 0,
     })),
   ];
+
+  // 4. On mobile, we can mark the extension as installed immediately.
+  useEffect(() => {
+      if (isMobileApp) {
+          setExtensionInstalled(true);
+      }
+  }, [isMobileApp]);
+
 
   useEffect(() => {
     // No need to set userId state here, it comes from useSupabaseSession
@@ -261,26 +278,46 @@ export default function Dashboard() {
       setLoadingPointsState(true);
       try {
         // Ensure userId is available before making the fetch call
-        if (userId) { // Check userId again just in case, though useEffect dependency handles it
+        if (userId) {
           const response = await fetch(
-            `${API_URL}/points/get?user_id=${encodeURIComponent(userId)}` // Use the userId from useSupabaseSession
+            `${API_URL}/points/get?user_id=${encodeURIComponent(userId)}`
           );
+
+          // First, check if the HTTP request itself was successful
+          if (!response.ok) {
+            // Try to get a specific error message from the JSON body,
+            // otherwise fall back to the standard status text.
+            const errorData = await response.json().catch(() => null); // Use .catch() in case the error response isn't valid JSON
+            throw new Error(errorData?.error || response.statusText || "Failed to fetch points");
+          }
+
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "Failed to fetch points");
-          setReward(data.points);
+
+          // *** THE KEY FIX IS HERE ***
+          // Now, validate the structure of the successful response.
+          // Check that `data` is not null and that `data.points` is a number.
+          if (data && typeof data.points === 'number') {
+            setReward(data.points);
+          } else {
+            // This handles cases where the API returns 200 OK but the JSON is malformed.
+            console.warn("API response for points was successful, but the 'points' key was missing or not a number.", data);
+            setReward(null); // Set a consistent "error/unknown" state
+          }
+          
         } else {
-          setReward(0); // Set to 0 or null if no userId
+          // If there's no user, we can safely assume 0 points.
+          setReward(0);
         }
       } catch (err) {
+        // This block will now catch network errors AND any errors we threw manually.
         console.error("Error fetching points for RewardsTabs:", err);
-        setReward(null);
+        setReward(null); // On any failure, set to null.
       } finally {
         setLoadingPointsState(false);
       }
 
-      setIsSetupLoading(false); // Ensure loading is set to false after all fetches
+      setIsSetupLoading(false); // This remains here
     }
-
     // This useEffect will now run when userId changes (becomes available after loading)
     loadDashboardData().catch(console.error);
 
@@ -360,7 +397,13 @@ export default function Dashboard() {
   ]);
   
   
+  // 5. This effect for listening to the Chrome extension will now be skipped on mobile.
   useEffect(() => {
+    if (isMobileApp) {
+      console.log("[App] Skipping extension listener on native platform.");
+      return;
+    }
+
     function handleExtensionMessage(e: MessageEvent) {
       if (e.source !== window) return;
       if (e.data?.action === "extensionLoaded") {
@@ -373,7 +416,7 @@ export default function Dashboard() {
     return () => {
       window.removeEventListener("message", handleExtensionMessage);
     };
-  }, []);
+  }, [isMobileApp]); // Add dependency to re-evaluate if the environment changes.
 
   useEffect(() => {
     const stored = localStorage.getItem("theme") as "light" | "dark" | null;
@@ -398,6 +441,7 @@ export default function Dashboard() {
     setTheme((prev) => (prev === "light" ? "dark" : "light"));
   };
 
+  
   useEffect(() => {
     if (!session?.user?.id) return;
 
@@ -640,14 +684,17 @@ export default function Dashboard() {
 
         <NavBar theme={theme} toggleTheme={toggleTheme} />
         <div className="flex h-screen pt-16">
-          <Sidebar
-            theme={theme}
-            userName={userNickname}
-            onboardingComplete={onboardingComplete}
-            stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }}
-            subscriptionStatus={subscriptionStatus}
-            trialEndsAt={trialEndsAt}
-          />
+          {/* This new div wraps ONLY the Sidebar component */}
+          <div className="hidden lg:block">
+            <Sidebar
+              theme={theme}
+              userName={userNickname}
+              onboardingComplete={onboardingComplete}
+              stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }}
+              subscriptionStatus={subscriptionStatus}
+              trialEndsAt={trialEndsAt}
+            />
+          </div>
           <main className="flex-1 flex items-center justify-center">
             <Loader size={48} className="animate-spin text-emerald-500" />
           </main>
@@ -700,6 +747,7 @@ export default function Dashboard() {
         <NavBar theme={theme} toggleTheme={toggleTheme} />
 
         <div className="flex h-screen pt-16">
+          <div className="hidden lg:block">
           <Sidebar
             theme={theme}
             userName={userNickname}
@@ -712,6 +760,7 @@ export default function Dashboard() {
             subscriptionStatus={subscriptionStatus}
             trialEndsAt={trialEndsAt}
           />
+          </div>
 
           <main className="flex-1 overflow-y-auto p-1">
             <AnimatePresence mode="wait">
@@ -731,6 +780,7 @@ export default function Dashboard() {
                     onboardingComplete={onboardingComplete}
                     redirectOnComplete={redirectOnComplete}
                     onUploadClick={() => {}}
+                    isMobileView={isMobileApp}
                   />
                 </motion.div>
               ) : (
@@ -807,7 +857,6 @@ export default function Dashboard() {
       selectedItems={selectedItems}
       onQuantityChange={handleQuantityChange}
       onAlertsLoaded={setPriceAlertsData}
-      onAlertsLoaded={handleAlertsLoaded}
     />
   </div>
 

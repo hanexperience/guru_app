@@ -1,205 +1,100 @@
 "use client";
 
-// You don't need to import React in recent versions of Next.js
 export default function AnimatedLogo() {
   return (
-    // You can add width and height here for sizing, e.g., style={{ width: 100, height: 100 }}
     <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="modernGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          {/* Changed stop-color to stopColor */}
-          <stop offset="0%" stopColor="#00ff9f">
-            <animate attributeName="stop-color" 
-                     values="#00ff9f;#00e5a0;#00cca1;#00b3a2;#00ff9f" 
-                     dur="6s" repeatCount="indefinite"/>
-          </stop>
-          <stop offset="50%" stopColor="#00e5a0">
-            <animate attributeName="stop-color" 
-                     values="#00e5a0;#00cca1;#00b3a2;#33ffb5;#00e5a0" 
-                     dur="6s" repeatCount="indefinite"/>
-          </stop>
-          <stop offset="100%" stopColor="#33ffb5">
-            <animate attributeName="stop-color" 
-                     values="#33ffb5;#66ffcb;#00ff9f;#00e5a0;#33ffb5" 
-                     dur="6s" repeatCount="indefinite"/>
-          </stop>
-          <animateTransform attributeName="gradientTransform" type="rotate"
-                            values="0 150 150;360 150 150;0 150 150"
-                            dur="10s" repeatCount="indefinite"/>
-        </linearGradient>
-
-        <radialGradient id="glassGradient" cx="50%" cy="50%">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.1)"/>
-          <stop offset="100%" stopColor="rgba(255,255,255,0.05)"/>
-        </radialGradient>
-
-        <filter id="modernGlow" x="-100%" y="-100%" width="300%" height="300%">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur1"/>
-          <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur2"/>
-          <feGaussianBlur in="SourceGraphic" stdDeviation="15" result="blur3"/>
-          <feMerge>
-            <feMergeNode in="blur3"/>
-            <feMergeNode in="blur2"/>
-            <feMergeNode in="blur1"/>
-            <feMergeNode in="SourceGraphic"/>
-          </feMerge>
-        </filter>
-
-        <filter id="particleGlow" x="-50%" y="-50%" width="200%" height="200%">
+        <filter id="subtleGlow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="blur"/>
           <feMerge>
             <feMergeNode in="blur"/>
             <feMergeNode in="SourceGraphic"/>
           </feMerge>
         </filter>
-
-        <filter id="noiseFilter">
-          <feTurbulence baseFrequency="0.9" numOctaves="3" result="noise"/>
-          <feColorMatrix in="noise" type="saturate" values="0"/>
-          <feComponentTransfer>
-            <feFuncA type="discrete" tableValues="0.1 0.2"/>
-          </feComponentTransfer>
-          <feComposite operator="multiply" in2="SourceGraphic"/>
-        </filter>
       </defs>
 
-      <circle cx="150" cy="150" r="90" fill="url(#glassGradient)" opacity="0.3"/>
+      {/* Large green background circle */}
+      <circle 
+        cx="150" 
+        cy="150" 
+        r="120" 
+        fill="#000000"
+      />
 
-      <g id="particles">
-        <circle cx="80" cy="100" r="2" fill="#00ff9f" opacity="0.6" filter="url(#particleGlow)">
-          <animate attributeName="cy" values="100;80;120;100" dur="6s" repeatCount="indefinite"/>
-          <animate attributeName="opacity" values="0.6;1;0.3;0.6" dur="4s" repeatCount="indefinite"/>
-        </circle>
-        <circle cx="220" cy="200" r="1.5" fill="#33ffb5" opacity="0.4" filter="url(#particleGlow)">
-          <animate attributeName="cx" values="220;240;200;220" dur="7s" repeatCount="indefinite"/>
-          <animate attributeName="opacity" values="0.4;0.8;0.2;0.4" dur="5s" repeatCount="indefinite"/>
-        </circle>
-        <circle cx="60" cy="250" r="1" fill="#00e5a0" opacity="0.5" filter="url(#particleGlow)">
-          <animate attributeName="cy" values="250;230;270;250" dur="8s" repeatCount="indefinite"/>
-          <animate attributeName="r" values="1;2;0.5;1" dur="3s" repeatCount="indefinite"/>
-        </circle>
-        <circle cx="240" cy="60" r="1.8" fill="#66ffcb" opacity="0.7" filter="url(#particleGlow)">
-          <animate attributeName="cx" values="240;260;220;240" dur="9s" repeatCount="indefinite"/>
-          <animate attributeName="cy" values="60;80;40;60" dur="6s" repeatCount="indefinite"/>
-        </circle>
-      </g>
-
-      {/* Changed stroke attributes to camelCase */}
-      <path d="M225,150 A75,75 0 1,0 75,150 A75,75 0 1,0 225,150" 
-            fill="none"
-            stroke="url(#modernGradient)"
-            strokeWidth="20"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            transform="rotate(-115 150 150)"
-            strokeDashoffset="78.5"
-            filter="url(#modernGlow)"
-            opacity="0.9">
+      {/* Elegant C-shaped arc - thin and white */}
+      <path 
+        d="M225,150 A75,75 0 1,0 75,150 A75,75 0 1,0 225,150" 
+        fill="none"
+        stroke="white"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        transform="rotate(-115 150 150)"
+        strokeDashoffset="78.5"
+        filter="url(#subtleGlow)"
+        opacity="0.9"
+      >
+        <animate 
+          attributeName="stroke-dasharray"
+          values="0 448; 0 448; 340 108; 340 108; 0 448"
+          keyTimes="0;0.15;0.35;0.65;1"
+          dur="6s"
+          repeatCount="indefinite"
+          calcMode="spline"
+          keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"
+        />
         
-        <animate attributeName="stroke-dasharray"
-                 values="0 448; 0 448; 340 108; 340 108; 0 448"
-                 keyTimes="0;0.15;0.35;0.65;1"
-                 dur="6s"
-                 repeatCount="indefinite"
-                 calcMode="spline"
-                 keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"/>
-        
-        <animate attributeName="strokeWidth"
-                 values="20;20;24;20;20"
-                 keyTimes="0;0.15;0.35;0.65;1"
-                 dur="6s"
-                 repeatCount="indefinite"/>
-
-        <animate attributeName="opacity" values="0.9;1;0.9" dur="2s" repeatCount="indefinite"/>
+        <animate 
+          attributeName="opacity" 
+          values="0.9;1;0.9" 
+          dur="2s" 
+          repeatCount="indefinite"
+        />
       </path>
 
-      <g id="modernDot">
-        <circle cx="210" cy="155" r="20" fill="none" stroke="url(#modernGradient)" strokeWidth="1" opacity="0.3">
-          <animate attributeName="cx"
-                   values="210;210;210;150;150"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"
-                   calcMode="spline"
-                   keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"/>
-          <animate attributeName="cy"
-                   values="155;155;155;150;150"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"
-                   calcMode="spline"
-                   keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"/>
-          <animate attributeName="opacity"
-                   values="0;0.3;0.3;0;0"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"/>
-          <animate attributeName="r" values="20;25;20" dur="2s" repeatCount="indefinite"/>
-        </circle>
-
-        <circle cx="210" cy="155" r="15" fill="url(#modernGradient)" filter="url(#modernGlow)" opacity="0.8">
-          <animate attributeName="cx"
-                   values="210;210;210;150;150"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"
-                   calcMode="spline"
-                   keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"/>
-          <animate attributeName="cy"
-                   values="155;155;155;150;150"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"
-                   calcMode="spline"
-                   keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"/>
-          <animate attributeName="opacity"
-                   values="0;0.8;0.8;0;0"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"/>
-          <animate attributeName="r" values="15;18;15" dur="3s" repeatCount="indefinite"/>
-        </circle>
-
-        <circle cx="210" cy="155" r="8" fill="rgba(255,255,255,0.6)" opacity="0.4">
-          <animate attributeName="cx"
-                   values="210;210;210;150;150"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"
-                   calcMode="spline"
-                   keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"/>
-          <animate attributeName="cy"
-                   values="155;155;155;150;150"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"
-                   calcMode="spline"
-                   keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"/>
-          <animate attributeName="opacity"
-                   values="0;0.4;0.4;0;0"
-                   keyTimes="0;0.15;0.35;0.65;1"
-                   dur="6s"
-                   repeatCount="indefinite"/>
+      {/* Small dot positioned to the right of the C */}
+      <g id="elegantDot">
+        <circle 
+          cx="210" 
+          cy="155" 
+          r="6" 
+          fill="white" 
+          filter="url(#subtleGlow)" 
+          opacity="0.8"
+        >
+          <animate 
+            attributeName="cx"
+            values="210;210;210;150;150"
+            keyTimes="0;0.15;0.35;0.65;1"
+            dur="6s"
+            repeatCount="indefinite"
+            calcMode="spline"
+            keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"
+          />
+          <animate 
+            attributeName="cy"
+            values="155;155;155;150;150"
+            keyTimes="0;0.15;0.35;0.65;1"
+            dur="6s"
+            repeatCount="indefinite"
+            calcMode="spline"
+            keySplines="0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94; 0.25 0.46 0.45 0.94"
+          />
+          <animate 
+            attributeName="opacity"
+            values="0;0.8;0.8;0;0"
+            keyTimes="0;0.15;0.35;0.65;1"
+            dur="6s"
+            repeatCount="indefinite"
+          />
+          <animate 
+            attributeName="r" 
+            values="6;8;6" 
+            dur="3s" 
+            repeatCount="indefinite"
+          />
         </circle>
       </g>
-
-      <circle cx="150" cy="150" r="0" fill="none" stroke="url(#modernGradient)" strokeWidth="2" opacity="0">
-        <animate attributeName="r" 
-                 values="0;0;0;80;0" 
-                 keyTimes="0;0.6;0.65;0.8;1" 
-                 dur="6s" 
-                 repeatCount="indefinite"/>
-        <animate attributeName="opacity" 
-                 values="0;0;0.8;0;0" 
-                 keyTimes="0;0.6;0.65;0.8;1" 
-                 dur="6s" 
-                 repeatCount="indefinite"/>
-        <animate attributeName="strokeWidth" 
-                 values="2;2;2;0.5;2" 
-                 keyTimes="0;0.6;0.65;0.8;1" 
-                 dur="6s" 
-                 repeatCount="indefinite"/>
-      </circle>
     </svg>
   );
 }

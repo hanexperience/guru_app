@@ -157,7 +157,7 @@ function ShopProductCard({
           onClick={() => onQuantityChange(id, -1, price)}
           disabled={selectedQuantity <= 0}
           // ✅ CHANGED: Reduced padding
-          className={`p-1.5 rounded-md transition-all duration-200 ${
+          className={`p-2 rounded-md transition-all duration-200 ${
             selectedQuantity <= 0 
               ? 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-600 dark:text-gray-500' 
               : isDark 
@@ -181,7 +181,7 @@ function ShopProductCard({
           whileHover={{ scale: 1.05 }}
           onClick={() => onQuantityChange(id, 1, price)}
           // ✅ CHANGED: Reduced padding
-          className={`p-1.5 rounded-md transition-all duration-200 shadow-sm ${
+          className={`p-2 rounded-md transition-all duration-200 shadow-sm ${
             isDark 
               ? 'bg-emerald-600 text-white hover:bg-emerald-500' 
               : 'bg-emerald-500 text-white hover:bg-emerald-600'

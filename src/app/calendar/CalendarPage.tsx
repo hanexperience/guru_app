@@ -18,8 +18,8 @@ import "./calendar-overrides.css";
 import { useRouter } from "next/navigation";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
+import { API_URL } from '@/lib/config';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 
 // Dot colors based on urgency
 type Urgency = "high" | "medium" | "low";

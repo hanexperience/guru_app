@@ -37,8 +37,7 @@ import PantryAndMealPlanner from './PantryAndMealPlanner';
 import { supabase } from '@/lib/supabaseClient'
 import useSupabaseSession from '@/lib/useSupabaseSession'
 import moment from "moment"; 
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+import { API_URL } from '@/lib/config';
 
 
 
@@ -589,10 +588,12 @@ const standardizeMealData = (meals) => {
 
       {/* Main Layout: Sidebar + Main Content */}
       <div className="flex h-screen pt-16">
+       <div className="hidden lg:block">
        {/* Sidebar */}
         <Sidebar
           theme={theme}
         />
+       </div>
        
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">

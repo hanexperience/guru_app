@@ -5,8 +5,7 @@ import { motion } from "framer-motion";
 import { Bell, Settings, Home, Save, MessageCircle, Sun, Moon } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+import { API_URL } from '@/lib/config';
 
 export default function ProfilePage() {
   const router = useRouter();

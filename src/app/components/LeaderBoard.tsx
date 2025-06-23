@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Trophy, Medal, Award, ChevronRight, Crown, Star, Zap, TrendingUp, Gift, FireExtinguisher } from 'lucide-react';
+import { API_URL } from '@/lib/config';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
 
 interface LeaderboardEntry {
   user_id: string;

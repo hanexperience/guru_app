@@ -10,10 +10,12 @@ import {
   Lock,
   Zap,
   Clock,
+  X,
+  ChevronRight,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
-import AnimatedLogo from './AnimatedLogo'; // 1. Import the AnimatedLogo
+import AnimatedLogo from './AnimatedLogo';
 
 export interface SidebarStats {
   totalItems: number;
@@ -24,28 +26,38 @@ export interface SidebarStats {
 interface SidebarProps {
   theme: 'dark' | 'light';
   stats?: SidebarStats;
+  isMobileView?: boolean;
+  onClose?: () => void;
+  userName?: string;
+  onboardingComplete?: boolean;
+  subscriptionStatus?: string | null;
+  trialEndsAt?: string | null;
 }
 
 const navItems = [
-  { icon: <LayoutDashboard size={18} />, label: 'Dashboard', href: '/dashboard' },
-  { icon: <ShoppingCart size={18} />, label: 'My Grocery Hub', href: '/smart_groceries' },
-  { icon: <Heart size={18} />, label: 'Prep & Plate', href: '/nutrition_dashboard' },
-  { icon: <Gift size={18} />, label: 'Rewards', href: '/rewards' },
-  { icon: <Receipt size={18} />, label: 'Insights', href: '/journeypage' },
+  { icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
+  { icon: <ShoppingCart size={24} />, label: 'My Grocery Hub', href: '/smart_groceries', description: 'Smart shopping lists' },
+  { icon: <Heart size={24} />, label: 'Prep & Plate', href: '/nutrition_dashboard', description: 'Meal planning & nutrition' },
+  { icon: <Gift size={24} />, label: 'Rewards', href: '/rewards', description: 'Earn points & rewards' },
+  { icon: <Receipt size={24} />, label: 'Insights', href: '/journeypage', description: 'Track your journey' },
 ];
 
 export default function Sidebar({
   theme,
   stats,
+  isMobileView = false,
+  onClose,
+  userName,
+  onboardingComplete,
 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [userNickname, setUserNickname] = useState('');
-  const [hasUploadedInvoices, setHasUploadedInvoices] = useState(false);
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
-  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  const [userNickname, setUserNickname] = useState(userName || '');
+  const [hasUploadedInvoices, setHasUploadedInvoices] = useState(false);
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -91,39 +103,216 @@ export default function Sidebar({
   const getUserStatusText = () => {
     if (subscriptionStatus === 'active') {
       return (
-        <span className="flex items-center text-emerald-400 dark:text-emerald-300 font-medium text-xs">
-          <Zap size={12} className="mr-1" /> Premium User
+        <span className="flex items-center text-emerald-400 dark:text-emerald-300 font-medium text-sm">
+          <Zap size={14} className="mr-1" /> Premium User
         </span>
       );
     } else if (subscriptionStatus === 'trialing' && daysLeft !== null) {
       if (daysLeft > 0) {
         return (
-          <span className="flex items-center text-yellow-400 dark:text-yellow-300 font-medium text-xs">
-            <Clock size={12} className="mr-1" /> Trial: {daysLeft} day{daysLeft !== 1 ? 's' : ''} left
+          <span className="flex items-center text-yellow-400 dark:text-yellow-300 font-medium text-sm">
+            <Clock size={14} className="mr-1" /> Trial: {daysLeft} day{daysLeft !== 1 ? 's' : ''} left
           </span>
         );
       } else {
         return (
-          <span className="flex items-center text-red-400 dark:text-red-300 font-medium text-xs">
-            <Zap size={12} className="mr-1" /> Trial Ended
+          <span className="flex items-center text-red-400 dark:text-red-300 font-medium text-sm">
+            <Zap size={14} className="mr-1" /> Trial Ended
           </span>
         );
       }
     } else if (subscriptionStatus === 'canceled') {
       return (
-        <span className="flex items-center text-gray-500 dark:text-gray-400 text-xs">
+        <span className="flex items-center text-gray-500 dark:text-gray-400 text-sm">
           Canceled
         </span>
       );
     } else {
       return (
-        <span className="flex items-center text-blue-400 dark:text-blue-300 font-medium text-xs">
-          <Zap size={12} className="mr-1" /> Trial User
+        <span className="flex items-center text-blue-400 dark:text-blue-300 font-medium text-sm">
+          <Zap size={14} className="mr-1" /> Trial User
         </span>
       );
     }
   };
 
+  const handleNavigate = (href: string) => {
+    router.push(href);
+    if (onClose) {
+      onClose();
+    }
+  };
+
+  // Mobile-specific styles
+  if (isMobileView) {
+    return (
+      <motion.div
+        initial={{ x: "-100%", opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        className="fixed inset-0 w-full h-full backdrop-blur-md z-50"
+        style={{
+          backgroundColor:
+            theme === 'dark'
+              ? 'rgba(17, 24, 39, 0.95)'
+              : 'rgba(255, 255, 255, 0.95)',
+        }}
+      >
+        <div className="flex flex-col h-full">
+          {/* Header Section */}
+          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+            <div className="flex items-center space-x-4">
+              <div className="w-12 h-12">
+                <AnimatedLogo />
+              </div>
+              <div>
+                <p className="text-lg font-semibold">{userNickname || "Guest"}</p>
+                {getUserStatusText()}
+              </div>
+            </div>
+            <button 
+              onClick={onClose} 
+              className="p-3 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+            >
+              <X size={24} className={theme === 'dark' ? 'text-gray-300' : 'text-gray-700'} />
+            </button>
+          </div>
+
+          {/* Navigation Section */}
+          <div className="flex-1 overflow-y-auto px-4 py-6">
+            <nav className="space-y-3">
+              {navItems.map((item) => {
+                const isActive =
+                  pathname === item.href ||
+                  (item.href !== '/' && pathname.startsWith(item.href));
+
+                const isPremiumFeature = [].includes(item.href);
+                const isSubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
+                const disabledBySubscription = isPremiumFeature && !isSubscribed;
+                const disabledByInvoices =
+                  item.href !== '/dashboard' &&
+                  item.href !== '/invoices' &&
+                  !hasUploadedInvoices;
+                const disabled = disabledBySubscription || disabledByInvoices;
+
+                return (
+                  <motion.div
+                    key={item.href}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={(e) => {
+                      if (disabled) {
+                        e.preventDefault();
+                        if (disabledBySubscription) {
+                          alert("Upgrade to Premium to access this feature!");
+                        } else if (disabledByInvoices) {
+                          alert("Upload invoices to unlock this section!");
+                        }
+                      } else {
+                        handleNavigate(item.href);
+                      }
+                    }}
+                    className={`
+                      flex items-center p-4 rounded-2xl transition-all duration-200
+                      ${isActive
+                        ? theme === 'dark'
+                          ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-lg'
+                          : 'bg-gradient-to-r from-emerald-500 to-emerald-400 text-white shadow-lg'
+                        : theme === 'dark'
+                          ? 'bg-gray-800/50 text-gray-300 hover:bg-gray-700/70'
+                          : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
+                      }
+                      ${disabled
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'cursor-pointer hover:shadow-md active:shadow-sm'
+                      }
+                    `}
+                  >
+                    <div className={`
+                      flex items-center justify-center w-12 h-12 rounded-xl mr-4
+                      ${isActive
+                        ? 'bg-white/20'
+                        : theme === 'dark'
+                          ? 'bg-gray-700'
+                          : 'bg-white'
+                      }
+                    `}>
+                      {React.cloneElement(item.icon, {
+                        className: isActive 
+                          ? 'text-white' 
+                          : theme === 'dark' 
+                            ? 'text-gray-300' 
+                            : 'text-gray-600'
+                      })}
+                    </div>
+                    
+                    <div className="flex-1 min-w-0">
+                      <h3 className={`
+                        text-lg font-semibold
+                        ${isActive ? 'text-white' : ''}
+                      `}>
+                        {item.label}
+                      </h3>
+                      <p className={`
+                        text-sm mt-1
+                        ${isActive 
+                          ? 'text-white/80' 
+                          : theme === 'dark' 
+                            ? 'text-gray-400' 
+                            : 'text-gray-500'
+                        }
+                      `}>
+                        {item.description}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      {disabled && (
+                        <Lock size={20} className="text-gray-400" />
+                      )}
+                      {!disabled && (
+                        <ChevronRight 
+                          size={20} 
+                          className={
+                            isActive 
+                              ? 'text-white/60' 
+                              : theme === 'dark' 
+                                ? 'text-gray-500' 
+                                : 'text-gray-400'
+                          } 
+                        />
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Stats Section for Grocery Hub */}
+          {pathname === '/smart_groceries' && stats && (
+            <div className="p-6 border-t border-gray-200 dark:border-gray-700">
+              <h3 className="text-xl font-bold mb-4 text-center">Shopping Stats</h3>
+              <div className="grid grid-cols-1 gap-4">
+                <div className="bg-gradient-to-r from-emerald-500 to-teal-500 rounded-2xl p-4 text-white">
+                  <p className="text-sm opacity-90">Total Items</p>
+                  <p className="text-2xl font-bold">{stats.totalItems}</p>
+                </div>
+                <div className="bg-gradient-to-r from-blue-500 to-purple-500 rounded-2xl p-4 text-white">
+                  <p className="text-sm opacity-90">Total Price</p>
+                  <p className="text-2xl font-bold">${stats.totalPrice.toFixed(2)}</p>
+                </div>
+                <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-4 text-white">
+                  <p className="text-sm opacity-90">Predicted Savings</p>
+                  <p className="text-2xl font-bold">${stats.predictedSavings.toFixed(2)}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </motion.div>
+    );
+  }
+
+  // Desktop version (unchanged)
   const statCardClasses = 'bg-black/30 rounded-lg p-3';
   const statLabelClasses = 'text-sm text-gray-400';
   const statValueClasses = 'text-xl font-bold';
@@ -132,23 +321,24 @@ export default function Sidebar({
     <motion.div
       initial={{ x: -100, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      className="hidden lg:block w-64 h-full backdrop-blur-md border-r"
+      className="w-64 h-full backdrop-blur-md border-r"
       style={{
         backgroundColor:
           theme === 'dark'
-            ? 'rgba(17, 24, 39, 0.7)'
-            : 'rgba(255,255,255,0.7)',
+            ? 'rgba(17, 24, 39, 0.9)'
+            : 'rgba(255, 255, 255, 0.9)',
       }}
     >
       <div className="p-4">
-        <div className="flex items-center space-x-3 mb-8">
-          {/* 2. Replaced the static icon with the AnimatedLogo component */}
-          <div className="w-10 h-10">
-            <AnimatedLogo />
-          </div>
-          <div>
-            <p className="font-medium">{userNickname || "Guest"}</p>
-            {getUserStatusText()}
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10">
+              <AnimatedLogo />
+            </div>
+            <div>
+              <p className="font-medium">{userNickname || "Guest"}</p>
+              {getUserStatusText()}
+            </div>
           </div>
         </div>
 
@@ -180,7 +370,7 @@ export default function Sidebar({
                         alert("Upload invoices to unlock this section!");
                       }
                     } else {
-                      router.push(item.href);
+                      handleNavigate(item.href);
                     }
                   }}
                   className={`
@@ -206,7 +396,7 @@ export default function Sidebar({
                         : item.label
                   }
                 >
-                  {item.icon}
+                  {React.cloneElement(item.icon, { size: 18 })}
                   <span className="flex-1">{item.label}</span>
                   {disabled && <Lock size={16} className="text-gray-400" />}
                 </motion.div>

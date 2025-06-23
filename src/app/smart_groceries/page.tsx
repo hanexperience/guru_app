@@ -1,4 +1,4 @@
-// page.tsx
+// smart_groceries/page.tsx
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
@@ -7,6 +7,10 @@ import { useCart } from "@/contexts/CartContext";
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import { supabase } from '@/lib/supabaseClient';
 import Image from 'next/image';
+
+// --- 1. IMPORT THE HOOKS ---
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+
 // Import Components
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
@@ -16,9 +20,8 @@ import EnhancedControls, { AppViewMode } from "../components/EnhancedControls";
 import ShopProductsSection, { Vendor, ApiCategory } from './ShopProductsSection';
 import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView";
 import ShopProductCard from '../components/ShopProductCard';
+import { API_URL } from '@/lib/config'; 
 
-// --- CONSTANTS ---
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 const SPECIALS_DEPARTMENT_ID = -1;
 
 // --- TYPE DEFINITIONS ---
@@ -58,6 +61,8 @@ const normalizeName = (name: string | null | undefined): string => {
 export default function SmartGroceries() {
   // --- SESSION & CORE HOOKS ---
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
+  const isMobileApp = useIsMobileApp();
+
   const {
     selectedItems,
     setSelectedItems,
@@ -112,23 +117,32 @@ export default function SmartGroceries() {
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [comparisonStoreFilter, setComparisonStoreFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
-
   // --- DERIVED STATE ---
+  // On mobile, extensionInstalled will be true, so this check works automatically.
   const effectiveCompleteSetup = extensionInstalled && onboardingComplete && invoicesUploaded > 0;
 
   // --- DATA FETCHING & LOGIC ---
 
-  // Effect for initial setup status
+  // This effect now checks if it's a mobile app and skips the extension check if so.
   useEffect(() => {
     if (!userId) return;
     setIsSetupLoading(true);
-    Promise.all([
-      new Promise<boolean>(resolve => {
+
+    const checkExtensionPromise = new Promise<boolean>(resolve => {
+        // If it's a mobile app, just resolve true immediately. No check needed.
+        if (isMobileApp) {
+          resolve(true);
+          return;
+        }
+        // Otherwise, perform the desktop extension check.
         function onMsg(e: MessageEvent) { if (e.data?.action === 'extensionLoaded') { window.removeEventListener('message', onMsg); resolve(true); } }
         window.addEventListener('message', onMsg);
         window.postMessage({ action: 'pingExtension' }, '*');
         setTimeout(() => { window.removeEventListener('message', onMsg); resolve(false); }, 500);
-      }),
+      });
+
+    Promise.all([
+      checkExtensionPromise,
       supabase.from('users').select('onboarding_complete').eq('user_id', userId).maybeSingle(),
       supabase.from('invoices').select('id', { head: true, count: 'exact' }).eq('user_id', userId),
     ]).then(([extInstalled, { data: prefsData }, { count: invCount }]) => {
@@ -142,36 +156,55 @@ export default function SmartGroceries() {
     }).finally(() => {
       setIsSetupLoading(false);
     });
-  }, [userId]);
+  }, [userId, isMobileApp]);
 
   // Effect to fetch "My Lists" data
-  useEffect(() => {
-    if (!userId) return;
-    setIsLoadingGroceries(true);
-    setError(null);
-    fetch(`${API_URL}/login`, {
-        method: "POST",
-        credentials: "include",
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId }),
-    })
-    .then(loginRes => {
-        if (!loginRes.ok) throw new Error('Backend login failed, could not authenticate.');
-        return Promise.all([
-            fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" }),
-            fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" }),
-        ]);
-    })
-    .then(async ([predRes, ordRes]) => {
-        if (!predRes.ok || !ordRes.ok) throw new Error('Failed to fetch grocery lists.');
-        const { predicted_groceries } = await predRes.json();
-        const { ordered_groceries } = await ordRes.json();
-        setGroceries(predicted_groceries || {});
-        setOrderedGroceries(ordered_groceries || {});
-    })
-    .catch(e => setError(e.message))
-    .finally(() => setIsLoadingGroceries(false));
-  }, [userId]);
+useEffect(() => {
+  if (!userId || !effectiveCompleteSetup) {
+    setIsLoadingGroceries(false);
+    return;
+  }
+
+  setIsLoadingGroceries(true);
+  setError(null);
+
+  const fetchGroceries = async () => {
+    try {
+      // First, log in to the backend to establish a session
+      const loginRes = await fetch(`${API_URL}/login`, {
+          method: "POST",
+          credentials: "include",
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: userId }),
+      });
+
+      if (!loginRes.ok) {
+        throw new Error('Backend login failed, could not authenticate.');
+      }
+
+      // --- SEQUENTIAL FETCHING ---
+      // 1. Fetch predicted groceries and wait for it to complete
+      const predRes = await fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" });
+      if (!predRes.ok) throw new Error('Failed to fetch predicted grocery list.');
+      const { predicted_groceries } = await predRes.json();
+      setGroceries(predicted_groceries || {});
+
+      // 2. THEN, fetch ordered groceries and wait for it to complete
+      const ordRes = await fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" });
+      if (!ordRes.ok) throw new Error('Failed to fetch ordered grocery list.');
+      const { ordered_groceries } = await ordRes.json();
+      setOrderedGroceries(ordered_groceries || {});
+
+    } catch (e: any) {
+        setError(e.message);
+    } finally {
+        setIsLoadingGroceries(false);
+    }
+  };
+
+  fetchGroceries();
+}, [userId, effectiveCompleteSetup]);
+
 
   // Effect to fetch shop categories
   useEffect(() => {
@@ -411,9 +444,12 @@ export default function SmartGroceries() {
 
   const predictedItemsFlat = useFlattenAndDedupe(groceries);
   const orderedItemsFlat = useFlattenAndDedupe(orderedGroceries);
-  useEffect(() => { setPredictedItemsInContext(predictedItemsFlat) }, [predictedItemsFlat, setPredictedItemsInContext]);
-  useEffect(() => { setOrderedItemsInContext(orderedItemsFlat) }, [orderedItemsFlat, setOrderedItemsInContext]);
 
+
+  useEffect(() => {
+    setPredictedItemsInContext(predictedItemsFlat);
+    setOrderedItemsInContext(orderedItemsFlat);
+  }, [predictedItemsFlat, setPredictedItemsInContext, orderedItemsFlat, setOrderedItemsInContext]);
   const isPastOrdersView = viewMode === 'predicted' && filteredCategory === 'All Past Orders';
 
   const filteredPredictedItems = useMemo(() => {
@@ -429,7 +465,6 @@ export default function SmartGroceries() {
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }
-// page.tsx: around line 454
     itemsToDisplay = itemsToDisplay.filter(i => (i.price ?? 0) > 0 && !String((i as any).availability).toLowerCase().includes('unavailable'));    
     return itemsToDisplay;
   }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries]);
@@ -466,37 +501,40 @@ export default function SmartGroceries() {
         </div>
       );
 
-    const categoryImageMap: Record<string, string> = {
-      'fruit & veg': '/images/fruit_and_veg.png',
-      'fruit/veg': '/images/fruit_and_veg.png',
-      bakery: '/images/bakery.png',
-      'dairy/eggs/fridge': '/images/dairy_eggs_fridge.png',
-      'deli & chilled meats': '/images/deli_chilled_meals.png',
-      'international / dietary': '/images/international_foods.png',
-      'international foods': '/images/international_foods.png',
-      'health & wellness': '/images/health_wellness.png',
-      'health/beauty': '/images/health_wellness.png',
-      drinks: '/images/drinks.png',
-      'poultry, meat & seafood': '/images/poultry_meat_seafood.png',
-      'lunch box': '/images/lunch_box.png',
-      pantry: '/images/pantry.png',
-      freezer: '/images/freezer.png',
-      frozen: '/images/freezer.png',
-      'snacks & confectionery': '/images/snacks_confectionary.png',
-      'Specials': '/images/specials.png',
-      'pets': '/images/pets.jpg',
-      'beer, wine & spirits': '/images/alc.jpg',
-    };
-    const defaultCategoryImage = '/images/default_category.png';
+    // const categoryImageMap: Record<string, string> = { // Commented out temporarily
+    //   'fruit & veg': '/images/fruit_and_veg.png',
+    //   'fruit/veg': '/images/fruit_and_veg.png',
+    //   bakery: '/images/bakery.png',
+    //   'dairy/eggs/fridge': '/images/dairy_eggs_fridge.png',
+    //   'deli & chilled meats': '/images/deli_chilled_meals.png',
+    //   'international / dietary': '/images/international_foods.png',
+    //   'international foods': '/images/international_foods.png',
+    //   'health & wellness': '/images/health_wellness.png',
+    //   'health/beauty': '/images/health_wellness.png',
+    //   drinks: '/images/drinks.png',
+    //   'poultry, meat & seafood': '/images/poultry_meat_seafood.png',
+    //   'lunch box': '/images/lunch_box.png',
+    //   pantry: '/images/pantry.png',
+    //   freezer: '/images/freezer.png',
+    //   frozen: '/images/freezer.png',
+    //   'snacks & confectionery': '/images/snacks_confectionary.png',
+    //   'Specials': '/images/specials.png',
+    //   'pets': '/images/pets.jpg',
+    //   'beer, wine & spirits': '/images/alc.jpg',
+    // };
+    // const defaultCategoryImage = '/images/default_category.png'; // Commented out temporarily
 
     return (
       <div className="space-y-6">
         {groupedPredictedItems.map(([cat, items]) => {
-          const categoryKey = cat.toLowerCase().replace(/_/g, ' ');
-          const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage;
+          // const categoryKey = cat.toLowerCase().replace(/_/g, ' '); // Commented out temporarily
+          // const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage; // Commented out temporarily
           return (
-            <div key={cat} className="flex items-start gap-4">
-              <div className="relative w-40 h-40 shrink-0 rounded-xl overflow-hidden shadow-md bg-gray-900">
+            // Removed flex items-start gap-4 as it was for image + content layout
+            <div key={cat} className="mb-8"> {/* Adjusted margin-bottom for spacing */}
+              {/* Commented out the category image block */}
+              {/*
+              <div className="relative w-40 h-40 shrink-0 rounded-xl overflow-hidden shadow-md bg-gray-900 hidden lg:block">
                 <Image
                   src={imageUrl}
                   alt={cat}
@@ -511,9 +549,17 @@ export default function SmartGroceries() {
                   </h2>
                 </div>
               </div>
+              */}
+              
+              {/* Category Name for all views */}
+              {/* We don't need the lg:hidden class anymore as it's always visible */}
+              <h2 className="text-2xl font-bold capitalize mb-4"> {/* Increased font size and added bottom margin for heading */}
+                {cat.replace(/_/g, ' ')}
+              </h2>
+              
               <motion.div
                 layout
-                className="flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"
+                className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"
               >
                 {items.map((item) => (
                   <ShopProductCard
@@ -559,7 +605,8 @@ export default function SmartGroceries() {
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
       <NavBar theme={theme} toggleTheme={() => setTheme(t => t === 'light' ? 'dark' : 'light')} />
       <div className="flex h-[calc(100vh-4rem)] pt-16">
-        <Sidebar theme={theme} userName={"User"} stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }} />
+        <div className="hidden lg:block">
+        <Sidebar theme={theme} userName={"User"} stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }} /></div>
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-7xl mx-auto">
             {effectiveCompleteSetup ? (
@@ -590,7 +637,6 @@ export default function SmartGroceries() {
               </>
             ) : (
                 <SmartSetupSteps
-                    extensionInstalled={extensionInstalled} onboardingComplete={onboardingComplete}
                     invoicesUploaded={invoicesUploaded > 0} totalInvoices={totalInvoices}
                     onUploadClick={()=>{}} onGuideClick={()=>{}} onRefresh={()=>{}}
                 />

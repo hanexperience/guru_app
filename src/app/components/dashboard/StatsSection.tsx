@@ -4,8 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, animate } from 'framer-motion';
 import { FileText, DollarSign, ShoppingBag, Gift, MoreHorizontal } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+import { API_URL } from '@/lib/config';
 
 interface StatsSectionProps {
   totalInvoices: number;

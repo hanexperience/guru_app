@@ -5,8 +5,8 @@ import PantryManager from '../components/PantryManager';
 import EnhancedMealCard from './EnhancedMealCard';
 import { useRouter } from 'next/navigation';
 import { RefreshCw, ChevronLeft, ChevronRight, Calendar, ShoppingBag, Utensils } from 'lucide-react';
+import { API_URL } from '@/lib/config';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
 const tabs = ['Meal Plan', 'Pantry Manager'];
 
 interface Props {

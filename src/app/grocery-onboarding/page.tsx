@@ -5,8 +5,7 @@ import { CheckCircle, Upload, ArrowRightCircle } from "lucide-react";
 import { supabase } from '@/lib/supabaseClient';
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+import { API_URL } from '@/lib/config';
 
 export default function GroceryOnboarding() {
   const router = useRouter();
