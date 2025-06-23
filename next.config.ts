@@ -1,22 +1,23 @@
 // next.config.ts
 
-export const output = "export";
 import { join } from "path";
 import type { NextConfig } from "next";
 import nextPWA from "next-pwa";
 
-// 1.  Create a PWA‐wrapper with *only* PluginOptions:
+// 1. Create a PWA-wrapper with *only* PluginOptions:
 const withPWA = nextPWA({
-  dest: "public",                             // <<— where to put sw.js
-  register: true,                             // <<— auto register
-  skipWaiting: true,                          // <<— activate new SW immediately
-  disable: process.env.NODE_ENV === "development", // <<— turn off in dev
-  // If you need custom Workbox options, nest them here:
-  // workboxOptions: { navigateFallback: "/fallback.html" }
+  dest: "public",                      // where to put sw.js
+  register: true,                      // auto register
+  skipWaiting: true,                   // activate new SW immediately
+  disable: process.env.NODE_ENV === "development", // turn off in dev
 });
 
-// 2.  Define your “pure” Next.js config:
+// 2. Define your “pure” Next.js config:
 const nextConfig: NextConfig = {
+  // --- THIS IS THE FIX ---
+  // The output setting must be a property inside this object.
+  output: "export",
+
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -31,10 +32,11 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "cdn.productimages.coles.com.au" },
       { protocol: "https", hostname: "placehold.co" },
     ],
+    // For 'output: export' to work with images, you must disable image optimization.
+    unoptimized: true,
   },
   // …any other Next.js‐supported keys here
 };
 
-
-// 3.  Export your NextConfig *wrapped* by the PWA plugin:
+// 3. Export your NextConfig *wrapped* by the PWA plugin:
 export default withPWA(nextConfig);
