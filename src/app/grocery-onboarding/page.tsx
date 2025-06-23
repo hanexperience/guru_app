@@ -163,7 +163,7 @@ export default function GroceryOnboarding() {
   // Step configurations with icons and colors
   const stepConfig = {
     1: { icon: Sparkles, color: 'from-blue-400 to-cyan-400', title: "What should we call you?", subtitle: "Let's personalize your experience" },
-    2: { icon: MapPin, color: 'from-green-400 to-emerald-400', title: "What is your postcode?", subtitle: "Help us personalise your experience locally" },
+    2: { icon: MapPin, color: 'from-green-400 to-emerald-400', title: "Where are you located?", subtitle: "Help us find the best deals near you" },
     3: { icon: Users, color: 'from-purple-400 to-pink-400', title: "How many people live in your home?", subtitle: "We'll tailor recommendations for your household" },
     4: { icon: Users, color: 'from-orange-400 to-red-400', title: "Tell us about your household", subtitle: "Ages help us suggest appropriate products" },
     5: { icon: Heart, color: 'from-rose-400 to-pink-400', title: "Any dietary requirements?", subtitle: "We'll make sure to include suitable options" },
@@ -186,96 +186,70 @@ export default function GroceryOnboarding() {
           theme={theme}
           userName={formData.user_nickname || userEmail}
         />
-        <main className="flex-1 max-w-6xl mx-auto pt-24 px-4 pb-12">
-          {/* Hero Section */}
-          <div className="text-center mb-12">
-            <div className="relative">
-              <h1 className={`text-5xl font-bold mb-6 bg-gradient-to-r from-green-600 to-blue-600 bg-clip-text text-transparent`}>
-                Welcome to Your Grocery Journey
+        <main className="flex-1 max-w-7xl mx-auto pt-20 px-6 pb-8 h-screen overflow-auto">
+          {/* Compact Hero Section */}
+          <div className="text-center mb-8">
+            <div className="relative inline-block">
+              <h1 className="text-4xl font-bold mb-4 bg-gradient-to-r from-[#00ff9f] to-[#00cc7f] bg-clip-text text-transparent">
+                Welcome to Covered
               </h1>
-              <div className="absolute -top-4 -right-4 animate-bounce">
-                <Sparkles className="w-8 h-8 text-yellow-400" />
+              <div className="absolute -top-2 -right-6 animate-bounce">
+                <Sparkles className="w-6 h-6 text-[#00ff9f]" />
               </div>
             </div>
-            <p className={`text-xl mb-8 ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
-              Let's set up your personalized shopping experience in just a few steps
+            <p className={`text-lg mb-6 ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
+              Let's set up your personalized shopping experience
             </p>
-            
-            {/* Points Display */}
-            <div className={`inline-flex items-center gap-3 px-6 py-3 rounded-full ${
-              theme === 'light' 
-                ? 'bg-gradient-to-r from-yellow-100 to-orange-100 border border-yellow-200' 
-                : 'bg-gradient-to-r from-yellow-900/30 to-orange-900/30 border border-yellow-600/30'
-            }`}>
-              <div className="animate-pulse">
-                <span className="text-2xl">🌟</span>
-              </div>
-              <span className={`text-xl font-bold ${theme === 'light' ? 'text-orange-700' : 'text-yellow-400'}`}>
-                {pointsEarned} Points Earned
-              </span>
-            </div>
           </div>
 
-          {/* Progress Overview Card */}
-          <div className={`rounded-2xl p-8 shadow-xl mb-12 ${
+          {/* Compact Progress Bar with Integrated Points */}
+          <div className={`max-w-2xl mx-auto rounded-xl p-4 shadow-lg mb-8 ${
             theme === 'light' 
               ? 'bg-white/80 backdrop-blur-sm border border-white/50' 
               : 'bg-gray-800/80 backdrop-blur-sm border border-gray-700/50'
           }`}>
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-6">
-                <div className={`w-16 h-16 rounded-full flex items-center justify-center bg-gradient-to-r ${
-                  progress === 100 ? 'from-green-400 to-emerald-500' : 'from-gray-300 to-gray-400'
-                } shadow-lg`}>
-                  <CheckCircle className={`w-8 h-8 ${progress === 100 ? 'text-white' : 'text-gray-600'}`} />
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-r ${
+                  progress === 100 ? 'from-[#00ff9f] to-[#00cc7f]' : 'from-gray-300 to-gray-400'
+                } shadow-md`}>
+                  <CheckCircle className={`w-5 h-5 ${progress === 100 ? 'text-white' : 'text-gray-600'}`} />
                 </div>
                 <div>
-                  <h2 className={`text-3xl font-bold ${theme === 'light' ? 'text-gray-800' : 'text-white'}`}>
+                  <h3 className={`text-lg font-bold ${theme === 'light' ? 'text-gray-800' : 'text-white'}`}>
                     Complete Your Profile
-                  </h2>
-                  <p className={`text-lg ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
-                    Personalize your grocery shopping experience
+                  </h3>
+                  <p className={`text-sm ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
+                    {progress}% Complete • Step {step} of {TOTAL_STEPS}
                   </p>
                 </div>
               </div>
-              <button 
-                onClick={() => setStep(1)} 
-                className="group px-8 py-3 rounded-xl bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 text-white font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg"
-              >
-                <span className="flex items-center gap-2">
-                  {progress === 100 ? 'Edit Profile' : 'Get Started'}
-                  <ArrowRightCircle className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              
+              {/* Integrated Points Display */}
+              <div className={`flex items-center gap-2 px-4 py-2 rounded-lg ${
+                theme === 'light' 
+                  ? 'bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200' 
+                  : 'bg-gradient-to-r from-yellow-900/20 to-orange-900/20 border border-yellow-600/30'
+              }`}>
+                <span className="text-lg">🌟</span>
+                <span className={`font-bold ${theme === 'light' ? 'text-orange-700' : 'text-yellow-400'}`}>
+                  {pointsEarned}
                 </span>
-              </button>
+              </div>
             </div>
             
-            {/* Enhanced Progress Bar */}
-            <div className="relative">
-              <div className={`w-full h-4 rounded-full ${theme === 'light' ? 'bg-gray-200' : 'bg-gray-700'}`}>
-                <div 
-                  className="h-4 rounded-full bg-gradient-to-r from-green-400 to-blue-500 transition-all duration-500 ease-out relative overflow-hidden"
-                  style={{ width: `${progress}%` }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-pulse"></div>
-                </div>
-              </div>
-              <div className="flex justify-between mt-2">
-                <span className={`text-sm font-medium ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>
-                  0%
-                </span>
-                <span className={`text-sm font-medium ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>
-                  {progress}% Complete
-                </span>
-                <span className={`text-sm font-medium ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>
-                  100%
-                </span>
-              </div>
+            {/* Compact Progress Bar */}
+            <div className={`w-full h-2 rounded-full ${theme === 'light' ? 'bg-gray-200' : 'bg-gray-700'}`}>
+              <div 
+                className="h-2 rounded-full bg-gradient-to-r from-[#00ff9f] to-[#00cc7f] transition-all duration-500 ease-out"
+                style={{ width: `${progress}%` }}
+              />
             </div>
           </div>
 
-          {/* Enhanced Onboarding Form */}
+          {/* Onboarding Form - Fits in viewport */}
           {step >= 1 && step <= TOTAL_STEPS && (
-            <div className={`rounded-3xl p-10 shadow-2xl mb-8 relative overflow-hidden ${
+            <div className={`max-w-4xl mx-auto rounded-2xl p-6 shadow-xl relative overflow-hidden ${
               theme === 'light' 
                 ? 'bg-white/90 backdrop-blur-sm border border-white/50' 
                 : 'bg-gray-800/90 backdrop-blur-sm border border-gray-700/50'
@@ -284,44 +258,25 @@ export default function GroceryOnboarding() {
               <div className={`absolute inset-0 bg-gradient-to-br ${stepConfig[step as keyof typeof stepConfig].color} opacity-5`}></div>
               
               <div className="relative z-10">
-                {/* Step Header */}
-                <div className="text-center mb-10">
-                  <div className={`inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-r ${stepConfig[step as keyof typeof stepConfig].color} shadow-lg mb-6`}>
+                {/* Compact Step Header */}
+                <div className="text-center mb-6">
+                  <div className={`inline-flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-r ${stepConfig[step as keyof typeof stepConfig].color} shadow-lg mb-4`}>
                     {(() => {
                       const IconComponent = stepConfig[step as keyof typeof stepConfig].icon;
-                      return <IconComponent className="w-10 h-10 text-white" />;
+                      return <IconComponent className="w-7 h-7 text-white" />;
                     })()}
                   </div>
                   
-                  <h2 className={`text-3xl font-bold mb-3 ${theme === 'light' ? 'text-gray-800' : 'text-white'}`}>
+                  <h2 className={`text-2xl font-bold mb-2 ${theme === 'light' ? 'text-gray-800' : 'text-white'}`}>
                     {stepConfig[step as keyof typeof stepConfig].title}
                   </h2>
-                  <p className={`text-lg ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
+                  <p className={`text-base ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
                     {stepConfig[step as keyof typeof stepConfig].subtitle}
                   </p>
-                  
-                  {/* Step Progress */}
-                  <div className="flex items-center justify-center gap-4 mt-6">
-                    <span className={`text-sm font-medium ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>
-                      Step {step} of {TOTAL_STEPS}
-                    </span>
-                    <div className="flex gap-2">
-                      {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-                        <div
-                          key={i}
-                          className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                            i + 1 <= step 
-                              ? `bg-gradient-to-r ${stepConfig[step as keyof typeof stepConfig].color}` 
-                              : theme === 'light' ? 'bg-gray-300' : 'bg-gray-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
                 </div>
 
-                {/* Form Content */}
-                <div className="max-w-4xl mx-auto mb-10">
+                {/* Form Content - Compact */}
+                <div className="mb-6">
                   {step === 1 && (
                     <div className="max-w-md mx-auto">
                       <input 
@@ -329,7 +284,7 @@ export default function GroceryOnboarding() {
                         placeholder="Enter your preferred name" 
                         value={formData.user_nickname} 
                         onChange={(e) => handleChange("user_nickname", e.target.value)} 
-                        className={`w-full p-4 rounded-xl border-2 text-lg font-medium transition-all duration-300 focus:scale-105 ${
+                        className={`w-full p-3 rounded-lg border-2 text-base font-medium transition-all duration-300 focus:scale-105 ${
                           theme === 'light' 
                             ? 'border-gray-200 bg-white/80 text-gray-800 focus:border-blue-400 focus:bg-white' 
                             : 'border-gray-600 bg-gray-700/80 text-white focus:border-blue-400 focus:bg-gray-700'
@@ -342,10 +297,10 @@ export default function GroceryOnboarding() {
                     <div className="max-w-md mx-auto">
                       <input 
                         type="text" 
-                        placeholder="e.g., 3121" 
+                        placeholder="e.g., Richmond or 3121" 
                         value={formData.location} 
                         onChange={(e) => handleChange("location", e.target.value)} 
-                        className={`w-full p-4 rounded-xl border-2 text-lg font-medium transition-all duration-300 focus:scale-105 ${
+                        className={`w-full p-3 rounded-lg border-2 text-base font-medium transition-all duration-300 focus:scale-105 ${
                           theme === 'light' 
                             ? 'border-gray-200 bg-white/80 text-gray-800 focus:border-green-400 focus:bg-white' 
                             : 'border-gray-600 bg-gray-700/80 text-white focus:border-green-400 focus:bg-gray-700'
@@ -355,14 +310,14 @@ export default function GroceryOnboarding() {
                   )}
 
                   {step === 3 && (
-                    <div className="grid grid-cols-4 gap-4 max-w-2xl mx-auto">
+                    <div className="grid grid-cols-4 gap-3 max-w-xl mx-auto">
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
                         <button 
                           key={count} 
                           onClick={() => handleHouseholdSelection(count)} 
-                          className={`aspect-square rounded-2xl text-2xl font-bold transition-all duration-300 transform hover:scale-110 shadow-lg ${
+                          className={`aspect-square rounded-xl text-xl font-bold transition-all duration-300 transform hover:scale-110 shadow-md ${
                             formData.household_ages.count === count 
-                              ? 'bg-gradient-to-r from-purple-400 to-pink-500 text-white shadow-xl scale-105' 
+                              ? 'bg-gradient-to-r from-purple-400 to-pink-500 text-white shadow-lg scale-105' 
                               : theme === 'light' 
                                 ? 'bg-white/80 text-gray-700 hover:bg-white border-2 border-gray-200 hover:border-purple-300' 
                                 : 'bg-gray-700/80 text-white hover:bg-gray-600 border-2 border-gray-600 hover:border-purple-400'
@@ -375,7 +330,7 @@ export default function GroceryOnboarding() {
                   )}
 
                   {step === 4 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-4xl mx-auto">
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-3xl mx-auto">
                       {formData.household_ages.ages.map((_, index) => (
                         <div key={index} className="relative">
                           <input 
@@ -383,13 +338,13 @@ export default function GroceryOnboarding() {
                             placeholder={`Person ${index + 1} Age`} 
                             value={formData.household_ages.ages[index]} 
                             onChange={(e) => updateHouseholdAges(index, e.target.value)} 
-                            className={`w-full p-4 rounded-xl border-2 text-lg font-medium transition-all duration-300 focus:scale-105 ${
+                            className={`w-full p-3 rounded-lg border-2 text-base font-medium transition-all duration-300 focus:scale-105 ${
                               theme === 'light' 
                                 ? 'border-gray-200 bg-white/80 text-gray-800 focus:border-orange-400 focus:bg-white' 
                                 : 'border-gray-600 bg-gray-700/80 text-white focus:border-orange-400 focus:bg-gray-700'
                             }`} 
                           />
-                          <div className="absolute -top-2 -right-2 w-6 h-6 bg-gradient-to-r from-orange-400 to-red-400 text-white text-sm font-bold rounded-full flex items-center justify-center">
+                          <div className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-r from-orange-400 to-red-400 text-white text-xs font-bold rounded-full flex items-center justify-center">
                             {index + 1}
                           </div>
                         </div>
@@ -398,14 +353,14 @@ export default function GroceryOnboarding() {
                   )}
 
                   {step === 5 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-4xl mx-auto">
+                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 max-w-3xl mx-auto">
                       {["Vegetarian", "Vegan", "FODMAP", "Gluten-Free", "Dairy-Free", "None"].map((need) => (
                         <button 
                           key={need} 
                           onClick={() => handleMultiSelectToggle('dietary_needs', need)} 
-                          className={`p-4 rounded-xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-lg ${
+                          className={`p-3 rounded-lg text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-md ${
                             formData.dietary_needs.includes(need) 
-                              ? 'bg-gradient-to-r from-rose-400 to-pink-500 text-white shadow-xl scale-105' 
+                              ? 'bg-gradient-to-r from-rose-400 to-pink-500 text-white shadow-lg scale-105' 
                               : theme === 'light' 
                                 ? 'bg-white/80 text-gray-700 hover:bg-white border-2 border-gray-200 hover:border-rose-300' 
                                 : 'bg-gray-700/80 text-white hover:bg-gray-600 border-2 border-gray-600 hover:border-rose-400'
@@ -418,14 +373,14 @@ export default function GroceryOnboarding() {
                   )}
 
                   {step === 6 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl mx-auto">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
                       {["Very", "Somewhat", "Not Important"].map((level) => (
                         <button 
                           key={level} 
                           onClick={() => handleChange("specials_importance", level)} 
-                          className={`p-6 rounded-xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-lg ${
+                          className={`p-4 rounded-lg text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-md ${
                             formData.specials_importance === level 
-                              ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-xl scale-105' 
+                              ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white shadow-lg scale-105' 
                               : theme === 'light' 
                                 ? 'bg-white/80 text-gray-700 hover:bg-white border-2 border-gray-200 hover:border-yellow-300' 
                                 : 'bg-gray-700/80 text-white hover:bg-gray-600 border-2 border-gray-600 hover:border-yellow-400'
@@ -438,14 +393,14 @@ export default function GroceryOnboarding() {
                   )}
 
                   {step === 7 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-4xl mx-auto">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 max-w-3xl mx-auto">
                       {["Woolworths", "Coles", "Aldi", "IGA"].map((shop) => (
                         <button 
                           key={shop} 
                           onClick={() => handleMultiSelectToggle('usual_shops', shop)} 
-                          className={`p-6 rounded-xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-lg ${
+                          className={`p-4 rounded-lg text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-md ${
                             formData.usual_shops.includes(shop) 
-                              ? 'bg-gradient-to-r from-indigo-400 to-purple-500 text-white shadow-xl scale-105' 
+                              ? 'bg-gradient-to-r from-indigo-400 to-purple-500 text-white shadow-lg scale-105' 
                               : theme === 'light' 
                                 ? 'bg-white/80 text-gray-700 hover:bg-white border-2 border-gray-200 hover:border-indigo-300' 
                                 : 'bg-gray-700/80 text-white hover:bg-gray-600 border-2 border-gray-600 hover:border-indigo-400'
@@ -458,14 +413,14 @@ export default function GroceryOnboarding() {
                   )}
 
                   {step === 8 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl mx-auto">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
                       {["Often", "Sometimes", "Rarely"].map((freq) => (
                         <button 
                           key={freq} 
                           onClick={() => handleChange("food_waste_frequency", freq)} 
-                          className={`p-6 rounded-xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-lg ${
+                          className={`p-4 rounded-lg text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-md ${
                             formData.food_waste_frequency === freq 
-                              ? 'bg-gradient-to-r from-emerald-400 to-teal-500 text-white shadow-xl scale-105' 
+                              ? 'bg-gradient-to-r from-emerald-400 to-teal-500 text-white shadow-lg scale-105' 
                               : theme === 'light' 
                                 ? 'bg-white/80 text-gray-700 hover:bg-white border-2 border-gray-200 hover:border-emerald-300' 
                                 : 'bg-gray-700/80 text-white hover:bg-gray-600 border-2 border-gray-600 hover:border-emerald-400'
@@ -479,11 +434,11 @@ export default function GroceryOnboarding() {
                 </div>
 
                 {/* Navigation Buttons */}
-                <div className="flex justify-between items-center max-w-4xl mx-auto">
+                <div className="flex justify-between items-center">
                   {step > 1 ? (
                     <button 
                       onClick={prevStep} 
-                      className={`px-8 py-3 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 ${
+                      className={`px-6 py-2 rounded-lg font-semibold transition-all duration-300 transform hover:scale-105 ${
                         theme === 'light' 
                           ? 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-2 border-gray-200' 
                           : 'bg-gray-700 text-white hover:bg-gray-600 border-2 border-gray-600'
@@ -498,9 +453,9 @@ export default function GroceryOnboarding() {
                   <button 
                     onClick={step === TOTAL_STEPS ? handleSubmit : nextStep}
                     disabled={!isStepComplete(step)}
-                    className={`px-8 py-3 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg ${
+                    className={`px-6 py-2 rounded-lg font-semibold transition-all duration-300 transform hover:scale-105 shadow-md ${
                       isStepComplete(step)
-                        ? 'bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 text-white'
+                        ? 'bg-gradient-to-r from-[#00ff9f] to-[#00cc7f] hover:from-[#00e68f] hover:to-[#00b36b] text-white'
                         : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                     }`}
                   >
