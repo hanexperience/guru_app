@@ -14,9 +14,7 @@ const withPWA = nextPWA({
 
 // 2. Define your “pure” Next.js config:
 const nextConfig: NextConfig = {
-  // --- THIS IS THE FIX ---
-  // The output setting must be a property inside this object.
-  output: "export",
+
 
   typescript: {
     ignoreBuildErrors: true,
