@@ -12,6 +12,8 @@ import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
 import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
+
 
 // ... (all type definitions remain the same)
 type SelectedItem = CartSelectedItemLocal;
@@ -73,8 +75,7 @@ export default function SideCart(props: ExternalSideCartProps) {
     startGuidedSearch, // Now TypeScript knows this function exists
   } = props;
 
-  const [showMobileRecs, setShowMobileRecs] = useState(false);
-
+  const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
 
   const [promptConfig, setPromptConfig] = useState<{
     title: string; message: React.ReactNode; gradientClass?: string; onConfirm: () => void;
@@ -86,7 +87,10 @@ export default function SideCart(props: ExternalSideCartProps) {
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   
   const isMobileApp = useIsMobileApp();
-  const [recommendations, setRecommendations] = useState<AnalyzeResponse['recommendations'] | null>(null);
+
+   const hideRecommendationsPanel = () => {
+    setIsRecsPanelVisible(false);
+  };
 
   const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet','budget','allergies']);
   const [appliedSwaps, setAppliedSwaps] = useState<Record<number, { replacement_db_id: number; price: number, replacement_vendor_sku: string }>>({});
@@ -182,13 +186,14 @@ async function handleAnalyze() {
     setAnalysisLoading(true); 
     setAnalysisError(null); 
     setAnalysis(null); 
-    setRecommendations(null); // Good practice to reset this state too
+    setIsRecsPanelVisible(false); 
+    setAppliedSwaps({}); // Reset swaps for a new analysis
 
     try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error('You must be logged in to analyze your cart');
         
-        // Your existing, working logic to prepare the items. No changes needed here.
+        // Your existing logic to prepare items is correct.
         const itemsForAnalysis = cartEntries.map(({ db_id, quantity }) => {
             const item = getItemData(db_id) as GroceryItem;
             if (!item) return null;
@@ -208,17 +213,13 @@ async function handleAnalyze() {
         
         if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
 
-        // --- THIS IS THE ONLY MODIFICATION ---
-        // We check if it's mobile and has recommendations
-        if (isMobileApp && resultData.recommendations && resultData.recommendations.length > 0) {
-            // On mobile, we set the 'recommendations' state to trigger the overlay
-            setRecommendations(resultData.recommendations);
-        } else {
-            // On desktop, we run your existing logic to show the side panel
-            setAnalysis(resultData);
-            setAppliedSwaps({});
+        setAnalysis(resultData);
+
+        // If it's mobile and we have recommendations, just set the flag to show the overlay.
+        if (resultData.recommendations && resultData.recommendations.length > 0) {
+            setIsRecsPanelVisible(true);
         }
-        // --- END OF MODIFICATION ---
+
 
         // This part that adds new products to the context can run for both platforms
         if (resultData && resultData.recommendations) {
@@ -331,6 +332,7 @@ async function handleAnalyze() {
         console.error('Failed to save swap to DB:', error);
     }
   }
+  
   async function handleSwapBack(originalItemDbId: number) {
     if (!analysis || !analysis.analysisId) return;
     const swapToUndo = appliedSwaps[originalItemDbId];
@@ -413,135 +415,7 @@ async function handleAnalyze() {
     selectedItems: Record<number, SelectedItem>;
     isDark: boolean;
   }
-  const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({ recommendation, index, onAcceptSwap, onSwapBack, isSwapped, selectedItems, isDark }) => {
-    const [selectedAlternativeIndex, setSelectedAlternativeIndex] = useState(0);
-    const [isExpanded, setIsExpanded] = useState(false);
-    const { original_item: original, alternatives } = recommendation;
-    if (!alternatives || alternatives.length === 0) {
-        return (
-            <motion.div
-                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }}
-                className={`p-4 border rounded-xl flex items-center space-x-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}
-            >
-                <div className="relative w-12 h-12 flex-shrink-0">
-                    <Image src={original.image_url || '/api/placeholder/200/200'} alt={original.name} fill className="object-contain rounded-md bg-white" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'} />
-                </div>
-                <div className="flex-1">
-                  <h4 className={`font-semibold text-sm ${isDark ? 'text-white' : 'text-gray-800'}`}>{original.name}</h4>
-                  <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>No better options found.</p>
-                </div>
-            </motion.div>
-        );
-    }
-    const currentAlt = alternatives[Math.min(selectedAlternativeIndex, alternatives.length - 1)];
-    const originalCartItemQty = selectedItems[original.db_id]?.quantity || 0;
-    const unitSavings = original.price - currentAlt.price;
-    const handleSelectNext = () => setSelectedAlternativeIndex(i => (i + 1) % alternatives.length);
-    const handleSelectPrev = () => setSelectedAlternativeIndex(i => (i - 1 + alternatives.length) % alternatives.length);
-    return (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }} className={`relative rounded-xl border transition-shadow duration-200 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-            <div className="p-4">
-                <div className="grid grid-cols-[1fr,auto,1fr] items-start gap-x-4">
-                    <div>
-                        <div className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>YOUR ITEM</div>
-                         <div className="flex items-start space-x-3 mt-1">
-                            <div className="relative w-12 h-12 flex-shrink-0">
-                                <Image src={original.image_url || '/api/placeholder/200/200'} alt={original.name} fill className="object-contain rounded-md bg-white" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'} />
-                            </div>
-                            <div className="flex-1">
-                                <h4 className={`font-semibold ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>{original.name}</h4>
-                                <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>${original.price.toFixed(2)}</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="flex items-center h-full pt-6">
-                        <svg className={`w-6 h-6 transition-colors duration-300 ${isSwapped ? 'text-blue-500' : 'text-gray-300'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                           {isSwapped ? <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /> : <path strokeLinecap="round" strokeLinejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />}
-                        </svg>
-                    </div>
-                    <div>
-                        <div className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>RECOMMENDED</div>
-                        <div className="flex items-start space-x-3 mt-1">
-                            <div className="relative w-12 h-12 flex-shrink-0">
-                                <Image src={currentAlt.image_url || '/api/placeholder/200/200'} alt={currentAlt.name} fill className="object-contain rounded-md bg-white" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'} />
-                            </div>
-                            <div className="flex-1">
-                                <h4 className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>{currentAlt.name}</h4>
-                                <p className={`text-sm ${isDark ? 'text-gray-300' : 'text-gray-500'}`}>${currentAlt.price.toFixed(2)}</p>
-                                {unitSavings !== 0 && (
-                                    <div className={`inline-block px-1.5 py-0.5 rounded text-xs font-bold mt-1 ${unitSavings > 0 ? (isDark ? 'bg-green-500/20 text-green-300' : 'bg-green-100 text-green-700') : (isDark ? 'bg-red-500/20 text-red-300' : 'bg-red-100 text-red-700')}`}>
-                                        {unitSavings > 0 ? `SAVE $${unitSavings.toFixed(2)}` : `+ $${Math.abs(unitSavings).toFixed(2)}`}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                        <p className={`text-xs mt-2 italic ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>&ldquo;{currentAlt.reason}&rdquo;</p>
-                    </div>                </div>
-                <div className="mt-4">
-                    {isSwapped ? (
-                        <button onClick={() => onSwapBack(original.db_id)} className={`w-full py-2 px-4 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center justify-center space-x-2 ${isDark ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-blue-100 hover:bg-blue-200 text-blue-800'}`} >
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 15l-3-3m0 0l3-3m-3 3h12a6 6 0 010 12h-3" /></svg>
-                            <span>Undo Swap</span>
-                        </button>
-                    ) : (
-                        <button onClick={() => onAcceptSwap(original, currentAlt)} disabled={originalCartItemQty === 0} className={`w-full py-2 px-4 rounded-lg text-sm font-semibold transition-all duration-200 ${originalCartItemQty === 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'}`}>
-                            Make This Swap
-                        </button>
-                    )}
-                </div>
-            </div>
-            {(alternatives.length > 1 || isExpanded) && (
-                <div className={`border-t px-4 py-2 flex items-center justify-between text-xs rounded-b-xl ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50'}`}>
-                {alternatives.length > 1 ? (
-                    <div className="flex items-center space-x-2 font-medium">
-                    <button onClick={handleSelectPrev} className={`p-1 rounded-full ${isDark ? 'hover:bg-gray-600' : 'hover:bg-gray-200'}`}>
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7"></path></svg>
-                    </button>
-                    <span className={isDark ? 'text-gray-300' : 'text-gray-700'}>
-                        Option {selectedAlternativeIndex + 1} of {alternatives.length}
-                    </span>
-                    <button onClick={handleSelectNext} className={`p-1 rounded-full ${isDark ? 'hover:bg-gray-600' : 'hover:bg-gray-200'}`}>
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"></path></svg>
-                    </button>
-                    </div>
-                ) : <div />}
-                <button onClick={() => setIsExpanded(!isExpanded)} className={`flex items-center space-x-1 font-semibold p-1 rounded-md ${isDark ? 'text-gray-400 hover:text-white hover:bg-gray-600' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-200'}`}>
-                    <span>{isExpanded ? 'Hide' : 'Details'}</span>
-                    <motion.svg animate={{rotate: isExpanded ? 180 : 0}} className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7"></path></motion.svg>
-                </button>
-                </div>
-            )}
-            <AnimatePresence>
-                {isExpanded && (
-                <motion.div
-                    initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                    className={`overflow-hidden border-t ${isDark ? 'border-gray-700' : 'border-gray-200'}`}
-                >
-                    <div className={`p-4 space-y-2 ${isDark ? 'bg-gray-900/50' : 'bg-gray-50/50'}`}>
-                    <h6 className={`text-xs font-bold uppercase ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>All Alternatives</h6>
-                    {alternatives.map((alt, idx) => (
-                        <div key={`exp-alt-${alt.db_id}`} onClick={() => setSelectedAlternativeIndex(idx)} className={`p-3 rounded-lg cursor-pointer transition-colors flex items-center space-x-3 ${selectedAlternativeIndex === idx ? (isDark ? 'bg-indigo-500/20' : 'bg-indigo-50') : (isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-100')}`} >
-                            <div className="relative w-10 h-10 flex-shrink-0">
-                                <Image src={alt.image_url || '/api/placeholder/200/200'} alt={alt.name} fill className="object-contain rounded-md bg-white" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'}/>
-                            </div>
-                        <div className="flex-1 flex justify-between items-start">
-                            <p className={`flex-1 font-semibold text-sm pr-4 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>{alt.name}</p>
-                            <div className="text-right">
-                            <p className={`font-bold text-sm ${isDark ? 'text-white' : 'text-black'}`}>${alt.price.toFixed(2)}</p>
-                            <p className={`text-xs font-medium ${(original.price - alt.price > 0) ? (isDark ? 'text-green-400' : 'text-green-600') : (isDark ? 'text-orange-400' : 'text-orange-500')}`}>
-                                {original.price - alt.price > 0 ? `Save $${(original.price - alt.price).toFixed(2)}` : `+ $${(alt.price - original.price).toFixed(2)}`}
-                            </p>
-                            </div>
-                        </div>
-                        </div>
-                    ))}
-                    </div>
-                </motion.div>
-                )}
-            </AnimatePresence>
-        </motion.div>
-    );
-  };
+
   const ProductCard = ({ id: db_id_str, sel }: { id: string, sel: SelectedItem }) => {
     const numericId = Number(db_id_str);
     const item = getItemData(numericId);
@@ -580,6 +454,8 @@ async function handleAnalyze() {
       </motion.div>
     );
   };
+
+
   const AxisSelector = () => (
     <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
       <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
@@ -597,26 +473,33 @@ async function handleAnalyze() {
     </div>
   );
 
-  if (!isOpen) return null;
+ if (!isOpen) return null;
+ 
   const canSendToWoolworths = vendorsInCart.includes('woolworths') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.woolworths_product_id);
   const canSendToColes = vendorsInCart.includes('coles') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.coles_product_id);
 
 return (
     <>
       {/* 1. The Mobile Recommendations Overlay - this is separate and overlays everything */}
-      <AnimatePresence>
-        {isMobileApp && recommendations && (
+      {isMobileApp && (
           <RecommendationsOverlay 
-            recommendations={recommendations}
-            onClose={() => setRecommendations(null)}
+            // This `show` prop now controls the overlay's visibility
+            show={isRecsPanelVisible && !!analysis}
+            recommendations={filteredRecommendations}
+            analysis={analysis} 
+            onClose={hideRecommendationsPanel}
+            onAcceptSwap={onAcceptSwap}
+            onSwapBack={handleSwapBack}
+            onApplyAll={onApplyAll}
+            appliedSwaps={appliedSwaps}
+            selectedItems={selectedItems}
+            isDark={isDark}
           />
-        )}
-      </AnimatePresence>
+      )}
 
       {/* 2. AnimatePresence now controls all elements that appear when the cart is open */}
       <AnimatePresence>
         {isOpen && (
-          // We use a single React Fragment (<>) here so AnimatePresence has a direct child
           <>
             {/* This is the faded background overlay */}
             <motion.div 
@@ -638,7 +521,7 @@ return (
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             >
               {/* This is your existing DESKTOP recommendations panel */}
-              {analysis && analysis.recommendations && analysis.recommendations.length > 0 && !isMobileApp && (
+              {analysis && analysis.recommendations && analysis.recommendations.length > 0 && isRecsPanelVisible && !isMobileApp && (
                 <motion.div 
                   className={`border-l overflow-hidden ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'} w-[34rem]`}
                   initial={{ x: '100%', opacity: 0 }}
@@ -652,14 +535,23 @@ return (
                         <h3 className="text-lg font-bold">Smart Recommendations</h3>
                         <p className="text-indigo-100 text-sm">{analysis.overall_alignment}% alignment • {filteredRecommendations.length} suggestions</p>
                       </div>
-                      <button onClick={closeRecommendations} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors" aria-label="Close recommendations" >
+                      <button onClick={hideRecommendationsPanel} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors" aria-label="Close recommendations" >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                       </button>
                     </div>
                   </div>
                   <div className="flex-1 overflow-y-auto p-4 space-y-3 h-[calc(100vh-5rem)]">
                     {filteredRecommendations.map((rec, index) => (
-                      <CompactRecommendationCard key={`rec-${rec.original_item.db_id}`} recommendation={rec} index={index} onAcceptSwap={onAcceptSwap} onSwapBack={handleSwapBack} isSwapped={!!appliedSwaps[rec.original_item.db_id]} selectedItems={selectedItems} isDark={isDark} />
+                      <CompactRecommendationCard 
+                           key={`rec-${rec.original_item.db_id}`} 
+                           recommendation={rec} 
+                           index={index} 
+                           onAcceptSwap={onAcceptSwap} 
+                           onSwapBack={handleSwapBack} 
+                           isSwapped={!!appliedSwaps[rec.original_item.db_id]} 
+                           selectedItems={selectedItems} 
+                           isDark={isDark} 
+                       />                      
                     ))}
                   </div>
                 </motion.div>
@@ -697,10 +589,29 @@ return (
                   )}
                 </div>
                 <AxisSelector />
-                <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
-                  <motion.button onClick={handleAnalyze} disabled={visibleEntries.length === 0 || analysisLoading} className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${ visibleEntries.length === 0 || analysisLoading ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed` : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl` }`} whileTap={{ scale: 0.95 }} >
-                      {analysisLoading ? 'Analyzing...' : 'Get Smart Recommendations' }
-                  </motion.button>
+                   <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
+                  
+                  {/* If there's a cached analysis and the panel is hidden, show the "re-open" button */}
+                  {analysis && !isRecsPanelVisible ? (
+                    <motion.button
+                      onClick={() => setIsRecsPanelVisible(true)}
+                      className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-lg hover:shadow-xl`}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      Show Recommendations
+                    </motion.button>
+                  ) : (
+                    // Otherwise, show the original "Get Recommendations" button
+                    <motion.button
+                      onClick={handleAnalyze}
+                      disabled={visibleEntries.length === 0 || analysisLoading}
+                      className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${ visibleEntries.length === 0 || analysisLoading ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed` : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl` }`}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {analysisLoading ? 'Analyzing...' : 'Get Smart Recommendations'}
+                    </motion.button>
+                  )}
+
                   {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
                 </div>
                 <div className={`p-4 border-t flex items-center justify-between ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>

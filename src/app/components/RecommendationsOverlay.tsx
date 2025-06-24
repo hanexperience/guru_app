@@ -1,87 +1,102 @@
-'use client';
-
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { CompactRecommendationCard } from './CompactRecommendationCard';
+import type { RecommendationFromAnalysis, AnalyzeResponse, SelectedItem } from '../app/types'; // Adjust as needed
 
-// Define the shape of the recommendation data we expect
-type Recommendation = {
-  original_item: {
-    name: string;
-  };
-  alternatives: {
-    name: string;
-    reason: string;
-  }[];
-};
-
+// Update the props interface to include a `show` property
 interface RecommendationsOverlayProps {
-  recommendations: Recommendation[];
+  show: boolean; // This will control visibility
+  analysis: AnalyzeResponse | null;
+  recommendations: RecommendationFromAnalysis[];
   onClose: () => void;
+  onAcceptSwap: (original: any, alternative: any) => void;
+  onSwapBack: (originalDbId: number) => void;
+  onApplyAll: () => void;
+  appliedSwaps: Record<number, any>;
+  selectedItems: Record<number, SelectedItem>;
+  isDark: boolean;
 }
 
-export const RecommendationsOverlay = ({ recommendations, onClose }: RecommendationsOverlayProps) => {
-  return (
+export const RecommendationsOverlay: React.FC<RecommendationsOverlayProps> = ({
+  show,
+  analysis,
+  recommendations,
+  onClose,
+  onAcceptSwap,
+  onSwapBack,
+  onApplyAll,
+  appliedSwaps,
+  selectedItems,
+  isDark
+}) => {
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    // This ensures the document object is available before we try to create a portal.
+    setIsMounted(true);
+  }, []);
+
+  // Return null on the server or on the initial client render.
+  if (!isMounted) {
+    return null;
+  }
+
+  // Use createPortal to render the overlay at the end of the document body.
+  return createPortal(
     <AnimatePresence>
-      <motion.div
-        initial={{ y: "100%" }}
-        animate={{ y: 0 }}
-        exit={{ y: "100%" }}
-        transition={{ type: 'spring', stiffness: 400, damping: 40 }}
-        className="fixed inset-0 z-[60] bg-gray-50 flex flex-col"
-      >
-        {/* Header */}
-        <header className="flex-shrink-0 bg-white shadow-sm sticky top-0 z-10">
-          <div className="max-w-4xl mx-auto p-4 flex items-center">
-            <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100">
-              <ArrowLeft className="w-6 h-6 text-gray-700" />
+      {show && analysis && ( // Animate presence based on the `show` prop
+        <motion.div
+          key="mobile-recs-overlay"
+          className={`fixed inset-0 z-[60] flex flex-col ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-black'}`}
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+        >
+          {/* Header */}
+          <header className="flex-shrink-0 bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex items-center justify-between shadow-md">
+            <button onClick={onClose} className="p-2 -m-2">
+              <ArrowLeft size={24} />
             </button>
-            <div className="flex-grow text-center">
-              <h2 className="text-xl font-bold text-gray-800">Analysis Report</h2>
-              <p className="text-sm text-gray-500">{recommendations.length} recommendations found</p>
+            <div className="text-center">
+                <h3 className="text-lg font-bold">Smart Recommendations</h3>
+                <p className="text-indigo-100 text-sm">
+                    {analysis.overall_alignment}% alignment • {recommendations.length} suggestions
+                </p>
             </div>
-            <div className="w-10"></div> {/* Spacer */}
-          </div>
-        </header>
+            <div className="w-8"></div> {/* Spacer */}
+          </header>
 
-        {/* Recommendations List */}
-        <main className="flex-grow overflow-y-auto p-4">
-          <div className="max-w-4xl mx-auto space-y-4">
+          {/* Scrollable Content */}
+          <main className="flex-1 overflow-y-auto p-4 space-y-4">
             {recommendations.map((rec, index) => (
-              <div key={index} className="bg-white rounded-lg shadow border border-gray-200 p-4">
-                <p className="text-gray-500 text-sm">Suggestion for:</p>
-                <p className="font-semibold text-gray-800 mb-3">{rec.original_item.name}</p>
-                
-                {rec.alternatives.map((alt, altIndex) => (
-                  <div key={altIndex} className="border-t border-gray-200 pt-3">
-                    <div className="flex items-start gap-3">
-                       <div className="flex-shrink-0 mt-1 p-2 bg-emerald-100 rounded-full">
-                         <RefreshCw className="w-5 h-5 text-emerald-600" />
-                       </div>
-                       <div>
-                          <p className="font-semibold text-emerald-700">{alt.name}</p>
-                          <p className="text-gray-600 text-sm mt-1">{alt.reason}</p>
-                       </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <CompactRecommendationCard
+                key={`rec-mobile-${rec.original_item.db_id}`}
+                recommendation={rec}
+                index={index}
+                onAcceptSwap={onAcceptSwap}
+                onSwapBack={onSwapBack}
+                isSwapped={!!appliedSwaps[rec.original_item.db_id]}
+                selectedItems={selectedItems}
+                isDark={isDark}
+              />
             ))}
-          </div>
-        </main>
+          </main>
 
-        {/* Footer Button */}
-        <footer className="flex-shrink-0 bg-white/80 backdrop-blur-lg border-t border-gray-200 p-4 sticky bottom-0">
-           <div className="max-w-4xl mx-auto">
-             <button
-                onClick={onClose}
-                className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold text-lg hover:bg-blue-700 transition-colors"
-              >
-                Back to Cart
-              </button>
-           </div>
-        </footer>
-      </motion.div>
-    </AnimatePresence>
+          {/* Footer */}
+          <footer className={`flex-shrink-0 p-4 border-t ${isDark ? 'border-gray-700 bg-gray-900' : 'border-gray-200 bg-white'}`}>
+            <button 
+              onClick={onClose} 
+              className="w-full py-3 px-4 rounded-xl text-lg font-semibold transition-all duration-200 bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              Back to Cart
+            </button>
+          </footer>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 };
