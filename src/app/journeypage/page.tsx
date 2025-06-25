@@ -597,7 +597,7 @@ export default function JourneyPage() {
       <Sidebar theme={theme} userName={session?.user?.id || 'User'} /></div>
       <div className="flex-1 flex flex-col">
         <NavBar theme={theme} toggleTheme={toggleTheme} />
-        <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
+        <main className="flex-1 p-6 lg:p-10 overflow-y-auto mt-12">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -606,7 +606,7 @@ export default function JourneyPage() {
             {/* Header Section */}
             <div className="mb-12">
               <h1 className="text-5xl font-bold mb-4 text-gray-900 dark:text-gray-500">
-                Your Journey
+                My Journey
               </h1>
               <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl">
                 Discover insights from your generated wrap-ups and track your spending patterns over time.
