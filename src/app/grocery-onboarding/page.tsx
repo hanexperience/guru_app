@@ -6,9 +6,12 @@ import { supabase } from '@/lib/supabaseClient';
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import { API_URL } from '@/lib/config';
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 
 export default function GroceryOnboarding() {
   const router = useRouter();
+  const isMobile = useIsMobileApp(); // Use the hook to check for mobile view
+
   const [userId, setUserId] = useState<string>('');
   const [userEmail, setUserEmail] = useState<string>('');
   const [step, setStep] = useState(1);
@@ -16,17 +19,16 @@ export default function GroceryOnboarding() {
   const [progress, setProgress] = useState(0);
   const [pointsEarned, setPointsEarned] = useState(0);
 
-  // Updated formData state with new questions
   const [formData, setFormData] = useState({
     user_nickname: '',
-    location: '', // New: Suburb or postcode
+    location: '',
     household_ages: { count: 0, ages: [] as string[] },
-    dietary_needs: [] as string[], // New: Multi-select dietary needs
-    specials_importance: '', // New: "Very", "Somewhat", "Not"
-    usual_shops: [] as string[], // New: Multi-select shops
-    food_waste_frequency: '', // New: "Often", "Sometimes", "Rarely"
+    dietary_needs: [] as string[],
+    custom_dietary_need: '', 
+    specials_importance: '',
+    usual_shops: [] as string[],
+    food_waste_frequency: '',
   });
-
   // --- Multi-select handlers ---
   const handleMultiSelectToggle = (key: 'dietary_needs' | 'usual_shops', value: string) => {
     setFormData((prev) => {
@@ -97,12 +99,17 @@ export default function GroceryOnboarding() {
       return;
     }
 
+    const finalDietaryNeeds = [
+      ...formData.dietary_needs.filter(n => n !== 'None'),
+      formData.custom_dietary_need.trim()
+    ].filter(Boolean); // The filter(Boolean) removes any empty strings from the final array
+
     const onboardingData = {
       user_id: session.user.id,
       user_nickname: formData.user_nickname,
       location: formData.location,
-      household: formData.household_ages, // Your DB column is 'household'
-      dietary_needs: formData.dietary_needs,
+      household: formData.household_ages,
+      dietary_needs: finalDietaryNeeds, // Use the combined list
       specials_importance: formData.specials_importance,
       usual_shops: formData.usual_shops,
       food_waste_frequency: formData.food_waste_frequency,
@@ -125,6 +132,41 @@ export default function GroceryOnboarding() {
 
   const handleChange = (key: keyof typeof formData, value: string | number | string[]) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleDietaryNeedsToggle = (value: string) => {
+    setFormData((prev) => {
+      let newNeeds = [...prev.dietary_needs];
+      let newCustom = prev.custom_dietary_need;
+
+      if (value === 'None') {
+        // If "None" is clicked, it becomes the only selection and clears the custom input.
+        // Clicking it again deselects it.
+        newNeeds = prev.dietary_needs.includes('None') ? [] : ['None'];
+        if (newNeeds.includes('None')) newCustom = '';
+      } else {
+        // If any other button is clicked, "None" is removed.
+        newNeeds = prev.dietary_needs.filter((n) => n !== 'None');
+        // Then, the clicked button's value is toggled.
+        if (newNeeds.includes(value)) {
+          newNeeds = newNeeds.filter((v) => v !== value);
+        } else {
+          newNeeds.push(value);
+        }
+      }
+      return { ...prev, dietary_needs: newNeeds, custom_dietary_need: newCustom };
+    });
+  };
+
+  // This new handler manages the custom text input
+  const handleCustomDietaryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      custom_dietary_need: value,
+      // If the user types anything, automatically deselect "None"
+      dietary_needs: value ? prev.dietary_needs.filter(n => n !== 'None') : prev.dietary_needs,
+    }));
   };
 
   const handleHouseholdSelection = (count: number) => {
@@ -150,7 +192,7 @@ export default function GroceryOnboarding() {
           case 2: return formData.location !== '';
           case 3: return formData.household_ages.count > 0;
           case 4: return formData.household_ages.ages.every(age => age !== '');
-          case 5: return formData.dietary_needs.length > 0;
+          case 5: return formData.dietary_needs.length > 0 || formData.custom_dietary_need !== '';
           case 6: return formData.specials_importance !== '';
           case 7: return formData.usual_shops.length > 0;
           case 8: return formData.food_waste_frequency !== '';
@@ -182,11 +224,13 @@ export default function GroceryOnboarding() {
         toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
       />
       <div className="flex h-full pt-16">
-        <Sidebar
-          theme={theme}
-          userName={formData.user_nickname || userEmail}
-        />
-        <main className="flex-1 max-w-7xl mx-auto pt-20 px-6 pb-8 h-screen overflow-auto">
+        {!isMobile && (
+          <Sidebar
+            theme={theme}
+            userName={formData.user_nickname || userEmail}
+          />
+        )}
+        <main className="flex-1 max-w-7xl mx-auto pt-8 md:pt-12 px-4 pb-32">
           {/* Compact Hero Section */}
           <div className="text-center mb-8">
             <div className="relative inline-block">
@@ -353,22 +397,43 @@ export default function GroceryOnboarding() {
                   )}
 
                   {step === 5 && (
-                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 max-w-3xl mx-auto">
-                      {["Vegetarian", "Vegan", "FODMAP", "Gluten-Free", "Dairy-Free", "None"].map((need) => (
-                        <button 
-                          key={need} 
-                          onClick={() => handleMultiSelectToggle('dietary_needs', need)} 
-                          className={`p-3 rounded-lg text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-md ${
-                            formData.dietary_needs.includes(need) 
-                              ? 'bg-gradient-to-r from-rose-400 to-pink-500 text-white shadow-lg scale-105' 
-                              : theme === 'light' 
-                                ? 'bg-white/80 text-gray-700 hover:bg-white border-2 border-gray-200 hover:border-rose-300' 
-                                : 'bg-gray-700/80 text-white hover:bg-gray-600 border-2 border-gray-600 hover:border-rose-400'
-                          }`}
-                        >
-                          {need}
-                        </button>
-                      ))}
+                    <div className="max-w-3xl mx-auto">
+                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                        {["Vegetarian", "Vegan", "FODMAP", "Gluten-Free", "Dairy-Free", "None"].map((need) => (
+                          <button 
+                            key={need} 
+                            // Use the new dedicated handler
+                            onClick={() => handleDietaryNeedsToggle(need)} 
+                            className={`p-3 rounded-lg text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-md ${
+                              formData.dietary_needs.includes(need) 
+                                ? 'bg-gradient-to-r from-rose-400 to-pink-500 text-white shadow-lg scale-105' 
+                                : theme === 'light' 
+                                  ? 'bg-white/80 text-gray-700 hover:bg-white border-2 border-gray-200 hover:border-rose-300' 
+                                  : 'bg-gray-700/80 text-white hover:bg-gray-600 border-2 border-gray-600 hover:border-rose-400'
+                            }`}
+                          >
+                            {need}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Add the text input field below the buttons */}
+                      <div className="mt-6 text-center">
+                        <label className={`block text-sm font-medium mb-2 ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
+                          Or, add one that's not on the list:
+                        </label>
+                        <input 
+                          type="text" 
+                          placeholder="e.g., Nut Allergy" 
+                          value={formData.custom_dietary_need} 
+                          onChange={handleCustomDietaryChange} 
+                          className={`max-w-xs mx-auto p-3 rounded-lg border-2 text-base font-medium text-center transition-all duration-300 focus:scale-105 ${
+                            theme === 'light' 
+                              ? 'border-gray-200 bg-white/80 text-gray-800 focus:border-rose-400 focus:bg-white' 
+                              : 'border-gray-600 bg-gray-700/80 text-white focus:border-rose-400 focus:bg-gray-700'
+                          }`} 
+                        />
+                      </div>
                     </div>
                   )}
 

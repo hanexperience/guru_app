@@ -32,14 +32,6 @@ const SplashScreen = () => (
         >
             <AnimatedLogo />
         </motion.div>
-        <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="mt-4 text-lg font-medium text-gray-600"
-        >
-            Loading...
-        </motion.p>
     </div>
 );
 
@@ -133,54 +125,36 @@ export default function Home() {
     const router = useRouter();
     const isMobileApp = useIsMobileApp();
     const [isLoading, setIsLoading] = useState(isMobileApp);
+    const [clientReady, setClientReady] = useState(false);
 
     useEffect(() => {
-        // This effect will run when isMobileApp becomes true.
-        if (isMobileApp) {
-            setIsLoading(true);
+        setClientReady(true);
+    }, []);
 
-            // --- TASK 1: THE AUTHENTICATION CHECK ---
-            // This function will check the user's status and return if they were redirected.
+    useEffect(() => {
+        // We only proceed if we're on the client AND it's a mobile app.
+        if (clientReady && isMobileApp) {
+            // Task 1: An async function to check the user's session status.
             const performAuthCheck = async () => {
                 const { data: { session } } = await supabase.auth.getSession();
-                if (session?.user) {
-                    const { data: userProfile } = await supabase
-                        .from('users')
-                        .select('is_premium')
-                        .eq('id', session.user.id)
-                        .single();
-                    
-                    if (userProfile?.is_premium === true) {
-                        router.replace('/dashboard');
-                        return { redirected: true }; // Signal that we are navigating away.
-                    }
-                }
-                return { redirected: false }; // Signal to stay on this page.
+                // Redirect to smart_groceries if logged in, otherwise to login.
+                return session ? '/smart_groceries' : '/auth/login';
             };
 
-            // --- TASK 2: THE 3-SECOND TIMER ---
-            // This promise resolves after 3000 milliseconds (3 seconds).
-            const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 3000));
+            // Task 2: A promise that resolves after a minimum time.
+            // This ensures the splash screen is visible for a pleasant duration.
+            const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2000));
 
-            // --- RUN BOTH TASKS CONCURRENTLY ---
+            // Run both tasks concurrently.
             Promise.all([
                 performAuthCheck(),
                 minimumDisplayPromise
-            ]).then(([authResult]) => {
-                // This code only runs after BOTH the auth check AND the 3-second timer are finished.
-                
-                // If the auth check already redirected the user, we don't need to do anything.
-                if (!authResult.redirected) {
-                    // Otherwise, we can now safely hide the splash screen.
-                    setIsLoading(false);
-                }
+            ]).then(([destinationPath]) => {
+                // Redirect only after BOTH the auth check is done AND the minimum time has passed.
+                router.replace(destinationPath);
             });
-
-        } else {
-            // If it's not a mobile app, ensure loading is always false.
-            setIsLoading(false);
         }
-    }, [isMobileApp, router]);
+    }, [clientReady, isMobileApp, router]); // Effect dependencies.
 
     
     const heroRef = useRef(null);
@@ -192,11 +166,14 @@ export default function Home() {
             if (window.scrollY > 100) setShowNav(true);
             else setShowNav(false);
         };
-        window.addEventListener("scroll", handleScroll);
-        return () => window.removeEventListener("scroll", handleScroll);
-    }, []);
+        // Only add the scroll listener if it's not a mobile app.
+        if (!isMobileApp) {
+            window.addEventListener("scroll", handleScroll);
+            return () => window.removeEventListener("scroll", handleScroll);
+        }
+    }, [isMobileApp]);
 
-    const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage2.png", "images/landingimage3.png", "images/landingimage4.png"], []);
+    const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage5.png", "images/landingimage3.png", "images/landingimage4.png"], []);
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const infoFeatures = useMemo(() => [
         { title: "Unified Store Access", description: "Browse Woolworths & Coles side-by-side.", imageUrl: "images/screenshots/store.png" },
@@ -209,7 +186,7 @@ export default function Home() {
     console.log(`[DEBUG] Rendering page... Is Mobile App? -> ${isMobileApp}`);
     console.log(`[DEBUG] isLoading state is currently -> ${isLoading}`);
 
-    if (isLoading) {
+    if (!clientReady || isMobileApp) {
         return <SplashScreen />;
     }
 

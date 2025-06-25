@@ -183,11 +183,11 @@ export default function Dashboard() {
   >(null); // New state for subscription status
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null); // New state for trial end date
   const trialActivatedRef = useRef(false);
-  
 
+  const setupCompleted = isMobileApp
+  ? onboardingComplete
+  : extensionInstalled && invoicesUploaded && onboardingComplete;
 
-  // The 'setupCompleted' logic now correctly works for mobile, as extensionInstalled will be true.
-  const setupCompleted = extensionInstalled && invoicesUploaded && onboardingComplete;
   const currentURL = typeof window !== "undefined" ? window.location.href : "";
 
 
@@ -330,8 +330,7 @@ export default function Dashboard() {
       return; // Wait for setup data to load, and ensure user is authenticated
     }
 
-    // Check conditions for trial activation
-    const setupCompleted = onboardingComplete && invoicesUploaded;
+
     const isAlreadySubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
 
     if (setupCompleted && !isAlreadySubscribed && !trialActivatedRef.current) {
@@ -460,6 +459,25 @@ export default function Dashboard() {
     fetchGroceryItemsCount();
   }, [session]);
 
+  useEffect(() => {
+    // Wait until the initial user data has been loaded
+    if (loading) {
+      return;
+    }
+
+    // Check localStorage to see if the one-time redirect has already happened
+    const hasRedirected = localStorage.getItem('postSetupRedirectComplete');
+
+    // Only redirect if setup is complete AND the flag has NOT been set
+    if (setupCompleted && !hasRedirected) {
+      // 1. Set the flag in localStorage so this logic never runs again on this browser
+      localStorage.setItem('postSetupRedirectComplete', 'true');
+      
+      // 2. Perform the one-time redirect
+      router.push('/smart_groceries');
+    }
+  }, [setupCompleted, loading, router]); // Dependencies remain the same
+  
   const handleChatSubmit = async () => {
     // ... (existing chat submit logic)
   };
@@ -706,9 +724,16 @@ export default function Dashboard() {
   // Once we have session + data, render either Setup or Dashboard
   return (
     <>
-      <div
+          <div
         className={`${containerClasses} relative z-0 min-h-screen overflow-hidden`}
       >
+        {/* --- 1. UI BLOCKER OVERLAY --- */}
+        {/* This div appears when onboarding is not complete, covering the screen
+            and preventing clicks on the header/sidebar underneath. 
+        */}
+        {!onboardingComplete && (
+          <div className="fixed inset-0 bg-black/60 z-[50] backdrop-blur-sm" />
+        )}
         <motion.div
           className="pointer-events-none absolute z-[-10] top-20 left-1/4 w-96 h-96 rounded-full blur-3xl"
           style={{
@@ -748,30 +773,33 @@ export default function Dashboard() {
 
         <div className="flex h-screen pt-16">
           <div className="hidden lg:block">
-          <Sidebar
-            theme={theme}
-            userName={userNickname}
-            onboardingComplete={onboardingComplete}
-            stats={{
-              totalItems: allProductsForCart.length,
-              totalPrice: 0,
-              predictedSavings: 0,
-            }}
-            subscriptionStatus={subscriptionStatus}
-            trialEndsAt={trialEndsAt}
-          />
+            <Sidebar
+              theme={theme}
+              userName={userNickname}
+              onboardingComplete={onboardingComplete}
+              stats={{
+                totalItems: allProductsForCart.length,
+                totalPrice: 0,
+                predictedSavings: 0,
+              }}
+              subscriptionStatus={subscriptionStatus}
+              trialEndsAt={trialEndsAt}
+            />
           </div>
 
           <main className="flex-1 overflow-y-auto p-1">
             <AnimatePresence mode="wait">
               {!setupCompleted ? (
+                // --- 2. LIFT SETUP STEPS ABOVE OVERLAY ---
+                // We add `relative` and `z-50` to this container to ensure it renders
+                // on top of the new UI blocker overlay.
                 <motion.div
                   key="setup"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -20 }}
                   transition={{ duration: 0.5, type: "spring", stiffness: 100 }}
-                  className="max-w-4xl mx-auto px-4 py-8"
+                  className="relative z-50 max-w-4xl mx-auto px-4 py-8"
                 >
                   <SmartSetupSteps
                     userId={userId as string}

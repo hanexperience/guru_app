@@ -609,38 +609,31 @@ useEffect(() => {
         <Sidebar theme={theme} userName={"User"} stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }} /></div>
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-7xl mx-auto">
-            {effectiveCompleteSetup ? (
-              <>
-                 <EnhancedControls
-                  viewMode={viewMode} setViewMode={setViewMode} theme={theme}
-                  filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
-                  predictedCategories={allAvailableCategories}
-                  handleSelectAll={() => {}} handleSelectNone={() => setSelectedItems({})}
-                  predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
-                  isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
-                  departments={departments} categories={categories} subCategories={subCategories}
-                  selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
-                  selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
-                  onSearchSubmit={handleSearchSubmit}
-                  comparisonStoreFilter={comparisonStoreFilter}
-                  setComparisonStoreFilter={setComparisonStoreFilter}
-                  onNavigateToCompare={handleNavigateToCompareView}
-                  specialsSubFilter={specialsSubFilter}
-                  onSpecialsSubFilterChange={setSpecialsSubFilter}
-                  pastOrderProductIds={pastOrderProductIds}
-                  loadingPastOrders={loadingPastOrders}
-                  userId={userId}
-                />
-                {viewMode === 'predicted' && renderPredictedView()}
-                {viewMode === 'shop' && renderShopView()}
-                {viewMode === 'compare' && renderPriceComparisonView()}
-              </>
-            ) : (
-                <SmartSetupSteps
-                    invoicesUploaded={invoicesUploaded > 0} totalInvoices={totalInvoices}
-                    onUploadClick={()=>{}} onGuideClick={()=>{}} onRefresh={()=>{}}
-                />
-            )}
+            <>
+               <EnhancedControls
+              viewMode={viewMode} setViewMode={setViewMode} theme={theme}
+              filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
+              predictedCategories={allAvailableCategories}
+              handleSelectAll={() => {}} handleSelectNone={() => setSelectedItems({})}
+              predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
+              isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
+              departments={departments} categories={categories} subCategories={subCategories}
+              selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
+              selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
+              onSearchSubmit={handleSearchSubmit}
+              comparisonStoreFilter={comparisonStoreFilter}
+              setComparisonStoreFilter={setComparisonStoreFilter}
+              onNavigateToCompare={handleNavigateToCompareView}
+              specialsSubFilter={specialsSubFilter}
+              onSpecialsSubFilterChange={setSpecialsSubFilter}
+              pastOrderProductIds={pastOrderProductIds}
+              loadingPastOrders={loadingPastOrders}
+              userId={userId}
+              />
+              {viewMode === 'predicted' && renderPredictedView()}
+              {viewMode === 'shop' && renderShopView()}
+              {viewMode === 'compare' && renderPriceComparisonView()}
+            </>
             {error && <div className="text-red-500 text-center">Error: {error}</div>}
           </div>
         </main>

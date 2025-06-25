@@ -3,13 +3,19 @@
 
 import React, { useEffect } from "react";
 import { useCart } from "@/contexts/CartContext";
-import SideCart from "@/app/smart_groceries/SideCart";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
-// Make sure to import the new modal component
+
+// --- 1. Import all necessary components and hooks ---
+import SideCart from "@/app/smart_groceries/SideCart";
+import MobileSideCart from "@/app/smart_groceries/MobileSideCart"; // The component from your Canvas
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { GuidedSearchModal } from "@/components/GuidedSearchModal";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  // --- 2. Use the hook to determine the platform ---
+  const isMobileApp = useIsMobileApp();
+
   const cartContextValue = useCart();
   const {
     loginRequest,
@@ -18,18 +24,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     toggleCart,
     selectedItems,
     vendorFilter,
-    setVendorFilter,
+    setVendorFilter, // This is the function we need to pass
     sendToStore,
     sendToBoth,
     allProductsForCart,
     handleQuantityChange,
     clearAll,
     addDynamicProducts,
-    // --- 1. Get the new function from the context ---
     startGuidedSearch,
   } = cartContextValue;
 
-  // This useEffect for handling your separate login flow remains unchanged.
+  // This useEffect for handling the login flow remains unchanged.
   useEffect(() => {
     const openLoginBrowser = async () => {
       if (loginRequest) {
@@ -63,31 +68,46 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <>
       {children}
       
-      {/* The new modal for the guided search UI */}
       <GuidedSearchModal />
 
       <button
         onClick={handleToggleCartClick}
         className="fixed z-50 p-3 bg-blue-500 rounded-full text-white shadow-lg right-4"
-        style={{ bottom: "10%" }} // Move up from bottom: 4 to bottom: 14%
+        style={{ bottom: "10%" }}
       >
         🛒 {totalQty}
       </button>
-      <SideCart
-        isOpen={cartOpen}
-        onClose={toggleCart}
-        selectedItems={selectedItems}
-        groceryItems={allProductsForCart}
-        onQuantityChange={handleQuantityChange}
-        onClearAll={clearAll}
-        vendorFilter={vendorFilter}
-        setVendorFilter={setVendorFilter}
-        sendToStore={sendToStore}
-        sendToBoth={sendToBoth}
-        onAddDynamicProducts={addDynamicProducts}
-        // --- 2. Pass the function down as a prop ---
-        startGuidedSearch={startGuidedSearch}
-      />
+
+      {/* --- 3. Conditionally render the correct side cart with all required props --- */}
+      {isMobileApp ? (
+        <MobileSideCart
+          isOpen={cartOpen}
+          onClose={toggleCart}
+          selectedItems={selectedItems}
+          groceryItems={allProductsForCart}
+          onQuantityChange={handleQuantityChange}
+          onClearAll={clearAll}
+          vendorFilter={vendorFilter}
+          setVendorFilter={setVendorFilter} // <-- This prop is now correctly passed
+          onAddDynamicProducts={addDynamicProducts}
+          startGuidedSearch={startGuidedSearch}
+        />
+      ) : (
+        <SideCart
+          isOpen={cartOpen}
+          onClose={toggleCart}
+          selectedItems={selectedItems}
+          groceryItems={allProductsForCart}
+          onQuantityChange={handleQuantityChange}
+          onClearAll={clearAll}
+          vendorFilter={vendorFilter}
+          setVendorFilter={setVendorFilter} // The desktop cart also needs it
+          sendToStore={sendToStore}
+          sendToBoth={sendToBoth}
+          onAddDynamicProducts={addDynamicProducts}
+          startGuidedSearch={startGuidedSearch}
+        />
+      )}
     </>
   );
 }
