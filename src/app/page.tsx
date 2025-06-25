@@ -173,7 +173,7 @@ export default function Home() {
         }
     }, [isMobileApp]);
 
-    const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage5.png", "images/landingimage3.png", "images/landingimage4.png"], []);
+    const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage6.png", "images/landingimage3.png", "images/landingimage4.png"], []);
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const infoFeatures = useMemo(() => [
         { title: "Unified Store Access", description: "Browse Woolworths & Coles side-by-side.", imageUrl: "images/screenshots/store.png" },
