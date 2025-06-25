@@ -417,15 +417,10 @@ export default function Dashboard() {
     };
   }, [isMobileApp]); // Add dependency to re-evaluate if the environment changes.
 
-  useEffect(() => {
-    const stored = localStorage.getItem("theme") as "light" | "dark" | null;
-    setTheme(
-      stored ??
-        (window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light")
-    );
-  }, []);
+useEffect(() => {
+  const savedTheme = localStorage.getItem("theme") || "light";
+  setTheme(savedTheme);
+}, []);
 
   useEffect(() => {
     localStorage.setItem("theme", theme);

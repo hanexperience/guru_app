@@ -21,6 +21,8 @@ import ShopProductsSection, { Vendor, ApiCategory } from './ShopProductsSection'
 import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView";
 import ShopProductCard from '../components/ShopProductCard';
 import { API_URL } from '@/lib/config'; 
+import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt'; // The new prompt component
+
 
 const SPECIALS_DEPARTMENT_ID = -1;
 
@@ -84,10 +86,11 @@ export default function SmartGroceries() {
   const [extensionInstalled, setExtensionInstalled] = useState(false);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [invoicesUploaded, setInvoicesUploaded] = useState(0);
+    console.log("Invoices Uploaded State:", invoicesUploaded);
   const [totalInvoices, setTotalInvoices] = useState(0);
 
   // "My Lists" (Predicted) View State
-  const [isLoadingGroceries, setIsLoadingGroceries] = useState(true);
+  const [isLoadingGroceries, setIsLoadingGroceries] = useState(false); // Default to false
   const [groceries, setGroceries] = useState<GroceriesData>({});
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
   const [predictedVendorFilter, setPredictedVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
@@ -110,6 +113,8 @@ export default function SmartGroceries() {
   const [specialsSubFilter, setSpecialsSubFilter] = useState<string>("on_my_past_orders");
   const [pastOrderProductIds, setPastOrderProductIds] = useState<Set<string>>(new Set());
   const [loadingPastOrders, setLoadingPastOrders] = useState(false);
+  const [showUploadPrompt, setShowUploadPrompt] = useState(false);
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
   // "Price Comparison" View State
   const [itemsForComparison, setItemsForComparison] = useState<GroceryItem[]>([]);
@@ -120,91 +125,126 @@ export default function SmartGroceries() {
   // --- DERIVED STATE ---
   // On mobile, extensionInstalled will be true, so this check works automatically.
   const effectiveCompleteSetup = extensionInstalled && onboardingComplete && invoicesUploaded > 0;
+  console.log("Is Setup Effectively Complete?", effectiveCompleteSetup);
 
   // --- DATA FETCHING & LOGIC ---
 
-  // This effect now checks if it's a mobile app and skips the extension check if so.
-  useEffect(() => {
+ useEffect(() => {
     if (!userId) return;
     setIsSetupLoading(true);
-
-    const checkExtensionPromise = new Promise<boolean>(resolve => {
-        // If it's a mobile app, just resolve true immediately. No check needed.
-        if (isMobileApp) {
-          resolve(true);
-          return;
-        }
-        // Otherwise, perform the desktop extension check.
-        function onMsg(e: MessageEvent) { if (e.data?.action === 'extensionLoaded') { window.removeEventListener('message', onMsg); resolve(true); } }
-        window.addEventListener('message', onMsg);
-        window.postMessage({ action: 'pingExtension' }, '*');
-        setTimeout(() => { window.removeEventListener('message', onMsg); resolve(false); }, 500);
-      });
-
     Promise.all([
-      checkExtensionPromise,
       supabase.from('users').select('onboarding_complete').eq('user_id', userId).maybeSingle(),
       supabase.from('invoices').select('id', { head: true, count: 'exact' }).eq('user_id', userId),
-    ]).then(([extInstalled, { data: prefsData }, { count: invCount }]) => {
-      setExtensionInstalled(extInstalled);
-      setOnboardingComplete(!!prefsData?.onboarding_complete);
-      setInvoicesUploaded(invCount ?? 0);
-      setTotalInvoices(invCount ?? 0);
-    }).catch(err => {
-      console.error("Error bootstrapping setup:", err);
-      setError("Could not verify your setup status.");
-    }).finally(() => {
-      setIsSetupLoading(false);
-    });
-  }, [userId, isMobileApp]);
+    ]).then(([prefsData, invCountData]) => {
+      setOnboardingComplete(!!prefsData.data?.onboarding_complete);
+      console.log("Supabase invoice response:", invCountData);
+      setInvoicesUploaded(invCountData.count ?? 0);
+    }).catch(err => console.error("Error checking setup:", err))
+      .finally(() => setIsSetupLoading(false));
+  }, [userId]);
+
 
   // Effect to fetch "My Lists" data
-useEffect(() => {
-  if (!userId || !effectiveCompleteSetup) {
-    setIsLoadingGroceries(false);
-    return;
-  }
-
-  setIsLoadingGroceries(true);
-  setError(null);
-
-  const fetchGroceries = async () => {
-    try {
-      // First, log in to the backend to establish a session
-      const loginRes = await fetch(`${API_URL}/login`, {
-          method: "POST",
-          credentials: "include",
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: userId }),
-      });
-
-      if (!loginRes.ok) {
-        throw new Error('Backend login failed, could not authenticate.');
-      }
-
-      // --- SEQUENTIAL FETCHING ---
-      // 1. Fetch predicted groceries and wait for it to complete
-      const predRes = await fetch(`${API_URL}/get_predicted_groceries`, { credentials: "include" });
-      if (!predRes.ok) throw new Error('Failed to fetch predicted grocery list.');
-      const { predicted_groceries } = await predRes.json();
-      setGroceries(predicted_groceries || {});
-
-      // 2. THEN, fetch ordered groceries and wait for it to complete
-      const ordRes = await fetch(`${API_URL}/get_ordered_groceries`, { credentials: "include" });
-      if (!ordRes.ok) throw new Error('Failed to fetch ordered grocery list.');
-      const { ordered_groceries } = await ordRes.json();
-      setOrderedGroceries(ordered_groceries || {});
-
-    } catch (e: any) {
-        setError(e.message);
-    } finally {
+  useEffect(() => {
+    // 1. CACHING: If data already exists, don't re-fetch.
+    if (Object.keys(groceries).length > 0 && Object.keys(orderedGroceries).length > 0) {
         setIsLoadingGroceries(false);
+        return;
+    }
+
+    // Only run if setup is complete.
+    if (!userId || !effectiveCompleteSetup) {
+      setIsLoadingGroceries(false);
+      // If setup is complete but there are no invoices, show the prompt directly.
+      if (onboardingComplete && invoicesUploaded === 0) {
+          setShowUploadPrompt(true);
+      }
+      return;
+    }
+
+    setIsLoadingGroceries(true);
+    setShowUploadPrompt(false);
+    
+    
+  const fetchWithRetry = async (url: string, token: string | null, retries = 2, delay = 1000) => {
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const headers: HeadersInit = { 'Content-Type': 'application/json' };
+        // Add the Authorization header if the token exists
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const res = await fetch(url, { headers });
+        if (res.ok) return res.json();
+        if (i === retries) throw new Error(`Request failed after ${retries + 1} attempts.`);
+      } catch (error) {
+        console.warn(`Attempt ${i + 1} for ${url} failed. Retrying in ${delay * (i + 1)}ms...`);
+        if (i < retries) await new Promise(res => setTimeout(res, delay * (i + 1)));
+        else throw error;
+      }
     }
   };
 
-  fetchGroceries();
-}, [userId, effectiveCompleteSetup]);
+  const fetchAllGroceries = async () => {
+    try {
+      const loginRes = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId }),
+      });
 
+      if (!loginRes.ok) throw new Error('Backend login failed.');
+
+      // MODIFICATION 2: Store the token from the login response
+      const { token } = await loginRes.json();
+      setAuthToken(token); // Store the token in state
+
+      // MODIFICATION 3: Pass the token to the subsequent API calls
+      const [predictedData, orderedData] = await Promise.all([
+        fetchWithRetry(`${API_URL}/get_predicted_groceries`, token),
+        fetchWithRetry(`${API_URL}/get_ordered_groceries`, token)
+      ]);
+
+      setGroceries(predictedData?.predicted_groceries || {});
+      setOrderedGroceries(orderedData?.ordered_groceries || {});
+    } catch (e: any) {
+        console.error("All fetch retries failed:", e.message);
+        setShowUploadPrompt(true);
+    } finally {
+      setIsLoadingGroceries(false);
+    }
+  };
+
+    fetchAllGroceries();
+  }, [userId, effectiveCompleteSetup, onboardingComplete, invoicesUploaded, groceries, orderedGroceries]); // Dependencies prevent re-fetch if data exists
+
+
+  useEffect(() => {
+    // 1. Define the function to handle the "pong" from the extension
+    const handleExtensionResponse = (event: MessageEvent) => {
+      // We only accept messages from the window, and only interested in "extensionLoaded"
+      if (event.source === window && event.data?.action === "extensionLoaded") {
+        console.log("✅ Extension handshake successful!");
+        setExtensionInstalled(true);
+        // Once we get our confirmation, we can stop listening.
+        window.removeEventListener("message", handleExtensionResponse);
+      }
+    };
+
+    // 2. Add the event listener to catch the response
+    window.addEventListener("message", handleExtensionResponse);
+
+    // 3. Send the initial "ping" to the content script
+    console.log("Pinging extension...");
+    window.postMessage({ action: "pingExtension" }, "*");
+
+    // 4. Cleanup: Remove the listener if the component unmounts
+    // This is important to prevent memory leaks.
+    return () => {
+      window.removeEventListener("message", handleExtensionResponse);
+    };
+  }, []); // The empty [] array ensures this hook runs only once.
 
   // Effect to fetch shop categories
   useEffect(() => {
@@ -387,6 +427,7 @@ useEffect(() => {
         return { ...prev, [id]: { quantity: newQuantity, price } };
     });
   }, [setSelectedItems]);
+  
 
   const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
     setShopSearchQuery("");
@@ -450,32 +491,35 @@ useEffect(() => {
     setPredictedItemsInContext(predictedItemsFlat);
     setOrderedItemsInContext(orderedItemsFlat);
   }, [predictedItemsFlat, setPredictedItemsInContext, orderedItemsFlat, setOrderedItemsInContext]);
+
   const isPastOrdersView = viewMode === 'predicted' && filteredCategory === 'All Past Orders';
 
   const filteredPredictedItems = useMemo(() => {
     if (viewMode !== 'predicted') return [];
+    
+    // Choose the correct data source based on the filter
+    const currentData = isPastOrdersView ? orderedGroceries : groceries;
 
-    const sourceData = filteredCategory === 'All Past Orders' ? orderedGroceries : groceries;
-    let itemsToDisplay = Object.values(sourceData).flat().filter(Boolean);
-
-    if (filteredCategory !== 'Next Shop Prediction' && filteredCategory !== 'All Past Orders') {
-        itemsToDisplay = sourceData[filteredCategory] || [];
-    }
+    // Start with all items if "Next Shop Prediction" or "All Past Orders" is selected
+    let itemsToDisplay = (filteredCategory === 'Next Shop Prediction' || isPastOrdersView)
+        ? Object.values(currentData).flat().filter(Boolean)
+        : currentData[filteredCategory] || [];
 
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }
-    itemsToDisplay = itemsToDisplay.filter(i => (i.price ?? 0) > 0 && !String((i as any).availability).toLowerCase().includes('unavailable'));    
-    return itemsToDisplay;
-  }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries]);
+    
+    return itemsToDisplay.filter(i => (i.price ?? 0) > 0);
+  }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries, isPastOrdersView]);
+
 
   const allAvailableCategories = useMemo(() => {
       const cats = new Set<string>(["Next Shop Prediction", "All Past Orders"]);
       Object.keys(groceries).forEach(cat => cats.add(cat));
-      Object.keys(orderedGroceries).forEach(cat => cats.add(cat));
+      // Don't add keys from orderedGroceries as they are not "predicted" categories.
       return Array.from(cats).filter(Boolean).sort();
-  }, [groceries, orderedGroceries]);
-
+  }, [groceries]);
+  
   const groupedPredictedItems = useMemo(() => {
       const map = new Map<string, GroceryItem[]>();
       filteredPredictedItems.forEach((item) => {
@@ -488,82 +532,26 @@ useEffect(() => {
 
   // --- RENDER FUNCTIONS ---
   const renderPredictedView = () => {
-    if (isLoadingGroceries)
-      return (
-        <div className="flex justify-center py-8">
-          <Loader size={48} className="animate-spin text-emerald-500" />
-        </div>
-      );
-    if (filteredPredictedItems.length === 0)
-      return (
-        <div className="text-center py-16 text-gray-500">
-          No items match your filters.
-        </div>
-      );
+    if (showUploadPrompt) {
+        return <InvoiceUploadPrompt theme={theme} />;
+    }
+    if (isLoadingGroceries) {
+        return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    }
+    if (groupedPredictedItems.length === 0) {
+        return <div className="text-center py-16 text-gray-500">No items found. Try adjusting your filters.</div>;
+    }
 
-    // const categoryImageMap: Record<string, string> = { // Commented out temporarily
-    //   'fruit & veg': '/images/fruit_and_veg.png',
-    //   'fruit/veg': '/images/fruit_and_veg.png',
-    //   bakery: '/images/bakery.png',
-    //   'dairy/eggs/fridge': '/images/dairy_eggs_fridge.png',
-    //   'deli & chilled meats': '/images/deli_chilled_meals.png',
-    //   'international / dietary': '/images/international_foods.png',
-    //   'international foods': '/images/international_foods.png',
-    //   'health & wellness': '/images/health_wellness.png',
-    //   'health/beauty': '/images/health_wellness.png',
-    //   drinks: '/images/drinks.png',
-    //   'poultry, meat & seafood': '/images/poultry_meat_seafood.png',
-    //   'lunch box': '/images/lunch_box.png',
-    //   pantry: '/images/pantry.png',
-    //   freezer: '/images/freezer.png',
-    //   frozen: '/images/freezer.png',
-    //   'snacks & confectionery': '/images/snacks_confectionary.png',
-    //   'Specials': '/images/specials.png',
-    //   'pets': '/images/pets.jpg',
-    //   'beer, wine & spirits': '/images/alc.jpg',
-    // };
-    // const defaultCategoryImage = '/images/default_category.png'; // Commented out temporarily
 
     return (
       <div className="space-y-6">
-        {groupedPredictedItems.map(([cat, items]) => {
-          // const categoryKey = cat.toLowerCase().replace(/_/g, ' '); // Commented out temporarily
-          // const imageUrl = categoryImageMap[categoryKey] || defaultCategoryImage; // Commented out temporarily
-          return (
-            // Removed flex items-start gap-4 as it was for image + content layout
-            <div key={cat} className="mb-8"> {/* Adjusted margin-bottom for spacing */}
-              {/* Commented out the category image block */}
-              {/*
-              <div className="relative w-40 h-40 shrink-0 rounded-xl overflow-hidden shadow-md bg-gray-900 hidden lg:block">
-                <Image
-                  src={imageUrl}
-                  alt={cat}
-                  fill
-                  sizes="20vw"
-                  style={{ objectFit: 'cover' }}
-                  className="absolute inset-0 z-0 transition-transform duration-300 ease-in-out"
-                />
-                <div className="relative z-10 flex items-center justify-center w-full h-full bg-black/40">
-                  <h2 className="text-xl font-bold text-white capitalize drop-shadow-lg text-center">
-                    {cat.replace(/_/g, ' ')}
-                  </h2>
-                </div>
-              </div>
-              */}
-              
-              {/* Category Name for all views */}
-              {/* We don't need the lg:hidden class anymore as it's always visible */}
-              <h2 className="text-2xl font-bold capitalize mb-4"> {/* Increased font size and added bottom margin for heading */}
-                {cat.replace(/_/g, ' ')}
-              </h2>
-              
-              <motion.div
-                layout
-                className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"
-              >
+        {groupedPredictedItems.map(([cat, items]) => (
+            <div key={cat} className="mb-8">
+              <h2 className="text-2xl font-bold capitalize mb-4">{cat.replace(/_/g, ' ')}</h2>
+              <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
                 {items.map((item) => (
                   <ShopProductCard
-                    key={item.id}
+                    key={`${item.id}-${item.item_name}`}
                     {...item}
                     price={item.price || 0}
                     product_name={item.item_name}
@@ -572,17 +560,12 @@ useEffect(() => {
                     theme={theme}
                     woolworths={!!item.woolworths_product_id}
                     coles={!!item.coles_product_id}
-                    predicted_quantity={
-                      isPastOrdersView
-                        ? undefined
-                        : Math.ceil(Number(item.predicted_quantity) || 0)
-                    }
+                    predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
                   />
                 ))}
               </motion.div>
             </div>
-          );
-        })}
+        ))}
       </div>
     );
   };
@@ -596,9 +579,13 @@ useEffect(() => {
     return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
   };
 
-  // --- MAIN RETURN STATEMENT ---
   if (sessionLoading || isSetupLoading) {
     return <div className="flex items-center justify-center min-h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+  }
+  
+  if (!onboardingComplete) { // Redirect to onboarding if not complete
+      // router.push('/grocery-onboarding'); // This can cause render loops, better to show setup steps
+      return <SmartSetupSteps /* pass necessary props */ />;
   }
 
   return (

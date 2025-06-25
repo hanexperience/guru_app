@@ -60,20 +60,33 @@ export default function SmartSetupSteps({
   }, [effectiveOnboarding, effectiveExtension, effectiveInvoices]);
 
   // Award points on each milestone
-  useEffect(() => {
-    async function award(reason: string) {
+useEffect(() => {
+  async function award(reason: string) {
+    // --- WRAP THE FETCH CALL IN A TRY...CATCH BLOCK ---
+    try {
       const res = await fetch(`${API_URL}/points/add`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId, points: 50, reason })
       });
-      if (res.ok) {
-        const { points } = await res.json();
-        setEarnedPoints(points);
+
+      if (!res.ok) {
+        // Log the server's response if the request wasn't successful
+        const errorData = await res.text(); // Use .text() in case the response isn't JSON
+        console.error(`[Error] API call failed with status ${res.status}:`, errorData);
+        return; // Stop execution if the request failed
       }
+
+      const { points } = await res.json();
+      setEarnedPoints(points);
+
+    } catch (error) {
+      // This will catch network errors (CORS, server down, etc.)
+      console.error("[Error] A network error occurred while trying to fetch:", error);
     }
-    if (effectiveOnboarding) award("Completed onboarding");
-  }, [effectiveOnboarding, userId]);
+  }
+  if (effectiveOnboarding) award("Completed onboarding");
+}, [effectiveOnboarding, userId]);
 
   useEffect(() => {
     async function awardExt() {

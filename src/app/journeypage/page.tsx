@@ -486,7 +486,41 @@ export default function JourneyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
+    useEffect(() => {
+    // We can't do anything without a Supabase user session
+    if (!session?.user?.id) {
+      return;
+    }
+
+    const loginToBackend = async () => {
+      try {
+        console.log("Supabase session found, logging into backend...");
+        const response = await fetch(`${API_URL}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: session.user.id })
+        });
+
+        if (!response.ok) {
+          throw new Error('Backend login failed. Status: ' + response.status);
+        }
+
+        const data = await response.json();
+        
+        // This is the crucial step that was missing
+        setAuthToken(data.token); 
+        
+        console.log("Successfully stored backend auth token.");
+      } catch (error) {
+        console.error("Failed to log in to backend:", error);
+        setError("Could not authenticate with the server.");
+      }
+    };
+
+    loginToBackend();
+  }, [session]); 
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
     setTheme(savedTheme);
@@ -501,7 +535,8 @@ export default function JourneyPage() {
 
 
   useEffect(() => {
-    if (!session?.user?.id) return;
+    // Make sure you have the session and the auth token before fetching
+    if (!session?.user?.id || !authToken) return;
     
     const fetchData = async () => {
       setLoading(true);
@@ -509,24 +544,32 @@ export default function JourneyPage() {
       try {
         const userId = session.user.id;
         
-        // --- FIX: Use RPC for efficient data fetching ---
         const [invoicesRes, wrapUpRes] = await Promise.all([
+          // This Supabase RPC call is already authenticated correctly and needs no changes.
           supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
-          fetch(`${API_URL}/get_past_wrapups`, { credentials: "include" }),
+
+          // --- THIS IS THE FIX ---
+          // Replace `credentials` with the Authorization header using your JWT
+          fetch(`${API_URL}/get_past_wrapups`, {
+            headers: {
+              'Authorization': `Bearer ${authToken}`
+            }
+          }),
+          // --- END FIX ---
         ]);
 
         if (invoicesRes.error) {
           throw new Error(`Failed to fetch invoices: ${invoicesRes.error.message}`);
         }
         
-        // The data from the RPC directly matches our Invoice interface
         setInvoices(invoicesRes.data as Invoice[]);
-        // --- END FIX ---
 
         if (wrapUpRes.ok) {
           setPastWrapUps(await wrapUpRes.json());
         } else {
-          console.error("Failed to fetch past wrap-ups");
+          // Add more detail to the error log
+          const errorData = await wrapUpRes.text();
+          console.error(`Failed to fetch past wrap-ups (Status: ${wrapUpRes.status}):`, errorData);
         }
 
       } catch (err: any) {
@@ -538,8 +581,8 @@ export default function JourneyPage() {
     };
 
     fetchData();
-  }, [session]);
-
+    // Add authToken to the dependency array to re-run the effect once you've logged in and have the token.
+  }, [session, authToken]);
   const handleWrapUpClick = (wrapUp: PastWrapUp) => {
     setSelectedWrapUp(wrapUp);
     setIsModalOpen(true);

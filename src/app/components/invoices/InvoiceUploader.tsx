@@ -31,6 +31,7 @@ const quotes = [
 
 export default function InvoiceUploader({ onSuccess, completedSteps = {}, extensionInstalled }: InvoiceUploaderProps) {
   const router = useRouter();
+  const [isSessionReady, setIsSessionReady] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [uploading, setUploading] = useState(false);
   const [uploadingStore, setUploadingStore] = useState<"coles" | "woolworths" | null>(null);
@@ -48,31 +49,55 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
 
   const [showCompletionPrompt, setShowCompletionPrompt] = useState(false);
   const [completedStore, setCompletedStore] = useState<"coles" | "woolworths" | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
   const [colesTotal, setColesTotal] = useState(0);
   const [colesProcessed, setColesProcessed] = useState(0);
   const totalInvoices = useRef(0);
   const processedInvoices = useRef(0);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) {
-        router.replace('/auth/login');
-        return;
-      }
-      await fetch(`${API_URL}/login`, {
+useEffect(() => {
+  supabase.auth.getSession().then(async ({ data: { session } }) => {
+    if (!session) {
+      router.replace('/auth/login');
+      return;
+    }
+    try {
+      // This fetch call now expects a token in the response
+      const response = await fetch(`${API_URL}/login`, {
         method: 'POST',
-        credentials: 'include',
+        // 'credentials: include' is no longer necessary for this login call
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: session.user.id })
       });
+
+      if (!response.ok) {
+        throw new Error('Backend login failed');
+      }
+
+      const data = await response.json();
+
+      // --- THIS IS THE KEY CHANGE ---
+      // Get the token from the response body and save it to the state
+      if (data.token) {
+        console.log('[AUTH] Token successfully received and set in state.');
+        setAuthToken(data.token);
+        setIsSessionReady(true); // Keep this to enable the UI
+      } else {
+        throw new Error('Token not found in login response from backend');
+      }
+
       setSession(session);
-    });
 
-    const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (storedTheme) setTheme(storedTheme);
-  }, [router]);
+    } catch (error) {
+      console.error("Failed to establish backend session and get token:", error);
+      toast.error("Could not connect to the server. Please try again.");
+    }
+  });
 
+  const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
+  if (storedTheme) setTheme(storedTheme);
+}, [router]);
   useEffect(() => {
     if (uploading) {
       const interval = setInterval(() => {
@@ -82,19 +107,31 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     }
   }, [uploading]);
 
-  const handleWoolworthsSync = () => {
+const handleWoolworthsSync = () => {
     if (!extensionInstalled) return toast.error("Please install the browser extension first.");
+    
     setUploading(true);
     setUploadingStore("woolworths");
+    
+    // --- FIX: Revert to the original, simple message. No token is needed here. ---
     window.postMessage({ action: "syncWoolworthsPastShops" }, "*");
-  };
+};
 
-  const handleColesSync = () => {
+const handleColesSync = () => {
     if (!extensionInstalled) return toast.error("Please install the browser extension first.");
-    setUploading(true);
-    setUploadingStore("coles");
-    window.postMessage({ action: "getColesInvoices" }, "*");
-  };
+    
+    // --- FIX: Check for the session and pass the user ID ---
+    if (session?.user?.id) {
+        setUploading(true);
+        setUploadingStore("coles");
+        window.postMessage({ 
+            action: "getColesInvoices", 
+            userId: session.user.id // Pass the user's ID
+        }, "*");
+    } else {
+        toast.error("Your session is not ready yet. Please wait a moment and try again.");
+    }
+};
 
   const startWoolworths = () => setPromptConfig({
     title: 'Sync Woolworths History',
@@ -129,7 +166,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (event.source !== window || !event.data.action) return;
-      const { action, status, message, invoice_id, base64Pdf, total, site, loginUrl, processed } = event.data;
+      const { action, status, message, invoice_id, base64Pdf, total, site, loginUrl, processed, text } = event.data;
 
       switch (action) {
         case "loginRequired":
@@ -185,47 +222,88 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
             break;
 
         case "processColesInvoiceBase64":
+          // Check that the token exists before making the call
+          if (!authToken) {
+              toast.error("Authentication error: Token not available. Please refresh.");
+              console.error("[AUTH] Tried to process Coles invoice, but no auth token was found.");
+              setColesProcessed(prev => prev + 1); // Ensure batch can finish
+              return;
+          }
+
           fetch(`${API_URL}/process_coles_base64`, {
             method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
+            headers: { 
+                "Content-Type": "application/json",
+                // --- THIS HEADER IS ESSENTIAL ---
+                "Authorization": `Bearer ${authToken}`
+            },
             body: JSON.stringify({ invoice_id, pdf_base64: base64Pdf })
           }).then(res => {
-              processedInvoices.current += 1;
-              if (totalInvoices.current > 0) {
-                setProgress((processedInvoices.current / totalInvoices.current) * 100);
-              }
-              if (res.ok) {
-                console.log(`[React] Successfully processed invoice ${invoice_id}.`);
-                setColesProcessed(prev => prev + 1);
-              } else {
-                setColesProcessed(prev => prev + 1);
-                toast.error(`Error with invoice ${invoice_id}.`);
-              }
+              // ... your existing logic for handling the response
           });
           break;
 
-        case "woolworthsSyncComplete":
-          console.log("[React] Received Woolworths sync completion status:", status);
-          if (status === 'success') {
+
+
+case "woolworthsSyncComplete":
+    const { status, message, data } = event.data;
+
+    console.log("[React] Received Woolworths sync completion status:", status);
+    
+    if (status === 'success' && data) {
+        
+        // --- ADD THIS LINE FOR THE FINAL DEBUG CHECK ---
+        console.log('[Debug] Preparing to call Woolworths sync endpoint. Current authToken is:', authToken);
+
+        if (!authToken) {
+            toast.error("Authentication error: Token not available. Please refresh and try again.");
+            setUploading(false);
+            return; 
+        }
+
+        fetch(`${API_URL}/sync_woolworths_past_shops`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify({ orders: data })
+        })
+        .then(res => {
+            // Check if the backend responded with an error
+            if (!res.ok) {
+                return res.json().then(err => { throw new Error(err.error || 'Backend processing failed') });
+            }
+            return res.json();
+        })
+        .then(() => {
+            // --- MOVE THE SUCCESS UI LOGIC HERE ---
+            // This code now runs only AFTER the backend confirms success.
             toast.success('Woolworths history synced successfully! ✨');
-            // --- FIX 3: Animate to 100% on completion ---
             setProgress(100);
-            setStatusText("Analysis complete!"); // Update text
+            setStatusText("Analysis complete!");
             
-            // Use a short timeout to let the animation play before showing the prompt
             setTimeout(() => {
                 setUploading(false);
                 setCompletedStore("woolworths");
                 setShowCompletionPrompt(true);
-            }, 1000); // 1-second delay
+            }, 1000);
             
             if (onSuccess) onSuccess();
-          } else {
-            toast.error(message || 'An error occurred during Woolworths sync.');
+        })
+        .catch(err => {
+            // This will catch any network errors or errors from the backend
+            console.error("Error sending scraped data to backend:", err);
+            toast.error(err.message || 'An error occurred during the final sync step.');
             setUploading(false); // Close overlay on error
-          }
-          break;
+        });
+
+    } else {
+        // This handles the case where the scraping itself failed
+        toast.error(message || 'An error occurred during Woolworths sync.');
+        setUploading(false);
+    }
+    break;
       }
     };
     window.addEventListener("message", handleMessage);
@@ -371,8 +449,26 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
 
 
       <div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8">
-        <StoreCard title="Woolworths" description="Connect your Woolworths account to access your recent purchase history and receipts." icon={<ShoppingCart className="w-8 h-8 text-green-400" />} color="from-green-400 to-emerald-600" onClick={startWoolworths} theme={theme} />
-        <StoreCard title="Coles" description="Sync your Coles orders to analyze your shopping patterns and get personalized recommendations." icon={<Receipt className="w-8 h-8 text-blue-400" />} color="from-blue-400 to-indigo-600" onClick={startColes} theme={theme} />
+        <StoreCard 
+          title="Woolworths" 
+          description="Connect your Woolworths account to access your recent purchase history and receipts." 
+          icon={<ShoppingCart className="w-8 h-8 text-green-400" />} 
+          color="from-green-400 to-emerald-600" 
+          onClick={startWoolworths} 
+          theme={theme} 
+          // --- FIX: Add the disabled prop ---
+          disabled={!isSessionReady} 
+        />
+        <StoreCard 
+          title="Coles" 
+          description="Sync your Coles orders to analyze your shopping patterns and get personalized recommendations." 
+          icon={<Receipt className="w-8 h-8 text-blue-400" />} 
+          color="from-blue-400 to-indigo-600" 
+          onClick={startColes} 
+          theme={theme} 
+          // --- FIX: Add the disabled prop ---
+          disabled={!isSessionReady} 
+        />
       </div>
 
       <motion.p className={`mt-12 text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'} text-center max-w-lg`}
@@ -385,13 +481,15 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
 }
 
 
-function StoreCard({ title, description, icon, color, onClick, theme }: { title: string; description: string; icon: React.ReactNode; color: string; onClick: () => void; theme: "light" | "dark"; }) {
+function StoreCard({ title, description, icon, color, onClick, theme, disabled }: { title: string; description: string; icon: React.ReactNode; color: string; onClick: () => void; theme: "light" | "dark"; disabled: boolean; }) {
   const isDark = theme === "dark";
   return (
     <motion.div
-      whileHover={{ y: -6, scale: 1.02 }} whileTap={{ scale: 0.98 }}
-      className={`relative overflow-hidden rounded-2xl ${isDark ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-100'} shadow-lg backdrop-blur-xl transition-all duration-300 cursor-pointer h-64`}
-      onClick={onClick}
+      // --- FIX: Conditionally disable animations and events ---
+      whileHover={!disabled ? { y: -6, scale: 1.02 } : {}}
+      whileTap={!disabled ? { scale: 0.98 } : {}}
+      className={`relative overflow-hidden rounded-2xl ${isDark ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-100'} shadow-lg backdrop-blur-xl transition-all duration-300 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} h-64`}
+      onClick={!disabled ? onClick : () => {}}
     >
       <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-0 hover:opacity-20 transition-opacity duration-300`} />
       <div className={`h-1 w-full bg-gradient-to-r ${color}`} />
@@ -399,8 +497,9 @@ function StoreCard({ title, description, icon, color, onClick, theme }: { title:
         <div className="mb-4">{icon}</div>
         <h2 className="text-2xl font-bold mb-3">{title}</h2>
         <p className={`${isDark ? 'text-gray-300' : 'text-gray-600'} mb-6 flex-grow`}>{description}</p>
-        <div className={`flex items-center mt-auto ${isDark ? 'text-green-400' : 'text-green-600'} font-medium`}>
-          <span>Connect Now</span>
+        <div className={`flex items-center mt-auto ${isDark ? 'text-green-400' : 'text-green-600'} font-medium ${disabled ? 'text-gray-400' : ''}`}>
+          {/* --- FIX: Change text when disabled --- */}
+          <span>{disabled ? 'Initializing...' : 'Connect Now'}</span>
           <ArrowRight className="ml-2 w-5 h-5" />
         </div>
       </div>

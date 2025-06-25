@@ -32,6 +32,7 @@ export interface WrapUpData {
   fun_fact: string
   points: number
 }
+import useSupabaseSession from "@/lib/useSupabaseSession";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL!
 
@@ -46,62 +47,86 @@ const slides = [
   { id: 'summary',     title: 'Year in Review' },
 ]
 
+
 export default function GroceryWrapUp() {
-  const [data, setData]           = useState<WrapUpData | null>(null)
-  const [summary, setSummary]     = useState<string>('')
-  const [dietAlignment, setDietAlignment] = useState<string>('')
-  const [loading, setLoading]     = useState(true)
-  const [error, setError]         = useState<string | null>(null)
+  const { session } = useSupabaseSession(); // Assuming you have access to this
+  const [data, setData] = useState<WrapUpData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [currentSlide, setCurrentSlide] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(false)
+  const [summary, setSummary]     = useState<string>('')
+  const [dietAlignment, setDietAlignment] = useState<string>('')
 
-const effectRan = useRef(false);
 
-useEffect(() => {
-  // In React 18's Strict Mode, this effect will run twice in development.
-  // We use the ref to ensure our code only runs on the second, "real" mount.
-  // In production, it will only run once anyway.
-  if (effectRan.current === true) {
-    return;
-  }
+  // ✅ 1. Add state to hold your auth token
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
-  // Mark the effect as having run
-  effectRan.current = true;
+  // ✅ 2. Add an effect to log in to your backend and get the token
+  useEffect(() => {
+    if (!session?.user?.id) return;
 
-  async function generateAndFetchWrapUp() {
-    try {
-      const res = await fetch(`${API_URL}/generate_wrapup`, {
-        method: 'POST',
-        credentials: 'include'
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || 'Failed to generate wrap-up data');
+    const loginToBackend = async () => {
+      try {
+        const response = await fetch(`${API_URL}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: session.user.id })
+        });
+        if (!response.ok) throw new Error('Backend login failed');
+        const data = await response.json();
+        setAuthToken(data.token);
+      } catch (error) {
+        console.error("Backend login error:", error);
+        setError("Could not authenticate with the server.");
+        setLoading(false); // Stop loading on auth error
       }
+    };
 
-      const wrapUp = await res.json();
-      console.log("Received Wrap-Up Data from Server:", wrapUp); // <-- ADD THIS LINE
+    loginToBackend();
+  }, [session]);
 
-      
-      // Set all state from the single response
-      setData(wrapUp);
-      setSummary(wrapUp.summary);
-      if (wrapUp.diet_alignment) {
-        setDietAlignment(wrapUp.diet_alignment);
+  // ✅ 3. Update your main data-fetching effect
+  useEffect(() => {
+    // Wait until you have the token before running
+    if (!authToken) return;
+
+    async function generateAndFetchWrapUp() {
+      // setLoading(true) is already the default, so no need to set it again
+      try {
+        // --- THIS IS THE FIX ---
+        const res = await fetch(`${API_URL}/generate_wrapup`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+        // --- END FIX ---
+
+        if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.error || 'Failed to generate wrap-up data');
+        }
+
+        const wrapUp = await res.json();
+        setData(wrapUp);
+        setSummary(wrapUp.summary);
+        if (wrapUp.diet_alignment) {
+          setDietAlignment(wrapUp.diet_alignment);
+        }
+
+      } catch (e: any) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
       }
-
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
     }
-  }
 
   generateAndFetchWrapUp();
+  }, [authToken]); // This effect now depends on the authToken
 
 // The empty dependency array is correct, as we only want this to run on mount.
-}, []);
+
   // autoplay
   useEffect(() => {
     if (!isAutoPlaying) return
