@@ -32,14 +32,14 @@ interface NavBarProps {
 export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt }: NavBarProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { toggleCart, selectedItems } = useCart();
-  const isMobileApp = useIsMobileApp(); 
+  const { toggleCart, selectedItems, currentSessionSavings } = useCart(); // MODIFIED
+  const isMobileApp = useIsMobileApp();
   const cartCount = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
   const [cartBounce, setCartBounce] = React.useState(false);
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
-  const [listCount, setListCount] = useState(0); 
-  
+  const [listCount, setListCount] = useState(0);
+
     useEffect(() => {
     const fetchListCount = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -58,7 +58,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     };
     
     // Fetch the count when the component mounts and on login/logout
-    fetchListCount(); 
+    fetchListCount();
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
             fetchListCount();
@@ -281,6 +281,18 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
               {cartCount > 0 && (
                 <motion.span key={cartCount} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.3 }} className="ml-1 text-sm">
                   {cartCount}
+                </motion.span>
+              )}
+              {/* NEW: Display current session savings next to cart count on mobile */}
+              {isMobileApp && currentSessionSavings > 0 && (
+                <motion.span
+                  key={`savings-${currentSessionSavings}`}
+                  initial={{ x: 10, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  transition={{ duration: 0.3 }}
+                  className="absolute -bottom-2 -left-2 bg-yellow-400 text-yellow-900 text-[0.6rem] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap shadow"
+                >
+                  Save ${currentSessionSavings.toFixed(2)}
                 </motion.span>
               )}
             </motion.button>

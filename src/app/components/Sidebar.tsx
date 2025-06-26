@@ -1,3 +1,4 @@
+// components/Sidebar.tsx
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter, usePathname } from 'next/navigation';
@@ -16,11 +17,14 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
 import AnimatedLogo from './AnimatedLogo';
+import { useCart } from '@/contexts/CartContext'; // NEW
 
 export interface SidebarStats {
   totalItems: number;
   totalPrice: number;
   predictedSavings: number;
+  currentSessionSavings: number; // NEW
+  totalLifetimeSavings: number; // NEW
 }
 
 interface SidebarProps {
@@ -52,6 +56,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { totalLifetimeSavings } = useCart(); // NEW: Access totalLifetimeSavings
 
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
   const [userNickname, setUserNickname] = useState(userName || '');
@@ -143,7 +148,7 @@ export default function Sidebar({
     }
   };
 
-  // Mobile-specific styles
+  // Mobile-specific styles (unchanged, but will receive currentSessionSavings as part of stats)
   if (isMobileView) {
     return (
       <motion.div
@@ -169,8 +174,8 @@ export default function Sidebar({
                 {getUserStatusText()}
               </div>
             </div>
-            <button 
-              onClick={onClose} 
+            <button
+              onClick={onClose}
               className="p-3 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             >
               <X size={24} className={theme === 'dark' ? 'text-gray-300' : 'text-gray-700'} />
@@ -236,10 +241,10 @@ export default function Sidebar({
                       }
                     `}>
                       {React.cloneElement(item.icon, {
-                        className: isActive 
-                          ? 'text-white' 
-                          : theme === 'dark' 
-                            ? 'text-gray-300' 
+                        className: isActive
+                          ? 'text-white'
+                          : theme === 'dark'
+                            ? 'text-gray-300'
                             : 'text-gray-600'
                       })}
                     </div>
@@ -253,10 +258,10 @@ export default function Sidebar({
                       </h3>
                       <p className={`
                         text-sm mt-1
-                        ${isActive 
-                          ? 'text-white/80' 
-                          : theme === 'dark' 
-                            ? 'text-gray-400' 
+                        ${isActive
+                          ? 'text-white/80'
+                          : theme === 'dark'
+                            ? 'text-gray-400'
                             : 'text-gray-500'
                         }
                       `}>
@@ -269,15 +274,15 @@ export default function Sidebar({
                         <Lock size={20} className="text-gray-400" />
                       )}
                       {!disabled && (
-                        <ChevronRight 
-                          size={20} 
+                        <ChevronRight
+                          size={20}
                           className={
-                            isActive 
-                              ? 'text-white/60' 
-                              : theme === 'dark' 
-                                ? 'text-gray-500' 
+                            isActive
+                              ? 'text-white/60'
+                              : theme === 'dark'
+                                ? 'text-gray-500'
                                 : 'text-gray-400'
-                          } 
+                          }
                         />
                       )}
                     </div>
@@ -287,7 +292,7 @@ export default function Sidebar({
             </nav>
           </div>
 
-          {/* Stats Section for Grocery Hub */}
+          {/* Stats Section for Grocery Hub (Mobile) */}
           {pathname === '/smart_groceries' && stats && (
             <div className="p-6 border-t border-gray-200 dark:border-gray-700">
               <h3 className="text-xl font-bold mb-4 text-center">Shopping Stats</h3>
@@ -300,10 +305,21 @@ export default function Sidebar({
                   <p className="text-sm opacity-90">Total Price</p>
                   <p className="text-2xl font-bold">${stats.totalPrice.toFixed(2)}</p>
                 </div>
-                <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-4 text-white">
-                  <p className="text-sm opacity-90">Predicted Savings</p>
-                  <p className="text-2xl font-bold">${stats.predictedSavings.toFixed(2)}</p>
-                </div>
+                
+                {/* NEW: Current Session Savings for Mobile Sidebar */}
+                {stats.currentSessionSavings > 0 && (
+                    <div className="bg-gradient-to-r from-lime-500 to-green-500 rounded-2xl p-4 text-white">
+                        <p className="text-sm opacity-90">Session Savings</p>
+                        <p className="text-2xl font-bold">${stats.currentSessionSavings.toFixed(2)}</p>
+                    </div>
+                )}
+                {/* NEW: Total Lifetime Savings for Mobile Sidebar */}
+                {totalLifetimeSavings > 0 && (
+                    <div className="bg-gradient-to-r from-cyan-500 to-blue-500 rounded-2xl p-4 text-white">
+                        <p className="text-sm opacity-90">Lifetime Savings</p>
+                        <p className="text-2xl font-bold">${totalLifetimeSavings.toFixed(2)}</p>
+                    </div>
+                )}
               </div>
             </div>
           )}
@@ -312,7 +328,7 @@ export default function Sidebar({
     );
   }
 
-  // Desktop version (unchanged)
+  // Desktop version
   const statCardClasses = 'bg-black/30 rounded-lg p-3';
   const statLabelClasses = 'text-sm text-gray-400';
   const statValueClasses = 'text-xl font-bold';
@@ -419,12 +435,25 @@ export default function Sidebar({
                   ${stats.totalPrice.toFixed(2)}
                 </p>
               </div>
-              <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
-                <p className={`${statLabelClasses} text-gray-700`}>Predicted Savings</p>
-                <p className={`${statValueClasses} text-blue-400`}>
-                  ${stats.predictedSavings.toFixed(2)}
-                </p>
-              </div>
+
+              {/* NEW: Current Session Savings for Desktop Sidebar */}
+              {stats.currentSessionSavings > 0 && (
+                <div className={`${statCardClasses} bg-gradient-to-r from-lime-100 to-green-100`}>
+                    <p className={`${statLabelClasses} text-gray-700`}>Session Savings</p>
+                    <p className={`${statValueClasses} text-lime-600`}>
+                      ${stats.currentSessionSavings.toFixed(2)}
+                    </p>
+                </div>
+              )}
+              {/* NEW: Total Lifetime Savings for Desktop Sidebar */}
+              {totalLifetimeSavings > 0 && (
+                <div className={`${statCardClasses} bg-gradient-to-r from-cyan-100 to-blue-100`}>
+                    <p className={`${statLabelClasses} text-gray-700`}>Total Savings</p>
+                    <p className={`${statValueClasses} text-cyan-600`}>
+                      ${totalLifetimeSavings.toFixed(2)}
+                    </p>
+                </div>
+              )}
             </div>
           </div>
         )}

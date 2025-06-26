@@ -1,3 +1,4 @@
+// ShopProductCard.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
@@ -16,7 +17,7 @@ export interface ShopProductCardProps {
   save_amount?: number | string;
   category: string;
   selectedQuantity: number;
-  onQuantityChange: (id: number, delta: number, price?: number) => void;
+  onQuantityChange: (id: number, delta: number, price?: number, wasPrice?: number) => void; // MODIFIED
   theme: 'light' | 'dark';
   woolworths?: boolean;
   coles?: boolean;
@@ -27,7 +28,7 @@ export interface ShopProductCardProps {
 const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = ({ store, className }) => {
   const src = store === "woolworths" ? WoolLogo : ColesLogo;
   return (
-    <motion.div 
+    <motion.div
       className={`${className} w-6 h-6 rounded-full bg-white shadow p-1 flex items-center justify-center border border-gray-200`}
       whileHover={{ scale: 1.1 }}
       initial={{ scale: 0 }}
@@ -68,7 +69,7 @@ function ShopProductCard({
   estimated_next_purchase,
   predicted_quantity,
 }: ShopProductCardProps) {
-  
+
   const isDark = theme === 'dark';
   const cardBg = isDark ? 'bg-gray-800 text-white' : 'bg-white text-gray-900';
   const cardHoverEffect = isDark ? 'hover:bg-gray-750' : 'hover:bg-gray-50';
@@ -78,11 +79,11 @@ function ShopProductCard({
   const isRecommended = predicted_quantity && predicted_quantity > 0;
 
   return (
-    <motion.div 
+    <motion.div
       // ✅ CHANGED: Reduced padding from p-4 to p-3
       className={`${cardBg} ${cardHoverEffect} relative rounded-xl shadow-md border border-gray-200 p-3 flex flex-col transition-all duration-300 w-full`}
-      whileHover={{ 
-        y: -6, 
+      whileHover={{
+        y: -6,
         boxShadow: isDark ? '0 10px 20px rgba(0,0,0,0.25)' : '0 10px 20px rgba(0,0,0,0.1)',
         scale: 1.03
       }}
@@ -90,23 +91,23 @@ function ShopProductCard({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
-    >      
+    >
       {/* Store Badges */}
       <div className="absolute top-2 left-2 flex space-x-1.5 z-10">
         {woolworths && <Badge store="woolworths" />}
         {coles && <Badge store="coles" />}
       </div>
-      
+
       {/* Product Image */}
       {/* ✅ CHANGED: Reduced image container height from h-36 to h-24 */}
       <div className="relative mb-2 flex items-center justify-center h-24 w-full">
         {image_url ? (
-          <Image 
-            src={image_url} 
-            alt={product_name} 
-            fill 
+          <Image
+            src={image_url}
+            alt={product_name}
+            fill
             sizes="20vw"
-            style={{ objectFit: 'contain' }} 
+            style={{ objectFit: 'contain' }}
             className="transition-all duration-300 drop-shadow-sm"
           />
         ) : (
@@ -122,7 +123,7 @@ function ShopProductCard({
         <h3 className="text-xs font-semibold break-words line-clamp-2 leading-tight min-h-[2.1rem]">
           {product_name}
         </h3>
-        
+
         <div className="flex-grow space-y-1">
           <div className="flex items-baseline gap-1.5">
             {/* ✅ CHANGED: Reduced font size for price */}
@@ -142,7 +143,7 @@ function ShopProductCard({
             </div>
           )}
         </div>
-        
+
         <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'} truncate font-medium uppercase tracking-wide pt-1`}>
           {category}
         </p>
@@ -154,21 +155,21 @@ function ShopProductCard({
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
-          onClick={() => onQuantityChange(id, -1, price)}
+          onClick={() => onQuantityChange(id, -1, price, parsedWasPrice)} // MODIFIED
           disabled={selectedQuantity <= 0}
           // ✅ CHANGED: Reduced padding
           className={`p-2 rounded-md transition-all duration-200 ${
-            selectedQuantity <= 0 
-              ? 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-600 dark:text-gray-500' 
-              : isDark 
-                ? 'bg-gray-600 text-white hover:bg-gray-500' 
+            selectedQuantity <= 0
+              ? 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-600 dark:text-gray-500'
+              : isDark
+                ? 'bg-gray-600 text-white hover:bg-gray-500'
                 : 'bg-white hover:bg-gray-50 shadow-sm text-gray-700'
           }`}
         >
           <Minus size={14} />
         </motion.button>
 
-        <motion.span 
+        <motion.span
           // ✅ CHANGED: Reduced font size
           className="font-bold text-base w-8 text-center"
           key={selectedQuantity}
@@ -179,11 +180,11 @@ function ShopProductCard({
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
-          onClick={() => onQuantityChange(id, 1, price)}
+          onClick={() => onQuantityChange(id, 1, price, parsedWasPrice)} // MODIFIED
           // ✅ CHANGED: Reduced padding
           className={`p-2 rounded-md transition-all duration-200 shadow-sm ${
-            isDark 
-              ? 'bg-emerald-600 text-white hover:bg-emerald-500' 
+            isDark
+              ? 'bg-emerald-600 text-white hover:bg-emerald-500'
               : 'bg-emerald-500 text-white hover:bg-emerald-600'
           }`}
         >

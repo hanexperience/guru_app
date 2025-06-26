@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
+import { useCart } from '@/contexts/CartContext'; // Import useCart
 
 // --- TYPE DEFINITIONS ---
 
@@ -34,6 +35,8 @@ export type GroceryItem = {
   coles_product_id?: string;
   unitSize?: number;
   unitType?: string;
+  // Added was_price for potential comparison display, if needed later for better savings display in card itself
+  was_price?: number; // ADDED
 };
 
 export type CatalogEntry = {
@@ -47,6 +50,8 @@ export type CatalogEntry = {
   unitSize?: number;
   unitType?: string;
   matchScore?: number;
+  // Added was_price, as comparison results might have sale prices
+  was_price?: number; // ADDED
 };
 
 type ComparisonVariant = GroceryItem | CatalogEntry;
@@ -58,7 +63,7 @@ export type GlobalPriceComparisonViewProps = {
   onBack: () => void;
   theme: "light" | "dark";
   storeFilter: "all" | "woolworths" | "coles";
-  onUpdateCart: (originalItemId: number, currentlySelectedId: number, newItem: ComparisonVariant) => void;
+  onUpdateCart: (originalItemId: number, currentlySelectedId: number, newItem: ComparisonVariant, originalPriceOfItemInCart: number, newItemPrice: number) => void; // MODIFIED
 };
 
 // --- HELPER FUNCTIONS ---
@@ -98,13 +103,14 @@ const StoreLogo = ({ store, isDarkMode, size = 24 }: {
 const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, selectedItems }: {
     originalItem: GroceryItem;
     variants: ComparisonVariant[];
-    onUpdateCart: (originalItemId: number, currentlySelectedId: number, newItem: ComparisonVariant) => void;
+    onUpdateCart: (originalItemId: number, currentlySelectedId: number, newItem: ComparisonVariant, originalPriceOfItemInCart: number, newItemPrice: number) => void; // MODIFIED
     theme: "light" | "dark";
     selectedItems: Record<number, any>;
 }) => {
     const [activeIndex, setActiveIndex] = useState(0);
     const [showAllAlternatives, setShowAllAlternatives] = useState(false);
     const isDarkMode = theme === 'dark';
+    const { selectedItems: cartSelectedItems } = useCart(); // Keep cartSelectedItems for quantity
 
     const allPossibleItems = useMemo(() => [originalItem, ...variants], [originalItem, variants]);
     const currentItemInCart = allPossibleItems.find(v => selectedItems[v.id]);
@@ -124,14 +130,23 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
     const handleSwap = (variant?: ComparisonVariant) => {
         const itemToSwap = variant || activeVariant;
         if (itemToSwap) {
-            const currentIdToRemove = currentItemInCart ? currentItemInCart.id : originalItem.id;
-            onUpdateCart(originalItem.id, currentIdToRemove, itemToSwap);
+            const currentIdInCart = currentItemInCart ? currentItemInCart.id : originalItem.id;
+            const currentPriceInCart = currentItemInCart ? currentItemInCart.price : originalItem.price; // Price of the item *currently* in the cart
+            const newItemPrice = itemToSwap.price; // Price of the new item to swap to
+
+            // DELETED: logSavingEvent here
+            onUpdateCart(originalItem.id, currentIdInCart, itemToSwap, currentPriceInCart, newItemPrice); // Pass prices to onUpdateCart
         }
     };
 
     const handleUndoSwap = () => {
         if (currentItemInCart) {
-            onUpdateCart(originalItem.id, currentItemInCart.id, originalItem);
+            const currentIdInCart = currentItemInCart.id;
+            const currentPriceInCart = currentItemInCart.price; // Price of the item *currently* in the cart
+            const originalPriceOfItem = originalItem.price; // Price of the original item to swap back to
+
+            // DELETED: logSavingEvent here
+            onUpdateCart(originalItem.id, currentIdInCart, originalItem, currentPriceInCart, originalPriceOfItem); // Pass prices to onUpdateCart
         }
     };
 
@@ -383,101 +398,91 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
 };
 
 // --- MAIN VIEW COMPONENT ---
-const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
-  items, comparisonVariants, selectedItems, onBack, theme, storeFilter, onUpdateCart,
-}) => {
-    const originalItems = items;
+    const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
+      items, comparisonVariants, selectedItems, onBack, theme, storeFilter, onUpdateCart,
+    }) => {
+        const originalItems = items;
 
-    const totalSavings = useMemo(() => {
-        let totalAmount = 0;
-        let itemsWithSavings = 0;
+        const totalSavings = useMemo(() => {
+            let totalAmount = 0;
+            let itemsWithSavings = 0;
 
-        originalItems.forEach(item => {
-            const variants = comparisonVariants[item.id];
-            if (variants && variants.length > 0) {
-                const bestDeal = variants.reduce((best, current) =>
-                    (current.price / (current.unitSize || 1)) < (best.price / (best.unitSize || 1)) ? current : best
-                );
-                const savings = item.price - bestDeal.price;
-                if (savings > 0) {
-                    totalAmount += savings;
-                    itemsWithSavings++;
+            originalItems.forEach(item => {
+                const variants = comparisonVariants[item.id];
+                if (variants && variants.length > 0) {
+                    const bestDeal = variants.reduce((best, current) =>
+                        (current.price / (current.unitSize || 1)) < (best.price / (best.unitSize || 1)) ? current : best
+                    );
+                    const savings = item.price - bestDeal.price;
+                    if (savings > 0) {
+                        totalAmount += savings;
+                        itemsWithSavings++;
+                    }
                 }
-            }
-        });
+            });
 
-        return { amount: totalAmount, itemsCount: itemsWithSavings };
-    }, [originalItems, comparisonVariants]);
+            return { amount: totalAmount, itemsCount: itemsWithSavings };
+        }, [originalItems, comparisonVariants]);
 
-    return (
-        <div className="min-h-screen">
-            <div className={`sticky top-0 z-50 border-b backdrop-blur-sm ${
-                theme === 'dark'
-                    ? 'bg-gray-900/80 border-gray-700'
-                    : 'bg-white/80 border-gray-200'
-            }`}>
-                <div className="px-6 py-4">
-                    <div className="flex items-center justify-between">
-                        <button
-                            onClick={onBack}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all hover:scale-105 ${
-                                theme === 'dark'
-                                    ? 'text-gray-300 hover:text-white hover:bg-gray-800'
-                                    : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
-                            }`}
-                        >
-                            <ChevronLeft size={20} />
-                            Back to List
-                        </button>
+        return (
+            <div className="min-h-screen">
+                <div className={`sticky top-0 z-50 border-b backdrop-blur-sm ${
+                    theme === 'dark'
+                        ? 'bg-gray-900/80 border-gray-700'
+                        : 'bg-white/80 border-gray-200'
+                }`}>
+                    <div className="px-6 py-4">
+                        <div className="flex items-center justify-between">
 
-                        {totalSavings.amount > 0 && (
-                            <motion.div
-                                initial={{ opacity: 0, scale: 0.9 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                className="flex items-center gap-3 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-lg"
-                            >
-                                <TrendingDown className="text-green-500" size={20} />
-                                <div className="text-center">
-                                    <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                                        Potential Savings
-                                    </p>
-                                    <p className="text-lg font-bold text-green-700 dark:text-green-300">
-                                        ${totalSavings.amount.toFixed(2)}
-                                    </p>
-                                    <p className="text-xs text-green-600 dark:text-green-400">
-                                        on {totalSavings.itemsCount} item{totalSavings.itemsCount !== 1 ? 's' : ''}
-                                    </p>
-                                </div>
-                            </motion.div>
-                        )}
+
+                            {totalSavings.amount > 0 && (
+                                <motion.div
+                                    initial={{ opacity: 0, scale: 0.9 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    className="flex items-center gap-3 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-lg"
+                                >
+                                    <TrendingDown className="text-green-500" size={20} />
+                                    <div className="text-center">
+                                        <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                                            Potential Savings
+                                        </p>
+                                        <p className="text-lg font-bold text-green-700 dark:text-green-300">
+                                            ${totalSavings.amount.toFixed(2)}
+                                        </p>
+                                        <p className="text-xs text-green-600 dark:text-green-400">
+                                            on {totalSavings.itemsCount} item{totalSavings.itemsCount !== 1 ? 's' : ''}
+                                        </p>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </div>
                     </div>
                 </div>
+
+                <div className="px-6 py-8 space-y-8">
+                    {originalItems.map((cartItem, index) => {
+                        const variants = comparisonVariants[cartItem.id] || [];
+
+                        return (
+                            <motion.div
+                                key={cartItem.id}
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: index * 0.1 }}
+                            >
+                                <EnhancedComparisonCard
+                                    originalItem={cartItem}
+                                    variants={variants}
+                                    onUpdateCart={onUpdateCart}
+                                    theme={theme}
+                                    selectedItems={selectedItems}
+                                />
+                            </motion.div>
+                        );
+                    })}
+                </div>
             </div>
-
-            <div className="px-6 py-8 space-y-8">
-                {originalItems.map((cartItem, index) => {
-                    const variants = comparisonVariants[cartItem.id] || [];
-
-                    return (
-                        <motion.div
-                            key={cartItem.id}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.1 }}
-                        >
-                            <EnhancedComparisonCard
-                                originalItem={cartItem}
-                                variants={variants}
-                                onUpdateCart={onUpdateCart}
-                                theme={theme}
-                                selectedItems={selectedItems}
-                            />
-                        </motion.div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-};
-
+        );
+    };
+    
 export default GlobalPriceComparisonView;

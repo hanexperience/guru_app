@@ -13,7 +13,7 @@ import { useIsMobileApp } from '@/hooks/useIsMobileApp'
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
-
+import { useCart } from '@/contexts/CartContext'; // NEW
 
 // ... (all type definitions remain the same)
 type SelectedItem = CartSelectedItemLocal;
@@ -75,6 +75,7 @@ export default function SideCart(props: ExternalSideCartProps) {
     startGuidedSearch, // Now TypeScript knows this function exists
   } = props;
 
+  const { logSavingEvent, adjustCurrentSessionSavings } = useCart(); // MODIFIED
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
 
   const [promptConfig, setPromptConfig] = useState<{
@@ -155,7 +156,7 @@ export default function SideCart(props: ExternalSideCartProps) {
     if ('store' in item && item.store === 'coles') isColes = true;
     if (!('vendor' in item) && !('store' in item)) {
         if ('woolworths_product_id' in item && !!item.woolworths_product_id) isWoolies = true;
-        if ('coles_product_id' in item && !!item.coles_product_id) isColes = true;
+        if (!!item.coles_product_id) isColes = true;
     }
     if (vendorFilter === 'woolworths') return isWoolies;
     if (vendorFilter === 'coles') return isColes;
@@ -182,11 +183,12 @@ export default function SideCart(props: ExternalSideCartProps) {
   }, [analysis, getItemData, vendorFilter]);
 
 
+
 async function handleAnalyze() {
-    setAnalysisLoading(true); 
-    setAnalysisError(null); 
-    setAnalysis(null); 
-    setIsRecsPanelVisible(false); 
+    setAnalysisLoading(true);
+    setAnalysisError(null);
+    setAnalysis(null);
+    setIsRecsPanelVisible(false);
     setAppliedSwaps({}); // Reset swaps for a new analysis
 
     try {
@@ -216,7 +218,7 @@ async function handleAnalyze() {
         setAnalysis(resultData);
 
         // If it's mobile and we have recommendations, just set the flag to show the overlay.
-        if (resultData.recommendations && resultData.recommendations.length > 0) {
+        if (resultData.recommendations && resultData.recommendataions.length > 0) {
             setIsRecsPanelVisible(true);
         }
 
@@ -242,9 +244,9 @@ async function handleAnalyze() {
                 onAddDynamicProducts(newProductsForContext);
             }
         }
-    } catch (e: any) { 
-        setAnalysisError(e.message || "Failed to analyze cart."); 
-        setAnalysis(null); 
+    } catch (e: any) {
+        setAnalysisError(e.message || "Failed to analyze cart.");
+        setAnalysis(null);
     }
     finally { setAnalysisLoading(false); }
 }
@@ -314,13 +316,18 @@ async function handleAnalyze() {
     const originalCartItem = selectedItems[originalDbId];
     if (!originalCartItem) return;
     const quantityToSwap = originalCartItem.quantity;
+    
+    // Calculate saving and update session total, but DON'T log to DB here
+    if (replacementAlternative.price < originalItem.price && quantityToSwap > 0) {
+        const savingAmount = (originalItem.price - replacementAlternative.price) * quantityToSwap;
+        adjustCurrentSessionSavings(savingAmount); // Use the new function to adjust total
+    }
+
     onQuantityChange(originalDbId, -quantityToSwap, originalCartItem.price);
     onQuantityChange(replacementDbId, quantityToSwap, replacementAlternative.price);
     const newSwapInfo = { replacement_db_id: replacementDbId, price: replacementAlternative.price, replacement_vendor_sku: replacementAlternative.product_id || replacementAlternative.vendor_product_code || '' };
     setAppliedSwaps(prev => ({ ...prev, [originalDbId]: newSwapInfo }));
     try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) throw new Error("User not found");
         const { data: analysisRow, error: fetchErr } = await supabase.from('cart_analyses').select('applied_swaps').eq('id', analysis.analysisId).single();
         if (fetchErr) throw fetchErr;
         const currentSwaps = (analysisRow?.applied_swaps as any[]) || [];
@@ -343,6 +350,13 @@ async function handleAnalyze() {
     const replacementCartItem = selectedItems[replacement_db_id];
     if (!replacementCartItem) return;
     const quantityToSwap = replacementCartItem.quantity;
+
+    // Calculate negative saving and update session total
+    if (replacementCartItem.price < original_item.price && quantityToSwap > 0) {
+        const lostSavingAmount = (original_item.price - replacementCartItem.price) * quantityToSwap;
+        adjustCurrentSessionSavings(-lostSavingAmount); // Adjust by subtracting the lost saving
+    }
+
     onQuantityChange(replacement_db_id, -quantityToSwap, replacementCartItem.price);
     onQuantityChange(originalItemDbId, quantityToSwap, original_item.price);
     const newAppliedSwaps = { ...appliedSwaps };
@@ -366,13 +380,19 @@ async function handleAnalyze() {
       if (rec.alternatives.length > 0) {
         const bestAlternative = rec.alternatives[0];
         const originalDbId = rec.original_item.db_id;
-        const replacementDbId = bestAlternative.db_id;
         const originalCartItem = selectedItems[originalDbId];
         if (originalCartItem && originalCartItem.quantity > 0) {
           const quantityToSwap = originalCartItem.quantity;
+          
+          // Calculate saving and update session total
+          if (bestAlternative.price < rec.original_item.price) {
+              const savingAmount = (rec.original_item.price - bestAlternative.price) * quantityToSwap;
+              adjustCurrentSessionSavings(savingAmount);
+          }
+
           onQuantityChange(originalDbId, -quantityToSwap, originalCartItem.price);
-          onQuantityChange(replacementDbId, quantityToSwap, bestAlternative.price);
-          const swapDetail = { replacement_db_id: replacementDbId, price: bestAlternative.price, replacement_vendor_sku: bestAlternative.product_id || bestAlternative.vendor_product_code };
+          onQuantityChange(bestAlternative.db_id, quantityToSwap, bestAlternative.price);
+          const swapDetail = { replacement_db_id: bestAlternative.db_id, price: bestAlternative.price, replacement_vendor_sku: bestAlternative.product_id || bestAlternative.vendor_product_code };
           newAppliedSwapsState[originalDbId] = swapDetail;
           allSwapsForDbUpdate.push({ original_db_id: originalDbId, ...swapDetail });
         }
@@ -482,11 +502,11 @@ return (
     <>
       {/* 1. The Mobile Recommendations Overlay - this is separate and overlays everything */}
       {isMobileApp && (
-          <RecommendationsOverlay 
+          <RecommendationsOverlay
             // This `show` prop now controls the overlay's visibility
             show={isRecsPanelVisible && !!analysis}
             recommendations={filteredRecommendations}
-            analysis={analysis} 
+            analysis={analysis}
             onClose={hideRecommendationsPanel}
             onAcceptSwap={onAcceptSwap}
             onSwapBack={handleSwapBack}
@@ -502,7 +522,7 @@ return (
         {isOpen && (
           <>
             {/* This is the faded background overlay */}
-            <motion.div 
+            <motion.div
               key="side-cart-backdrop"
               className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
               initial={{ opacity: 0 }}
@@ -512,7 +532,7 @@ return (
             />
 
             {/* This is the main container for all sliding panels (cart, desktop recs) */}
-            <motion.div 
+            <motion.div
               key="side-cart-panels"
               className="fixed top-0 right-0 bottom-0 flex z-50"
               initial={{ x: '100%' }}
@@ -522,7 +542,7 @@ return (
             >
               {/* This is your existing DESKTOP recommendations panel */}
               {analysis && analysis.recommendations && analysis.recommendations.length > 0 && isRecsPanelVisible && !isMobileApp && (
-                <motion.div 
+                <motion.div
                   className={`border-l overflow-hidden ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'} w-[34rem]`}
                   initial={{ x: '100%', opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
@@ -542,16 +562,16 @@ return (
                   </div>
                   <div className="flex-1 overflow-y-auto p-4 space-y-3 h-[calc(100vh-5rem)]">
                     {filteredRecommendations.map((rec, index) => (
-                      <CompactRecommendationCard 
-                           key={`rec-${rec.original_item.db_id}`} 
-                           recommendation={rec} 
-                           index={index} 
-                           onAcceptSwap={onAcceptSwap} 
-                           onSwapBack={handleSwapBack} 
-                           isSwapped={!!appliedSwaps[rec.original_item.db_id]} 
-                           selectedItems={selectedItems} 
-                           isDark={isDark} 
-                       />                      
+                      <CompactRecommendationCard
+                           key={`rec-${rec.original_item.db_id}`}
+                           recommendation={rec}
+                           index={index}
+                           onAcceptSwap={onAcceptSwap}
+                           onSwapBack={handleSwapBack}
+                           isSwapped={!!appliedSwaps[rec.original_item.db_id]}
+                           selectedItems={selectedItems}
+                           isDark={isDark}
+                       />
                     ))}
                   </div>
                 </motion.div>
@@ -582,6 +602,9 @@ return (
                       <AnimatePresence>
                         {visibleEntries.map(({ db_id, ...selData }) => {
                           if (typeof db_id !== 'number') return null;
+                          // Pass was_price to ProductCard if available (optional)
+                          const item = getItemData(db_id);
+                          // Ensure ProductCard gets accurate price and was_price for its own display
                           return (<ProductCard key={`cart-item-${db_id}`} id={String(db_id)} sel={selData as SelectedItem} />);
                         })}
                       </AnimatePresence>

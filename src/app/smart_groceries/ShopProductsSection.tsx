@@ -1,3 +1,4 @@
+// ShopProductsSection.tsx
 "use client";
 import React from "react";
 import { Loader } from "lucide-react"; 
@@ -26,7 +27,7 @@ export interface ShopProductsSectionProps {
   isLoading: boolean;
   theme: "light" | "dark";
   selectedItems: Record<number, { quantity: number; price: number }>;
-  onQuantityChange: (db_id: number, delta: number, price: number) => void;
+  onQuantityChange: (db_id: number, delta: number, price: number, wasPrice?: number) => void;
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
@@ -61,20 +62,24 @@ export default function ShopProductsSection({
 
   return (
     <div className="w-full">
-      {/* ✅ IMPROVED: Changed grid-cols-1 to grid-cols-2 for a better mobile default */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
           <ShopProductCard
-            key={`${p.vendor}-${p.db_id}`}
+            key={`<span class="math-inline">\{p\.vendor\}\-</span>{p.db_id}`}
             id={p.db_id}
             image_url={p.image_url ?? undefined}
             product_name={p.product_name}
             price={p.price ?? 0}
             was_price={p.was_price ?? undefined}
             save_amount={p.save_amount ?? undefined}
-            category={p.category_path ?? "Uncategorized"} 
+            category={p.category_path ?? "Uncategorized"}
             selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
-            onQuantityChange={(id, delta) => onQuantityChange(id, delta, p.price ?? 0)}
+            onQuantityChange={(id, delta, cardPrice) => onQuantityChange(
+                id,
+                delta,
+                cardPrice,
+                p.was_price === null ? undefined : p.was_price
+            )}         
             theme={theme}
             woolworths={p.vendor === 'woolworths'}
             coles={p.vendor === 'coles'}

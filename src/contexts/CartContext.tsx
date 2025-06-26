@@ -50,7 +50,7 @@ interface CartContextType {
   sendToBoth: (items: { vendor_product_code: string; quantity: number }[]) => void;
   shopProductsByVendor: { woolworths: ShopProduct[]; coles: ShopProduct[] };
   handleShopProductsUpdate: (items: ShopProduct[], vendor: Vendor) => void;
-  handleQuantityChange: (id: number, change: number, price: number) => void;
+  handleQuantityChange: (id: number, change: number, price: number, wasPrice?: number) => void; 
   clearAll: () => void;
   setPredictedItemsInContext: (items: GroceryItem[]) => void;
   setOrderedItemsInContext: (items: GroceryItem[]) => void;
@@ -63,6 +63,18 @@ interface CartContextType {
   startGuidedSearch: (store: Exclude<Vendor, "all">, items: any[]) => void;
   nextGuidedItem: () => void;
   endGuidedSearch: () => void;
+  currentSessionSavings: number; 
+  totalLifetimeSavings: number; 
+  logSavingEvent: (
+    type: 'item_on_sale' | 'price_comparison_swap' | 'recommendation_swap' | 'session_total', 
+    itemId: number | null, 
+    originalPrice: number | null, 
+    savedPrice: number | null, 
+    quantity: number | null, 
+    amountSaved: number, 
+    sessionId?: string 
+  ) => Promise<void>; 
+  adjustCurrentSessionSavings: (amount: number) => void; 
 }
 
 
@@ -81,12 +93,83 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [vendorFilter, setVendorFilter] = useState<Vendor>("all");
   const [loginRequest, setLoginRequest] = useState<{ store: 'woolworths' | 'coles' } | null>(null);
 
-    const [isGuidedSearchActive, setIsGuidedSearchActive] = useState(false);
+  const [isGuidedSearchActive, setIsGuidedSearchActive] = useState(false);
   const [guidedItems, setGuidedItems] = useState<any[]>([]);
   const [currentGuidedItemIndex, setCurrentGuidedItemIndex] = useState(0);
   const [guidedStore, setGuidedStore] = useState<Exclude<Vendor, "all">>('woolworths');
 
-  // --- NEW FUNCTIONS TO CONTROL THE GUIDED SEARCH ---
+  const [currentSessionSavings, setCurrentSessionSavings] = useState<number>(0);
+  const [totalLifetimeSavings, setTotalLifetimeSavings] = useState<number>(0);
+
+  const logSavingEvent = useCallback(async (
+    type: 'item_on_sale' | 'price_comparison_swap' | 'recommendation_swap' | 'session_total', 
+    itemId: number | null, 
+    originalPrice: number | null, 
+    savedPrice: number | null, 
+    quantity: number | null, 
+    amountSaved: number, 
+    sessionId?: string
+  ) => {
+    if (!userId) {
+      console.warn("User not logged in, cannot log saving event.");
+      return;
+    }
+
+    if (amountSaved <= 0 && type !== 'session_total') return; 
+
+    try {
+      const { data, error } = await supabase
+        .from('user_savings')
+        .insert({
+          user_id: userId,
+          session_id: sessionId,
+          amount_saved: amountSaved,
+          event_type: type,
+          item_id: itemId, 
+          original_price: originalPrice, 
+          saved_price: savedPrice, 
+          quantity: quantity, 
+        });
+
+      if (error) {
+        console.error("Error logging saving event:", error.message);
+      } else {
+        console.log("Saving event logged:", data);
+        if (type === 'session_total') {
+            setTotalLifetimeSavings(prev => prev + amountSaved);
+        }
+      }
+    } catch (e) {
+      console.error("Exception logging saving event:", e);
+    }
+  }, [userId]);
+
+
+  useEffect(() => {
+    const fetchTotalSavings = async () => {
+      if (!userId) return;
+      try {
+        const { data, error } = await supabase
+          .from('user_savings')
+          .select('amount_saved')
+          .eq('user_id', userId);
+
+        if (error) {
+          console.error("Error fetching total lifetime savings:", error.message);
+          return;
+        }
+
+        const sum = data.reduce((acc, current) => acc + current.amount_saved, 0);
+        setTotalLifetimeSavings(sum);
+      } catch (e) {
+        console.error("Exception fetching total lifetime savings:", e);
+      }
+    };
+
+    fetchTotalSavings();
+  }, [userId]);
+
+
   const startGuidedSearch = (store: Exclude<Vendor, "all">, items: any[]) => {
     const itemsWithName = items.filter(item => item.quantity > 0 && item.item_name);
     if (itemsWithName.length > 0) {
@@ -136,7 +219,11 @@ const sendToStore = useCallback(
         return;
       }
 
-      // Desktop flow remains unchanged
+      if (currentSessionSavings > 0) {
+          logSavingEvent('session_total', null, null, null, null, currentSessionSavings, `session_${Date.now()}`);
+          setCurrentSessionSavings(0);
+      }
+
       if (!isMobileApp || !Capacitor.isNativePlatform()) {
         window.postMessage({ action: `sendTo${capitalizedStore}`, items: itemsWithQuantity }, "*");
         return;
@@ -146,29 +233,26 @@ const sendToStore = useCallback(
       let navigationUrl = '';
 
       if (store === 'woolworths') {
-        // Woolworths supports multiple "searchTerm" parameters for a multi-product search.
         const searchTerms = itemsWithQuantity
           .map(item => `searchTerm=${encodeURIComponent(item.item_name!)}`)
           .join('&');
         navigationUrl = `https://www.woolworths.com.au/shop/search/products?${searchTerms}`;
 
       } else if (store === 'coles') {
-        // Coles works best with a single search query with space-separated terms.
         const searchTerms = encodeURIComponent(itemsWithQuantity.map(item => item.item_name!).join(' '));
         navigationUrl = `https://www.coles.com.au/search?q=${searchTerms}`;
       }
 
       if (navigationUrl) {
-        // We use the stable pop-up browser for both.
         await Browser.open({ url: navigationUrl });
         toast.dismiss();
       } else {
         toast.error("Could not generate a search URL for the selected store.");
       }
     },
-    [isMobileApp]
+    [isMobileApp, currentSessionSavings, logSavingEvent]
   ); 
-  // Auto-retry listener for mobile login flow - with corrected dependency array
+  
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       const listenerPromise = Browser.addListener('browserFinished', () => {
@@ -180,19 +264,59 @@ const sendToStore = useCallback(
       });
       return () => { listenerPromise.then(listener => listener.remove()); };
     }
-  }, [retryAction, sendToStore]); // Added sendToStore to dependency array
+  }, [retryAction, sendToStore]);
 
 
   const clearLoginRequest = () => setLoginRequest(null);
   const toggleCart = useCallback(() => setCartOpen(prev => !prev), []);
   const handleShopProductsUpdate = useCallback((newItems: ShopProduct[], vendor: Vendor) => { if (!vendor || (vendor !== 'woolworths' && vendor !== 'coles')) return; setShopProductsByVendor(currentData => { const itemsMap = new Map<number, ShopProduct>((currentData[vendor] || []).map(item => [item.db_id, item])); newItems.forEach(newItem => { if (newItem?.db_id) itemsMap.set(newItem.db_id, newItem); }); return { ...currentData, [vendor]: Array.from(itemsMap.values()) }; }); }, []);
   const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => { if (!newProducts || newProducts.length === 0) return; setDynamicProducts(current => { const productMap = new Map(current.map(p => [p.id, p])); newProducts.forEach(p => productMap.set(p.id, p)); return Array.from(productMap.values()); }); }, []);
-  const handleQuantityChange = useCallback((id: number, change: number, price: number) => { if (typeof id !== 'number' || isNaN(id)) return; setSelectedItems(prev => { const currentQuantity = prev[id]?.quantity || 0; const newQuantity = Math.max(0, currentQuantity + change); if (newQuantity === 0) { const { [id]: _, ...rest } = prev; return rest; } return { ...prev, [id]: { quantity: newQuantity, price: prev[id]?.price || price } }; }); }, []);
-  const clearAll = useCallback(() => { setSelectedItems({}); }, []);
-  const sendToBoth = useCallback((items: { vendor_product_code: string, quantity: number }[]) => { if (isMobileApp && Capacitor.isNativePlatform()) { toast.error("Sending to both stores at once is not currently supported on mobile."); } else { window.postMessage({ action: "sendToWoolworths", items }, "*"); window.postMessage({ action: "sendToColes", items }, "*"); } }, [isMobileApp]);
+  
+  const handleQuantityChange = useCallback((id: number, change: number, price: number, wasPrice?: number) => {
+    if (typeof id !== 'number' || isNaN(id)) return;
+
+    // 1. Calculate savings adjustment based on this action
+    if (wasPrice && wasPrice > price) {
+        const savingPerUnit = wasPrice - price;
+        const savingChangeForThisAction = savingPerUnit * change; // 'change' will be +1 or -1
+        
+        // Use functional update to avoid race conditions
+        setCurrentSessionSavings(prevSavings => prevSavings + savingChangeForThisAction);
+    }
+
+    // 2. Update the state of selected items
+    setSelectedItems(prevItems => {
+        const currentQuantity = prevItems[id]?.quantity || 0;
+        const newQuantity = Math.max(0, currentQuantity + change);
+
+        if (newQuantity === 0) {
+            const { [id]: _, ...rest } = prevItems;
+            return rest;
+        }
+
+        return {
+            ...prevItems,
+            [id]: {
+                quantity: newQuantity,
+                price: price // FIX: Always use the fresh price from the product card
+            }
+        };
+    });
+  }, [setSelectedItems, setCurrentSessionSavings]); // Dependencies are stable setters
+
+  const adjustCurrentSessionSavings = useCallback((amount: number) => {
+    setCurrentSessionSavings(prev => prev + amount);
+}, [setCurrentSessionSavings]);
+
+  const clearAll = useCallback(() => {
+    setSelectedItems({});
+    setCurrentSessionSavings(0); 
+  }, [setCurrentSessionSavings]);
+
+  const sendToBoth = useCallback((items: { vendor_product_code: string, quantity: number }[]) => { if (isMobileApp && Capacitor.isNativePlatform()) { toast.error("Sending to both stores at once is not currently supported on mobile."); } else { window.postMessage({ action: "sendToWoolworths", items }, "*"); window.post.Message({ action: "sendToColes", items }, "*"); } }, [isMobileApp]);
   const setPredictedItemsInContext = useCallback((items: GroceryItem[]) => setPredicted(items), []);
   const setOrderedItemsInContext = useCallback((items: GroceryItem[]) => setOrdered(items), []);
-  const allProductsForCart: GroceryItem[] = useMemo(() => { const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { if (typeof p.db_id !== 'number') return null; const price = typeof p.price === 'number' ? p.price : 0; return { id: p.db_id, item_name: p.product_name ?? 'Unknown', price, category: p.category_path ?? 'Shop', image_url: p.image_url ?? undefined, woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, coles_product_id: p.vendor === 'coles' ? p.id : undefined, vendor: p.vendor, prices: { woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] }, }; }).filter((item): item is GroceryItem => item !== null); const uniqueMap: Record<number, GroceryItem> = {}; [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { if (item?.id) { const existing = uniqueMap[item.id] || {}; uniqueMap[item.id] = { ...existing, ...item }; } }); return Object.values(uniqueMap); }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
+  const allProductsForCart: GroceryItem[] = useMemo(() => { const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { if (typeof p.db_id !== 'number') return null; const price = typeof p.price === 'number' ? p.price : 0; return { id: p.db_id, item_name: p.product_name ?? 'Unknown', price, category: p.category_path ?? 'Shop', image_url: p.image_url ?? undefined, woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, coles_product_id: p.vendor === 'coles' ? p.id : undefined, vendor: p.vendor, prices: { woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] }, was_price: p.was_price ?? undefined }; }).filter((item): item is GroceryItem => item !== null); const uniqueMap: Record<number, GroceryItem> = {}; [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { if (item?.id) { const existing = uniqueMap[item.id] || {}; uniqueMap[item.id] = { ...existing, ...item }; } }); return Object.values(uniqueMap); }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
 
   return (
     <CartContext.Provider value={{
@@ -206,7 +330,11 @@ const sendToStore = useCallback(
       currentGuidedItemIndex,
       startGuidedSearch,
       nextGuidedItem,
-      endGuidedSearch
+      endGuidedSearch,
+      currentSessionSavings, 
+      totalLifetimeSavings, 
+      logSavingEvent,
+      adjustCurrentSessionSavings
     }}>
       {children}
     </CartContext.Provider>
