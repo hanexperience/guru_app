@@ -239,10 +239,17 @@ export default function EnhancedControls({
   };
 
   if (isMobileApp) {
+    // Sort cards so the active one appears at the bottom
+    const sortedCards = [...mobileCards].sort((a, b) => {
+      if (a.id === viewMode) return 1; // Active card goes to end (bottom)
+      if (b.id === viewMode) return -1;
+      return 0; // Keep original order for non-active cards
+    });
+
     return (
       <div className="mb-6 px-4">
         <div className="space-y-4">
-          {mobileCards.map((card) => {
+          {sortedCards.map((card) => {
             const Icon = card.icon;
             const isExpanded = expandedCard === card.id;
             const isActive = viewMode === card.id;

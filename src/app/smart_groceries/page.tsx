@@ -128,7 +128,7 @@ export default function SmartGroceries() {
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [comparisonStoreFilter, setComparisonStoreFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
   
-  const effectiveCompleteSetup = extensionInstalled && onboardingComplete && invoicesUploaded > 0;
+  const effectiveCompleteSetup = (extensionInstalled || isMobileApp) && onboardingComplete && invoicesUploaded > 0;
 
  useEffect(() => {
     if (!userId) return;
@@ -143,24 +143,50 @@ export default function SmartGroceries() {
       .finally(() => setIsSetupLoading(false));
   }, [userId]);
 
+  useEffect(() => {
+  console.log("Testing /healthcheck endpoint...");
+  fetch('http://localhost:5000/healthcheck')
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`Health check failed with status: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then(data => {
+      console.log("✅ Health check SUCCESS:", data);
+    })
+    .catch(error => {
+      console.error("❌ Health check FAILED:", error);
+    });
+}, []); // The empty array ensures this runs only once on mount
 
   // Effect to fetch "My Lists" data
   useEffect(() => {
-    if (Object.keys(groceries).length > 0 && Object.keys(orderedGroceries).length > 0) {
+    // 1. CACHING: If data already exists, don't re-fetch.
+    if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
         setIsLoadingGroceries(false);
         return;
     }
 
-    if (!userId || !effectiveCompleteSetup) {
+    // 2. UNIVERSAL CHECKS: User must be logged in and have completed onboarding for both platforms.
+    if (!userId || !onboardingComplete) {
       setIsLoadingGroceries(false);
-      if (onboardingComplete && invoicesUploaded === 0) {
-          setShowUploadPrompt(true);
-      }
       return;
     }
+    
+    // 3. DESKTOP-SPECIFIC CHECKS: For desktop, we still require the extension and invoices.
+    if (!isMobileApp) {
+      if (!extensionInstalled || invoicesUploaded === 0) {
+        setIsLoadingGroceries(false);
+        setShowUploadPrompt(true); // Show prompt if desktop pre-requisites are not met
+        return;
+      }
+    }
 
+    // 4. ATTEMPT FETCH: If the checks above pass, proceed to fetch groceries.
     setIsLoadingGroceries(true);
     setShowUploadPrompt(false);
+    
     
   const fetchWithRetry = async (url: string, token: string | null, retries = 2, delay = 1000) => {
     for (let i = 0; i <= retries; i++) {
@@ -169,6 +195,7 @@ export default function SmartGroceries() {
         if (token) {
           headers['Authorization'] = `Bearer ${token}`;
         }
+
         const res = await fetch(url, { headers });
         if (res.ok) return res.json();
         if (i === retries) throw new Error(`Request failed after ${retries + 1} attempts.`);
@@ -179,6 +206,8 @@ export default function SmartGroceries() {
       }
     }
   };
+
+
 
   const fetchAllGroceries = async () => {
     try {
@@ -197,16 +226,26 @@ export default function SmartGroceries() {
         fetchWithRetry(`${API_URL}/get_predicted_groceries`, token),
         fetchWithRetry(`${API_URL}/get_ordered_groceries`, token)
       ]);
+      
+      // 5. MOBILE-SPECIFIC CHECK: After fetching, check if mobile users have any predictions.
+      if (isMobileApp) {
+        const predictions = predictedData?.predicted_groceries;
+        const hasPredictions = predictions && Object.keys(predictions).length > 0 && Object.values(predictions).some(arr => arr.length > 0);
+        
+        if (!hasPredictions) {
+          // If no predictions exist on mobile, show the prompt and stop.
+          setShowUploadPrompt(true);
+          setIsLoadingGroceries(false);
+          return;
+        }
+      }
 
-      // ✅ --- FIX STARTS HERE: Enrich the fetched data with live prices ---
-
-      // 1. Combine all items from both predicted and ordered lists
+      // --- Data enrichment logic from previous fix ---
       const allItemsFromApi = [
         ...Object.values(predictedData?.predicted_groceries || {}).flat(),
         ...Object.values(orderedData?.ordered_groceries || {}).flat()
       ].filter(Boolean) as GroceryItem[];
 
-      // 2. Collect all unique product IDs (SKUs)
       const productIds = new Set<string>();
       allItemsFromApi.forEach(item => {
         if (item.woolworths_product_id) productIds.add(item.woolworths_product_id);
@@ -214,7 +253,6 @@ export default function SmartGroceries() {
       });
 
       if (productIds.size > 0) {
-        // 3. Fetch live data for these products from the grocery_products table
         const { data: liveProductData, error: liveProductError } = await supabase
           .from('grocery_products')
           .select('product_id, price, was_price, save_amount, special')
@@ -222,12 +260,12 @@ export default function SmartGroceries() {
 
         if (liveProductError) {
           console.error("Error fetching live product prices:", liveProductError);
+          setGroceries(predictedData?.predicted_groceries || {});
+          setOrderedGroceries(orderedData?.ordered_groceries || {});
         } else if (liveProductData) {
-          // 4. Create a lookup map for quick access to live prices
           const priceMap = new Map<string, typeof liveProductData[0]>();
           liveProductData.forEach(p => priceMap.set(p.product_id, p));
 
-          // 5. A helper function to enrich a GroceriesData object
           const enrichData = (data: GroceriesData): GroceriesData => {
             const enriched: GroceriesData = {};
             for (const category in data) {
@@ -247,22 +285,13 @@ export default function SmartGroceries() {
             return enriched;
           };
 
-          // 6. Set state with the newly enriched data
           setGroceries(enrichData(predictedData?.predicted_groceries || {}));
           setOrderedGroceries(enrichData(orderedData?.ordered_groceries || {}));
-
-        } else {
-            // No live data found, use the API data as is
-            setGroceries(predictedData?.predicted_groceries || {});
-            setOrderedGroceries(orderedData?.ordered_groceries || {});
         }
       } else {
-          // No product IDs, use the API data as is
           setGroceries(predictedData?.predicted_groceries || {});
           setOrderedGroceries(orderedData?.ordered_groceries || {});
       }
-      // ✅ --- FIX ENDS HERE ---
-
     } catch (e: any) {
         console.error("All fetch retries failed:", e.message);
         setShowUploadPrompt(true);
@@ -272,9 +301,7 @@ export default function SmartGroceries() {
   };
 
     fetchAllGroceries();
-  }, [userId, effectiveCompleteSetup, onboardingComplete, invoicesUploaded, groceries, orderedGroceries]); 
-
-
+  }, [userId, onboardingComplete, isMobileApp, extensionInstalled, invoicesUploaded, groceries, orderedGroceries]);
   useEffect(() => {
     const handleExtensionResponse = (event: MessageEvent) => {
       if (event.source === window && event.data?.action === "extensionLoaded") {
@@ -356,7 +383,8 @@ export default function SmartGroceries() {
 
           const { data, error } = await supabase
             .from('grocery_products')
-            .select('id, product_id, product_name, price, was_price, save_amount, image_url, store, availability')
+
+            .select('id, product_id, product_name, price, was_price, save_amount, image_url, store, availability, canonical_department')
             .eq('special', true)
             .in('product_id', ids)
             .eq('store', shopVendor);
@@ -373,6 +401,8 @@ export default function SmartGroceries() {
             save_amount: p.save_amount ?? null,
             image_url: p.image_url ?? undefined,
             availability: p.availability ?? null,
+            // ✅ FIX 2: Add the 'canonical_department' to the mapped product object.
+            category_path: p.canonical_department,
             woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
             coles_product_id: p.store === 'coles' ? p.product_id : undefined,
           }))
@@ -604,7 +634,7 @@ export default function SmartGroceries() {
                         {items.map((item) => {
                             return (
                                 <ShopProductCard
-                                    key={`${item.id}-${item.item_name}`}
+                                    key={item.id}
                                     {...item}
                                     id={item.id}
                                     price={item.price || 0}

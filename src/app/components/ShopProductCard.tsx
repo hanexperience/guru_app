@@ -17,7 +17,7 @@ export interface ShopProductCardProps {
   save_amount?: number | string;
   category: string;
   selectedQuantity: number;
-  onQuantityChange: (id: number, delta: number, price?: number, wasPrice?: number) => void; // MODIFIED
+  onQuantityChange: (id: number, delta: number, price?: number, wasPrice?: number) => void;
   theme: 'light' | 'dark';
   woolworths?: boolean;
   coles?: boolean;
@@ -80,7 +80,6 @@ function ShopProductCard({
 
   return (
     <motion.div
-      // ✅ CHANGED: Reduced padding from p-4 to p-3
       className={`${cardBg} ${cardHoverEffect} relative rounded-xl shadow-md border border-gray-200 p-3 flex flex-col transition-all duration-300 w-full`}
       whileHover={{
         y: -6,
@@ -99,7 +98,6 @@ function ShopProductCard({
       </div>
 
       {/* Product Image */}
-      {/* ✅ CHANGED: Reduced image container height from h-36 to h-24 */}
       <div className="relative mb-2 flex items-center justify-center h-24 w-full">
         {image_url ? (
           <Image
@@ -119,18 +117,17 @@ function ShopProductCard({
 
       {/* Product Info */}
       <div className="space-y-1.5 flex-grow flex flex-col">
-        {/* ✅ CHANGED: Reduced font size and height for product name */}
         <h3 className="text-xs font-semibold break-words line-clamp-2 leading-tight min-h-[2.1rem]">
           {product_name}
         </h3>
 
         <div className="flex-grow space-y-1">
           <div className="flex items-baseline gap-1.5">
-            {/* ✅ CHANGED: Reduced font size for price */}
             <span className={`text-base font-bold ${isOnSale ? 'text-red-500' : (isDark ? 'text-white' : 'text-black')}`}>
               ${price.toFixed(2)}
             </span>
-            {parsedWasPrice && (
+            {/* ✅ FIX: Use the 'isOnSale' boolean to decide whether to show the crossed-out price */}
+            {isOnSale && parsedWasPrice && (
               <span className="text-xs line-through text-gray-400">
                 ${parsedWasPrice.toFixed(2)}
               </span>
@@ -150,14 +147,12 @@ function ShopProductCard({
       </div>
 
       {/* Quantity Controls */}
-      {/* ✅ CHANGED: Reduced padding and font size for quantity controls */}
       <div className={`mt-auto pt-2 flex items-center justify-between ${isDark ? 'bg-gray-700/50' : 'bg-gray-100/70'} rounded-lg p-1`}>
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
-          onClick={() => onQuantityChange(id, -1, price, parsedWasPrice)} // MODIFIED
+          onClick={() => onQuantityChange(id, -1, price, parsedWasPrice)}
           disabled={selectedQuantity <= 0}
-          // ✅ CHANGED: Reduced padding
           className={`p-2 rounded-md transition-all duration-200 ${
             selectedQuantity <= 0
               ? 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-600 dark:text-gray-500'
@@ -170,7 +165,6 @@ function ShopProductCard({
         </motion.button>
 
         <motion.span
-          // ✅ CHANGED: Reduced font size
           className="font-bold text-base w-8 text-center"
           key={selectedQuantity}
         >
@@ -180,8 +174,7 @@ function ShopProductCard({
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
-          onClick={() => onQuantityChange(id, 1, price, parsedWasPrice)} // MODIFIED
-          // ✅ CHANGED: Reduced padding
+          onClick={() => onQuantityChange(id, 1, price, parsedWasPrice)}
           className={`p-2 rounded-md transition-all duration-200 shadow-sm ${
             isDark
               ? 'bg-emerald-600 text-white hover:bg-emerald-500'

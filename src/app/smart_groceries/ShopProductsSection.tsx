@@ -65,7 +65,7 @@ export default function ShopProductsSection({
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
           <ShopProductCard
-            key={`<span class="math-inline">\{p\.vendor\}\-</span>{p.db_id}`}
+            key={`${p.vendor}-${p.db_id}`}
             id={p.db_id}
             image_url={p.image_url ?? undefined}
             product_name={p.product_name}
