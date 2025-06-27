@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat } from 'lucide-react';
+import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { API_URL } from '@/lib/config';
+import toast from 'react-hot-toast';
 
 interface Ingredient {
   name: string;
@@ -24,17 +25,15 @@ interface Props {
   meal: Meal | null;
   mealType: string;
   userId: string;
+  session: any;
+  mealRatings: Record<string, 'liked' | 'disliked'>;
+  setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
   onGenerate: (mealType: string) => void;
   onIngredientRemove: (ing: Ingredient) => void;
 }
 
-export default function EnhancedMealCard({
-  meal,
-  mealType,
-  userId,
-  onGenerate,
-  onIngredientRemove
-}: Props) {
+export default function EnhancedMealCard({ meal, mealType, userId, session, mealRatings, setMealRatings, onGenerate, onIngredientRemove }: Props) {
+
   const [currentMeal, setCurrentMeal] = useState<Meal | null>(meal);
   const [isLoading, setIsLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -42,6 +41,47 @@ export default function EnhancedMealCard({
   useEffect(() => {
     setCurrentMeal(meal);
   }, [meal]);
+
+  const handleRateMeal = async (rating: 'liked' | 'disliked') => {
+    if (!currentMeal) return;
+
+    const currentRating = mealRatings[currentMeal.id];
+    const newRating = currentRating === rating ? null : rating;
+
+    setMealRatings(prev => ({
+      ...prev,
+      [currentMeal.id]: newRating,
+    }));
+
+    try {
+      // ✅ FIX: Ensure the fetch call includes the method, headers, and body.
+      const res = await fetch(`${API_URL}/rate_meal`, {
+        method: 'POST', // This tells the browser to send a POST request
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          meal_id: currentMeal.id,
+          meal_name: currentMeal.name,
+          rating: newRating // Send the new rating (or null if un-rating)
+        })
+      });
+
+      if (!res.ok) {
+        // Revert the UI change if the API call fails
+        setMealRatings(prev => ({ ...prev, [currentMeal.id]: currentRating }));
+        toast.error('Could not save feedback.');
+      } else {
+        toast.success('Feedback saved!');
+      }
+    } catch (error) {
+      // Also revert on network error
+      setMealRatings(prev => ({ ...prev, [currentMeal.id]: currentRating }));
+      toast.error('Could not save feedback.');
+      console.error(error);
+    }
+  };
 
   // Pastel gradients
   const getGradient = () => {
@@ -132,6 +172,7 @@ export default function EnhancedMealCard({
 
   // 2) Otherwise render the real meal card:
   const unusedCount = currentMeal.ingredients.filter(i => i.unused).length;
+  const rating = mealRatings[currentMeal.id];
 
   return (
     <motion.div
@@ -232,6 +273,36 @@ export default function EnhancedMealCard({
             >
               {isExpanded ? 'Hide' : 'Show'} cooking instructions
             </button>
+
+           <div className="flex items-center gap-2">
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => handleRateMeal('liked')}
+                // ✅ FIX: Disable the button if the session hasn't loaded yet.
+                disabled={!session}
+                className={`p-2 rounded-full transition-colors ${
+                  rating === 'liked' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-500 hover:bg-green-100'
+                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`} // Style for disabled state
+                title="I like this"
+              >
+                <ThumbsUp size={16} className={rating === 'liked' ? 'fill-current' : ''} />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => handleRateMeal('disliked')}
+                // ✅ FIX: Disable the button if the session hasn't loaded yet.
+                disabled={!session}
+                className={`p-2 rounded-full transition-colors ${
+                  rating === 'disliked' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-500 hover:bg-red-100'
+                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`} // Style for disabled state
+                title="I dislike this"
+              >
+                <ThumbsDown size={16} className={rating === 'disliked' ? 'fill-current' : ''} />
+              </motion.button>            
+            </div>
+            
             {isExpanded && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}

@@ -40,6 +40,12 @@ import moment from "moment";
 import { API_URL } from '@/lib/config';
 
 
+type UserGoals = {
+  target_calories: number | null;
+  target_protein: number | null;
+  target_carbs: number | null;
+  target_fats: number | null;
+};
 
 // Chat window component
 const ChatWindow = ({ isOpen, onClose, chatInput, setChatInput, chatResponse, chatLoading, handleChatSubmit }) => {
@@ -186,14 +192,77 @@ export default function HealthNutritionDashboard() {
   const [theme, setTheme] = useState<"light" | "dark">("light")
   const [chatLoading, setChatLoading] = useState(false);
   const [days, setDays] = useState<number>(1);
+  const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
+
   const [nutritionStats, setNutritionStats] = useState({
     totalCalories: 0,
     totalProtein: 0,
     totalCarbs: 0,
     totalFat: 0
   });
+    const [userGoals, setUserGoals] = useState<UserGoals>({
+    target_calories: null,
+    target_protein: null,
+    target_carbs: null,
+    target_fats: null,
+  });
+
+
+    useEffect(() => {
+    if (!userId || !session) return;
+    fetch(`${API_URL}/get_user_goals`, {
+      headers: { 'Authorization': `Bearer ${session.access_token}` }
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.goals) {
+          setUserGoals(data.goals);
+        }
+      })
+      .catch(err => console.error("Could not fetch user goals:", err));
+  }, [userId, session]);
+
+
   const [userNickname, setUserNickname] = useState<string>(""); // Added this state if not present
 
+  // ✅ NEW: Fetch all existing meal ratings when the page loads
+  useEffect(() => {
+    if (!userId || !session) return;
+    fetch(`${API_URL}/get_all_meal_ratings`, {
+      headers: { 'Authorization': `Bearer ${session.access_token}` }
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.ratings) {
+          setMealRatings(data.ratings);
+        }
+      })
+      .catch(err => console.error("Could not fetch meal ratings:", err));
+  }, [userId, session]);
+
+  useEffect(() => {
+    if (mealPlan) {
+      let calories = 0, protein = 0, carbs = 0, fats = 0;
+      
+      Object.values(mealPlan).forEach((mealGroup: any) => {
+        if (mealGroup && Array.isArray(mealGroup)) {
+          mealGroup.forEach(meal => {
+            calories += meal?.calories || 0;
+            protein += meal?.protein || 0;
+            carbs += meal?.carbs || 0;
+            fats += meal?.fats || 0;
+          });
+        }
+      });
+      
+      setNutritionStats({
+        totalCalories: calories,
+        totalProtein: protein,
+        totalCarbs: carbs,
+        totalFat: fats
+      });
+    }
+  }, [mealPlan]); // This hook depends on the mealPlan state
 
     // NEW STATE: For tracking unused ingredients
     const [unusedIngredients, setUnusedIngredients] = useState<{name: string, category: string}[]>([]);
@@ -631,54 +700,66 @@ const standardizeMealData = (meals) => {
           )}
 
 
-          
-
+        
           {/* Nutrition Stats Cards */}
-          {mealPlan && (
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
-            >
-              {[
-                { label: "Total Calories", value: nutritionStats.totalCalories, unit: "cal", icon: <Flame size={18} />, color: "from-orange-500 to-red-400" },
-                { label: "Protein", value: nutritionStats.totalProtein, unit: "g", icon: <Utensils size={18} />, color: "from-blue-500 to-cyan-400" },
-                { label: "Carbohydrates", value: nutritionStats.totalCarbs, unit: "g", icon: <Utensils size={18} />, color: "from-green-500 to-emerald-400" },
-                { label: "Fat", value: nutritionStats.totalFat, unit: "g", icon: <Utensils size={18} />, color: "from-amber-500 to-yellow-400" },
-              ].map((stat, index) => (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                  className="bg-gradient-to-br from-emerald-500/20 border border-white/10 backdrop-blur-md rounded-xl p-4"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
-                      {stat.icon}
-                    </div>
-                    <motion.div 
-                      whileHover={{ rotate: 15 }}
-                      className="text-gray-400 cursor-pointer"
-                    >
-                      <MoreHorizontal size={16} />
-                    </motion.div>
-                  </div>
-                  <p className="text-gray-400 text-sm">{stat.label}</p>
-                  <p className="text-2xl font-bold">
-                    {stat.value}
-                    <span className="text-sm text-gray-400 ml-1">{stat.unit}</span>
-                  </p>
-                </motion.div>
-              ))}
-            </motion.div>
+{mealPlan && (
+  <motion.div 
+    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
+  >
+    {[
+      { label: "Total Calories", value: nutritionStats.totalCalories, unit: "kcal", icon: <Flame size={18} />, color: "from-orange-500 to-red-400", target: userGoals.target_calories },
+      { label: "Protein", value: nutritionStats.totalProtein, unit: "g", icon: <Heart size={18} />, color: "from-blue-500 to-cyan-400", target: userGoals.target_protein },
+      { label: "Carbohydrates", value: nutritionStats.totalCarbs, unit: "g", icon: <Utensils size={18} />, color: "from-green-500 to-emerald-400", target: userGoals.target_carbs },
+      { label: "Fat", value: nutritionStats.totalFat, unit: "g", icon: <Utensils size={18} />, color: "from-amber-500 to-yellow-400", target: userGoals.target_fats },
+    ].map((stat, index) => {
+      const progress = stat.target ? (stat.value / stat.target) * 100 : 0;
+      return (
+        <motion.div
+          key={index}
+          className="bg-gradient-to-br from-emerald-500/20 border border-white/10 backdrop-blur-md rounded-xl p-4 flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
+                {stat.icon}
+              </div>
+            </div>
+            <p className="text-gray-400 text-sm">{stat.label}</p>
+            <p className="text-2xl font-bold">
+              {stat.value}
+              {/* This part adds the "/ 2000g" text */}
+              {stat.target && <span className="text-base text-gray-400 font-normal"> / {stat.target}{stat.unit === 'kcal' ? '' : 'g'}</span>}
+              {!stat.target && <span className="text-sm text-gray-400 ml-1">{stat.unit}</span>}
+            </p>
+          </div>
+          {/* This part renders the progress bar, only if a target is set */}
+          {stat.target && (
+            <div className="w-full bg-black/20 rounded-full h-1.5 mt-3">
+              <motion.div 
+                className={`h-1.5 rounded-full bg-gradient-to-r ${stat.color}`}
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.min(progress, 100)}%` }}
+                transition={{ duration: 0.5, ease: "easeInOut" }}
+              />
+            </div>
           )}
-          <PantryAndMealPlanner 
-            userId={userId}
-            initialTab="mealPlanner" />
-          {/* Meal Plan Section */}  
-      
-  
+        </motion.div>
+      )}
+    )}
+  </motion.div>
+)}
+
+        <PantryAndMealPlanner 
+          userId={userId}
+          session={session} 
+          userGoals={userGoals}
+          setUserGoals={setUserGoals}
+          mealPlan={mealPlan}
+          setMealPlan={setMealPlan}
+          mealRatings={mealRatings}
+          setMealRatings={setMealRatings}
+        />
+
           {/* NEW: Unused Ingredients Panel */}
           <AnimatePresence>
             {isUnusedPanelOpen && unusedIngredients.length > 0 && (
