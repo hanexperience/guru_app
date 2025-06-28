@@ -43,7 +43,7 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
   }, [meal]);
 
   const handleRateMeal = async (rating: 'liked' | 'disliked') => {
-    if (!currentMeal) return;
+    if (!currentMeal || !session) return;
 
     const currentRating = mealRatings[currentMeal.id];
     const newRating = currentRating === rating ? null : rating;
@@ -54,17 +54,17 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
     }));
 
     try {
-      // ✅ FIX: Ensure the fetch call includes the method, headers, and body.
+      // ✅ FIX: Add the Authorization header to this POST request.
       const res = await fetch(`${API_URL}/rate_meal`, {
-        method: 'POST', // This tells the browser to send a POST request
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`
+          'Authorization': `Bearer ${session.access_token}` // Pass the token
         },
         body: JSON.stringify({
           meal_id: currentMeal.id,
           meal_name: currentMeal.name,
-          rating: newRating // Send the new rating (or null if un-rating)
+          rating: newRating
         })
       });
 
@@ -141,7 +141,7 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
   };
 
   // 1) If we haven’t generated a meal, render a full skeleton-card:
-  if (!currentMeal) {
+if (!currentMeal || !currentMeal.name) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -157,8 +157,13 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
         </div>
 
         {/* Body with placeholder text & Generate button */}
-        <div className="p-4 flex-grow flex flex-col justify-center items-center text-gray-500">
-          <p className="mb-4">No {mealType} meal available.</p>
+        <div className="p-4 flex-grow flex flex-col justify-center items-center text-center text-gray-500">
+          {/* Give a more specific message if the data was invalid vs. just missing */}
+          {currentMeal ? (
+            <p className="mb-4">Invalid meal data from AI.<br/>Please try again.</p>
+          ) : (
+            <p className="mb-4">No {mealType} meal available.</p>
+          )}
           <button
             className="px-4 py-2 bg-gradient-to-r from-blue-300 to-purple-300 text-white rounded-lg shadow"
             onClick={() => onGenerate(mealType)}
@@ -171,8 +176,9 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
   }
 
   // 2) Otherwise render the real meal card:
-  const unusedCount = currentMeal.ingredients.filter(i => i.unused).length;
-  const rating = mealRatings[currentMeal.id];
+  const unusedCount = currentMeal?.ingredients?.filter(i => i.unused).length || 0;
+  const rating = currentMeal ? mealRatings[currentMeal.id] : null;
+
 
   return (
     <motion.div
@@ -234,7 +240,8 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
         <div className="mt-3">
           <h4 className="text-sm font-semibold text-gray-700 mb-2">Ingredients:</h4>
           <div className="flex flex-wrap gap-2 mb-4">
-            {currentMeal.ingredients
+            {/* ✅ FIX: Check if ingredients is an array before trying to render it */}
+            {Array.isArray(currentMeal.ingredients) && currentMeal.ingredients
               .filter(i => !i.unused)
               .map(i => (
                 <div
@@ -302,7 +309,7 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
                 <ThumbsDown size={16} className={rating === 'disliked' ? 'fill-current' : ''} />
               </motion.button>            
             </div>
-            
+
             {isExpanded && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}

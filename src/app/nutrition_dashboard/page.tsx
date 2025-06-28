@@ -25,8 +25,8 @@ import {
   Settings,
   Flame,
   AlertCircle,
-  Utensils, 
-  Info, 
+  Utensils,
+  Info,
   Sun,
   Moon,
 } from "lucide-react";
@@ -36,8 +36,9 @@ import PantryManager from "../components/PantryManager";
 import PantryAndMealPlanner from './PantryAndMealPlanner';
 import { supabase } from '@/lib/supabaseClient'
 import useSupabaseSession from '@/lib/useSupabaseSession'
-import moment from "moment"; 
+import moment from "moment";
 import { API_URL } from '@/lib/config';
+import toast from 'react-hot-toast';
 
 
 type UserGoals = {
@@ -139,7 +140,7 @@ const MealCard = ({ meal, mealType, onSwap }) => {
         </div>
         <div className="flex flex-wrap gap-2 mt-2">
           {meal.tags && meal.tags.map((tag, idx) => (
-            <span 
+            <span
               key={idx}
               className="text-xs px-2 py-1 rounded-full bg-white/10 text-white/70"
             >
@@ -157,7 +158,7 @@ const LoadingSpinner = ({ loadingStep }) => {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh]">
       <motion.div
-        animate={{ 
+        animate={{
           opacity: [0.3, 0.6, 0.3],
           scale: [1, 1.2, 1],
           rotate: [0, 360, 0]
@@ -209,7 +210,7 @@ export default function HealthNutritionDashboard() {
 
 
     useEffect(() => {
-    if (!userId || !session) return;
+    if (!userId || !session || !session.access_token) return;
     fetch(`${API_URL}/get_user_goals`, {
       headers: { 'Authorization': `Bearer ${session.access_token}` }
     })
@@ -223,11 +224,44 @@ export default function HealthNutritionDashboard() {
   }, [userId, session]);
 
 
-  const [userNickname, setUserNickname] = useState<string>(""); // Added this state if not present
+  useEffect(() => {
+    // This check ensures we don't try to fetch data before the session is ready.
+    if (!session || !session.access_token || !userId) {
+      return;
+    }
 
+    const fetchMealPlan = async () => {
+      try {
+        setLoadingStep("Loading your plan...");
+        // ✅ FIX: Add the Authorization header to the fetch request.
+        const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}&days=7`, {
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`
+          }
+        });
+        if (!response.ok) {
+          throw new Error("Failed to fetch meal plan.");
+        }
+        const data = await response.json();
+        if (data.meals && Object.keys(data.meals).length > 0) {
+            setMealPlan(standardizeMealData(data.meals));
+        } else {
+            console.log("No saved meal plan found for this week.");
+        }
+      } catch (error) {
+        console.error("Error fetching saved meal plan:", error);
+      } finally {
+        setLoadingStep("");
+      }
+    };
+
+    fetchMealPlan();
+  }, [session, userId]); 
+
+  
   // ✅ NEW: Fetch all existing meal ratings when the page loads
   useEffect(() => {
-    if (!userId || !session) return;
+    if (!userId || !session || !session.access_token) return;
     fetch(`${API_URL}/get_all_meal_ratings`, {
       headers: { 'Authorization': `Bearer ${session.access_token}` }
     })
@@ -241,9 +275,11 @@ export default function HealthNutritionDashboard() {
   }, [userId, session]);
 
   useEffect(() => {
+    console.log("%c[page.tsx] Meal Plan state changed:", "color: #ff79c6", mealPlan);
+
     if (mealPlan) {
       let calories = 0, protein = 0, carbs = 0, fats = 0;
-      
+
       Object.values(mealPlan).forEach((mealGroup: any) => {
         if (mealGroup && Array.isArray(mealGroup)) {
           mealGroup.forEach(meal => {
@@ -254,7 +290,7 @@ export default function HealthNutritionDashboard() {
           });
         }
       });
-      
+
       setNutritionStats({
         totalCalories: calories,
         totalProtein: protein,
@@ -274,13 +310,13 @@ export default function HealthNutritionDashboard() {
       setTheme((prev) => (prev === "dark" ? "light" : "dark"));
     };
 
-   
-  
+
+
   const collectAllIngredients = (mealPlanData) => {
     if (!mealPlanData) return;
-    
+
     const allIngredients = [];
-    
+
     // Collect all ingredients from all meals
     Object.values(mealPlanData).forEach((mealGroup) => {
       mealGroup.forEach((meal) => {
@@ -294,7 +330,7 @@ export default function HealthNutritionDashboard() {
         }
       });
     });
-    
+
     // Set unused ingredients
     setUnusedIngredients(allIngredients);
   };
@@ -303,9 +339,9 @@ export default function HealthNutritionDashboard() {
 
   const calculateNutritionTotals = (meals) => {
     if (!meals) return;
-    
+
     let calories = 0, protein = 0, carbs = 0, fats = 0;
-    
+
     Object.values(meals).forEach((mealGroup) => {
       mealGroup.forEach(meal => {
         calories += meal.calories || 0;
@@ -314,7 +350,7 @@ export default function HealthNutritionDashboard() {
         fats += meal.fats || 0;
       });
     });
-    
+
     setNutritionStats({
       totalCalories: calories,
       totalProtein: protein,
@@ -340,7 +376,7 @@ export default function HealthNutritionDashboard() {
       console.error("Error fetching unused ingredients:", error);
     }
   };
-  
+
   const updateUnusedIngredients = (newUnused) => {
     console.log("[DEBUG] Updating unused ingredients:", newUnused);
     setUnusedIngredients(newUnused);
@@ -348,85 +384,107 @@ export default function HealthNutritionDashboard() {
       setIsUnusedPanelOpen(true);
     }
   };
-  
-  // Handle meal swap functionality (modified)
-  const handleMealSwap = async (mealCategory, mealIndex) => {
-    console.log("handleMealSwap exists:", typeof handleMealSwap);
+
+    const generateSingleMeal = async (mealType: string) => {
     try {
-      const selectedMeal = mealPlan?.[mealCategory]?.[mealIndex];
-  
-      if (!selectedMeal) {
-        console.error("[ERROR] Selected meal is undefined. Cannot swap.");
-        return;
-      }
-  
-      const ingredients = selectedMeal.ingredients || [];
-  
-      if (!ingredients.length) {
-        console.error("[ERROR] No ingredients found for the meal swap.");
-        return;
-      }
-      
-      // Create a temporary "loading" state for the swapped meal
-      const updatedMealPlan = { ...mealPlan };
-      updatedMealPlan[mealCategory][mealIndex] = { 
-        ...selectedMeal, 
-        name: "Finding alternative...",
-        isLoading: true 
-      };
-      setMealPlan(updatedMealPlan);
-  
-      console.log("[DEBUG] Sending ingredients for swap:", ingredients);
-  
-      const response = await fetch(`${API_URL}/swap_meal`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const response = await fetch(`${API_URL}/generate_meal`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
         body: JSON.stringify({
           user_id: userId,
-          meal_index: mealIndex,
-          meal_category: mealCategory,
-          ingredients,
-        }),
+          meal_type: mealType,
+          mode: 'preference' // Or whatever mode is appropriate
+        })
       });
-  
+
       if (!response.ok) {
-        const errorData = await response.json();
-        console.error("[ERROR] Swapping Meal:", errorData);
-        throw new Error("Failed to swap meal");
+        throw new Error("AI failed to generate a meal.");
       }
-  
       const data = await response.json();
-      console.log("[DEBUG] Swapped Meal Data:", data);
-  
-      // Update the meal plan with the swapped meal
-      setMealPlan((prevMealPlan) => {
-        if (!prevMealPlan) return prevMealPlan;
-        return {
-          ...prevMealPlan,
-          [mealCategory]: prevMealPlan[mealCategory].map((meal, index) =>
-            index === mealIndex ? data.alternative_meal : meal
-          ),
-        };
-      });
-      
-      // Update nutrition stats with the new meal plan
-      setTimeout(() => {
-        calculateNutritionTotals(updatedMealPlan);
-      }, 100);
+      return data.meal; // Returns the new meal object
     } catch (error) {
-      console.error("[ERROR] Swapping Meal:", error);
+      console.error("Error generating single meal:", error);
+      return null;
     }
   };
 
+  // Handle meal swap functionality (modified)
+  const handleMealSwap = async (originalMeal, mealType, dayIndex) => {
+    if (!originalMeal?.plan_item_id) {
+      console.error("Cannot swap meal: Original meal is missing its 'plan_item_id'.");
+      toast.error("Cannot update this meal, data is missing.");
+      return;
+    }
 
+    toast.loading(`Finding a new ${mealType}...`);
+
+    // 1. Generate a new meal from the AI
+    const newMeal = await generateSingleMeal(mealType);
+
+    if (!newMeal) {
+      toast.dismiss();
+      toast.error(`Failed to generate a replacement ${mealType}.`);
+      return;
+    }
+
+    // 2. Call the backend to update the item in the database
+    try {
+      const updateResponse = await fetch(`${API_URL}/update_meal_plan_item`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          plan_item_id: originalMeal.plan_item_id, // The ID of the item to replace
+          new_meal_data: newMeal                 // The new meal object from the AI
+        })
+      });
+
+      if (!updateResponse.ok) {
+        throw new Error("Failed to save the updated meal to the database.");
+      }
+
+      // 3. On success, update the local state for an instant UI change
+      setMealPlan(currentPlan => {
+        const newPlan = { ...currentPlan };
+        // Make sure to carry over the plan_item_id to the new meal object in the state
+        newPlan[mealType][dayIndex] = { ...newMeal, plan_item_id: originalMeal.plan_item_id };
+        return newPlan;
+      });
+
+      toast.dismiss();
+      toast.success(`${mealType} updated!`);
+
+    } catch (error) {
+      console.error(error);
+      toast.dismiss();
+      toast.error("Could not save the updated meal.");
+    }
+  };
 
 const standardizeMealData = (meals) => {
   if (!meals) return null;
-  
+
   const standardized = {};
   Object.entries(meals).forEach(([category, mealList]) => {
+    // Ensure mealList is an array before mapping
+    if (!Array.isArray(mealList)) {
+        standardized[category] = [];
+        return;
+    }
+    
     standardized[category] = mealList.map(meal => {
-      // If meal already has an id, use it. Otherwise, generate one.
+      // ✅ FIX: Check if the meal object is null or undefined. 
+      // If it is, return null immediately for that meal slot.
+      if (!meal) {
+        return null;
+      }
+
+      // If the meal exists, proceed with standardization.
       const mealId = meal.id ? meal.id : `meal-${Math.random().toString(36).substr(2, 9)}`;
       let ingredients = [];
       if (meal.ingredients) {
@@ -447,7 +505,7 @@ const standardizeMealData = (meals) => {
   return standardized;
 };
 
-   
+
   const updateMealPlanInDB = async (newMealPlan) => {
     try {
       const response = await fetch(`${API_URL}/update_meal_plan`, {
@@ -463,7 +521,7 @@ const standardizeMealData = (meals) => {
       console.error("Error updating meal plan in database", error);
     }
   };
-  
+
   const refetchMealPlan = async () => {
     try {
       const response = await fetch(`${API_URL}/generate_meal?user_id=${userId}`);
@@ -481,25 +539,25 @@ const standardizeMealData = (meals) => {
       console.error("Error refetching meal plan:", error);
     }
   };
-  
-  
+
+
   const handleRemoveIngredient = (mealCategory, meal, ingredientToRemove) => {
     console.log("[DEBUG] Removing ingredient:", ingredientToRemove);
-    
+
     if (!mealPlan) {
       return <LoadingSpinner loadingStep={loadingStep} />;
     }
-    
+
     const updatedMealPlan = { ...mealPlan };
     const mealIndex = updatedMealPlan[mealCategory].findIndex(m => m.id === meal.id);
-    
+
     if (mealIndex === -1) {
       console.error("[ERROR] Meal not found for ingredient removal");
       return;
     }
-    
+
     const ingredientName = ingredientToRemove.name;
-    
+
     updatedMealPlan[mealCategory][mealIndex] = {
       ...updatedMealPlan[mealCategory][mealIndex],
       ingredients: updatedMealPlan[mealCategory][mealIndex].ingredients.filter(ing => {
@@ -507,7 +565,7 @@ const standardizeMealData = (meals) => {
         return currentIngName !== ingredientName;
       })
     };
-    
+
     // Update local state only
     setMealPlan(standardizeMealData(updatedMealPlan));
     setUnusedIngredients(prev => {
@@ -516,15 +574,15 @@ const standardizeMealData = (meals) => {
       }
       return prev;
     });
-    
+
     if (!isUnusedPanelOpen) {
       setIsUnusedPanelOpen(true);
     }
-    
+
     // Recalculate nutrition totals locally
     calculateNutritionTotals(updatedMealPlan);
   };
-    
+
  const handleRegenerateWithUnused = async (mealCategory, mealId, newMeal = null) => {
   // If newMeal is provided (from a previous API call), update state and DB.
   if (newMeal) {
@@ -545,7 +603,7 @@ const standardizeMealData = (meals) => {
     return;
   }
 
-  
+
   // Modified: Use POST with request body instead of URL parameters
   console.log("[DEBUG] Sending revise request with mealId:", mealId, "category:", mealCategory);
 
@@ -565,7 +623,7 @@ const standardizeMealData = (meals) => {
     if (!response.ok) {
       throw new Error(`Failed to regenerate meal. Status: ${response.status}`);
     }
-    
+
     const newMealData = await response.json();
     console.log("[DEBUG] New meal generated from agent:", newMealData);
     // Rest of your existing handling code
@@ -632,7 +690,7 @@ const standardizeMealData = (meals) => {
             : "linear-gradient(to right, #e0f2fe, #c7d2fe)",
       }}
     />
-    
+
   {/* Plan-horizon selector */}
 <div className="flex space-x-2 mb-4 px-4">
   {[1, 3, 7].map((n) => (
@@ -663,12 +721,12 @@ const standardizeMealData = (meals) => {
           theme={theme}
         />
        </div>
-       
+
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
           {/* Notification Banners */}
           {showOnboardingReminder && (
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               className="mb-4 p-4 bg-yellow-500/80 text-white rounded-lg z-10"
@@ -682,9 +740,9 @@ const standardizeMealData = (meals) => {
               </button>
             </motion.div>
           )}
-  
+
           {showInvoiceReminder && (
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               className="mb-4 p-4 bg-blue-500/80 text-white rounded-lg z-10"
@@ -700,10 +758,10 @@ const standardizeMealData = (meals) => {
           )}
 
 
-        
+
           {/* Nutrition Stats Cards */}
 {mealPlan && (
-  <motion.div 
+  <motion.div
     className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
   >
     {[
@@ -735,7 +793,7 @@ const standardizeMealData = (meals) => {
           {/* This part renders the progress bar, only if a target is set */}
           {stat.target && (
             <div className="w-full bg-black/20 rounded-full h-1.5 mt-3">
-              <motion.div 
+              <motion.div
                 className={`h-1.5 rounded-full bg-gradient-to-r ${stat.color}`}
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(progress, 100)}%` }}
@@ -749,15 +807,16 @@ const standardizeMealData = (meals) => {
   </motion.div>
 )}
 
-        <PantryAndMealPlanner 
+        <PantryAndMealPlanner
           userId={userId}
-          session={session} 
+          session={session}
           userGoals={userGoals}
           setUserGoals={setUserGoals}
           mealPlan={mealPlan}
           setMealPlan={setMealPlan}
           mealRatings={mealRatings}
           setMealRatings={setMealRatings}
+          onMealSwap={handleMealSwap}
         />
 
           {/* NEW: Unused Ingredients Panel */}
@@ -776,14 +835,14 @@ const standardizeMealData = (meals) => {
                       Unused Ingredients ({unusedIngredients.length})
                     </h3>
                   </div>
-                  <button 
+                  <button
                     onClick={() => setIsUnusedPanelOpen(false)}
                     className="text-gray-400 hover:text-white"
                   >
                     <X size={18} />
                   </button>
                 </div>
-                
+
                 <div className="flex flex-wrap gap-2">
                   {unusedIngredients.map((ingredient, idx) => (
                     <motion.div
@@ -797,7 +856,7 @@ const standardizeMealData = (meals) => {
                     </motion.div>
                   ))}
                 </div>
-                
+
                 <div className="mt-4 text-sm text-blue-300">
                   <p>
                     <Info size={14} className="inline mr-1" />
@@ -807,11 +866,10 @@ const standardizeMealData = (meals) => {
               </motion.div>
             )}
           </AnimatePresence>
-  
-      
+
         </main>
       </div>
-  
+
       {/* Chat Button */}
       <motion.button
         whileHover={{ scale: 1.1 }}
@@ -821,7 +879,7 @@ const standardizeMealData = (meals) => {
       >
         <MessageCircle size={24} />
       </motion.button>
-  
+
       {/* Chat Window */}
       <ChatWindow
         isOpen={isChatOpen}
