@@ -667,7 +667,7 @@ const standardizeMealData = (meals) => {
     className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
       } relative z-0 min-h-screen overflow-hidden`}
   >
-    {/* Background Effects (non‑interactive, behind everything) */}
+    {/* Background Effects */}
     <motion.div
       animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
       transition={{ duration: 10, repeat: Infinity }}
@@ -691,40 +691,19 @@ const standardizeMealData = (meals) => {
       }}
     />
 
-  {/* Plan-horizon selector */}
-<div className="flex space-x-2 mb-4 px-4">
-  {[1, 3, 7].map((n) => (
-    <button
-      key={n}
-      onClick={() => setDays(n)}
-      className={`px-3 py-1 rounded ${
-        days === n
-          ? "bg-green-600 text-white"
-          : "bg-gray-200 text-gray-800"
-      }`}
-    >
-      {n === 1 ? "Today" : `${n}-Day`}
-    </button>
-  ))}
-</div>
-
     <NavBar
-  theme={theme}
-  toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
-/>
+      theme={theme}
+      toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
+    />
 
-      {/* Main Layout: Sidebar + Main Content */}
       <div className="flex h-screen pt-16">
        <div className="hidden lg:block">
-       {/* Sidebar */}
         <Sidebar
           theme={theme}
         />
        </div>
 
-        {/* Main Content */}
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
-          {/* Notification Banners */}
           {showOnboardingReminder && (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
@@ -757,56 +736,6 @@ const standardizeMealData = (meals) => {
             </motion.div>
           )}
 
-
-
-          {/* Nutrition Stats Cards */}
-{mealPlan && (
-  <motion.div
-    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
-  >
-    {[
-      { label: "Total Calories", value: nutritionStats.totalCalories, unit: "kcal", icon: <Flame size={18} />, color: "from-orange-500 to-red-400", target: userGoals.target_calories },
-      { label: "Protein", value: nutritionStats.totalProtein, unit: "g", icon: <Heart size={18} />, color: "from-blue-500 to-cyan-400", target: userGoals.target_protein },
-      { label: "Carbohydrates", value: nutritionStats.totalCarbs, unit: "g", icon: <Utensils size={18} />, color: "from-green-500 to-emerald-400", target: userGoals.target_carbs },
-      { label: "Fat", value: nutritionStats.totalFat, unit: "g", icon: <Utensils size={18} />, color: "from-amber-500 to-yellow-400", target: userGoals.target_fats },
-    ].map((stat, index) => {
-      const progress = stat.target ? (stat.value / stat.target) * 100 : 0;
-      return (
-        <motion.div
-          key={index}
-          className="bg-gradient-to-br from-emerald-500/20 border border-white/10 backdrop-blur-md rounded-xl p-4 flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <div className={`w-8 h-8 rounded-lg bg-gradient-to-r ${stat.color} flex items-center justify-center`}>
-                {stat.icon}
-              </div>
-            </div>
-            <p className="text-gray-400 text-sm">{stat.label}</p>
-            <p className="text-2xl font-bold">
-              {stat.value}
-              {/* This part adds the "/ 2000g" text */}
-              {stat.target && <span className="text-base text-gray-400 font-normal"> / {stat.target}{stat.unit === 'kcal' ? '' : 'g'}</span>}
-              {!stat.target && <span className="text-sm text-gray-400 ml-1">{stat.unit}</span>}
-            </p>
-          </div>
-          {/* This part renders the progress bar, only if a target is set */}
-          {stat.target && (
-            <div className="w-full bg-black/20 rounded-full h-1.5 mt-3">
-              <motion.div
-                className={`h-1.5 rounded-full bg-gradient-to-r ${stat.color}`}
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(progress, 100)}%` }}
-                transition={{ duration: 0.5, ease: "easeInOut" }}
-              />
-            </div>
-          )}
-        </motion.div>
-      )}
-    )}
-  </motion.div>
-)}
-
         <PantryAndMealPlanner
           userId={userId}
           session={session}
@@ -819,58 +748,9 @@ const standardizeMealData = (meals) => {
           onMealSwap={handleMealSwap}
         />
 
-          {/* NEW: Unused Ingredients Panel */}
-          <AnimatePresence>
-            {isUnusedPanelOpen && unusedIngredients.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="bg-gradient-to-r from-blue-900/30 to-purple-900/30 border border-blue-500/20 rounded-lg p-4 mb-8"
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center space-x-2">
-                    <AlertCircle size={18} className="text-blue-400" />
-                    <h3 className="text-lg font-medium text-blue-300">
-                      Unused Ingredients ({unusedIngredients.length})
-                    </h3>
-                  </div>
-                  <button
-                    onClick={() => setIsUnusedPanelOpen(false)}
-                    className="text-gray-400 hover:text-white"
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {unusedIngredients.map((ingredient, idx) => (
-                    <motion.div
-                      key={idx}
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      className="px-3 py-1.5 bg-blue-800/30 text-blue-300 rounded-full text-sm"
-                    >
-                      {ingredient}
-                    </motion.div>
-                  ))}
-                </div>
-
-                <div className="mt-4 text-sm text-blue-300">
-                  <p>
-                    <Info size={14} className="inline mr-1" />
-                    Use these ingredients by clicking "Regenerate with unused ingredients" on any meal.
-                  </p>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
         </main>
       </div>
 
-      {/* Chat Button */}
       <motion.button
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
@@ -880,7 +760,6 @@ const standardizeMealData = (meals) => {
         <MessageCircle size={24} />
       </motion.button>
 
-      {/* Chat Window */}
       <ChatWindow
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
