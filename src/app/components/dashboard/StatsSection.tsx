@@ -5,10 +5,15 @@ import { motion, animate } from 'framer-motion';
 import { FileText, DollarSign, ShoppingBag, Gift, MoreHorizontal } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { API_URL } from '@/lib/config';
+import { useCart } from '@/contexts/CartContext'; // NEW
 
 interface StatsSectionProps {
   totalInvoices: number;
   totalGroceryItems: number;
+}
+
+export interface SidebarStats {
+  totalLifetimeSavings: number; // NEW
 }
 
 function AnimatedNumber({ targetValue, isCurrency = false, isPoints = false }) {
@@ -45,6 +50,7 @@ export default function StatsSection({
   const [loadingPoints, setLoadingPoints] = useState<boolean>(true);
   const [errorPoints, setErrorPoints] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const { totalLifetimeSavings } = useCart(); // NEW: Access totalLifetimeSavings
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -93,8 +99,8 @@ export default function StatsSection({
       textColor: 'text-white',
     },
     {
-      label: 'Monthly Savings',
-      value: 'N/A',
+      label: 'Totals Savings',
+      value: totalLifetimeSavings,
       icon: <DollarSign size={20} className="text-white/90" />,
       color: 'from-emerald-500 to-green-400', // Green/Emerald
       textColor: 'text-white',

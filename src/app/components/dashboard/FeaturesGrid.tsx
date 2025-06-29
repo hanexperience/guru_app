@@ -18,8 +18,8 @@ export function FeaturesGrid({ features, router, theme }) {
 
   // Adjusted featureCardClasses for a more pronounced gradient and hover effects
   const featureCardClasses = theme === "dark"
-    ? `relative overflow-hidden rounded-2xl bg-gradient-to-br from-green-900 to-gray-800 border border-gray-700 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-emerald-400 hover:shadow-lg`
-    : `relative overflow-hidden rounded-2xl bg-gradient-to-br from-green to-gray-50 border border-gray-200 shadow-md p-6 h-full backdrop-blur-xl transition-all duration-300 hover:border-emerald-300 hover:shadow-lg`;
+    ? `relative overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 to-gray-800 border border-gray-700 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-emerald-400 hover:shadow-lg`
+    : `relative overflow-hidden rounded-2xl bg-gradient-to-br from-white to-gray-50 border border-gray-200 shadow-md p-6 h-full backdrop-blur-xl transition-all duration-300 hover:border-emerald-300 hover:shadow-lg`;
 
   // Updated featureTitleClass to be larger and white
   const featureTitleClass = "text-3xl font-bold mt-2 mb-2 text-white";
@@ -28,7 +28,7 @@ export function FeaturesGrid({ features, router, theme }) {
 
   // Define the text shadow style
   const textShadowStyle = {
-    textShadow: "0px 0px 8px rgba(0, 0, 0, 1)", // Black shadow with 60% opacity
+    textShadow: "0px 0px 8px rgba(0, 0, 0, 0.6)", // Black shadow with 60% opacity
   };
   
   return (
@@ -56,7 +56,7 @@ export function FeaturesGrid({ features, router, theme }) {
                 <motion.div
                   className="absolute inset-0 z-0" // Placed behind other content
                   initial={{ opacity: 0 }}
-                  animate={{ opacity: 0.8 }}
+                  animate={{ opacity: 1 }}
                   transition={{ duration: 0.5 }}
                 >
                   <Image
@@ -64,7 +64,7 @@ export function FeaturesGrid({ features, router, theme }) {
                     alt={`${feature.title} background`}
                     fill
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                    className="object-cover blur-[0px] opacity-80 group-hover:opacity-40 transition-opacity duration-300" // Blurred and subtle opacity
+                    className="object-cover blur-[1px] opacity-80 group-hover:opacity-40 transition-opacity duration-300" // Blurred and subtle opacity
                     onError={(e) => {
                       e.currentTarget.src = 'https://placehold.co/600x400/FFF/000?text=Placeholder'; // Fallback image
                     }}

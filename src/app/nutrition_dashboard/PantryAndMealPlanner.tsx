@@ -57,12 +57,26 @@ interface Props {
   onMealSwap: (originalMeal: any, mealType: string, dayIndex: number) => void;
 }
 
+const LoadingComponent = () => (
+    <div className="flex justify-center items-center h-[50vh]">
+        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-blue-500"></div>
+    </div>
+);
+
 // This component now also receives nutrition stats for the mobile dropdown
 export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, setMealRatings, onMealSwap }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
+  const [isClient, setIsClient] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // This ensures we only render the UI after the client has mounted
+    // and the useIsMobileApp hook has had a chance to determine the platform.
+    setIsClient(true);
+  }, []);
 
   const [shoppingList, setShoppingList] = useState<ShopProduct[]>([]);
   const [error, setError] = useState("");
@@ -126,16 +140,40 @@ export default function PantryAndMealPlanner({ userId, session, userGoals, setUs
   }, [mealPlan, pantryItems, planMode, session]);
 
   useEffect(() => {
-    if (!userId || !session || !session.access_token) return;
+    if (!userId || !session || !session.access_token) {
+        setIsLoading(false);
+        return;
+    }
+    
+    let isMounted = true;
+    setIsLoading(true);
+
     fetch(`${API_URL}/get_ordered_groceries`, { headers: { 'Authorization': `Bearer ${session.access_token}` } })
       .then(res => res.json())
       .then(json => {
-        const grouped = json.ordered_groceries || {};
-        const mapped = Object.values(grouped).flat().map((r: any) => ({ name: r.item_name, expiration_date: r.last_purchased, used: false }));
-        setPantryItems(mapped);
+        if(isMounted) {
+            const grouped = json.ordered_groceries || {};
+            const mapped = Object.values(grouped).flat().map((r: any) => ({ name: r.item_name, expiration_date: r.last_purchased, used: false }));
+            setPantryItems(mapped);
+        }
       })
-      .catch(err => setError(err.message));
+      .catch(err => {
+        if(isMounted) setError(err.message)
+      })
+      .finally(() => {
+        if(isMounted) setIsLoading(false)
+      });
+
+    return () => { isMounted = false };
   }, [userId, session]);
+
+  if (!isClient) {
+    return null;
+  }
+
+  if (isLoading) {
+      return <LoadingComponent />;
+  }
 
   const MobileLayout = () => (
     <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
@@ -768,5 +806,5 @@ function GoalsModal({ isOpen, onClose, currentGoals, onSave, session }) {
                 </motion.div>
             )}
         </AnimatePresence>
-    );
-}
+    )
+  }
