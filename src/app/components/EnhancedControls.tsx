@@ -11,9 +11,6 @@ import ColesLogo from "@/public/coles.svg";
 
 export type AppViewMode = "predicted" | "shop" | "compare";
 
-// The custom card components are no longer needed for the new mobile design
-// and can be removed.
-
 interface EnhancedControlsProps {
   // ... (props remain the same)
   viewMode: AppViewMode;
@@ -65,43 +62,36 @@ export default function EnhancedControls({
   const isShowingSpecials = selectedDepartmentId === -1;
   const isDark = theme === 'dark';
 
-  // --- UPDATED: mobileCards array with solid colors and simplified titles ---
   const mobileCards = [
     {
       id: "predicted" as AppViewMode,
-      title: "Predictions", // Simplified title
+      title: "My Predictions",
+      description: "AI-powered suggestions",
       icon: TrendingUp,
-      solidColor: "#f9a825", // Vibrant Yellow/Orange
-      darkGradient: "from-blue-900/30 to-indigo-900/30", // Kept for desktop
-      gradient: "from-blue-100 to-indigo-200", // Kept for desktop
+      gradient: "from-sky-500 to-cyan-400",
       accentColor: "blue-500",
       textColor: "blue-700",
-      darkTextColor: "blue-300",
-      description: "AI-powered suggestions" // Kept for desktop
+      darkTextColor: "blue-300"
     },
     {
       id: "shop" as AppViewMode,
-      title: "Browse", // Simplified title
+      title: "Browse Store",
+      description: "Browse products online",
       icon: ShoppingCart,
-      solidColor: "#e91e63", // Vibrant Pink
-      darkGradient: "from-emerald-900/30 to-green-900/30",
-      gradient: "from-emerald-100 to-green-200",
+      gradient: "from-emerald-500 to-green-400",
       accentColor: "emerald-500",
       textColor: "emerald-700",
-      darkTextColor: "emerald-300",
-      description: "Browse products online"
+      darkTextColor: "emerald-300"
     },
     {
       id: "compare" as AppViewMode,
-      title: "Comparison", // Simplified title
+      title: "Price Comparison",
+      description: "Compare across stores",
       icon: BarChart3,
-      solidColor: "#00bcd4", // Vibrant Cyan
-      darkGradient: "from-purple-900/30 to-pink-900/30",
-      gradient: "from-purple-100 to-pink-200",
+      gradient: "from-purple-500 to-pink-500",
       accentColor: "purple-500",
       textColor: "purple-700",
-      darkTextColor: "purple-300",
-      description: "Compare across stores"
+      darkTextColor: "purple-300"
     }
   ];
 
@@ -124,8 +114,8 @@ export default function EnhancedControls({
   };
 
   const selectClasses = `p-3 border rounded-lg text-sm focus:ring-2 w-full ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-emerald-500' : 'bg-white border-gray-300 text-gray-700 focus:ring-emerald-500'}`;
-
-  // Desktop Context Header Component remains unchanged
+  
+  // Desktop Context Header Component (unchanged)
   const DesktopContextHeader = ({
     activeCard,
     currentViewMode,
@@ -157,14 +147,14 @@ export default function EnhancedControls({
       <div className={`
         flex flex-col lg:flex-row items-stretch lg:items-center justify-between p-4 border-b gap-4
         ${isDarkTheme 
-          ? `bg-gradient-to-r ${activeCard.darkGradient} border-gray-600` 
-          : `bg-gradient-to-r ${activeCard.gradient} border-gray-200`
+          ? `bg-gradient-to-r from-gray-800 to-gray-700 border-gray-600` 
+          : `bg-gradient-to-r from-gray-100 to-gray-200 border-gray-200`
         }
       `}>
         <div className={`flex items-center rounded-lg border overflow-hidden
           ${isDarkTheme ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}>
           <div className={`px-3 py-2 text-xs font-semibold border-r
-            ${isDarkTheme ? `bg-${activeCard.accentColor}/20 text-${activeCard.darkTextColor} border-gray-600` : `bg-${activeCard.gradient.split(' ')[0].replace('from-', '')}/50 text-${activeCard.textColor} border-gray-200`}`}>
+            ${isDarkTheme ? `bg-gray-600 text-gray-300 border-gray-500` : `bg-gray-200 text-gray-600 border-gray-300`}`}>
             {headerTitle}
           </div>
           <div className="flex flex-col sm:flex-row flex-1">
@@ -176,8 +166,8 @@ export default function EnhancedControls({
                   className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all
                     ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'}
                     ${predictedVendorFilter === vendor
-                      ? `bg-${activeCard.accentColor} text-white`
-                      : isDarkTheme ? `text-${activeCard.darkTextColor} hover:bg-gray-500` : `text-${activeCard.textColor} hover:bg-gray-50`
+                      ? `bg-blue-500 text-white`
+                      : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`
                     }`}
                 >
                   {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}
@@ -193,8 +183,8 @@ export default function EnhancedControls({
                   className={`flex items-center gap-2 px-4 py-2 text-sm border-r last:border-r-0 transition-all
                     ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'}
                     ${shopVendor === vendor
-                      ? `bg-${activeCard.accentColor} text-white`
-                      : isDarkTheme ? `text-${activeCard.darkTextColor} hover:bg-gray-500` : `text-${activeCard.textColor} hover:bg-gray-50`
+                      ? `bg-emerald-500 text-white`
+                      : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`
                     }`}
                 >
                   {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}
@@ -210,8 +200,8 @@ export default function EnhancedControls({
                   className={`flex items-center gap-2 px-3 py-2 text-sm border-r last:border-r-0 transition-all
                     ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'}
                     ${comparisonStoreFilter === vendor
-                      ? `bg-${activeCard.accentColor} text-white`
-                      : isDarkTheme ? `text-${activeCard.darkTextColor} hover:bg-gray-500` : `text-${activeCard.textColor} hover:bg-gray-50`
+                      ? `bg-purple-500 text-white`
+                      : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`
                     }`}
                 >
                   {vendor !== 'all' && <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={16} height={16} />}
@@ -225,7 +215,7 @@ export default function EnhancedControls({
         {currentViewMode === "predicted" && (
           <div className="flex gap-2 justify-center">
             <button onClick={handleSelectAll} disabled={isPastOrdersView} className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors
-              ${!isPastOrdersView ? `bg-${activeCard.accentColor} hover:bg-${activeCard.accentColor.replace('500', '600')} text-white` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}>
+              ${!isPastOrdersView ? `bg-blue-500 hover:bg-blue-600 text-white` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}>
               <CheckSquare size={14} /> All
             </button>
             <button onClick={handleSelectNone} className={`flex items-center gap-1 px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors`}>
@@ -236,135 +226,176 @@ export default function EnhancedControls({
       </div>
     );
   };
-
-  // --- REFACTORED: Mobile view to match the flat design screenshot ---
+  
+  // --- REFACTORED: Mobile view logic with active card at the bottom ---
   if (isMobileApp) {
-    const sortedCards = [...mobileCards].sort((a, b) => {
-      if (a.id === viewMode) return 1;
-      if (b.id === viewMode) return -1;
-      return 0;
-    });
+    const activeCard = mobileCards.find(c => c.id === expandedCard);
+    const inactiveCards = mobileCards.filter(c => c.id !== expandedCard);
 
-    return (
-      <div className="mb-4">
-        <div className="flex flex-col">
-          {sortedCards.map((card) => {
+    if (!activeCard) {
+      return (
+        <div className="flex flex-col min-h-screen">
+          {mobileCards.map(card => {
             const Icon = card.icon;
-            const isExpanded = expandedCard === card.id;
-
             return (
-              <div key={card.id}>
-                <button
-                  onClick={() => handleCardClick(card.id)}
-                  className="w-full p-6 text-white flex items-center transition-transform duration-300 transform active:scale-95"
-                  style={{ backgroundColor: card.solidColor }}
-                >
-                  <Icon size={32} className="opacity-90" />
-                  <h3 className="flex-1 text-center text-lg font-bold uppercase tracking-wider">
-                    {card.title}
-                  </h3>
-                  <ChevronRight size={24} className={`transition-transform duration-300 ${isExpanded ? 'rotate-90' : ''}`} />
-                </button>
-
-                {isExpanded && (
-                  <div className={`p-5 transition-all duration-300 ${isDark ? 'bg-gray-800' : 'bg-gray-100'}`}>
-                    {/* All the existing control logic is preserved here */}
-                    {card.id === "predicted" && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-3 gap-2">
-                          {(["all", "woolworths", "coles"] as const).map(vendor => (
-                            <button
-                              key={vendor}
-                              onClick={() => setPredictedVendorFilter(vendor)}
-                              className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all ${predictedVendorFilter === vendor ? `border-blue-500 bg-blue-50 dark:bg-blue-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-blue-300'}`}
-                            >
-                              {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={20} height={20} />}
-                              {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={20} height={20} />}
-                              <span className="text-sm font-medium">{vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
-                            </button>
-                          ))}
-                        </div>
-                        <div className="relative">
-                          <select value={filteredCategory} onChange={e => setFilteredCategory(e.target.value)} className={`${selectClasses} text-center font-medium`}>
-                            {predictedCategories?.map(cat => (<option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>{cat.replace(/_/g, " ")}</option>))}
-                          </select>
-                        </div>
-                        {!isPastOrdersView && (
-                          <div className="grid grid-cols-2 gap-3">
-                            <button onClick={handleSelectAll} className={`flex items-center justify-center gap-2 p-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-colors`}>
-                              <CheckSquare size={16} /> Select All
-                            </button>
-                            <button onClick={handleSelectNone} className="flex items-center justify-center gap-2 p-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors">
-                              <XSquare size={16} /> Select None
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {card.id === "shop" && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
-                          {(["woolworths", "coles"] as Vendor[]).map(vendor => (
-                            <button
-                              key={vendor}
-                              onClick={() => setShopVendor(vendor)}
-                              className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${shopVendor === vendor ? `border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-emerald-300'}`}
-                            >
-                              {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={20} height={20} />}
-                              {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={20} height={20} />}
-                              <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
-                            </button>
-                          ))}
-                        </div>
-                        <div className="space-y-3">
-                          <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
-                            {departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}
-                          </select>
-                          {isShowingSpecials ? (
-                            <select value={specialsSubFilter} onChange={e => onSpecialsSubFilterChange(e.target.value)} className={selectClasses}>
-                              <option value="all_current_specials">All Specials</option>
-                              <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
-                                {loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}
-                              </option>
-                            </select>
-                          ) : categories.length > 0 ? (
-                            <select value={selectedCategoryId ?? ""} onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
-                              <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
-                              {categories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
-                            </select>
-                          ) : null}
-                          {!isShowingSpecials && subCategories.length > 0 && (
-                            <select value={selectedSubCategoryId ?? ""} onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
-                              <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
-                              {subCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
-                            </select>
-                          )}
-                        </div>
-                        <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} />
-                      </div>
-                    )}
-                    {card.id === "compare" && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 gap-3">
-                          {(["all", "woolworths", "coles"] as const).map(vendor => (
-                            <button
-                              key={vendor}
-                              onClick={() => setComparisonStoreFilter(vendor)}
-                              className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${comparisonStoreFilter === vendor ? `border-purple-500 bg-purple-50 dark:bg-purple-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-purple-300'}`}
-                            >
-                              {vendor !== 'all' && (<Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={20} height={20} />)}
-                              <span className="font-medium">{comparisonFilterLabels[vendor]}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+              <button
+                key={card.id}
+                onClick={() => handleCardClick(card.id)}
+                className={`flex-1 w-full p-6 text-white flex items-center justify-between bg-gradient-to-br ${card.gradient} transition-transform duration-300 transform active:scale-95`}
+              >
+                <div className="flex items-center">
+                  <Icon size={32} className="opacity-90 mr-5" />
+                  <div>
+                    <h3 className="text-xl text-left font-bold">{card.title}</h3>
+                    <p className="text-sm text-left opacity-80">{card.description}</p>
                   </div>
-                )}
-              </div>
+                </div>
+                <ChevronRight size={24} />
+              </button>
             );
           })}
         </div>
+      );
+    }
+
+    return (
+      <div className="w-full">
+        {(() => {
+          const Icon = activeCard.icon;
+          return (
+            <div>
+              {/* The Inactive/Closed Cards appear at the TOP */}
+              <div className="flex flex-col">
+                {inactiveCards.map(card => {
+                  const InactiveIcon = card.icon;
+                  return (
+                    <button
+                      key={card.id}
+                      onClick={() => handleCardClick(card.id)}
+                      className={`w-full p-4 text-white flex items-center justify-between bg-gradient-to-br ${card.gradient} transition-transform duration-300 transform active:scale-95 opacity-80 hover:opacity-100`}
+                    >
+                      <div className="flex items-center">
+                        <InactiveIcon size={24} className="opacity-90 mr-4" />
+                        <h3 className="text-lg text-left font-bold">{card.title}</h3>
+                      </div>
+                      <ChevronRight size={20} />
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* The Active/Open Card appears at the BOTTOM */}
+              <div>
+                <button
+                  onClick={() => handleCardClick(activeCard.id)}
+                  className={`w-full p-6 text-white flex items-center justify-between bg-gradient-to-br ${activeCard.gradient}`}
+                >
+                  <div className="flex items-center">
+                    <Icon size={32} className="opacity-90 mr-5" />
+                    <div>
+                      <h3 className="text-xl text-left font-bold">{activeCard.title}</h3>
+                      <p className="text-sm text-left opacity-80">{activeCard.description}</p>
+                    </div>
+                  </div>
+                  <ChevronRight size={24} className="rotate-90" />
+                </button>
+
+                <div className={`p-5 transition-all duration-300 ${isDark ? 'bg-gray-800' : 'bg-gray-100'}`}>
+                  {activeCard.id === "predicted" && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-3 gap-2">
+                        {(["all", "woolworths", "coles"] as const).map(vendor => (
+                          <button
+                            key={vendor}
+                            onClick={() => setPredictedVendorFilter(vendor)}
+                            className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all ${predictedVendorFilter === vendor ? `border-blue-500 bg-blue-50 dark:bg-blue-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-blue-300'}`}
+                          >
+                            {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={20} height={20} />}
+                            {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={20} height={20} />}
+                            <span className="text-sm font-medium">{vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="relative">
+                        <select value={filteredCategory} onChange={e => setFilteredCategory(e.target.value)} className={`${selectClasses} text-center font-medium`}>
+                          {predictedCategories?.map(cat => (<option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>{cat.replace(/_/g, " ")}</option>))}
+                        </select>
+                      </div>
+                      {!isPastOrdersView && (
+                        <div className="grid grid-cols-2 gap-3">
+                          <button onClick={handleSelectAll} className={`flex items-center justify-center gap-2 p-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-colors`}>
+                            <CheckSquare size={16} /> Select All
+                          </button>
+                          <button onClick={handleSelectNone} className="flex items-center justify-center gap-2 p-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors">
+                            <XSquare size={16} /> Select None
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {activeCard.id === "shop" && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        {(["woolworths", "coles"] as Vendor[]).map(vendor => (
+                          <button
+                            key={vendor}
+                            onClick={() => setShopVendor(vendor)}
+                            className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${shopVendor === vendor ? `border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-emerald-300'}`}
+                          >
+                            {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={20} height={20} />}
+                            {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={20} height={20} />}
+                            <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="space-y-3">
+                        <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
+                          {departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}
+                        </select>
+                        {isShowingSpecials ? (
+                          <select value={specialsSubFilter} onChange={e => onSpecialsSubFilterChange(e.target.value)} className={selectClasses}>
+                            <option value="all_current_specials">All Specials</option>
+                            <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
+                              {loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}
+                            </option>
+                          </select>
+                        ) : categories.length > 0 ? (
+                          <select value={selectedCategoryId ?? ""} onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
+                            <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
+                            {categories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
+                          </select>
+                        ) : null}
+                        {!isShowingSpecials && subCategories.length > 0 && (
+                          <select value={selectedSubCategoryId ?? ""} onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
+                            <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
+                            {subCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
+                          </select>
+                        )}
+                      </div>
+                      <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} />
+                    </div>
+                  )}
+                  {activeCard.id === "compare" && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 gap-3">
+                        {(["all", "woolworths", "coles"] as const).map(vendor => (
+                          <button
+                            key={vendor}
+                            onClick={() => setComparisonStoreFilter(vendor)}
+                            className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${comparisonStoreFilter === vendor ? `border-purple-500 bg-purple-50 dark:bg-purple-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-purple-300'}`}
+                          >
+                            {vendor !== 'all' && (<Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={20} height={20} />)}
+                            <span className="font-medium">{comparisonFilterLabels[vendor]}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     );
   }
@@ -375,7 +406,6 @@ export default function EnhancedControls({
   return (
     <div className="mb-6">
       <div className={`rounded-xl shadow-md border ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
-        {/* Main Navigation Tabs */}
         <div className="grid grid-cols-3 gap-0 p-4 border-b">
           {mobileCards.map((card) => {
             const Icon = card.icon;
@@ -392,7 +422,7 @@ export default function EnhancedControls({
                 className={`
                   group flex flex-col items-center justify-center p-3 rounded-xl transition-all duration-300 transform text-center
                   ${isActive
-                    ? `scale-[1.02] shadow-lg ${isDark ? `bg-gradient-to-br ${card.darkGradient}` : `bg-gradient-to-br ${card.gradient}`}`
+                    ? `scale-[1.02] shadow-lg bg-gradient-to-br ${card.gradient}`
                     : `hover:scale-[1.01] ${isDark ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-50 hover:bg-gray-100'}`
                   }
                   ${isDark ? 'border-gray-600' : 'border-gray-200'}
@@ -415,14 +445,14 @@ export default function EnhancedControls({
                   <h3 className={`
                     font-semibold text-sm
                     ${isActive
-                      ? (isDark ? `text-${card.darkTextColor}` : `text-${card.textColor}`)
+                      ? `text-white`
                       : (isDark ? 'text-gray-300' : 'text-gray-700')
                     }
                   `}>
                     {card.title}
                   </h3>
-                  <p className={`text-xs opacity-80 mt-1
-                    ${isActive ? 'text-white' : isDark ? 'text-gray-400' : 'text-gray-500'}
+                   <p className={`text-xs opacity-80 mt-1
+                    ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}
                   `}>
                     {card.description}
                   </p>
@@ -432,7 +462,6 @@ export default function EnhancedControls({
           })}
         </div>
 
-        {/* Contextual Header with Store Filters and Quick Actions */}
         {activeDesktopCard && (
           <DesktopContextHeader
             activeCard={activeDesktopCard}
@@ -451,7 +480,6 @@ export default function EnhancedControls({
         )}
 
 
-        {/* Content Area for Category Filters and Search */}
         {(viewMode === "predicted" || viewMode === "shop") && (
           <div className={`p-6 ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
             {viewMode === "predicted" ? (
