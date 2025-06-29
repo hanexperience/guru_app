@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, FC, ReactNode } from "react";
 import Image from 'next/image';
 import { Filter, CheckSquare, XSquare, ChevronDown, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
 import GrocerySearch from "../components/groceries/GrocerySearch";
@@ -10,6 +10,41 @@ import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 
 export type AppViewMode = "predicted" | "shop" | "compare";
+
+// --- NEW: Card Components for Mobile View ---
+interface CardProps {
+  children: ReactNode;
+  className?: string;
+}
+const Card: FC<CardProps> = ({ children, className = "" }) => (
+  <div className={`w-full ${className}`}>{children}</div>
+);
+
+interface CardHeaderProps {
+  children: ReactNode;
+  className?: string;
+  onClick?: () => void;
+}
+const CardHeader: FC<CardHeaderProps> = ({ children, className = "", onClick }) => (
+  <div className={className} onClick={onClick}>{children}</div>
+);
+
+interface CardTitleProps {
+  children: ReactNode;
+  className?: string;
+}
+const CardTitle: FC<CardTitleProps> = ({ children, className = "" }) => (
+  <h3 className={className}>{children}</h3>
+);
+
+interface CardContentProps {
+  children: ReactNode;
+  className?: string;
+}
+const CardContent: FC<CardContentProps> = ({ children, className = "" }) => (
+  <div className={className}>{children}</div>
+);
+// --- End of New Card Components ---
 
 interface EnhancedControlsProps {
   // General State
@@ -239,11 +274,10 @@ export default function EnhancedControls({
   };
 
   if (isMobileApp) {
-    // Sort cards so the active one appears at the bottom
     const sortedCards = [...mobileCards].sort((a, b) => {
-      if (a.id === viewMode) return 1; // Active card goes to end (bottom)
+      if (a.id === viewMode) return 1;
       if (b.id === viewMode) return -1;
-      return 0; // Keep original order for non-active cards
+      return 0;
     });
 
     return (
@@ -255,9 +289,8 @@ export default function EnhancedControls({
             const isActive = viewMode === card.id;
 
             return (
-              <div key={card.id} className="w-full">
-                {/* Main Card */}
-                <div
+              <Card key={card.id}>
+                <CardHeader
                   onClick={() => handleCardClick(card.id)}
                   className={`
                     w-full p-6 rounded-2xl shadow-lg border-2 cursor-pointer transition-all duration-300 transform
@@ -269,49 +302,23 @@ export default function EnhancedControls({
                   `}
                 >
                   <div className="flex items-center justify-between">
-                    <div className={`
-                      p-3 rounded-full
-                      ${isDark
-                        ? `bg-${card.accentColor}/20 text-${card.darkTextColor}`
-                        : `bg-white/80 text-${card.textColor}`
-                      }
-                    `}>
+                    <div className={`p-3 rounded-full ${isDark ? `bg-${card.accentColor}/20 text-${card.darkTextColor}` : `bg-white/80 text-${card.textColor}`}`}>
                       <Icon size={24} />
                     </div>
                     <div>
-                      <h3 className={`
-                        text-xl font-bold
-                        ${isDark ? `text-${card.darkTextColor}` : `text-${card.textColor}`}
-                      `}>
+                      <CardTitle className={`text-xl font-bold ${isDark ? `text-${card.darkTextColor}` : `text-${card.textColor}`}`}>
                         {card.title}
-                      </h3>
-                      <p className={`
-                        text-sm opacity-80
-                        ${isDark ? `text-${card.darkTextColor}` : `text-${card.textColor}`}
-                      `}>
+                      </CardTitle>
+                      <p className={`text-sm opacity-80 ${isDark ? `text-${card.darkTextColor}` : `text-${card.textColor}`}`}>
                         {card.description}
                       </p>
                     </div>
-                    <ChevronRight
-                      size={20}
-                      className={`
-                        transition-transform duration-300
-                        ${isExpanded ? 'rotate-90' : ''}
-                        ${isDark ? `text-${card.darkTextColor}` : `text-${card.textColor}`}
-                      `}
-                    />
+                    <ChevronRight size={20} className={`transition-transform duration-300 ${isExpanded ? 'rotate-90' : ''} ${isDark ? `text-${card.darkTextColor}` : `text-${card.textColor}`}`} />
                   </div>
-                </div>
+                </CardHeader>
 
-                {/* Expanded Content */}
                 {isExpanded && (
-                  <div className={`
-                    mt-3 p-5 rounded-xl border transition-all duration-300
-                    ${isDark
-                      ? 'bg-gray-800 border-gray-600'
-                      : 'bg-white border-gray-200 shadow-md'
-                    }
-                  `}>
+                  <CardContent className={`mt-3 p-5 rounded-xl border transition-all duration-300 ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200 shadow-md'}`}>
                     {card.id === "predicted" && (
                       <div className="space-y-4">
                         {/* Vendor Filter */}
@@ -320,51 +327,29 @@ export default function EnhancedControls({
                             <button
                               key={vendor}
                               onClick={() => setPredictedVendorFilter(vendor)}
-                              className={`
-                                flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all
-                                ${predictedVendorFilter === vendor
-                                  ? `border-${card.accentColor} bg-${card.accentColor.replace('500', '50')} dark:bg-${card.accentColor.replace('500', '900')}/30`
-                                  : 'border-gray-200 dark:border-gray-600 hover:border-blue-300' // Keep blue-300 for hover for consistency with predictions
-                                }
-                              `}
+                              className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all ${predictedVendorFilter === vendor ? `border-${card.accentColor} bg-${card.accentColor.replace('500', '50')} dark:bg-${card.accentColor.replace('500', '900')}/30` : 'border-gray-200 dark:border-gray-600 hover:border-blue-300'}`}
                             >
                               {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={20} height={20} />}
                               {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={20} height={20} />}
-                              <span className="text-sm font-medium">
-                                {vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}
-                              </span>
+                              <span className="text-sm font-medium">{vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
                             </button>
                           ))}
                         </div>
 
                         {/* Category Filter */}
                         <div className="relative">
-                          <select
-                            value={filteredCategory}
-                            onChange={e => setFilteredCategory(e.target.value)}
-                            className={`${selectClasses} text-center font-medium`}
-                          >
-                            {predictedCategories?.map(cat => (
-                              <option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>
-                                {cat.replace(/_/g, " ")}
-                              </option>
-                            ))}
+                          <select value={filteredCategory} onChange={e => setFilteredCategory(e.target.value)} className={`${selectClasses} text-center font-medium`}>
+                            {predictedCategories?.map(cat => (<option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>{cat.replace(/_/g, " ")}</option>))}
                           </select>
                         </div>
 
                         {/* Select All/None Buttons */}
                         {!isPastOrdersView && (
                           <div className="grid grid-cols-2 gap-3">
-                            <button
-                              onClick={handleSelectAll}
-                              className={`flex items-center justify-center gap-2 p-3 bg-${card.accentColor} hover:bg-${card.accentColor.replace('500', '600')} text-white rounded-xl font-medium transition-colors`}
-                            >
+                            <button onClick={handleSelectAll} className={`flex items-center justify-center gap-2 p-3 bg-${card.accentColor} hover:bg-${card.accentColor.replace('500', '600')} text-white rounded-xl font-medium transition-colors`}>
                               <CheckSquare size={16} /> Select All
                             </button>
-                            <button
-                              onClick={handleSelectNone}
-                              className="flex items-center justify-center gap-2 p-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors"
-                            >
+                            <button onClick={handleSelectNone} className="flex items-center justify-center gap-2 p-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors">
                               <XSquare size={16} /> Select None
                             </button>
                           </div>
@@ -380,80 +365,42 @@ export default function EnhancedControls({
                             <button
                               key={vendor}
                               onClick={() => setShopVendor(vendor)}
-                              className={`
-                                flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all
-                                ${shopVendor === vendor
-                                  ? `border-${card.accentColor} bg-${card.accentColor.replace('500', '50')} dark:bg-${card.accentColor.replace('500', '900')}/30`
-                                  : 'border-gray-200 dark:border-gray-600 hover:border-emerald-300' // Keep emerald-300 for hover for consistency with shop
-                                }
-                              `}
+                              className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${shopVendor === vendor ? `border-${card.accentColor} bg-${card.accentColor.replace('500', '50')} dark:bg-${card.accentColor.replace('500', '900')}/30` : 'border-gray-200 dark:border-gray-600 hover:border-emerald-300'}`}
                             >
                               {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={20} height={20} />}
                               {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={20} height={20} />}
-                              <span className="font-medium">
-                                {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
-                              </span>
+                              <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
                             </button>
                           ))}
                         </div>
 
                         {/* Category Selectors */}
                         <div className="space-y-3">
-                          <select
-                            value={selectedDepartmentId ?? ""}
-                            onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)}
-                            className={selectClasses}
-                          >
-                            {departments.map(dept => (
-                              <option key={dept.id} value={dept.id}>{dept.name}</option>
-                            ))}
+                          <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
+                            {departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}
                           </select>
-
                           {isShowingSpecials ? (
-                            <select
-                              value={specialsSubFilter}
-                              onChange={e => onSpecialsSubFilterChange(e.target.value)}
-                              className={selectClasses}
-                            >
+                            <select value={specialsSubFilter} onChange={e => onSpecialsSubFilterChange(e.target.value)} className={selectClasses}>
                               <option value="all_current_specials">All Specials</option>
                               <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
                                 {loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}
                               </option>
                             </select>
                           ) : categories.length > 0 ? (
-                            <select
-                              value={selectedCategoryId ?? ""}
-                              onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)}
-                              className={selectClasses}
-                            >
+                            <select value={selectedCategoryId ?? ""} onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
                               <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
-                              {categories.map(cat => (
-                                <option key={cat.id} value={cat.id}>{cat.name}</option>
-                              ))}
+                              {categories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
                             </select>
                           ) : null}
-
                           {!isShowingSpecials && subCategories.length > 0 && (
-                            <select
-                              value={selectedSubCategoryId ?? ""}
-                              onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)}
-                              className={selectClasses}
-                            >
+                            <select value={selectedSubCategoryId ?? ""} onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
                               <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
-                              {subCategories.map(subCat => (
-                                <option key={subCat.id} value={subCat.id}>{subCat.name}</option>
-                              ))}
+                              {subCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
                             </select>
                           )}
                         </div>
 
-                        {/* Search */}
-                        <GrocerySearch
-                          mode={shopVendor}
-                          onSelect={(item) => onSearchSubmit(item.product_name)}
-                          onShowAll={onSearchSubmit}
-                          theme={theme}
-                        />
+                        <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} />
                       </div>
                     )}
 
@@ -464,33 +411,18 @@ export default function EnhancedControls({
                             <button
                               key={vendor}
                               onClick={() => setComparisonStoreFilter(vendor)}
-                              className={`
-                                flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all
-                                ${comparisonStoreFilter === vendor
-                                  ? `border-${card.accentColor} bg-${card.accentColor.replace('500', '50')} dark:bg-${card.accentColor.replace('500', '900')}/30`
-                                  : 'border-gray-200 dark:border-gray-600 hover:border-purple-300' // Keep purple-300 for hover for consistency with compare
-                                }
-                              `}
+                              className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${comparisonStoreFilter === vendor ? `border-${card.accentColor} bg-${card.accentColor.replace('500', '50')} dark:bg-${card.accentColor.replace('500', '900')}/30` : 'border-gray-200 dark:border-gray-600 hover:border-purple-300'}`}
                             >
-                              {vendor !== 'all' && (
-                                <Image
-                                  src={vendor === 'woolworths' ? WoolLogo : ColesLogo}
-                                  alt={vendor}
-                                  width={20}
-                                  height={20}
-                                />
-                              )}
-                              <span className="font-medium">
-                                {comparisonFilterLabels[vendor]}
-                              </span>
+                              {vendor !== 'all' && (<Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={20} height={20} />)}
+                              <span className="font-medium">{comparisonFilterLabels[vendor]}</span>
                             </button>
                           ))}
                         </div>
                       </div>
                     )}
-                  </div>
+                  </CardContent>
                 )}
-              </div>
+              </Card>
             );
           })}
         </div>
