@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, FC, ReactNode } from "react";
 import Image from 'next/image';
-import { Filter, Star, CheckSquare, XSquare, ChevronDown, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
+import { Filter, Star, Sparkles, CheckSquare, XSquare, ChevronDown, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
 import GrocerySearch from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "./ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
@@ -102,7 +102,14 @@ export default function EnhancedControls({
       accentColor: "purple-500",
       textColor: "purple-700",
       darkTextColor: "purple-300"
-    }
+    },
+        {
+      id: "specials" as AppViewMode, // The new card data
+      title: "Specials",
+      description: "Find the best deals",
+      icon: Sparkles,
+      gradient: "from-orange-500 to-red-500",
+    },
   ];
 
   const comparisonFilterLabels: Record<typeof comparisonStoreFilter, string> = {
@@ -274,6 +281,7 @@ export default function EnhancedControls({
                 </button>
               );
             })}
+            
           </div>
         </div>
       );
@@ -411,6 +419,40 @@ export default function EnhancedControls({
                       </div>
                     </div>
                   )}
+                              {activeCard.id === "specials" && (
+              <div className="space-y-4">
+                {/* Store Selector for Mobile */}
+                <div className="grid grid-cols-2 gap-3">
+                  {(["woolworths", "coles"] as Vendor[]).map(vendor => (
+                    <button
+                      key={vendor}
+                      onClick={() => setSpecialsStore(vendor)}
+                      className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${specialsStore === vendor ? `border-orange-500 bg-orange-50 dark:bg-orange-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-orange-300'}`}
+                    >
+                      <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={20} height={20} />
+                      <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
+                    </button>
+                  ))}
+                </div>
+                {/* Filter Selector for Mobile */}
+                <div className="grid grid-cols-1 gap-3">
+                  <button
+                    onClick={() => setSpecialsFilter('past_orders')}
+                    className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${specialsFilter === 'past_orders' ? `border-orange-500 bg-orange-50 dark:bg-orange-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-orange-300'}`}
+                  >
+                    <Star size={20} />
+                    <span className="font-medium">On My Past Orders</span>
+                  </button>
+                  <button
+                    onClick={() => setSpecialsFilter('all')}
+                    className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${specialsFilter === 'all' ? `border-orange-500 bg-orange-50 dark:bg-orange-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-orange-300'}`}
+                  >
+                    <BadgePercent size={20} />
+                    <span className="font-medium">All Specials</span>
+                  </button>
+                </div>
+              </div>
+            )}
                 </div>
               </div>
             </div>
