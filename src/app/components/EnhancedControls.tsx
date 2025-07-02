@@ -227,44 +227,55 @@ export default function EnhancedControls({
     );
   };
   
-  // --- REFACTORED: Mobile view logic with active card at the bottom ---
   if (isMobileApp) {
     const activeCard = mobileCards.find(c => c.id === expandedCard);
     const inactiveCards = mobileCards.filter(c => c.id !== expandedCard);
 
+    // --- REFACTORED: Initial view when no card is selected ---
     if (!activeCard) {
       return (
-        <div className="flex flex-col min-h-screen">
-          {mobileCards.map(card => {
-            const Icon = card.icon;
-            return (
-              <button
-                key={card.id}
-                onClick={() => handleCardClick(card.id)}
-                className={`flex-1 w-full p-6 text-white flex items-center justify-between bg-gradient-to-br ${card.gradient} transition-transform duration-300 transform active:scale-95`}
-              >
-                <div className="flex items-center">
-                  <Icon size={32} className="opacity-90 mr-5" />
-                  <div>
-                    <h3 className="text-xl text-left font-bold">{card.title}</h3>
-                    <p className="text-sm text-left opacity-80">{card.description}</p>
+        // Use flex-col to create the spacer layout
+        <div className="flex flex-col flex-1">
+          {/* This spacer div grows to push the buttons to the bottom */}
+          <div className="flex-1"></div>
+          
+          {/* Container for the buttons */}
+          <div className="px-4 pb-4">
+            {mobileCards.map((card, index) => {
+              const Icon = card.icon;
+              return (
+                <button
+                  key={card.id}
+                  onClick={() => handleCardClick(card.id)}
+                  className={`w-full p-5 text-white flex items-center justify-between bg-gradient-to-br ${card.gradient} transition-transform duration-300 transform active:scale-95
+                    ${index === 0 ? 'rounded-t-xl' : ''}
+                    ${index === mobileCards.length - 1 ? 'rounded-b-xl' : ''}
+                    ${index !== mobileCards.length - 1 ? 'border-b border-white/10' : ''}
+                  `}
+                >
+                  <div className="flex items-center">
+                    <Icon size={28} className="opacity-90 mr-5" />
+                    <div>
+                      <h3 className="text-lg text-left font-bold">{card.title}</h3>
+                      <p className="text-sm text-left opacity-80">{card.description}</p>
+                    </div>
                   </div>
-                </div>
-                <ChevronRight size={24} />
-              </button>
-            );
-          })}
+                  <ChevronRight size={24} />
+                </button>
+              );
+            })}
+          </div>
         </div>
       );
     }
 
+    // --- This part remains the same: active card at the bottom ---
     return (
       <div className="w-full">
         {(() => {
           const Icon = activeCard.icon;
           return (
             <div>
-              {/* The Inactive/Closed Cards appear at the TOP */}
               <div className="flex flex-col">
                 {inactiveCards.map(card => {
                   const InactiveIcon = card.icon;
@@ -283,8 +294,7 @@ export default function EnhancedControls({
                   )
                 })}
               </div>
-
-              {/* The Active/Open Card appears at the BOTTOM */}
+              
               <div>
                 <button
                   onClick={() => handleCardClick(activeCard.id)}

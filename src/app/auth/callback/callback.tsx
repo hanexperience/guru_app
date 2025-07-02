@@ -1,35 +1,47 @@
 'use client'
-import { useEffect, useState } from 'react'
+
+import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 
 export default function AuthCallbackPage() {
   const router = useRouter()
-  const [msg, setMsg] = useState('Finalizing sign-in…')
 
   useEffect(() => {
-    // Attempt to get the session from the URL, which happens after a magic link click.
-    supabase.auth.getSessionFromUrl({ storeSession: true })
-      .then(({ data, error }) => {
-        if (error) {
-          // If an error occurs (e.g., invalid link), display the error message.
-          console.error('Auth callback error', error);
-          setMsg(error.message);
-          // Optionally, redirect to the login page immediately if there's an error.
-          // router.replace('/auth/login'); 
-        } else {
-          // If the session is successfully retrieved, indicate success and redirect to the dashboard.
-          setMsg('Success! Redirecting…');
-          // Use setTimeout to allow the user to see the success message before redirection.
-          setTimeout(() => router.replace('/dashboard'), 1000);
-        }
-      });
-  }, [router]); // Depend on 'router' to re-run effect if router instance changes (though unlikely for this use case).
+    // This function will be called to redirect the user
+    const handleRedirect = () => {
+      // Use replace so the callback page isn't in the browser history
+      router.replace('/dashboard');
+    };
+
+    // 1. Set up the listener for when the auth state changes.
+    // This handles the standard case where the user signs in on this page.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) {
+        handleRedirect();
+      }
+    });
+
+    // 2. Proactively check if a session already exists.
+    // This handles the race condition where the session is ready before the listener.
+    const checkSession = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        handleRedirect();
+      }
+    };
+
+    checkSession();
+
+    // When the component is unmounted, unsubscribe from the listener
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [router]);
 
   return (
-    // Display the current message to the user while processing.
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-blue-50 text-gray-800 text-lg font-medium">
-      {msg}
+    <div className="min-h-screen flex items-center justify-center">
+      <p className="text-lg font-medium">Finalizing sign-in, please wait...</p>
     </div>
   );
 }

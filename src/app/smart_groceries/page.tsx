@@ -209,23 +209,23 @@ export default function SmartGroceries() {
 
 
 
-  const fetchAllGroceries = async () => {
-    try {
-      const loginRes = await fetch(`${API_URL}/login`, {
-        method: "POST",
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId }),
-      });
+    const fetchAllGroceries = async () => {
+      try {
+        // We already have the session object from the useSupabaseSession hook,
+        // so we don't need the extra login call here.
+        if (!session?.access_token) {
+          throw new Error("Authentication token not available.");
+        }
+        
+        // Define the headers once to be reused
+        const headers = {
+            'Authorization': `Bearer ${session.access_token}`
+        };
 
-      if (!loginRes.ok) throw new Error('Backend login failed.');
-      
-      const { token } = await loginRes.json();
-      setAuthToken(token); 
-
-      const [predictedData, orderedData] = await Promise.all([
-        fetchWithRetry(`${API_URL}/get_predicted_groceries`, token),
-        fetchWithRetry(`${API_URL}/get_ordered_groceries`, token)
-      ]);
+        const [predictedData, orderedData] = await Promise.all([
+          fetch(`${API_URL}/get_predicted_groceries`, { headers }).then(res => res.json()),
+          fetch(`${API_URL}/get_ordered_groceries`, { headers }).then(res => res.json())
+        ]);
       
       // 5. MOBILE-SPECIFIC CHECK: After fetching, check if mobile users have any predictions.
       if (isMobileApp) {

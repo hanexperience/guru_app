@@ -535,9 +535,12 @@ export default function JourneyPage() {
 
 
   useEffect(() => {
-    // Make sure you have the session and the auth token before fetching
-    if (!session?.user?.id || !authToken) return;
-    
+    // We only need the main Supabase session to make our authenticated calls.
+    if (!session?.access_token) {
+      // If there's no session token yet, do nothing. The hook will re-run when it becomes available.
+      return;
+    }
+
     const fetchData = async () => {
       setLoading(true);
       setError(null);
@@ -545,31 +548,29 @@ export default function JourneyPage() {
         const userId = session.user.id;
         
         const [invoicesRes, wrapUpRes] = await Promise.all([
-          // This Supabase RPC call is already authenticated correctly and needs no changes.
+          // This RPC call is correctly authenticated by the Supabase client library.
           supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
 
-          // --- THIS IS THE FIX ---
-          // Replace `credentials` with the Authorization header using your JWT
+          // This fetch call now uses the session's access token directly.
           fetch(`${API_URL}/get_past_wrapups`, {
             headers: {
-              'Authorization': `Bearer ${authToken}`
+              'Authorization': `Bearer ${session.access_token}`
             }
           }),
-          // --- END FIX ---
         ]);
 
+        // Process invoices response
         if (invoicesRes.error) {
           throw new Error(`Failed to fetch invoices: ${invoicesRes.error.message}`);
         }
-        
         setInvoices(invoicesRes.data as Invoice[]);
 
+        // Process wrap-ups response
         if (wrapUpRes.ok) {
           setPastWrapUps(await wrapUpRes.json());
         } else {
-          // Add more detail to the error log
           const errorData = await wrapUpRes.text();
-          console.error(`Failed to fetch past wrap-ups (Status: ${wrapUpRes.status}):`, errorData);
+          throw new Error(`Failed to fetch past wrap-ups (Status: ${wrapUpRes.status}): ${errorData}`);
         }
 
       } catch (err: any) {
@@ -581,8 +582,9 @@ export default function JourneyPage() {
     };
 
     fetchData();
-    // Add authToken to the dependency array to re-run the effect once you've logged in and have the token.
   }, [session, authToken]);
+    // Add authToken to the dependency array to re-run the effect once you've logged in and have the token.
+
   const handleWrapUpClick = (wrapUp: PastWrapUp) => {
     setSelectedWrapUp(wrapUp);
     setIsModalOpen(true);
