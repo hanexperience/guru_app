@@ -24,6 +24,9 @@ import { API_URL } from '@/lib/config';
 import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt'; 
 
 
+export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
+
+
 const SPECIALS_DEPARTMENT_ID = -1;
 
 // --- TYPE DEFINITIONS ---
@@ -120,6 +123,13 @@ export default function SmartGroceries() {
   const [loadingPastOrders, setLoadingPastOrders] = useState(false);
   const [showUploadPrompt, setShowUploadPrompt] = useState(false);
   const [authToken, setAuthToken] = useState<string | null>(null);
+
+
+    // ✅ NEW: State variables for the "Specials" tab
+  const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
+  const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
+  const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
+  const [specialsFilter, setSpecialsFilter] = useState<'past_orders' | 'all'>('past_orders');
 
   // "Price Comparison" View State
   const [itemsForComparison, setItemsForComparison] = useState<GroceryItem[]>([]);
@@ -318,6 +328,49 @@ export default function SmartGroceries() {
       window.removeEventListener("message", handleExtensionResponse);
     };
   }, []); 
+
+    useEffect(() => {
+    // Only run this hook if the specials view is active.
+    if (viewMode !== 'specials') return;
+    // Don't fetch if we are still loading the list of past product IDs for the 'past_orders' filter.
+    if (specialsFilter === 'past_orders' && loadingPastOrders) return;
+
+    const fetchSpecials = async () => {
+      setIsSpecialsLoading(true);
+      
+      // We can reuse the existing /search_groceries endpoint by passing the correct parameters.
+      let url = `${API_URL}/search_groceries?store=${specialsStore}&on_special=true&limit=50`;
+
+      if (specialsFilter === 'past_orders') {
+        if (pastOrderProductIds.size > 0) {
+          // Join the set of product IDs into a comma-separated string for the API
+          const ids = Array.from(pastOrderProductIds).join(',');
+          url += `&past_order_ids=${ids}`;
+        } else {
+          // If the user has no past orders, there's nothing to show for this filter.
+          setSpecialsProducts([]);
+          setIsSpecialsLoading(false);
+          return;
+        }
+      }
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`API Error: ${res.status}`);
+        const data = await res.json();
+        // Filter out any unavailable products, just like in the browse tab
+        const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
+        setSpecialsProducts(results);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setIsSpecialsLoading(false);
+      }
+    };
+
+    fetchSpecials();
+  }, [viewMode, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders]);
+
 
   useEffect(() => {
     fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
@@ -670,6 +723,19 @@ export default function SmartGroceries() {
     />
   );
 
+    const renderSpecialsView = () => (
+    <ShopProductsSection
+      products={specialsProducts}
+      isLoading={isSpecialsLoading}
+      theme={theme}
+      selectedItems={selectedItems}
+      onQuantityChange={handleQuantityChange}
+      currentPage={1} // For simplicity, we'll start with no pagination on this tab
+      totalPages={1}
+      onPageChange={() => {}}
+    />
+  );
+
   const renderPriceComparisonView = () => {
     if (loadingAlternatives) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
@@ -721,10 +787,16 @@ export default function SmartGroceries() {
               pastOrderProductIds={pastOrderProductIds}
               loadingPastOrders={loadingPastOrders}
               userId={userId}
+              specialsStore={specialsStore}
+              setSpecialsStore={setSpecialsStore}
+              specialsFilter={specialsFilter}
+              setSpecialsFilter={setSpecialsFilter}
               />
               {viewMode === 'predicted' && renderPredictedView()}
               {viewMode === 'shop' && renderShopView()}
+              {viewMode === 'specials' && renderSpecialsView()}
               {viewMode === 'compare' && renderPriceComparisonView()}
+              
             </>
             {error && <div className="text-red-500 text-center">Error: {error}</div>}
           </div>

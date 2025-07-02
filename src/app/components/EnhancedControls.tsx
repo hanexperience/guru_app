@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, FC, ReactNode } from "react";
 import Image from 'next/image';
-import { Filter, CheckSquare, XSquare, ChevronDown, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
+import { Filter, Star, CheckSquare, XSquare, ChevronDown, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
 import GrocerySearch from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "./ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
@@ -12,36 +12,42 @@ import ColesLogo from "@/public/coles.svg";
 export type AppViewMode = "predicted" | "shop" | "compare";
 
 interface EnhancedControlsProps {
-  // ... (props remain the same)
   viewMode: AppViewMode;
-  setViewMode: (val: AppViewMode) => void;
+  setViewMode: (mode: AppViewMode) => void;
   theme: "light" | "dark";
+  // Props for "My Lists" tab
   filteredCategory: string;
-  setFilteredCategory: (val:string) => void;
-  predictedCategories?: string[];
-  handleSelectAll: () => void;
-  handleSelectNone: () => void;
+  setFilteredCategory: (category: string) => void;
+  predictedCategories: string[];
   predictedVendorFilter: "all" | "woolworths" | "coles";
-  setPredictedVendorFilter: (val: "all" | "woolworths" | "coles") => void;
+  setPredictedVendorFilter: (vendor: "all" | "woolworths" | "coles") => void;
   isPastOrdersView: boolean;
+  // Props for "Browse Store" tab
   shopVendor: Vendor;
-  setShopVendor: (v: Vendor) => void;
-  departments: ApiCategory[];
-  categories: ApiCategory[];
-  subCategories: ApiCategory[];
+  setShopVendor: (vendor: Vendor) => void;
+  departments: any[];
+  categories: any[];
+  subCategories: any[];
   selectedDepartmentId: number | null;
   selectedCategoryId: number | null;
   selectedSubCategoryId: number | null;
   onShopCategoryChange: (level: number, id: number | null) => void;
+  onSearchSubmit: (query: string) => void;
+  // Props for "Price Comparison" tab
+  comparisonStoreFilter: "all" | "woolworths" | "coles";
+  setComparisonStoreFilter: (vendor: "all" | "woolworths" | "coles") => void;
+  onNavigateToCompare: () => void;
+  // Props for "Specials" tab (ShopProductsSection specials)
   specialsSubFilter: string;
   onSpecialsSubFilterChange: (filter: string) => void;
-  onSearchSubmit: (query: string) => void;
   pastOrderProductIds: Set<string>;
   loadingPastOrders: boolean;
-  userId: string | null;
-  comparisonStoreFilter: "all" | "woolworths" | "coles";
-  setComparisonStoreFilter: (val: "all" | "woolworths" | "coles") => void;
-  onNavigateToCompare: () => void;
+  userId: string;
+  // ✅ NEW: Add the new props for the Specials Tab
+  specialsStore: Vendor;
+  setSpecialsStore: (vendor: Vendor) => void;
+  specialsFilter: 'past_orders' | 'all';
+  setSpecialsFilter: (filter: 'past_orders' | 'all') => void;
 }
 
 export default function EnhancedControls({
@@ -53,9 +59,13 @@ export default function EnhancedControls({
   selectedDepartmentId, selectedCategoryId, selectedSubCategoryId,
   onShopCategoryChange, specialsSubFilter, onSpecialsSubFilterChange,
   onSearchSubmit, pastOrderProductIds, loadingPastOrders, userId,
-  comparisonStoreFilter, setComparisonStoreFilter, onNavigateToCompare,
+  comparisonStoreFilter, setComparisonStoreFilter, onNavigateToCompare, specialsStore,
+  setSpecialsStore, 
+  specialsFilter,
+  setSpecialsFilter,
 }: EnhancedControlsProps) {
 
+  
   const isMobileApp = useIsMobileApp();
   const [expandedCard, setExpandedCard] = useState<AppViewMode | null>(null);
 
@@ -410,14 +420,34 @@ export default function EnhancedControls({
     );
   }
 
+  const navButtonClasses = (mode: AppViewMode) => `
+    flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all
+    ${viewMode === mode
+      ? 'bg-blue-600 text-white shadow-md'
+      : 'bg-white text-gray-700 hover:bg-gray-100'
+    }
+  `;
+    
   // Desktop version remains unchanged
   const activeDesktopCard = mobileCards.find(card => card.id === viewMode);
 
   return (
     <div className="mb-6">
       <div className={`rounded-xl shadow-md border ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
-        <div className="grid grid-cols-3 gap-0 p-4 border-b">
-          {mobileCards.map((card) => {
+        
+        {/* Main View Mode Tabs */}
+        <div className="grid grid-cols-4 gap-0 p-4 border-b"> {/* Changed to grid-cols-4 */}
+          {[
+            ...mobileCards,
+            // Add the new "Specials" card data here
+            {
+              id: "specials" as AppViewMode,
+              title: "Specials",
+              description: "Find the best deals",
+              icon: BadgePercent, // Using BadgePercent icon
+              gradient: "from-orange-500 to-red-500",
+            }
+          ].map((card) => {
             const Icon = card.icon;
             const isActive = viewMode === card.id;
             return (
@@ -429,41 +459,20 @@ export default function EnhancedControls({
                     onNavigateToCompare();
                   }
                 }}
-                className={`
-                  group flex flex-col items-center justify-center p-3 rounded-xl transition-all duration-300 transform text-center
-                  ${isActive
-                    ? `scale-[1.02] shadow-lg bg-gradient-to-br ${card.gradient}`
-                    : `hover:scale-[1.01] ${isDark ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-50 hover:bg-gray-100'}`
-                  }
-                  ${isDark ? 'border-gray-600' : 'border-gray-200'}
-                `}
-                style={{
-                  zIndex: isActive ? 10 : 1,
-                  position: 'relative'
-                }}
+                className={`group flex flex-col items-center justify-center p-3 rounded-xl transition-all duration-300 transform text-center ${
+                  isActive ? `scale-[1.02] shadow-lg bg-gradient-to-br ${card.gradient}` : `hover:scale-[1.01] ${isDark ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-50 hover:bg-gray-100'}`
+                }`}
               >
-                <div className={`
-                  p-2 rounded-lg transition-all mb-1
-                  ${isActive
-                    ? 'bg-white/20'
-                    : `${isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'}`
-                  }
-                `}>
-                  <Icon size={20} />
+                <div className={`p-2 rounded-lg transition-all mb-1 ${
+                  isActive ? 'bg-white/20' : `${isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'}`
+                }`}>
+                  <Icon size={20} className={isActive ? 'text-white' : (isDark ? 'text-gray-300' : 'text-gray-700')} />
                 </div>
                 <div>
-                  <h3 className={`
-                    font-semibold text-sm
-                    ${isActive
-                      ? `text-white`
-                      : (isDark ? 'text-gray-300' : 'text-gray-700')
-                    }
-                  `}>
+                  <h3 className={`font-semibold text-sm ${isActive ? `text-white` : (isDark ? 'text-gray-300' : 'text-gray-700')}`}>
                     {card.title}
                   </h3>
-                   <p className={`text-xs opacity-80 mt-1
-                    ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}
-                  `}>
+                   <p className={`text-xs opacity-80 mt-1 ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                     {card.description}
                   </p>
                 </div>
@@ -471,73 +480,105 @@ export default function EnhancedControls({
             );
           })}
         </div>
+        
+        {/* This is where the sub-controls for each tab are rendered */}
+        <div>
+          {/* Controls for "My Lists" view */}
+          {viewMode === 'predicted' && (
+            <DesktopContextHeader
+              activeCard={activeDesktopCard}
+              currentViewMode={viewMode}
+              isDarkTheme={isDark}
+              predictedVendorFilter={predictedVendorFilter}
+              setPredictedVendorFilter={setPredictedVendorFilter}
+              shopVendor={shopVendor}
+              setShopVendor={setShopVendor}
+              comparisonStoreFilter={comparisonStoreFilter}
+              setComparisonStoreFilter={setComparisonStoreFilter}
+              handleSelectAll={handleSelectAll}
+              handleSelectNone={handleSelectNone}
+              isPastOrdersView={isPastOrdersView}
+            />
+          )}
 
-        {activeDesktopCard && (
-          <DesktopContextHeader
-            activeCard={activeDesktopCard}
-            currentViewMode={viewMode}
-            isDarkTheme={isDark}
-            predictedVendorFilter={predictedVendorFilter}
-            setPredictedVendorFilter={setPredictedVendorFilter}
-            shopVendor={shopVendor}
-            setShopVendor={setShopVendor}
-            comparisonStoreFilter={comparisonStoreFilter}
-            setComparisonStoreFilter={setComparisonStoreFilter}
-            handleSelectAll={handleSelectAll}
-            handleSelectNone={handleSelectNone}
-            isPastOrdersView={isPastOrdersView}
-          />
-        )}
+          {/* Controls for "Browse Store" view */}
+          {viewMode === 'shop' && (
+             <DesktopContextHeader
+              activeCard={activeDesktopCard}
+              currentViewMode={viewMode}
+              isDarkTheme={isDark}
+              predictedVendorFilter={predictedVendorFilter}
+              setPredictedVendorFilter={setPredictedVendorFilter}
+              shopVendor={shopVendor}
+              setShopVendor={setShopVendor}
+              comparisonStoreFilter={comparisonStoreFilter}
+              setComparisonStoreFilter={setComparisonStoreFilter}
+              handleSelectAll={handleSelectAll}
+              handleSelectNone={handleSelectNone}
+              isPastOrdersView={isPastOrdersView}
+            />
+          )}
 
+          {/* Controls for "Price Comparison" view */}
+           {viewMode === 'compare' && (
+             <DesktopContextHeader
+              activeCard={activeDesktopCard}
+              currentViewMode={viewMode}
+              isDarkTheme={isDark}
+              predictedVendorFilter={predictedVendorFilter}
+              setPredictedVendorFilter={setPredictedVendorFilter}
+              shopVendor={shopVendor}
+              setShopVendor={setShopVendor}
+              comparisonStoreFilter={comparisonStoreFilter}
+              setComparisonStoreFilter={setComparisonStoreFilter}
+              handleSelectAll={handleSelectAll}
+              handleSelectNone={handleSelectNone}
+              isPastOrdersView={isPastOrdersView}
+            />
+          )}
 
-        {(viewMode === "predicted" || viewMode === "shop") && (
-          <div className={`p-6 ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
-            {viewMode === "predicted" ? (
-              <div className="flex items-center justify-center">
-                <div className={`flex items-center rounded-lg border min-w-[320px] ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
-                  <div className={`flex items-center px-4 py-3 rounded-l-lg border-r ${isDark ? 'bg-gray-700/50 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
-                    <Filter size={18} className={`${isDark ? 'text-blue-400' : 'text-blue-600'} mr-2`} />
-                    <span className="text-base font-medium">Category Filter</span>
-                  </div>
-                  <div className="relative flex-1">
-                    <select value={filteredCategory} onChange={e => setFilteredCategory(e.target.value)} className={`appearance-none bg-transparent border-none px-4 py-3 text-base font-medium w-full focus:outline-none ${isDark ? 'text-white' : 'text-gray-700'}`}>
-                      {predictedCategories?.map(cat => (
-                        <option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>{cat.replace(/_/g, " ")}</option>
-                      ))}
-                    </select>
-                    <ChevronDown size={18} className={`absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
-                  </div>
+          {/* ✅ NEW: Conditional controls for the "Specials" tab */}
+          {viewMode === 'specials' && (
+            <div className={`p-4 flex justify-between items-center ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-gray-600">Store:</span>
+                <div className="p-1 bg-gray-200 rounded-lg flex">
+                  <button
+                    onClick={() => setSpecialsStore('woolworths')}
+                    className={`px-3 py-1 text-sm rounded-md ${specialsStore === 'woolworths' ? 'bg-white shadow' : 'text-gray-600'}`}
+                  >
+                    Woolworths
+                  </button>
+                  <button
+                    onClick={() => setSpecialsStore('coles')}
+                    className={`px-3 py-1 text-sm rounded-md ${specialsStore === 'coles' ? 'bg-white shadow' : 'text-gray-600'}`}
+                  >
+                    Coles
+                  </button>
                 </div>
               </div>
-            ) : viewMode === "shop" ? (
-              <div className="flex flex-col gap-5">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
-                    {departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}
-                  </select>
-                  {isShowingSpecials ? (
-                    <select value={specialsSubFilter} onChange={e => onSpecialsSubFilterChange(e.target.value)} className={selectClasses}>
-                      <option value="all_current_specials">All Specials</option>
-                      <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>{loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}</option>
-                    </select>
-                  ) : categories.length > 0 ? (
-                    <select value={selectedCategoryId ?? ""} onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
-                      <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
-                      {categories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
-                    </select>
-                  ) : null}
-                  {!isShowingSpecials && subCategories.length > 0 && (
-                    <select value={selectedSubCategoryId ?? ""} onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
-                      <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
-                      {subCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
-                    </select>
-                  )}
+
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-gray-600">Show:</span>
+                <div className="p-1 bg-gray-200 rounded-lg flex">
+                  <button
+                    onClick={() => setSpecialsFilter('past_orders')}
+                    className={`px-3 py-1 text-sm rounded-md flex items-center gap-1 ${specialsFilter === 'past_orders' ? 'bg-white shadow' : 'text-gray-600'}`}
+                  >
+                    <Star size={14} /> My Past Orders
+                  </button>
+                  <button
+                    onClick={() => setSpecialsFilter('all')}
+                    className={`px-3 py-1 text-sm rounded-md ${specialsFilter === 'all' ? 'bg-white shadow' : 'text-gray-600'}`}
+                  >
+                    All Specials
+                  </button>
                 </div>
-                <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} />
               </div>
-            ) : null}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
+
       </div>
     </div>
   );
