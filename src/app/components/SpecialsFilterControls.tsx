@@ -178,7 +178,7 @@ export const DesktopSpecialsSection = ({
 };
 // --- 4. The new Mobile Component ---
 export const MobileSpecialsSection = ({ specialsStore, setSpecialsStore, specialsFilter, setSpecialsFilter, isDark }: SpecialsControlsProps) => {
-    const allFilters: SpecialsFilterType[] = ['for_you', 'trending', 'half_price', 'big_discounts', 'new_deals', 'clearance', 'past_orders', 'all'];
+    const allFilters: SpecialsFilterType[] = ['for_you', 'trending', 'half_price', 'past_orders', 'all'];
 
     return (
         <div className="space-y-4">
