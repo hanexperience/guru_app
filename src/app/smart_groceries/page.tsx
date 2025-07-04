@@ -31,7 +31,10 @@ export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
 
 const SPECIALS_DEPARTMENT_ID = -1;
 
-// --- TYPE DEFINITIONS ---
+export type SpecialsFilterType = 
+  'for_you' | 'all' | 'half_price' | 'big_discounts' | 
+  'past_orders' | 'trending' | 'new_deals' | 'clearance';
+
 export type VendorPrice = {
   price: number;
   source: "woolworths" | "coles";
@@ -131,7 +134,7 @@ export default function SmartGroceries() {
   const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
-  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('for_you'); // <-- Default to 'for_you'
+  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('for_you');
   const [specials, setSpecials] = useState<ShopProduct[]>([]);
   const [relatedSpecials, setRelatedSpecials] = useState<ShopProduct[]>([]);
   const [lastViewedProductId, setLastViewedProductId] = useState<number | null>(null);

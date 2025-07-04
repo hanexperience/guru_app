@@ -5,6 +5,7 @@ import { Filter, Star, Sparkles, CheckSquare, XSquare, ChevronDown, Percent, Zap
 import GrocerySearch from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "./ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+import { DesktopSpecialsSection } from './SpecialsFilterControls'; // Import the new component
 
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
@@ -595,55 +596,15 @@ export default function EnhancedControls({
             />
           )}
 
-          {viewMode === 'specials' && (
-            <div className={`p-4 flex flex-col md:flex-row justify-between items-center gap-4 border-t ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
-              <div className="flex items-center gap-3">
-                <span className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Store:</span>
-                <div className={`p-1 rounded-lg flex ${isDark ? 'bg-gray-700' : 'bg-gray-200'}`}>
-                  {(['woolworths', 'coles'] as Vendor[]).map(vendor => (
-                    <button
-                      key={vendor}
-                      onClick={() => setSpecialsStore(vendor)}
-                      className={`px-3 py-1 text-sm rounded-md flex items-center gap-2 ${specialsStore === vendor ? (isDark ? 'bg-gray-600 shadow-md' : 'bg-white shadow-md') : (isDark ? 'text-gray-400' : 'text-gray-600')}`}
-                    >
-                      <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={16} height={16} />
-                      {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                  <span className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Show:</span>
-                  <div className={`p-1 rounded-lg flex flex-wrap gap-1 ${isDark ? 'bg-gray-700' : 'bg-gray-200'}`}>
-                    <button
-                      onClick={() => setSpecialsFilter('for_you')}
-                      className={`px-3 py-1 text-sm rounded-md flex items-center gap-1.5 ${specialsFilter === 'for_you' ? (isDark ? 'bg-gray-600 shadow' : 'bg-white shadow') : (isDark ? 'text-gray-400' : 'text-gray-600')}`}
-                    >
-                      <Sparkles size={14} className="text-orange-400" /> For You
-                    </button>
-                    <button
-                      onClick={() => setSpecialsFilter('half_price')}
-                      className={`px-3 py-1 text-sm rounded-md flex items-center gap-1.5 ${specialsFilter === 'half_price' ? (isDark ? 'bg-gray-600 shadow' : 'bg-white shadow') : (isDark ? 'text-gray-400' : 'text-gray-600')}`}
-                    >
-                      <Zap size={14} className="text-yellow-400" /> Half Price
-                    </button>
-                    <button
-                      onClick={() => setSpecialsFilter('big_discounts')}
-                      className={`px-3 py-1 text-sm rounded-md flex items-center gap-1.5 ${specialsFilter === 'big_discounts' ? (isDark ? 'bg-gray-600 shadow' : 'bg-white shadow') : (isDark ? 'text-gray-400' : 'text-gray-600')}`}
-                    >
-                      <Percent size={14} className="text-red-400" /> Big Discounts
-                    </button>
-                     <button
-                      onClick={() => setSpecialsFilter('all')}
-                      className={`px-3 py-1 text-sm rounded-md ${specialsFilter === 'all' ? (isDark ? 'bg-gray-600 shadow' : 'bg-white shadow') : (isDark ? 'text-gray-400' : 'text-gray-600')}`}
-                    >
-                      All
-                    </button>
-                  </div>
-                </div>              
-            </div>
-          )}
+            {viewMode === 'specials' && (
+                <DesktopSpecialsSection
+                    specialsStore={specialsStore}
+                    setSpecialsStore={setSpecialsStore}
+                    specialsFilter={specialsFilter}
+                    setSpecialsFilter={setSpecialsFilter}
+                    isDark={isDark}
+                />
+            )}
         </div>
       </div>
     </div>
