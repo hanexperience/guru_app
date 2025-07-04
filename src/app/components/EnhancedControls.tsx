@@ -415,39 +415,21 @@ export default function EnhancedControls({
                       </div>
                     </div>
                   )}
-                  {activeCard.id === "specials" && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
-                          {(["woolworths", "coles"] as Vendor[]).map(vendor => (
-                            <button
-                              key={vendor}
-                              onClick={() => setSpecialsStore(vendor)}
-                              className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${specialsStore === vendor ? `border-orange-500 bg-orange-50 dark:bg-orange-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-orange-300'}`}
-                            >
-                              <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={20} height={20} />
-                              <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
-                            </button>
-                          ))}
-                        </div>
-                        <div className="grid grid-cols-1 gap-3">
-                          <button
-                            onClick={() => setSpecialsFilter('past_orders')}
-                            className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${specialsFilter === 'past_orders' ? `border-orange-500 bg-orange-50 dark:bg-orange-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-orange-300'}`}
-                          >
-                            <Star size={20} />
-                            <span className="font-medium">On My Past Orders</span>
-                          </button>
-                          <button
-                            onClick={() => setSpecialsFilter('all')}
-                            className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${specialsFilter === 'all' ? `border-orange-500 bg-orange-50 dark:bg-orange-900/30` : 'border-gray-200 dark:border-gray-600 hover:border-orange-300'}`}
-                          >
-                            <BadgePercent size={20} />
-                            <span className="font-medium">All Specials</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                </div>
+              {activeCard.id === 'specials' && (
+                  <div className="p-4">
+                      <h2 className="text-xl font-bold mb-4">Specials</h2>
+                      
+                      {/* --- THIS IS THE CHANGE --- */}
+                      <MobileSpecialsSection
+                          specialsStore={specialsStore}
+                          setSpecialsStore={setSpecialsStore}
+                          specialsFilter={specialsFilter}
+                          setSpecialsFilter={setSpecialsFilter}
+                          isDark={isDark}
+                      />
+                  </div>
+              )}                
+              </div>
               </div>
             </div>
           );
