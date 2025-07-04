@@ -72,7 +72,8 @@ return (
             // --- FIX 1 ---
             // The card's functionality and cart logic needs the NUMERIC 'db_id'
             id={p.db_id}
-
+            was_price={p.was_price ?? undefined}
+            save_amount={p.save_amount ?? undefined}
             image_url={p.image_url ?? undefined}
             product_name={p.product_name}
             price={p.price ?? 0}

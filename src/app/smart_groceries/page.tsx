@@ -384,8 +384,7 @@ export default function SmartGroceries() {
   }, [selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId]);
 
   
- 
-  useEffect(() => {
+useEffect(() => {
     if (viewMode !== 'specials') return;
     if (specialsFilter === 'past_orders' && loadingPastOrders) return;
 
@@ -394,38 +393,41 @@ export default function SmartGroceries() {
       setError(null);
       
       try {
-        let rpcPromise;
-        const categoryFilter = activeSpecialsCategoryId;
+        let rawData = null; 
 
-        // Route to the correct RPC based on the primary filter
         if (specialsFilter === 'for_you') {
-          rpcPromise = supabase.rpc('get_personalized_specials', {
+          // --- THIS IS THE FIX ---
+          // The function call now correctly uses only the two required parameters.
+          const { data, error } = await supabase.rpc('get_personalized_specials', {
             user_id_input: userId,
-            store_vendor_input: specialsStore,
-            category_id_input: categoryFilter
+            store_vendor_input: specialsStore
           });
+          if (error) throw error;
+          rawData = data;
+
         } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
-          rpcPromise = supabase.rpc('get_filtered_specials', {
+          const { data, error } = await supabase.rpc('get_filtered_specials', {
             store_vendor_input: specialsStore,
-            filter_type: specialsFilter,
-            category_id_input: categoryFilter
+            filter_type: specialsFilter
           });
-        } else { // Handles 'all' and 'past_orders' using the new function
-          rpcPromise = supabase.rpc('get_general_specials', {
-            store_vendor_input: specialsStore,
-            filter_type: specialsFilter, // 'all' or 'past_orders'
-            category_id_input: categoryFilter,
-            p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null
-          });
-        }
+          if (error) throw error;
+          rawData = data;
 
-        const { data: rawData, error } = await rpcPromise;
+        } else { 
+          let query = supabase
+            .from('grocery_products')
+            .select('*')
+            .not('was_price', 'is', null)
+            .eq('store', specialsStore)
+            .gt('price', 0);
 
-        if (error) {
-            if (error.message.includes("function") && error.message.includes("does not exist")) {
-                throw new Error(`Database function not found. Please ensure you have run the latest SQL migration scripts. Original error: ${error.message}`);
-            }
-            throw error;
+          if (specialsFilter === 'past_orders') {
+            query = query.in('id', pastOrderProductIds);
+          }
+
+          const { data, error } = await query.limit(50);
+          if (error) throw error;
+          rawData = data;
         }
 
         if (rawData) {
@@ -437,6 +439,7 @@ export default function SmartGroceries() {
           
           setSpecialsProducts(standardizedData);
           addDynamicProducts(standardizedData);
+
         } else {
           setSpecialsProducts([]);
         }
@@ -457,8 +460,7 @@ export default function SmartGroceries() {
       pastOrderProductIds, 
       loadingPastOrders, 
       userId, 
-      addDynamicProducts,
-      activeSpecialsCategoryId
+      addDynamicProducts
     ]);
 
 
@@ -628,14 +630,47 @@ export default function SmartGroceries() {
   
 
 const handleQuantityChange = useCallback(
-    (db_id: number, delta: number, price: number, wasPrice?: number) => {
-        // This correctly calls the working function from your CartContext.
-        cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
-    },
-    [cartContextHandleQuantityChange]
+  (db_id: number, delta: number, price: number, wasPrice?: number) => {
+    // This correctly calls the working function from your CartContext.
+    cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
+
+    // --- THIS IS THE RESTORED LOGIC ---
+    // It will only run when you are on the 'specials' page and adding an item.
+    if (viewMode === 'specials' && delta > 0 && db_id !== lastViewedProductId) {
+      // Set the ID to prevent re-fetching for the same item repeatedly
+      setLastViewedProductId(db_id);
+      
+      // Call the database function to get related items
+      const fetchRelated = async () => {
+        try {
+          const { data, error } = await supabase.rpc('get_related_specials', {
+            product_id_input: db_id,
+            store_vendor_input: specialsStore
+          });
+
+          if (error) throw error;
+          
+          setRelatedSpecials(data || []);
+        } catch (error) {
+          console.error("Error fetching related specials:", error);
+          setRelatedSpecials([]); // Clear old results on error
+        }
+      };
+
+      fetchRelated();
+    }
+  },
+  [
+    // All dependencies the function needs to work correctly
+    cartContextHandleQuantityChange,
+    viewMode,
+    lastViewedProductId,
+    specialsStore,
+    setLastViewedProductId,
+    setRelatedSpecials,
+    // Note: You might need to add 'supabase' to this list if your linter requires it
+  ]
 );
-
-
   const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
     if (level === 0) {
         setSelectedSpecialsDepartmentId(id);
