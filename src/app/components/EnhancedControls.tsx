@@ -6,6 +6,7 @@ import GrocerySearch from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "./ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { DesktopSpecialsSection } from './SpecialsFilterControls'; // Import the new component
+import { MobileSpecialsSection } from './SpecialsFilterControls';
 
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
