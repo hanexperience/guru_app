@@ -22,6 +22,8 @@ import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparison
 import ShopProductCard from '../components/ShopProductCard';
 import { API_URL } from '@/lib/config';
 import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt'; 
+import { SpecialsFilterType } from "../components/EnhancedControls"; // <-- Import the type
+import RelatedSpecials from '../components/RelatedSpecials'; // Import the new component
 
 
 export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
@@ -129,7 +131,10 @@ export default function SmartGroceries() {
   const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
-  const [specialsFilter, setSpecialsFilter] = useState<'past_orders' | 'all'>('past_orders');
+  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('for_you'); // <-- Default to 'for_you'
+  const [specials, setSpecials] = useState<ShopProduct[]>([]);
+  const [relatedSpecials, setRelatedSpecials] = useState<ShopProduct[]>([]);
+  const [lastViewedProductId, setLastViewedProductId] = useState<number | null>(null);
 
   // "Price Comparison" View State
   const [itemsForComparison, setItemsForComparison] = useState<GroceryItem[]>([]);
@@ -329,48 +334,89 @@ export default function SmartGroceries() {
     };
   }, []); 
 
-    useEffect(() => {
-    // Only run this hook if the specials view is active.
+  
+useEffect(() => {
     if (viewMode !== 'specials') return;
-    // Don't fetch if we are still loading the list of past product IDs for the 'past_orders' filter.
     if (specialsFilter === 'past_orders' && loadingPastOrders) return;
 
     const fetchSpecials = async () => {
       setIsSpecialsLoading(true);
+      setError(null);
       
-      // We can reuse the existing /search_groceries endpoint by passing the correct parameters.
-      let url = `${API_URL}/search_groceries?store=${specialsStore}&on_special=true&limit=50`;
-
-      if (specialsFilter === 'past_orders') {
-        if (pastOrderProductIds.size > 0) {
-          // Join the set of product IDs into a comma-separated string for the API
-          const ids = Array.from(pastOrderProductIds).join(',');
-          url += `&past_order_ids=${ids}`;
-        } else {
-          // If the user has no past orders, there's nothing to show for this filter.
-          setSpecialsProducts([]);
-          setIsSpecialsLoading(false);
-          return;
-        }
-      }
-
       try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`API Error: ${res.status}`);
-        const data = await res.json();
-        // Filter out any unavailable products, just like in the browse tab
-        const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
-        setSpecialsProducts(results);
+        let rawData = null; // Hold the fetched data temporarily
+
+        // Step 1: Fetch the raw data from the correct source based on the filter
+        if (specialsFilter === 'for_you') {
+          const { data, error } = await supabase.rpc('get_personalized_specials', {
+            user_id_input: userId,
+            store_vendor_input: specialsStore
+          });
+          if (error) throw error;
+          rawData = data;
+
+        } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
+          const { data, error } = await supabase.rpc('get_filtered_specials', {
+            store_vendor_input: specialsStore,
+            filter_type: specialsFilter
+          });
+          if (error) throw error;
+          rawData = data;
+
+        } else { // This handles 'all' and 'past_orders'
+          let query = supabase
+            .from('grocery_products')
+            .select('*')
+            .not('was_price', 'is', null)
+            .eq('store', specialsStore)
+            .gt('price', 0);
+
+          if (specialsFilter === 'past_orders') {
+            query = query.in('id', pastOrderProductIds);
+          }
+
+          const { data, error } = await query.limit(50);
+          if (error) throw error;
+          rawData = data;
+        }
+
+        // --- THIS IS THE KEY CHANGE ---
+        // Step 2: Standardize the data structure before updating the state
+        if (rawData) {
+          const standardizedData = rawData.map(product => ({
+            ...product,
+            // Ensure the numeric 'id' from the database is copied to the 'db_id' property
+            // that the rest of your application expects.
+            db_id: product.id,
+            item_name: product.product_name 
+
+            
+          }));
+          
+          setSpecialsProducts(standardizedData);
+          addDynamicProducts(standardizedData);
+        } else {
+          setSpecialsProducts([]);
+        }
+
       } catch (err: any) {
         setError(err.message);
+        setSpecialsProducts([]);
       } finally {
         setIsSpecialsLoading(false);
       }
     };
 
     fetchSpecials();
-  }, [viewMode, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders]);
-
+  }, [
+      viewMode, 
+      specialsStore, 
+      specialsFilter, 
+      pastOrderProductIds, 
+      loadingPastOrders, 
+      userId, 
+      addDynamicProducts 
+    ]);
 
   useEffect(() => {
     fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
@@ -537,11 +583,13 @@ export default function SmartGroceries() {
   }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
   
 
-  const handleQuantityChange = useCallback((id: number, delta: number, price: number, wasPrice?: number) => {
-        cartContextHandleQuantityChange(id, delta, price, wasPrice);
-    }, [cartContextHandleQuantityChange]);
-  
-
+const handleQuantityChange = useCallback(
+    (db_id: number, delta: number, price: number, wasPrice?: number) => {
+        // This correctly calls the working function from your CartContext.
+        cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
+    },
+    [cartContextHandleQuantityChange]
+);
   const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
     setShopSearchQuery("");
     if (level === 0) setSelectedDepartmentId(id);
@@ -796,6 +844,14 @@ export default function SmartGroceries() {
               {viewMode === 'shop' && renderShopView()}
               {viewMode === 'specials' && renderSpecialsView()}
               {viewMode === 'compare' && renderPriceComparisonView()}
+              {viewMode === 'specials' && (
+                <RelatedSpecials
+                  products={relatedSpecials}
+                  selectedItems={selectedItems}
+                  onQuantityChange={handleQuantityChange}
+                  theme={theme}
+                />
+              )}
               
             </>
             {error && <div className="text-red-500 text-center">Error: {error}</div>}

@@ -23,6 +23,7 @@ export interface ShopProductCardProps {
   coles?: boolean;
   estimated_next_purchase?: string;
   predicted_quantity?: number;
+  special_tier?: 'half_price' | 'big_discount' | 'none';
 }
 
 const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = ({ store, className }) => {
@@ -68,6 +69,7 @@ function ShopProductCard({
   coles,
   estimated_next_purchase,
   predicted_quantity,
+  special_tier,
 }: ShopProductCardProps) {
 
   const isDark = theme === 'dark';
@@ -78,6 +80,24 @@ function ShopProductCard({
   const isOnSale = parsedWasPrice != null && parsedWasPrice > price;
   const isRecommended = predicted_quantity && predicted_quantity > 0;
 
+  const renderSpecialBadge = () => {
+    if (special_tier === 'half_price') {
+      return (
+        <div className="absolute top-2 left-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
+          <Zap size={14} /> HALF PRICE
+        </div>
+      );
+    }
+    if (special_tier === 'big_discount') {
+      return (
+        <div className="absolute top-2 left-2 bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
+          <Zap size={14} /> BIG SAVE
+        </div>
+      );
+    }
+    return null;
+  };
+  
   return (
     <motion.div
       className={`${cardBg} ${cardHoverEffect} relative rounded-xl shadow-md border border-gray-200 p-3 flex flex-col transition-all duration-300 w-full`}
@@ -91,6 +111,7 @@ function ShopProductCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
     >
+      {renderSpecialBadge()}
       {/* Store Badges */}
       <div className="absolute top-2 left-2 flex space-x-1.5 z-10">
         {woolworths && <Badge store="woolworths" />}

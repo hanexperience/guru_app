@@ -60,26 +60,35 @@ export default function ShopProductsSection({
     return <div className={`text-center py-10 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>No products found matching your criteria.</div>;
   }
 
-  return (
+
+return (
     <div className="w-full">
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
           <ShopProductCard
-            key={`${p.vendor}-${p.db_id}`}
+            // Use the string 'id' for the key, which is correct
+            key={`${p.vendor}-${p.id}`}
+            
+            // --- FIX 1 ---
+            // The card's functionality and cart logic needs the NUMERIC 'db_id'
             id={p.db_id}
+
             image_url={p.image_url ?? undefined}
             product_name={p.product_name}
             price={p.price ?? 0}
             was_price={p.was_price ?? undefined}
             save_amount={p.save_amount ?? undefined}
-            category={p.category_path ?? "Uncategorized"}
+            category={p.canonical_department ?? "Uncategorized"}
+
+            // --- FIX 2 ---
+            // The selectedItems record is keyed by number, so we must use 'db_id'
             selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
-            onQuantityChange={(id, delta, cardPrice) => onQuantityChange(
-                id,
-                delta,
-                cardPrice,
-                p.was_price === null ? undefined : p.was_price
-            )}         
+            
+            // --- FIX 3 ---
+            // Pass the original onQuantityChange function directly to the card.
+            // Do not redefine it here.
+            onQuantityChange={onQuantityChange}
+            
             theme={theme}
             woolworths={p.vendor === 'woolworths'}
             coles={p.vendor === 'coles'}
@@ -88,5 +97,5 @@ export default function ShopProductsSection({
       </div>
       {totalPages > 1 && <Pagination />}
     </div>
-  );
+);
 }
