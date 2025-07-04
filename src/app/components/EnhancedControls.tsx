@@ -52,7 +52,17 @@ interface EnhancedControlsProps {
   setSpecialsStore: (vendor: Vendor) => void;
   specialsFilter: SpecialsFilterType;
   setSpecialsFilter: (filter: SpecialsFilterType) => void;
+  // --- ✅ ADD THESE NEW PROPS ---
+  specialsDepartments: ApiCategory[];
+  specialsCategories: ApiCategory[];
+  specialsSubCategories: ApiCategory[];
+  selectedSpecialsDepartmentId: number | null;
+  selectedSpecialsCategoryId: number | null;
+  selectedSpecialsSubCategoryId: number | null;
+  onSpecialsCategoryChange: (level: number, id: number | null) => void;
+  
 }
+
 
 export default function EnhancedControls({
   viewMode, setViewMode, theme,
@@ -67,6 +77,13 @@ export default function EnhancedControls({
   setSpecialsStore, 
   specialsFilter,
   setSpecialsFilter,
+  specialsDepartments,
+  specialsCategories,
+  specialsSubCategories,
+  selectedSpecialsDepartmentId,
+  selectedSpecialsCategoryId,
+  selectedSpecialsSubCategoryId,
+  onSpecialsCategoryChange,
 }: EnhancedControlsProps) {
 
   
@@ -97,6 +114,13 @@ export default function EnhancedControls({
       textColor: "emerald-700",
       darkTextColor: "emerald-300"
     },
+        {
+      id: "specials" as AppViewMode,
+      title: "Specials",
+      description: "Find the best deals",
+      icon: Sparkles,
+      gradient: "from-orange-500 to-red-500",
+    },
     {
       id: "compare" as AppViewMode,
       title: "Price Comparison",
@@ -106,14 +130,7 @@ export default function EnhancedControls({
       accentColor: "purple-500",
       textColor: "purple-700",
       darkTextColor: "purple-300"
-    },
-    {
-      id: "specials" as AppViewMode,
-      title: "Specials",
-      description: "Find the best deals",
-      icon: Sparkles,
-      gradient: "from-orange-500 to-red-500",
-    },
+    }
   ];
 
   const comparisonFilterLabels: Record<typeof comparisonStoreFilter, string> = {
@@ -417,9 +434,6 @@ export default function EnhancedControls({
                   )}
               {activeCard.id === 'specials' && (
                   <div className="p-4">
-                      <h2 className="text-xl font-bold mb-4">Specials</h2>
-                      
-                      {/* --- THIS IS THE CHANGE --- */}
                       <MobileSpecialsSection
                           specialsStore={specialsStore}
                           setSpecialsStore={setSpecialsStore}
@@ -427,6 +441,24 @@ export default function EnhancedControls({
                           setSpecialsFilter={setSpecialsFilter}
                           isDark={isDark}
                       />
+                      {/* --- ✅ ADD: Category filters for mobile view --- */}
+                      <div className="space-y-3 mt-4">
+                          <select value={selectedSpecialsDepartmentId ?? ""} onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
+                              {specialsDepartments.map(dept => (<option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>))}
+                          </select>
+                          {specialsCategories.length > 0 && (
+                              <select value={selectedSpecialsCategoryId ?? ""} onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
+                                  <option value="">All in {specialsDepartments.find(d => d.id === selectedSpecialsDepartmentId)?.name}</option>
+                                  {specialsCategories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
+                              </select>
+                          )}
+                          {specialsSubCategories.length > 0 && (
+                              <select value={selectedSpecialsSubCategoryId ?? ""} onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={selectClasses}>
+                                  <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
+                                  {specialsSubCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
+                              </select>
+                          )}
+                      </div>
                   </div>
               )}                
               </div>
@@ -561,6 +593,37 @@ export default function EnhancedControls({
              </>
           )}
 
+            {viewMode === 'specials' && (
+              <>
+                <DesktopSpecialsSection
+                    specialsStore={specialsStore}
+                    setSpecialsStore={setSpecialsStore}
+                    specialsFilter={specialsFilter}
+                    setSpecialsFilter={setSpecialsFilter}
+                    isDark={isDark}
+                />
+                {/* --- ✅ ADD: Category filters for desktop view --- */}
+                <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 ${isDark ? 'border-gray-600 bg-gray-700/50' : 'bg-gray-50 border-gray-200'}`}>
+                    <select value={selectedSpecialsDepartmentId ?? ""} onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
+                        {specialsDepartments.map(dept => (<option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>))}
+                    </select>
+                    {specialsCategories.length > 0 && (
+                        <select value={selectedSpecialsCategoryId ?? ""} onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
+                            <option value="">All in {specialsDepartments.find(d => d.id === selectedSpecialsDepartmentId)?.name}</option>
+                            {specialsCategories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
+                        </select>
+                    )}
+                    {specialsSubCategories.length > 0 && (
+                        <select value={selectedSpecialsSubCategoryId ?? ""} onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
+                            <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
+                            {subCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
+                        </select>
+                    )}
+                </div>
+              </>
+            )}
+   
+            
            {viewMode === 'compare' && activeDesktopCard && (
              <DesktopContextHeader
               activeCard={activeDesktopCard}
@@ -578,15 +641,6 @@ export default function EnhancedControls({
             />
           )}
 
-            {viewMode === 'specials' && (
-                <DesktopSpecialsSection
-                    specialsStore={specialsStore}
-                    setSpecialsStore={setSpecialsStore}
-                    specialsFilter={specialsFilter}
-                    setSpecialsFilter={setSpecialsFilter}
-                    isDark={isDark}
-                />
-            )}
         </div>
       </div>
     </div>

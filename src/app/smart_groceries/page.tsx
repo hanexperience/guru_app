@@ -129,6 +129,15 @@ export default function SmartGroceries() {
   const [showUploadPrompt, setShowUploadPrompt] = useState(false);
   const [authToken, setAuthToken] = useState<string | null>(null);
 
+  // --- ✅ ADD: State for Specials Category Filters ---
+  const [specialsDepartments, setSpecialsDepartments] = useState<ApiCategory[]>([]);
+  const [specialsCategories, setSpecialsCategories] = useState<ApiCategory[]>([]);
+  const [specialsSubCategories, setSpecialsSubCategories] = useState<ApiCategory[]>([]);
+  const [selectedSpecialsDepartmentId, setSelectedSpecialsDepartmentId] = useState<number | null>(null);
+  const [selectedSpecialsCategoryId, setSelectedSpecialsCategoryId] = useState<number | null>(null);
+  const [selectedSpecialsSubCategoryId, setSelectedSpecialsSubCategoryId] = useState<number | null>(null);
+  const [activeSpecialsCategoryId, setActiveSpecialsCategoryId] = useState<number | null>(null);
+
 
     // ✅ NEW: State variables for the "Specials" tab
   const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
@@ -204,7 +213,6 @@ export default function SmartGroceries() {
     // 4. ATTEMPT FETCH: If the checks above pass, proceed to fetch groceries.
     setIsLoadingGroceries(true);
     setShowUploadPrompt(false);
-    
     
   const fetchWithRetry = async (url: string, token: string | null, retries = 2, delay = 1000) => {
     for (let i = 0; i <= retries; i++) {
@@ -337,8 +345,47 @@ export default function SmartGroceries() {
     };
   }, []); 
 
+     useEffect(() => {
+    if (viewMode !== 'specials') return;
+    fetch(`${API_URL}/api/categories?level=0&store=${specialsStore}`)
+      .then(res => res.json())
+      .then(data => {
+        setSpecialsDepartments([{ id: null, name: "All Departments" }, ...(data || [])] as ApiCategory[]);
+      });
+  }, [specialsStore, viewMode]);
+
+  // Fetch categories for Specials tab
+  useEffect(() => {
+    if (!selectedSpecialsDepartmentId) {
+      setSpecialsCategories([]);
+      return;
+    }
+    fetch(`${API_URL}/api/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`)
+      .then(res => res.json())
+      .then(data => setSpecialsCategories(data || []));
+  }, [selectedSpecialsDepartmentId, specialsStore]);
+
+  // Fetch sub-categories for Specials tab
+  useEffect(() => {
+    if (!selectedSpecialsCategoryId) {
+      setSpecialsSubCategories([]);
+      return;
+    }
+    fetch(`${API_URL}/api/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`)
+      .then(res => res.json())
+      .then(data => setSpecialsSubCategories(data || []));
+  }, [selectedSpecialsCategoryId, specialsStore]);
+
+  // --- ✅ ADD: useEffect to calculate the active specials category ID ---
+  useEffect(() => {
+    setActiveSpecialsCategoryId(
+      selectedSpecialsSubCategoryId ?? selectedSpecialsCategoryId ?? selectedSpecialsDepartmentId
+    );
+  }, [selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId]);
+
   
-useEffect(() => {
+ 
+  useEffect(() => {
     if (viewMode !== 'specials') return;
     if (specialsFilter === 'past_orders' && loadingPastOrders) return;
 
@@ -347,53 +394,45 @@ useEffect(() => {
       setError(null);
       
       try {
-        let rawData = null; // Hold the fetched data temporarily
+        let rpcPromise;
+        const categoryFilter = activeSpecialsCategoryId;
 
-        // Step 1: Fetch the raw data from the correct source based on the filter
+        // Route to the correct RPC based on the primary filter
         if (specialsFilter === 'for_you') {
-          const { data, error } = await supabase.rpc('get_personalized_specials', {
+          rpcPromise = supabase.rpc('get_personalized_specials', {
             user_id_input: userId,
-            store_vendor_input: specialsStore
-          });
-          if (error) throw error;
-          rawData = data;
-
-        } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
-          const { data, error } = await supabase.rpc('get_filtered_specials', {
             store_vendor_input: specialsStore,
-            filter_type: specialsFilter
+            category_id_input: categoryFilter
           });
-          if (error) throw error;
-          rawData = data;
-
-        } else { // This handles 'all' and 'past_orders'
-          let query = supabase
-            .from('grocery_products')
-            .select('*')
-            .not('was_price', 'is', null)
-            .eq('store', specialsStore)
-            .gt('price', 0);
-
-          if (specialsFilter === 'past_orders') {
-            query = query.in('id', pastOrderProductIds);
-          }
-
-          const { data, error } = await query.limit(50);
-          if (error) throw error;
-          rawData = data;
+        } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
+          rpcPromise = supabase.rpc('get_filtered_specials', {
+            store_vendor_input: specialsStore,
+            filter_type: specialsFilter,
+            category_id_input: categoryFilter
+          });
+        } else { // Handles 'all' and 'past_orders' using the new function
+          rpcPromise = supabase.rpc('get_general_specials', {
+            store_vendor_input: specialsStore,
+            filter_type: specialsFilter, // 'all' or 'past_orders'
+            category_id_input: categoryFilter,
+            p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null
+          });
         }
 
-        // --- THIS IS THE KEY CHANGE ---
-        // Step 2: Standardize the data structure before updating the state
+        const { data: rawData, error } = await rpcPromise;
+
+        if (error) {
+            if (error.message.includes("function") && error.message.includes("does not exist")) {
+                throw new Error(`Database function not found. Please ensure you have run the latest SQL migration scripts. Original error: ${error.message}`);
+            }
+            throw error;
+        }
+
         if (rawData) {
           const standardizedData = rawData.map(product => ({
             ...product,
-            // Ensure the numeric 'id' from the database is copied to the 'db_id' property
-            // that the rest of your application expects.
             db_id: product.id,
             item_name: product.product_name 
-
-            
           }));
           
           setSpecialsProducts(standardizedData);
@@ -418,8 +457,10 @@ useEffect(() => {
       pastOrderProductIds, 
       loadingPastOrders, 
       userId, 
-      addDynamicProducts 
+      addDynamicProducts,
+      activeSpecialsCategoryId
     ]);
+
 
   useEffect(() => {
     fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
@@ -593,6 +634,21 @@ const handleQuantityChange = useCallback(
     },
     [cartContextHandleQuantityChange]
 );
+
+
+  const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
+    if (level === 0) {
+        setSelectedSpecialsDepartmentId(id);
+        setSelectedSpecialsCategoryId(null);
+        setSelectedSpecialsSubCategoryId(null);
+    } else if (level === 1) {
+        setSelectedSpecialsCategoryId(id);
+        setSelectedSpecialsSubCategoryId(null);
+    } else if (level === 2) {
+        setSelectedSpecialsSubCategoryId(id);
+    }
+  }, []);
+
   const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
     setShopSearchQuery("");
     if (level === 0) setSelectedDepartmentId(id);
@@ -842,6 +898,13 @@ const handleQuantityChange = useCallback(
               setSpecialsStore={setSpecialsStore}
               specialsFilter={specialsFilter}
               setSpecialsFilter={setSpecialsFilter}
+              specialsDepartments={specialsDepartments}
+              specialsCategories={specialsCategories}
+              specialsSubCategories={specialsSubCategories}
+              selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
+              selectedSpecialsCategoryId={selectedSpecialsCategoryId}
+              selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
+              onSpecialsCategoryChange={handleSpecialsCategoryChange}
               />
               {viewMode === 'predicted' && renderPredictedView()}
               {viewMode === 'shop' && renderShopView()}
