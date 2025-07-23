@@ -436,7 +436,7 @@ case "woolworthsSyncComplete":
                     Check out Grocery Unwrapped
                   </button>
                   <button
-                    onClick={() => { window.location.href = '/smart_groceries'; }}
+                    onClick={() => { window.location.href = '/wrapup'; }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white transition-all transform hover:scale-105"
                   >
                     Start Shopping

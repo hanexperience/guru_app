@@ -180,7 +180,7 @@ const LoadingSpinner = ({ loadingStep }) => {
 // Main component
 export default function HealthNutritionDashboard() {
   const router = useRouter();
-  const { session, userId, loading } = useSupabaseSession('/auth/login')
+  const { session, userId, loading, sessionLoading } = useSupabaseSession('/auth/login')
   const [mealPlan, setMealPlan] = useState(null);
   const [loadingStep, setLoadingStep] = useState("Analyzing Your Data");
   const [showOnboardingReminder, setShowOnboardingReminder] = useState(false);
@@ -194,7 +194,7 @@ export default function HealthNutritionDashboard() {
   const [chatLoading, setChatLoading] = useState(false);
   const [days, setDays] = useState<number>(1);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
-
+  const [isPlanLoading, setIsPlanLoading] = useState(true);
   const [nutritionStats, setNutritionStats] = useState({
     totalCalories: 0,
     totalProtein: 0,
@@ -225,39 +225,39 @@ export default function HealthNutritionDashboard() {
 
 
   useEffect(() => {
-    // This check ensures we don't try to fetch data before the session is ready.
     if (!session || !session.access_token || !userId) {
+      if (!sessionLoading) setIsPlanLoading(false); // Stop loading if no session
       return;
     }
 
     const fetchMealPlan = async () => {
+      setIsPlanLoading(true); // Start loading
       try {
-        setLoadingStep("Loading your plan...");
-        // ✅ FIX: Add the Authorization header to the fetch request.
         const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}&days=7`, {
           headers: {
             'Authorization': `Bearer ${session.access_token}`
           }
         });
-        if (!response.ok) {
-          throw new Error("Failed to fetch meal plan.");
-        }
+        if (!response.ok) throw new Error("Failed to fetch meal plan.");
         const data = await response.json();
         if (data.meals && Object.keys(data.meals).length > 0) {
-            setMealPlan(standardizeMealData(data.meals));
+          setMealPlan(standardizeMealData(data.meals));
         } else {
-            console.log("No saved meal plan found for this week.");
+          console.log("No saved meal plan found for this week.");
+          // Initialize with an empty structure if no plan exists
+          setMealPlan({ Breakfast: [], Lunch: [], Dinner: [], Snacks: [] });
         }
       } catch (error) {
         console.error("Error fetching saved meal plan:", error);
+        // Initialize with an empty structure on error
+        setMealPlan({ Breakfast: [], Lunch: [], Dinner: [], Snacks: [] });
       } finally {
-        setLoadingStep("");
+        setIsPlanLoading(false); // Stop loading
       }
     };
 
     fetchMealPlan();
-  }, [session, userId]); 
-
+  }, [session, userId, sessionLoading]);
   
   // ✅ NEW: Fetch all existing meal ratings when the page loads
   useEffect(() => {
@@ -411,61 +411,76 @@ export default function HealthNutritionDashboard() {
     }
   };
 
-  // Handle meal swap functionality (modified)
-  const handleMealSwap = async (originalMeal, mealType, dayIndex) => {
-    if (!originalMeal?.plan_item_id) {
-      console.error("Cannot swap meal: Original meal is missing its 'plan_item_id'.");
-      toast.error("Cannot update this meal, data is missing.");
-      return;
+  const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex) => {
+    
+    // --- PATH 1: SWAP an existing meal ---
+    if (originalMeal?.plan_item_id) {
+      toast.loading(`Finding a new ${mealType}...`);
+      const newMeal = await generateSingleMeal(mealType); // Existing helper function
+      if (!newMeal) {
+        toast.dismiss();
+        toast.error(`Failed to generate a replacement ${mealType}.`);
+        return;
+      }
+      try {
+        const updateResponse = await fetch(`${API_URL}/update_meal_plan_item`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+          body: JSON.stringify({
+            plan_item_id: originalMeal.plan_item_id,
+            new_meal_data: newMeal
+          })
+        });
+        if (!updateResponse.ok) throw new Error("Failed to save the updated meal.");
+        
+        setMealPlan(currentPlan => {
+          const newPlan = { ...currentPlan };
+          newPlan[mealType][dayIndex] = { ...newMeal, plan_item_id: originalMeal.plan_item_id };
+          return newPlan;
+        });
+        toast.dismiss();
+        toast.success(`${mealType} updated!`);
+      } catch (error) {
+        console.error(error);
+        toast.dismiss();
+        toast.error("Could not save the updated meal.");
+      }
+      return; // End the function here for swaps
     }
 
-    toast.loading(`Finding a new ${mealType}...`);
-
-    // 1. Generate a new meal from the AI
-    const newMeal = await generateSingleMeal(mealType);
-
-    if (!newMeal) {
-      toast.dismiss();
-      toast.error(`Failed to generate a replacement ${mealType}.`);
-      return;
-    }
-
-    // 2. Call the backend to update the item in the database
+    // --- PATH 2: CREATE a new meal for an empty slot ---
+    const toastId = toast.loading(`Generating a new ${mealType}...`);
     try {
-      const updateResponse = await fetch(`${API_URL}/update_meal_plan_item`, {
+      const response = await fetch(`${API_URL}/create_meal_item`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`
-        },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
         body: JSON.stringify({
-          plan_item_id: originalMeal.plan_item_id, // The ID of the item to replace
-          new_meal_data: newMeal                 // The new meal object from the AI
+          meal_type: mealType,
+          day_index: dayIndex
         })
       });
 
-      if (!updateResponse.ok) {
-        throw new Error("Failed to save the updated meal to the database.");
+      if (!response.ok) {
+        throw new Error("Failed to create the new meal.");
       }
+      
+      const data = await response.json();
+      const newMealWithId = data.meal;
 
-      // 3. On success, update the local state for an instant UI change
+      // Update the local state with the newly created and saved meal
       setMealPlan(currentPlan => {
         const newPlan = { ...currentPlan };
-        // Make sure to carry over the plan_item_id to the new meal object in the state
-        newPlan[mealType][dayIndex] = { ...newMeal, plan_item_id: originalMeal.plan_item_id };
+        newPlan[mealType][dayIndex] = newMealWithId;
         return newPlan;
       });
 
-      toast.dismiss();
-      toast.success(`${mealType} updated!`);
+      toast.success(`${mealType} created!`, { id: toastId });
 
     } catch (error) {
-      console.error(error);
-      toast.dismiss();
-      toast.error("Could not save the updated meal.");
+      console.error("Error creating new meal:", error);
+      toast.error(`Could not create ${mealType}.`, { id: toastId });
     }
   };
-
 const standardizeMealData = (meals) => {
   if (!meals) return null;
 
@@ -505,6 +520,46 @@ const standardizeMealData = (meals) => {
   return standardized;
 };
 
+  const handleMealDelete = async (planItemId, mealType, dayIndex) => {
+    if (!planItemId) {
+      toast.error("Cannot delete this meal, data is missing.");
+      return;
+    }
+
+    const toastId = toast.loading(`Deleting ${mealType}...`);
+
+    try {
+      const response = await fetch(`${API_URL}/delete_meal_plan_item`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ plan_item_id: planItemId })
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to delete the meal from the database.");
+      }
+
+      // On success, update the local state to remove the meal visually
+      setMealPlan(currentPlan => {
+        const newPlan = { ...currentPlan };
+        if (newPlan[mealType] && newPlan[mealType][dayIndex]) {
+          newPlan[mealType][dayIndex] = null; // Set the meal slot to null
+        }
+        return newPlan;
+      });
+
+      toast.dismiss(toastId);
+      toast.success("Meal deleted.");
+
+    } catch (error) {
+      console.error(error);
+      toast.dismiss(toastId);
+      toast.error("Could not delete the meal.");
+    }
+  };
 
   const updateMealPlanInDB = async (newMealPlan) => {
     try {
@@ -660,7 +715,22 @@ const standardizeMealData = (meals) => {
     }
   };
 
-  if (loading) return null;
+  // This is the key change: We now wait for BOTH session and meal plan loading.
+  if (sessionLoading || isPlanLoading) {
+    return <LoadingSpinner loadingStep="Loading your dashboard..." />;
+  }
+
+  // This check prevents rendering if the user is not logged in.
+  if (!session || !userId) {
+     // You can redirect or show a login prompt here.
+     // For now, we'll return a simple message.
+     return (
+        <div className="flex items-center justify-center h-screen">
+          <p>Please log in to view your dashboard.</p>
+        </div>
+     );
+  }
+
 
   return (
   <div
@@ -745,7 +815,8 @@ const standardizeMealData = (meals) => {
           setMealPlan={setMealPlan}
           mealRatings={mealRatings}
           setMealRatings={setMealRatings}
-          onMealSwap={handleMealSwap}
+          onMealSwap={handleGenerateOrSwapMeal} 
+          onMealDelete={handleMealDelete}
         />
 
         </main>

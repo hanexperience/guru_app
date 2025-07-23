@@ -143,7 +143,7 @@ export default function SmartGroceries() {
   const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
-  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('for_you');
+  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('half_price');
   const [specials, setSpecials] = useState<ShopProduct[]>([]);
   const [relatedSpecials, setRelatedSpecials] = useState<ShopProduct[]>([]);
   const [lastViewedProductId, setLastViewedProductId] = useState<number | null>(null);
@@ -393,42 +393,36 @@ useEffect(() => {
       setError(null);
       
       try {
-        let rawData = null; 
+        let rpcPromise;
+        // This variable correctly holds the selected category ID
+        const categoryFilter = activeSpecialsCategoryId;
 
+        // Route to the correct database function based on the user's filter
         if (specialsFilter === 'for_you') {
-          // --- THIS IS THE FIX ---
-          // The function call now correctly uses only the two required parameters.
-          const { data, error } = await supabase.rpc('get_personalized_specials', {
+          rpcPromise = supabase.rpc('get_personalized_specials', {
             user_id_input: userId,
-            store_vendor_input: specialsStore
-          });
-          if (error) throw error;
-          rawData = data;
-
-        } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
-          const { data, error } = await supabase.rpc('get_filtered_specials', {
             store_vendor_input: specialsStore,
-            filter_type: specialsFilter
+            category_id_input: categoryFilter // ✅ Pass the category ID
           });
-          if (error) throw error;
-          rawData = data;
-
+        } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
+          rpcPromise = supabase.rpc('get_filtered_specials', {
+            store_vendor_input: specialsStore,
+            filter_type: specialsFilter,
+            category_id_input: categoryFilter // ✅ Pass the category ID
+          });
         } else { 
-          let query = supabase
-            .from('grocery_products')
-            .select('*')
-            .not('was_price', 'is', null)
-            .eq('store', specialsStore)
-            .gt('price', 0);
-
-          if (specialsFilter === 'past_orders') {
-            query = query.in('id', pastOrderProductIds);
-          }
-
-          const { data, error } = await query.limit(50);
-          if (error) throw error;
-          rawData = data;
+          // Use the dedicated function for 'all' and 'past_orders' filters
+          rpcPromise = supabase.rpc('get_general_specials', {
+            store_vendor_input: specialsStore,
+            filter_type: specialsFilter, // This will be 'all' or 'past_orders'
+            category_id_input: categoryFilter, // ✅ Pass the category ID
+            p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null
+          });
         }
+
+        const { data: rawData, error } = await rpcPromise;
+
+        if (error) throw error;
 
         if (rawData) {
           const standardizedData = rawData.map(product => ({
@@ -439,7 +433,6 @@ useEffect(() => {
           
           setSpecialsProducts(standardizedData);
           addDynamicProducts(standardizedData);
-
         } else {
           setSpecialsProducts([]);
         }
@@ -460,9 +453,9 @@ useEffect(() => {
       pastOrderProductIds, 
       loadingPastOrders, 
       userId, 
-      addDynamicProducts
+      addDynamicProducts,
+      activeSpecialsCategoryId // ✅ ADD this dependency to trigger the fetch on category change
     ]);
-
 
   useEffect(() => {
     fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
@@ -629,29 +622,29 @@ useEffect(() => {
   }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
   
 
+
 const handleQuantityChange = useCallback(
   (db_id: number, delta: number, price: number, wasPrice?: number) => {
     // This correctly calls the working function from your CartContext.
     cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
 
-    // --- THIS IS THE RESTORED LOGIC ---
-    // It will only run when you are on the 'specials' page and adding an item.
+    // This logic runs when you add an item on the 'specials' page.
     if (viewMode === 'specials' && delta > 0 && db_id !== lastViewedProductId) {
       // Set the ID to prevent re-fetching for the same item repeatedly
       setLastViewedProductId(db_id);
       
-      // Call the database function to get related items
       const fetchRelated = async () => {
         try {
+          // ✅ FIX: The RPC call now correctly includes BOTH required parameters.
           const { data, error } = await supabase.rpc('get_related_specials', {
-            product_id_input: db_id,
+            product_id_input: db_id, // This parameter is required
             store_vendor_input: specialsStore
           });
 
           if (error) throw error;
           
           setRelatedSpecials(data || []);
-        } catch (error) {
+        } catch (error: any) {
           console.error("Error fetching related specials:", error);
           setRelatedSpecials([]); // Clear old results on error
         }
@@ -661,14 +654,10 @@ const handleQuantityChange = useCallback(
     }
   },
   [
-    // All dependencies the function needs to work correctly
     cartContextHandleQuantityChange,
     viewMode,
     lastViewedProductId,
     specialsStore,
-    setLastViewedProductId,
-    setRelatedSpecials,
-    // Note: You might need to add 'supabase' to this list if your linter requires it
   ]
 );
   const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
@@ -921,6 +910,7 @@ const handleQuantityChange = useCallback(
               selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
               selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
               onSearchSubmit={handleSearchSubmit}
+              activeShopCategoryId={activeShopCategoryId} 
               comparisonStoreFilter={comparisonStoreFilter}
               setComparisonStoreFilter={setComparisonStoreFilter}
               onNavigateToCompare={handleNavigateToCompareView}

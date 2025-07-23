@@ -60,6 +60,7 @@ interface EnhancedControlsProps {
   selectedSpecialsCategoryId: number | null;
   selectedSpecialsSubCategoryId: number | null;
   onSpecialsCategoryChange: (level: number, id: number | null) => void;
+  activeShopCategoryId: number | null;
   
 }
 
@@ -84,6 +85,7 @@ export default function EnhancedControls({
   selectedSpecialsCategoryId,
   selectedSpecialsSubCategoryId,
   onSpecialsCategoryChange,
+  activeShopCategoryId,
 }: EnhancedControlsProps) {
 
   
@@ -413,7 +415,7 @@ export default function EnhancedControls({
                           </select>
                         )}
                       </div>
-                      <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} />
+                      <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} categoryId={activeShopCategoryId} />
                     </div>
                   )}
                   {activeCard.id === "compare" && (
@@ -587,7 +589,7 @@ export default function EnhancedControls({
                         </select>
                     )}
                     <div className="flex-grow w-full md:w-auto min-w-[250px]">
-                        <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} />
+                        <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} categoryId={activeShopCategoryId} />
                     </div>
                 </div>
              </>
@@ -616,7 +618,7 @@ export default function EnhancedControls({
                     {specialsSubCategories.length > 0 && (
                         <select value={selectedSpecialsSubCategoryId ?? ""} onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
                             <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
-                            {subCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
+                            {specialsSubCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
                         </select>
                     )}
                 </div>

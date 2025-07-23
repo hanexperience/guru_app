@@ -20,6 +20,7 @@ export type SearchResult = {
   sap_department: string; // This is fetched by the updated API
   price: number | null; // Allow null if price can be null
   brand?: string; // Optional: if you want to use/display it
+  
 };
 
 type Props = {
@@ -27,6 +28,8 @@ type Props = {
   onResults?: (results: SearchResult[]) => void;
   onSelect?:  (item:    SearchResult)   => void;
   onShowAll?: (query: string, allResults: SearchResult[]) => void;
+  categoryId?: number | null;
+  theme: 'light' | 'dark';
 };
 
 export default function GrocerySearch({
@@ -34,6 +37,8 @@ export default function GrocerySearch({
   onResults,
   onSelect,
   onShowAll,
+  categoryId,
+  theme,
 }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -87,7 +92,7 @@ export default function GrocerySearch({
   useEffect(() => {
     debounced(query);
     return () => debounced.cancel();
-  }, [query, mode]);
+  }, [query, mode, categoryId]);
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (!isOpen) return;

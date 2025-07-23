@@ -14,6 +14,8 @@ import {
     Zap,
     ArrowRight,
     Rocket,
+    CheckCircle2,
+    Apple, // Note: You might need to install a library like `lucide-react` or find an SVG for this
 } from "lucide-react";
 import Link from "next/link";
 import AnimatedLogo from "../components/AnimatedLogo";
@@ -35,7 +37,7 @@ const SplashScreen = () => (
     </div>
 );
 
-// 2. Header Component
+// 2. Header Component (Updated with anchor links)
 const Header = ({ isVisible }) => {
     return (
         <motion.header
@@ -46,15 +48,17 @@ const Header = ({ isVisible }) => {
         >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-20">
-                    <div className="flex items-center gap-3">
-                       <div className="p-2 rounded-lg bg-gradient-to-r from-[#00ff9f] to-[#3effb6]">
-                            <ShoppingCart className="w-6 h-6 text-slate-900" />
+                    {/* --- MODIFICATION START: Replaced Cart Icon with AnimatedLogo --- */}
+                    <div className="flex items-center gap-2">
+                       <div className="w-10 h-10">
+                            <AnimatedLogo />
                         </div>
                         <span className="font-bold text-xl text-slate-800">Covered</span>
                     </div>
+                    {/* --- MODIFICATION END --- */}
                     <div className="hidden md:flex gap-10 text-slate-700 font-medium">
-                        <a href="#" className="hover:text-[#00ff9f] transition-colors">Features</a>
-                        <a href="#" className="hover:text-[#00ff9f] transition-colors">Pricing</a>
+                        <a href="#features" className="hover:text-[#00ff9f] transition-colors">Features</a>
+                        <a href="#pricing" className="hover:text-[#00ff9f] transition-colors">Pricing</a>
                         <a href="#" className="hover:text-[#00ff9f] transition-colors">About</a>
                     </div>
                     <div>
@@ -64,7 +68,7 @@ const Header = ({ isVisible }) => {
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
                             >
-                                Free Trial (no card required)
+                                Free Trial
                             </motion.button>
                         </Link>
                     </div>
@@ -117,46 +121,57 @@ const useFeatureCycle = (featureCount, intervalTime) => {
     return [activeIndex, setActiveIndex];
 };
 
-// --- END: HELPER COMPONENTS AND HOOKS ---
-
+// 5. NEW: App Store Button component (Redesigned)
+const AppStoreButton = ({ store, href }) => {
+    const isIOS = store === 'iOS';
+    const icon = isIOS ? 
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg> :
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.6 16.2a2.4 2.4 0 0 1-3.6 3.6l-1.6-1.6a2.4 2.4 0 0 1 0-3.4l.2-.2a2.4 2.4 0 0 1 3.4 0l1.6 1.6z"/><path d="m14.6 7.4-.2.2a2.4 2.4 0 0 0 0 3.4l1.6 1.6a2.4 2.4 0 0 0 3.6-3.6L18 7.4a2.4 2.4 0 0 0-3.4 0z"/><path d="M10.4 2.2a2.4 2.4 0 0 0-3.6 0L2.2 6.8a2.4 2.4 0 0 0 0 3.6l1.6 1.6a2.4 2.4 0 0 0 3.4 0l4.6-4.6a2.4 2.4 0 0 0 0-3.6zM2.2 13.8l4.6 4.6a2.4 2.4 0 0 0 3.6 0l1.6-1.6a2.4 2.4 0 0 0 0-3.6l-4.6-4.6a2.4 2.4 0 0 0-3.6 0z"/></svg>;
+    
+    return (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+            <motion.div
+                className="flex items-center gap-3 bg-gradient-to-r from-emerald-500 to-green-500 text-white px-5 py-3 rounded-xl shadow-lg hover:shadow-emerald-500/50 transition-shadow duration-300"
+                whileHover={{ scale: 1.05, y: -3 }}
+                whileTap={{ scale: 0.95 }}
+            >
+                {icon}
+                <div className="text-left">
+                    <p className="text-xs font-medium opacity-90">GET IT ON</p>
+                    <p className="text-xl font-bold leading-tight">{isIOS ? 'App Store' : 'Google Play'}</p>
+                </div>
+            </motion.div>
+        </a>
+    );
+};
 
 // --- MAIN PAGE COMPONENT ---
 export default function Home() {
     const router = useRouter();
     const isMobileApp = useIsMobileApp();
-    const [isLoading, setIsLoading] = useState(isMobileApp);
-    const [clientReady, setClientReady] = useState(false);
+    const [isAuthenticating, setIsAuthenticating] = useState(true);
 
     useEffect(() => {
-        setClientReady(true);
-    }, []);
-
-    useEffect(() => {
-        // We only proceed if we're on the client AND it's a mobile app.
-        if (clientReady && isMobileApp) {
-            // Task 1: An async function to check the user's session status.
+        // This effect handles the splash screen and initial redirect for mobile app users
+        if (isMobileApp) {
             const performAuthCheck = async () => {
                 const { data: { session } } = await supabase.auth.getSession();
-                // Redirect to smart_groceries if logged in, otherwise to login.
-                return session ? '/smart_groceries' : '/auth/login';
+                return session ? '/smart_groceries' : null; // Return null if not logged in
             };
-
-            // Task 2: A promise that resolves after a minimum time.
-            // This ensures the splash screen is visible for a pleasant duration.
             const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2000));
 
-            // Run both tasks concurrently.
-            Promise.all([
-                performAuthCheck(),
-                minimumDisplayPromise
-            ]).then(([destinationPath]) => {
-                // Redirect only after BOTH the auth check is done AND the minimum time has passed.
-                router.replace(destinationPath);
+            Promise.all([performAuthCheck(), minimumDisplayPromise]).then(([destinationPath]) => {
+                if (destinationPath) {
+                    router.replace(destinationPath);
+                } else {
+                    setIsAuthenticating(false); // If no destination, stop loading and show page
+                }
             });
+        } else {
+            setIsAuthenticating(false); // Not a mobile app, don't show splash screen
         }
-    }, [clientReady, isMobileApp, router]); // Effect dependencies.
+    }, [isMobileApp, router]);
 
-    
     const heroRef = useRef(null);
     const [showNav, setShowNav] = useState(false);
     const { scrollYProgress } = useScroll();
@@ -166,32 +181,26 @@ export default function Home() {
             if (window.scrollY > 100) setShowNav(true);
             else setShowNav(false);
         };
-        // Only add the scroll listener if it's not a mobile app.
-        if (!isMobileApp) {
-            window.addEventListener("scroll", handleScroll);
-            return () => window.removeEventListener("scroll", handleScroll);
-        }
-    }, [isMobileApp]);
+        window.addEventListener("scroll", handleScroll);
+        return () => window.removeEventListener("scroll", handleScroll);
+    }, []);
 
     const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage6.png", "images/landingimage3.png", "images/landingimage4.png"], []);
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const infoFeatures = useMemo(() => [
-        { title: "Unified Store Access", description: "Browse Woolworths & Coles side-by-side.", imageUrl: "images/screenshots/store.png" },
-        { title: "Next-Shop Predictions", description: "Our AI predicts your next shopping list.", imageUrl: "images/screenshots/dash.png" },
-        { title: "Treat-Yourself Rewards", description: "Earn rewards for saving money.", imageUrl: "images/screenshots/rewards.png" },
-        { title: "Instant Price Comparison", description: "Compare prices instantly.", imageUrl: "images/screenshots/compare.png" },
+        { title: "Save Money, Every Week", description: "Covered tracks what you have, builds smart shopping lists, and helps you only buy what you need — saving you real money.", imageUrl: "images/screenshots/compare.png" },
+        { title: "Cut Food Waste Without Thinking", description: "Use what you buy with expiry reminders and meal suggestions based on what’s in your pantry.", imageUrl: "images/screenshots/store.png" },
+        { title: "Enjoy More of What Matters", description: "Covered takes the stress out of meal planning and shopping, so you can spend more time doing what you love.", imageUrl: "images/screenshots/dash.png" },
+        { title: "Local Rewards That Give Back", description: "The more you save and reduce waste, the more rewards you unlock from local businesses in your community.", imageUrl: "images/screenshots/rewards.png" },
     ], []);
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
 
-    console.log(`[DEBUG] Rendering page... Is Mobile App? -> ${isMobileApp}`);
-    console.log(`[DEBUG] isLoading state is currently -> ${isLoading}`);
-
-    if (!clientReady || isMobileApp) {
+    if (isAuthenticating) {
         return <SplashScreen />;
     }
 
     return (
-        <div className="min-h-screen bg-gray-50 text-slate-800 font-sans overflow-x-hidden relative">
+        <div className="min-h-screen bg-gray-50 text-slate-800 font-sans overflow-x-hidden relative" style={{ scrollBehavior: 'smooth' }}>
             <Header isVisible={showNav} />
             <motion.section ref={heroRef} className="relative h-screen min-h-[800px]">
                 <AnimatePresence>
@@ -208,43 +217,50 @@ export default function Home() {
                 <div className="absolute inset-0 bg-black/40"></div>
                 <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center text-left px-6">
                     <div className="max-w-2xl">
-                        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} className="mb-8">
-                            <h1 className="font-bold text-white/80 text-lg">Covered</h1>
-                        </motion.div>
-                        <motion.h1 className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-8 leading-none text-white" style={{ y: textY }}>
+                        {/* --- MODIFICATION START: Adjusted h1 classes to prevent overlap --- */}
+                        <motion.h1 className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-6 leading-tight text-white" style={{ y: textY }}>
                             <motion.div initial={{ opacity: 0, rotateX: 90 }} animate={{ opacity: 1, rotateX: 0 }} transition={{ duration: 1, delay: 0.2 }}>
                                 <span className="text-white block">Get&nbsp;</span>
                                 <span style={{color: '#00ff9f'}} className="block">Covered</span>
                             </motion.div>
                         </motion.h1>
+                        {/* --- MODIFICATION END --- */}
                         <motion.p className="max-w-xl text-xl md:text-2xl lg:text-3xl text-slate-200 mb-12 leading-relaxed font-light" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.4 }}>
                             A <span className="font-semibold text-[#00ff9f]">smarter grocery experience</span> that saves you money, reduces waste, and unlocks exclusive rewards.
                         </motion.p>
-                        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }}>
-                            <Link href="/auth/signup">
+                        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} className="flex flex-col items-start gap-6">
+                            {/* --- MODIFICATION START: Swapped buttons for mobile/desktop --- */}
+
+                            {/* Desktop-only: "Early Access" button */}
+                            <Link href="/auth/signup" className="hidden md:block">
                                 <motion.button className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                                     <span className="relative flex items-center gap-4">
                                         <Zap className="w-6 h-6" />
                                         Sign Up for Early Access
-                                        <motion.div animate={{ x: [0, 5, 0] }} transition={{ duration: 1.5, repeat: Infinity }}>
-                                            <ArrowRight className="w-6 h-6" />
-                                        </motion.div>
                                     </span>
                                 </motion.button>
                             </Link>
-                        </motion.div>
+                            
+                            {/* Mobile-only: App store buttons */}
+                            <div className="flex flex-col sm:flex-row gap-4 md:hidden">
+                                <AppStoreButton store="iOS" href="https://apps.apple.com" />
+                                <AppStoreButton store="Android" href="https://play.google.com" />
+                            </div>
+                            {/* --- MODIFICATION END --- */}
+                        </motion.div>                    
                     </div>
                 </div>
             </motion.section>
 
-            <section className="relative z-10 max-w-7xl mx-auto px-6 py-24">
+            {/* FEATURES SECTION with ID */}
+            <section id="features" className="relative z-10 max-w-7xl mx-auto px-6 py-24">
                  <div className="text-center mb-20">
                     <motion.h2 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tighter mb-8 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
-                        <span style={{color: "#00ff9f"}}>Shopping&nbsp;</span>
-                        <span className="text-slate-700">Made Simple</span>
+                        <span className="text-slate-700">Why&nbsp;</span>
+                        <span style={{color: "#00ff9f"}}>Covered?</span>
                     </motion.h2>
                     <motion.p className="text-xl md:text-2xl text-slate-600 max-w-3xl mx-auto leading-relaxed" initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
-                        Discover how Covered transforms your grocery routine with powerful, easy-to-use tools.
+                        Whether you’re feeding a family, living solo, or juggling a busy life, Covered helps you get more from every shop — and gives you more back.
                     </motion.p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -254,6 +270,50 @@ export default function Home() {
                 </div>
             </section>
 
+            {/* NEW: PRICING SECTION */}
+            <section id="pricing" className="relative py-24 px-6 bg-gray-100">
+                <div className="max-w-4xl mx-auto text-center">
+                    <motion.h2 
+                        className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tighter mb-8 leading-tight" 
+                        initial={{ opacity: 0, y: 50 }} 
+                        whileInView={{ opacity: 1, y: 0 }} 
+                        transition={{ duration: 0.8 }} 
+                        viewport={{ once: true }}
+                    >
+                        <span className="text-slate-700">Simple, Clear&nbsp;</span>
+                        <span style={{color: "#00ff9f"}}>Pricing</span>
+                    </motion.h2>
+                    <motion.div 
+                        className="inline-block bg-white rounded-3xl p-8 md:p-12 border border-slate-200/50 shadow-2xl mt-8 w-full max-w-lg"
+                        initial={{ opacity: 0, y: 50, scale: 0.95 }} 
+                        whileInView={{ opacity: 1, y: 0, scale: 1 }} 
+                        transition={{ duration: 0.8, delay: 0.2 }} 
+                        viewport={{ once: true }}
+                    >
+                        <p className="text-xl font-semibold text-slate-800">Covered Premium</p>
+                        <p className="text-6xl md:text-7xl font-black tracking-tighter my-4 text-slate-900">
+                            $2.99<span className="text-2xl font-semibold text-slate-500">/month</span>
+                        </p>
+                        <p className="text-lg text-emerald-600 font-semibold mb-6">Includes a 30-day free trial</p>
+                        
+                        <div className="space-y-3 text-left my-8">
+                            <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Unlimited smart lists</span></div>
+                            <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>AI-powered predictions</span></div>
+                            <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Price comparison across stores</span></div>
+                            <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Waste reduction tracking</span></div>
+                            <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Exclusive member rewards</span></div>
+                        </div>
+
+                        <Link href="/auth/signup">
+                            <motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-12 py-5 text-xl font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                                Start Your Free Trial (no card required)
+                            </motion.button>
+                        </Link>
+                    </motion.div>
+                </div>
+            </section>
+
+            {/* FINAL CTA SECTION */}
             <section className="relative py-24 px-6 text-center bg-gray-50">
                 <div className="max-w-4xl mx-auto">
                     <motion.div className="bg-white rounded-3xl p-12 md:p-16 border border-slate-200/50 shadow-xl" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
@@ -261,17 +321,11 @@ export default function Home() {
                             <span className="text-slate-700">Ready to Get</span>
                             <span style={{color: "#00ff9f"}}> Covered?</span>
                         </motion.h2>
-                        <motion.p className="text-xl text-slate-600 mb-8 leading-relaxed" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.4 }} viewport={{ once: true }}>
-                            Join thousands who are already saving money and time with our smart grocery platform.
-                        </motion.p>
                         <Link href="/auth/signup">
                             <motion.button className="bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-12 py-5 text-xl font-bold text-slate-900 rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50 group" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} viewport={{ once: true }}>
                                 <span className="flex items-center gap-4">
                                     <Rocket className="w-6 h-6" />
-                                    Early Access Now
-                                    <motion.div animate={{ x: [0, 5, 0] }} transition={{ duration: 1.5, repeat: Infinity }}>
-                                        <ArrowRight className="w-6 h-6" />
-                                    </motion.div>
+                                    Get Early Access
                                 </span>
                             </motion.button>
                         </Link>

@@ -123,41 +123,9 @@ export default function InvoicesPage() {
         <Sidebar theme={theme} userName={userName} />
 
         <main className="flex-1 overflow-y-auto p-6">
-          <h1 className="text-3xl font-bold mb-6">
-            {invoices.length ? 'Your Invoices' : 'No Invoices Found'}
-          </h1>
+
 
           <GroceryWrapUp />
-
-          {invoices.length === 0 ? (
-            <InvoiceUploader onSuccess={handleUploadSuccess} />
-          ) : (
-            <div className="space-y-4">
-              {invoices.map(inv => (
-                <div
-                  key={inv.id}
-                  className="p-4 border rounded-lg shadow-sm hover:shadow-md transition flex justify-between"
-                >
-                  <div>
-                    <div className="font-medium">{inv.source}</div>
-                    <div className="text-sm text-gray-500 dark:text-gray-400">
-                      Purchased on {inv.purchase_date}
-                    </div>
-                  </div>
-                  <div className="text-right text-sm">
-                    <div>{new Date(inv.timestamp).toLocaleString()}</div>
-                    <div>Status: {inv.status}</div>
-                  </div>
-                </div>
-              ))}
-              <button
-                onClick={() => setInvoices([])}
-                className="mt-6 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                Upload More Invoices
-              </button>
-            </div>
-          )}
         </main>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown, Trash2 } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
 
@@ -30,9 +30,11 @@ interface Props {
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
   onGenerate: (mealType: string) => void;
   onIngredientRemove: (ing: Ingredient) => void;
+  onDelete: () => void;
 }
 
-export default function EnhancedMealCard({ meal, mealType, userId, session, mealRatings, setMealRatings, onGenerate, onIngredientRemove }: Props) {
+// ✅ FIX 1: Accepting the 'onDelete' prop
+export default function EnhancedMealCard({ meal, mealType, userId, session, mealRatings, setMealRatings, onGenerate, onIngredientRemove, onDelete }: Props) {
 
   const [currentMeal, setCurrentMeal] = useState<Meal | null>(meal);
   const [isLoading, setIsLoading] = useState(false);
@@ -54,12 +56,11 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
     }));
 
     try {
-      // ✅ FIX: Add the Authorization header to this POST request.
       const res = await fetch(`${API_URL}/rate_meal`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}` // Pass the token
+          'Authorization': `Bearer ${session.access_token}`
         },
         body: JSON.stringify({
           meal_id: currentMeal.id,
@@ -69,21 +70,18 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
       });
 
       if (!res.ok) {
-        // Revert the UI change if the API call fails
         setMealRatings(prev => ({ ...prev, [currentMeal.id]: currentRating }));
         toast.error('Could not save feedback.');
       } else {
         toast.success('Feedback saved!');
       }
     } catch (error) {
-      // Also revert on network error
       setMealRatings(prev => ({ ...prev, [currentMeal.id]: currentRating }));
       toast.error('Could not save feedback.');
       console.error(error);
     }
   };
 
-  // Pastel gradients
   const getGradient = () => {
     switch (mealType.toLowerCase()) {
       case 'breakfast': return 'from-yellow-200 to-pink-200';
@@ -140,25 +138,20 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
     onIngredientRemove(ing);
   };
 
-  // 1) If we haven’t generated a meal, render a full skeleton-card:
-if (!currentMeal || !currentMeal.name) {
+  if (!currentMeal || !currentMeal.name) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden flex flex-col h-full relative"
       >
-        {/* Gradient header with icon */}
         <div className={`h-48 bg-gradient-to-r ${getGradient()} flex items-center justify-center`}>
           <div className="flex flex-col items-center gap-2 text-white/90">
             {getMealIcon()}
             <span className="font-medium">{mealType}</span>
           </div>
         </div>
-
-        {/* Body with placeholder text & Generate button */}
         <div className="p-4 flex-grow flex flex-col justify-center items-center text-center text-gray-500">
-          {/* Give a more specific message if the data was invalid vs. just missing */}
           {currentMeal ? (
             <p className="mb-4">Invalid meal data from AI.<br/>Please try again.</p>
           ) : (
@@ -175,10 +168,8 @@ if (!currentMeal || !currentMeal.name) {
     );
   }
 
-  // 2) Otherwise render the real meal card:
   const unusedCount = currentMeal?.ingredients?.filter(i => i.unused).length || 0;
   const rating = currentMeal ? mealRatings[currentMeal.id] : null;
-
 
   return (
     <motion.div
@@ -209,23 +200,28 @@ if (!currentMeal || !currentMeal.name) {
             {getMealIcon()}
             <span className="font-medium">{mealType}</span>
           </div>
-          <button
-            onClick={handleSwapMeal}
-            className="bg-white/80 p-2 rounded-full text-gray-700 shadow hover:bg-white transition"
-            title="Regenerate"
-          >
-            <RefreshCw size={16} />
-          </button>
-        </div>
-        <div className="absolute bottom-0 left-0 w-full p-4 bg-white/60">
-          <h3 className="font-semibold text-lg text-gray-800 line-clamp-2">
-            {currentMeal.name}
-          </h3>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onGenerate(mealType)}
+              className="bg-white/80 p-2 rounded-full text-gray-700 shadow hover:bg-white transition"
+              title="Regenerate"
+            >
+              <RefreshCw size={16} />
+            </button>
+            <button
+              onClick={onDelete}
+              className="bg-red-500/80 p-2 rounded-full text-white shadow hover:bg-red-500 transition"
+              title="Delete Meal"
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
         </div>
       </div>
-
-      {/* Body */}
+      
+      {/* ✅ FIX 2: Body content is now correctly placed *after* the header's closing tag */}
       <div className="p-4 flex-grow flex flex-col">
+        <h3 className="font-bold text-gray-800 mb-2 text-lg">{currentMeal.name}</h3>
         <div className="flex items-center gap-3 mb-2 text-sm">
           <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
             <Flame size={14} className="text-orange-400" />
@@ -240,7 +236,6 @@ if (!currentMeal || !currentMeal.name) {
         <div className="mt-3">
           <h4 className="text-sm font-semibold text-gray-700 mb-2">Ingredients:</h4>
           <div className="flex flex-wrap gap-2 mb-4">
-            {/* ✅ FIX: Check if ingredients is an array before trying to render it */}
             {Array.isArray(currentMeal.ingredients) && currentMeal.ingredients
               .filter(i => !i.unused)
               .map(i => (
@@ -273,7 +268,7 @@ if (!currentMeal || !currentMeal.name) {
             </div>
           )}
 
-          <div className="border-t border-gray-200 pt-3">
+          <div className="border-t border-gray-200 pt-3 flex justify-between items-center">
             <button
               onClick={() => setIsExpanded(!isExpanded)}
               className="text-sm text-teal-600 hover:text-teal-500 transition"
@@ -286,11 +281,10 @@ if (!currentMeal || !currentMeal.name) {
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={() => handleRateMeal('liked')}
-                // ✅ FIX: Disable the button if the session hasn't loaded yet.
                 disabled={!session}
                 className={`p-2 rounded-full transition-colors ${
                   rating === 'liked' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-500 hover:bg-green-100'
-                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`} // Style for disabled state
+                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
                 title="I like this"
               >
                 <ThumbsUp size={16} className={rating === 'liked' ? 'fill-current' : ''} />
@@ -299,27 +293,26 @@ if (!currentMeal || !currentMeal.name) {
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={() => handleRateMeal('disliked')}
-                // ✅ FIX: Disable the button if the session hasn't loaded yet.
                 disabled={!session}
                 className={`p-2 rounded-full transition-colors ${
                   rating === 'disliked' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-500 hover:bg-red-100'
-                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`} // Style for disabled state
+                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
                 title="I dislike this"
               >
                 <ThumbsDown size={16} className={rating === 'disliked' ? 'fill-current' : ''} />
               </motion.button>            
             </div>
-
-            {isExpanded && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                className="mt-2 text-sm text-gray-700 bg-gray-50 p-3 rounded-lg"
-              >
-                {currentMeal.instructions || 'No instructions available.'}
-              </motion.div>
-            )}
           </div>
+          
+          {isExpanded && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              className="mt-2 text-sm text-gray-700 bg-gray-50 p-3 rounded-lg"
+            >
+              {currentMeal.instructions || 'No instructions available.'}
+            </motion.div>
+          )}
         </div>
       </div>
     </motion.div>

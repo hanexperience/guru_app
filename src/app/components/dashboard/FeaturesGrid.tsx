@@ -28,7 +28,7 @@ export function FeaturesGrid({ features, router, theme }) {
 
   // Define the text shadow style
   const textShadowStyle = {
-    textShadow: "0px 0px 8px rgba(0, 0, 0, 0.6)", // Black shadow with 60% opacity
+    textShadow: "0px 0px 8px rgba(0, 0, 0, 0.9)", // Black shadow with 60% opacity
   };
   
   return (
@@ -47,7 +47,7 @@ export function FeaturesGrid({ features, router, theme }) {
             variants={itemVariants}
             onHoverStart={() => {}}
             onHoverEnd={() => {}}
-            onClick={() => feature.action ? feature.action(router) : router.push(feature.link)}
+            onClick={() => feature.action ? feature.action(router) : router.push(feature.lizznk)}
             className="relative group cursor-pointer"
           >
             <div className={featureCardClasses}>
@@ -64,7 +64,7 @@ export function FeaturesGrid({ features, router, theme }) {
                     alt={`${feature.title} background`}
                     fill
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                    className="object-cover blur-[1px] opacity-80 group-hover:opacity-40 transition-opacity duration-300" // Blurred and subtle opacity
+                    className="object-cover blur-[3px] opacity-100 group-hover:opacity-40 transition-opacity duration-300" // Blurred and subtle opacity
                     onError={(e) => {
                       e.currentTarget.src = 'https://placehold.co/600x400/FFF/000?text=Placeholder'; // Fallback image
                     }}

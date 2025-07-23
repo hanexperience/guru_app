@@ -28,6 +28,7 @@ export interface ShopProductsSectionProps {
   theme: "light" | "dark";
   selectedItems: Record<number, { quantity: number; price: number }>;
   onQuantityChange: (db_id: number, delta: number, price: number, wasPrice?: number) => void;
+  canonical_department?: string; 
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
@@ -66,11 +67,8 @@ return (
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
           <ShopProductCard
-            // Use the string 'id' for the key, which is correct
+
             key={`${p.vendor}-${p.id}`}
-            
-            // --- FIX 1 ---
-            // The card's functionality and cart logic needs the NUMERIC 'db_id'
             id={p.db_id}
             was_price={p.was_price ?? undefined}
             save_amount={p.save_amount ?? undefined}
@@ -79,15 +77,8 @@ return (
             price={p.price ?? 0}
             was_price={p.was_price ?? undefined}
             save_amount={p.save_amount ?? undefined}
-            category={p.canonical_department ?? "Uncategorized"}
-
-            // --- FIX 2 ---
-            // The selectedItems record is keyed by number, so we must use 'db_id'
+            category={p.category_path ?? p.canonical_department ?? "Uncategorized"}
             selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
-            
-            // --- FIX 3 ---
-            // Pass the original onQuantityChange function directly to the card.
-            // Do not redefine it here.
             onQuantityChange={onQuantityChange}
             
             theme={theme}

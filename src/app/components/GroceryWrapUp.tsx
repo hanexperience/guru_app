@@ -59,73 +59,41 @@ export default function GroceryWrapUp() {
   const [dietAlignment, setDietAlignment] = useState<string>('')
 
 
-  // ✅ 1. Add state to hold your auth token
-  const [authToken, setAuthToken] = useState<string | null>(null);
 
-  // ✅ 2. Add an effect to log in to your backend and get the token
-  useEffect(() => {
-    if (!session?.user?.id) return;
+  useEffect(() => {
+    // This effect should depend on the session object to know when the user is available.
+    if (!session?.access_token) return;
 
-    const loginToBackend = async () => {
-      try {
-        const response = await fetch(`${API_URL}/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: session.user.id })
-        });
-        if (!response.ok) throw new Error('Backend login failed');
-        const data = await response.json();
-        setAuthToken(data.token);
-      } catch (error) {
-        console.error("Backend login error:", error);
-        setError("Could not authenticate with the server.");
-        setLoading(false); // Stop loading on auth error
-      }
-    };
+    async function generateAndFetchWrapUp() {
+      setLoading(true);
+      try {
+        // ✅ FIX: Use the existing Supabase token directly
+        const res = await fetch(`${API_URL}/generate_wrapup`, {
+          method: 'POST',
+          headers: {
+            // Use the valid token from the user's current session
+            'Authorization': `Bearer ${session.access_token}`
+          }
+        });
 
-    loginToBackend();
-  }, [session]);
+        if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.error || 'Failed to generate wrap-up data');
+        }
 
-  // ✅ 3. Update your main data-fetching effect
-  useEffect(() => {
-    // Wait until you have the token before running
-    if (!authToken) return;
+        const wrapUp = await res.json();
+        setData(wrapUp);
+        // ... (rest of the function is the same)
 
-    async function generateAndFetchWrapUp() {
-      // setLoading(true) is already the default, so no need to set it again
-      try {
-        // --- THIS IS THE FIX ---
-        const res = await fetch(`${API_URL}/generate_wrapup`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${authToken}`
-          }
-        });
-        // --- END FIX ---
+      } catch (e: any) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
 
-        if (!res.ok) {
-          const errorData = await res.json();
-          throw new Error(errorData.error || 'Failed to generate wrap-up data');
-        }
-
-        const wrapUp = await res.json();
-        setData(wrapUp);
-        setSummary(wrapUp.summary);
-        if (wrapUp.diet_alignment) {
-          setDietAlignment(wrapUp.diet_alignment);
-        }
-
-      } catch (e: any) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-  generateAndFetchWrapUp();
-  }, [authToken]); // This effect now depends on the authToken
-
-// The empty dependency array is correct, as we only want this to run on mount.
+    generateAndFetchWrapUp();
+  }, [session]);
 
   // autoplay
   useEffect(() => {

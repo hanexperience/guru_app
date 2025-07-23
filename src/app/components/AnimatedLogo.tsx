@@ -2,7 +2,12 @@
 
 export default function AnimatedLogo() {
   return (
-    <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+    <svg 
+      viewBox="0 0 300 300" 
+      xmlns="http://www.w3.org/2000/svg"
+      width="100%"
+      height="100%"
+    >
       <defs>
         <filter id="subtleGlow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="blur"/>
@@ -18,7 +23,7 @@ export default function AnimatedLogo() {
         cx="150" 
         cy="150" 
         r="120" 
-        fill="#000000"
+        fill="#10B981"  // Changed to emerald-500 for theme consistency
       />
 
       {/* Elegant C-shaped arc - thin and white */}

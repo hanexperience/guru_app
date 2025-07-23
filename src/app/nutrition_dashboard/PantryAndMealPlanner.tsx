@@ -6,7 +6,7 @@ import EnhancedMealCard from './EnhancedMealCard';
 import { useRouter } from 'next/navigation';
 import { 
     RefreshCw, ChevronLeft, ChevronRight, FileText, Check, Award, ShoppingBag, 
-    Calendar, Utensils, Zap, Edit, ChefHat, Sparkles, Heart, Star, Plus, Flame, ThumbsUp, ThumbsDown, ChevronDown
+    Calendar, Utensils, Zap, Edit, ChefHat, Sparkles, Heart, Star, Plus, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2
 } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
@@ -14,6 +14,9 @@ import { ShopProduct } from '../smart_groceries/ShopProductsSection';
 import { useCart } from '@/contexts/CartContext';
 import ShopProductCard from '../components/ShopProductCard';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'; // Import the hook
+import Image from 'next/image';
+import WoolLogo from "@/public/woolworths.svg";
+import ColesLogo from "@/public/coles.svg";
 
 // --- New UI Constants for Mobile ---
 const mobileTabs = [
@@ -55,6 +58,7 @@ interface Props {
   mealRatings: Record<string, 'liked' | 'disliked'>;
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
   onMealSwap: (originalMeal: any, mealType: string, dayIndex: number) => void;
+  onMealDelete: (planItemId: string, mealType: string, dayIndex: number) => void; 
 }
 
 const LoadingComponent = () => (
@@ -63,15 +67,35 @@ const LoadingComponent = () => (
     </div>
 );
 
-// This component now also receives nutrition stats for the mobile dropdown
-export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, setMealRatings, onMealSwap }: Props) {
+const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
+    <motion.div className="mx-4 mb-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }}>
+        <div className="bg-white rounded-2xl p-1 shadow-lg flex">
+            <motion.button 
+                onClick={() => setPreferredStore('woolworths')} 
+                className={`flex-1 px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow-lg' : 'text-gray-600'}`}
+                whileTap={{ scale: 0.95 }}
+            >
+                <Image src={WoolLogo} alt="Woolworths" width={20} height={20} /> Woolworths
+            </motion.button>
+            <motion.button 
+                onClick={() => setPreferredStore('coles')} 
+                className={`flex-1 px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'coles' ? 'bg-red-600 text-white shadow-lg' : 'text-gray-600'}`}
+                whileTap={{ scale: 0.95 }}
+            >
+                <Image src={ColesLogo} alt="Coles" width={20} height={20} /> Coles
+            </motion.button>
+        </div>
+    </motion.div>
+);
+
+export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, setMealRatings, onMealSwap, onMealDelete }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
   const [isClient, setIsClient] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-
+  const [currentDayIndex, setCurrentDayIndex] = useState(0);
   useEffect(() => {
     // This ensures we only render the UI after the client has mounted
     // and the useIsMobileApp hook has had a chance to determine the platform.
@@ -83,7 +107,8 @@ export default function PantryAndMealPlanner({ userId, session, userGoals, setUs
   const [isGoalsModalOpen, setIsGoalsModalOpen] = useState(false);
   const { addDynamicProducts } = useCart();
   const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
-  
+const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
+ 
   const nutritionStats = useMemo(() => {
     if (!mealPlan) return { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 };
     let calories = 0, protein = 0, carbs = 0, fats = 0;
@@ -103,41 +128,53 @@ export default function PantryAndMealPlanner({ userId, session, userGoals, setUs
   }, [mealPlan]);
 
 
-  useEffect(() => {
-    const calculateAndFetchShoppingList = async () => {
-      if (planMode === 'pantry' || !mealPlan) {
-        setShoppingList([]); return;
+useEffect(() => {
+  const calculateAndFetchShoppingList = async () => {
+    // ✅ FIX: The check for 'pantry' mode has been removed.
+    // The shopping list will now generate as long as a meal plan exists.
+    if (!mealPlan) {
+      setShoppingList([]); 
+      return;
+    }
+    
+    // The rest of the function that calculates and fetches ingredients is unchanged...
+    const requiredIngredients = new Set<string>();
+    Object.values(mealPlan).forEach((mealList: any) => {
+      if (mealList) {
+        mealList.forEach(meal => meal?.ingredients?.forEach(ing => ing && requiredIngredients.add(ing.name)));
       }
-      const requiredIngredients = new Set<string>();
-      Object.values(mealPlan).forEach((mealList: any) => {
-        if (mealList) {
-          mealList.forEach(meal => meal?.ingredients?.forEach(ing => ing && requiredIngredients.add(ing.name)));
-        }
+    });
+    const pantrySet = new Set(pantryItems.map(item => item.name));
+    const neededItemNames = [...requiredIngredients].filter(ing => !pantrySet.has(ing));
+
+    if (neededItemNames.length === 0) {
+      setShoppingList([]);
+      return;
+    }
+
+    setIsFindingProducts(true);
+    try {
+      const res = await fetch(`${API_URL}/find_products_for_list`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ 
+          ingredient_names: neededItemNames,
+          store: preferredStore
+        })
       });
-      const pantrySet = new Set(pantryItems.map(item => item.name));
-      const neededItemNames = [...requiredIngredients].filter(ing => !pantrySet.has(ing));
-      if (neededItemNames.length === 0) {
-        setShoppingList([]); return;
-      }
-      setIsFindingProducts(true);
-      try {
-        const res = await fetch(`${API_URL}/find_products_for_list`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
-          body: JSON.stringify({ ingredient_names: neededItemNames })
-        });
-        if (!res.ok) throw new Error('Failed to fetch products');
-        const data = await res.json();
-        setShoppingList(data.results || []);
-      } catch (error) {
-        console.error("Error fetching products:", error);
-        setShoppingList([]);
-      } finally {
-        setIsFindingProducts(false);
-      }
-    };
-    calculateAndFetchShoppingList();
-  }, [mealPlan, pantryItems, planMode, session]);
+      if (!res.ok) throw new Error('Failed to fetch products');
+      const data = await res.json();
+      setShoppingList(data.results || []);
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      setShoppingList([]);
+    } finally {
+      setIsFindingProducts(false);
+    }
+  };
+  calculateAndFetchShoppingList();
+  // ✅ FIX: 'planMode' has been removed from the dependency array.
+}, [mealPlan, pantryItems, session, preferredStore]);
 
   useEffect(() => {
     if (!userId || !session || !session.access_token) {
@@ -175,32 +212,44 @@ export default function PantryAndMealPlanner({ userId, session, userGoals, setUs
       return <LoadingComponent />;
   }
 
-  const MobileLayout = () => (
+const MobileLayout = () => (
     <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
         <StickyNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="pt-4">
-            <AnimatePresence mode="wait">
-                {activeTab === 'Meal Plan' && <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} />}
-                {activeTab === 'Shopping List' && <motion.div key="shopping" className="p-4" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} /></motion.div>}
-                {activeTab === 'Pantry Manager' && <motion.div key="pantry" className="p-4" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}><PantryManager initialItems={pantryItems} /></motion.div>}
-            </AnimatePresence>
+            {/* This div's content is now managed by CSS 'display' to prevent reloading */}
+            <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
+                <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete}       preferredStore={preferredStore}
+      setPreferredStore={setPreferredStore} />
+            </div>
+            <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
+                <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} /></div>
+            </div>
+            <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
+                <div className="p-4"><PantryManager initialItems={pantryItems} /></div>
+            </div>
         </div>
     </div>
-  );
+);
 
-  const DesktopLayout = () => (
+const DesktopLayout = () => (
     <div className='bg-gray-50 text-gray-900 px-0 sm:px-4 py-6 max-w-6xl mx-auto'>
         <DesktopNav activeTab={activeTab} setActiveTab={setActiveTab} />
-        <AnimatePresence mode="wait">
-            <div className="px-4 sm:px-0">
-                {activeTab === 'Pantry Manager' && <motion.div key="pantry"><PantryManager initialItems={pantryItems} /></motion.div>}
-                {activeTab === 'Meal Plan' && <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} />}
-                {activeTab === 'Shopping List' && <motion.div key="shopping-list"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} /></motion.div>}
+        <div className="px-4 sm:px-0">
+            {/* This div's content is now managed by CSS 'display' to prevent reloading */}
+            <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
+                <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete}       preferredStore={preferredStore}
+      setPreferredStore={setPreferredStore}  />
             </div>
-        </AnimatePresence>
+            <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
+                <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} />
+            </div>
+            <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
+                <PantryManager initialItems={pantryItems} />
+            </div>
+        </div>
     </div>
-  );
-    
+);
+
   return (
     <>
       {isMobileApp ? <MobileLayout /> : <DesktopLayout />}
@@ -247,9 +296,7 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
     </div>
 );
 
-function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, mealRatings, setMealRatings, onMealSwap, nutritionStats, userGoals }) {
-  const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
-  
+function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, mealRatings, setMealRatings, onMealSwap, nutritionStats, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore }) {  
   const dayNames = useMemo(() => {
     const todayIndex = new Date().getDay();
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -263,8 +310,8 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, onOp
     const todayAsBackendIndex = jsToBackendIndex[jsDayOfWeek];
     return [...backendWeek.slice(todayAsBackendIndex), ...backendWeek.slice(0, todayAsBackendIndex)];
   }, []);
+  const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
 
-  const [currentDayIndex, setCurrentDayIndex] = useState(0);
   const [loading, setLoading] = useState(false);
 
   const handleGeneratePlan = async (options) => {
@@ -307,13 +354,14 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, onOp
         <DesktopDaySelector dayNames={dayNames} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} />
       )}
       
-      {isMobileApp ? (
-        <>
-            <MobileNutritionStats nutritionStats={nutritionStats} userGoals={userGoals} />
-            <PlanModeToggle planMode={planMode} setPlanMode={setPlanMode} />
-            <ActionButtons onOpenGoalsModal={onOpenGoalsModal} onOpenGenerateModal={() => setIsGenerateModalOpen(true)} />
-        </>
-      ) : (
+        {isMobileApp ? (
+            <>
+                <MobileNutritionStats nutritionStats={nutritionStats} userGoals={userGoals} />
+                <PlanModeToggle planMode={planMode} setPlanMode={setPlanMode} />
+                {planMode === 'preference' && <StorePreferenceToggle preferredStore={preferredStore} setPreferredStore={setPreferredStore} />}
+                <ActionButtons onOpenGoalsModal={onOpenGoalsModal} onOpenGenerateModal={() => setIsGenerateModalOpen(true)} />
+            </>
+        ) : (
         <>
             <div className="flex justify-between items-center mb-6 flex-wrap gap-y-4">
                 <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent flex items-center">
@@ -330,20 +378,51 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, onOp
             </div>
           <DesktopNutritionStats nutritionStats={nutritionStats} userGoals={userGoals} />
           <DesktopPlanModeToggle planMode={planMode} setPlanMode={setPlanMode} />
+          {planMode === 'preference' && (
+             <div className="mb-6 p-1 bg-white border border-gray-200 rounded-xl flex max-w-md mx-auto shadow-sm">
+                <button onClick={() => setPreferredStore('woolworths')} className={`w-1/2 px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}>
+                    <Image src={WoolLogo} alt="Woolworths" width={20} height={20} /> Woolworths
+                </button>
+                <button onClick={() => setPreferredStore('coles')} className={`w-1/2 px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'coles' ? 'bg-red-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}>
+                    <Image src={ColesLogo} alt="Coles" width={20} height={20} /> Coles
+                </button>
+            </div>   
+            )}       
         </>
       )}
       <motion.div key={currentDayIndex} drag={isMobileApp ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.1} onDragEnd={handleDragEnd} className={isMobileApp ? "px-4 space-y-4" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6"}>
         <AnimatePresence mode="wait">
           <motion.div key={currentDayIndex} initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={{ duration: 0.3 }} className={isMobileApp ? "space-y-4" : "contents"}>
-              {mobileMealTypes.map(({ name }, index) => {
-                  const absoluteDayIndex = dayIndexMap[currentDayIndex];
-                  const mealForThisCard = mealPlan?.[name]?.[absoluteDayIndex];
-                  return isMobileApp ? (
-                      <ModernMealCard key={`${name}-${absoluteDayIndex}`} meal={mealForThisCard} mealType={name} index={index} onGenerate={() => onMealSwap(mealForThisCard, name, absoluteDayIndex)} session={session} mealRatings={mealRatings} setMealRatings={setMealRatings} />
-                  ) : (
-                      <EnhancedMealCard key={name} meal={mealForThisCard} mealType={name} userId={userId} session={session} mealRatings={mealRatings} setMealRatings={setMealRatings} onGenerate={() => onMealSwap(mealForThisCard, name, absoluteDayIndex)} onIngredientRemove={() => {}} />
-                  );
-              })}
+            {mobileMealTypes.map(({ name }, index) => {
+                            const absoluteDayIndex = dayIndexMap[currentDayIndex];
+                            const mealForThisCard = mealPlan?.[name]?.[absoluteDayIndex];
+                            return isMobileApp ? (
+                                <ModernMealCard 
+                                    key={`${name}-${absoluteDayIndex}`} 
+                                    meal={mealForThisCard} 
+                                    mealType={name}
+                                    index={index}
+                                    onGenerate={() => onMealSwap(mealForThisCard, name, absoluteDayIndex)}
+                                    session={session}
+                                    mealRatings={mealRatings}
+                                    setMealRatings={setMealRatings}
+                                    onDelete={() => onMealDelete(mealForThisCard.plan_item_id, name, absoluteDayIndex)}
+                                />
+                            ) : (
+                                <EnhancedMealCard 
+                                    key={name}
+                                    meal={mealForThisCard}
+                                    mealType={name}
+                                    userId={userId}
+                                    session={session}
+                                    mealRatings={mealRatings}
+                                    setMealRatings={setMealRatings}
+                                    onGenerate={() => onMealSwap(mealForThisCard, name, absoluteDayIndex)}
+                                    onDelete={() => onMealDelete(mealForThisCard.plan_item_id, name, absoluteDayIndex)}
+                                    onIngredientRemove={() => {}} 
+                                />
+                            );
+                        })}
           </motion.div>
         </AnimatePresence>
       </motion.div>
@@ -463,7 +542,7 @@ const ActionButtons = ({ onOpenGoalsModal, onOpenGenerateModal }) => (
   </motion.div>
 );
 
-const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRatings, setMealRatings }) => {
+const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRatings, setMealRatings, onDelete }) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const handleRateMeal = async (rating) => {
         if (!meal || !session) return;
@@ -488,78 +567,99 @@ const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRating
         }
     };
     const rating = meal ? mealRatings[meal.id] : null;
-
-    return (
-        <motion.div layout className="bg-white rounded-3xl shadow-lg overflow-hidden" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.1 }}>
-            <div className={`h-2 bg-gradient-to-r ${mobileMealTypes.find(m => m.name === mealType)?.color}`} />
-            <div className="p-4">
-                <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                        <span className="text-xl">{mobileMealTypes.find(m => m.name === mealType)?.icon}</span>
-                        <h3 className="font-semibold text-gray-800 text-sm">{mealType}</h3>
-                    </div>
-                    <motion.button onClick={onGenerate} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center" whileTap={{ scale: 0.9 }}>
+return (
+    <motion.div layout className="bg-white rounded-3xl shadow-lg overflow-hidden" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.1 }}>
+        <div className={`h-2 bg-gradient-to-r ${mobileMealTypes.find(m => m.name === mealType)?.color}`} />
+        <div className="p-4">
+            <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                    <span className="text-xl">{mobileMealTypes.find(m => m.name === mealType)?.icon}</span>
+                    <h3 className="font-semibold text-gray-800 text-sm">{mealType}</h3>
+                </div>
+                
+                {/* === UPDATED SECTION START === */}
+                <div className="flex items-center gap-2">
+                    <motion.button 
+                        onClick={onGenerate} 
+                        className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center" 
+                        whileTap={{ scale: 0.9 }} 
+                        title="Regenerate"
+                    >
                         <RefreshCw size={14} className="text-gray-600" />
                     </motion.button>
-                </div>
-                {!meal ? (
-                    <div className="text-center py-6">
-                        <motion.button onClick={onGenerate} className="w-12 h-12 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center mx-auto mb-2" whileTap={{ scale: 0.9 }}>
-                            <Plus size={20} className="text-white" />
+
+                    {/* Show delete button only if a meal exists */}
+                    {meal && (
+                        <motion.button 
+                            onClick={onDelete} 
+                            className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center" 
+                            whileTap={{ scale: 0.9 }} 
+                            title="Delete Meal"
+                        >
+                            <Trash2 size={14} className="text-red-600" />
                         </motion.button>
-                        <p className="text-xs text-gray-500">Add meal</p>
+                    )}
+                </div>
+                {/* === UPDATED SECTION END === */}
+
+            </div>
+            {!meal ? (
+                <div className="text-center py-6">
+                    <motion.button onClick={onGenerate} className="w-12 h-12 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center mx-auto mb-2" whileTap={{ scale: 0.9 }}>
+                        <Plus size={20} className="text-white" />
+                    </motion.button>
+                    <p className="text-xs text-gray-500">Add meal</p>
+                </div>
+            ) : (
+                <div>
+                    <h4 className="font-medium text-gray-800 text-sm mb-3 flex-1">{meal.name}</h4>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-gray-600 mb-4">
+                       <span className="flex items-center gap-1.5"><Flame size={14} className="text-orange-400"/> {meal.calories} kcal</span>
+                       <span className="flex items-center gap-1.5"><Heart size={14} className="text-red-400"/> {meal.protein}g protein</span>
+                       <span className="flex items-center gap-1.5"><Utensils size={14} className="text-green-400"/> {meal.carbs || 0}g carbs</span>
+                       <span className="flex items-center gap-1.5"><Zap size={14} className="text-yellow-400"/> {meal.fats || 0}g fat</span>
                     </div>
-                ) : (
-                    <div>
-                        <h4 className="font-medium text-gray-800 text-sm mb-3 flex-1">{meal.name}</h4>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-gray-600 mb-4">
-                           <span className="flex items-center gap-1.5"><Flame size={14} className="text-orange-400"/> {meal.calories} kcal</span>
-                           <span className="flex items-center gap-1.5"><Heart size={14} className="text-red-400"/> {meal.protein}g protein</span>
-                           <span className="flex items-center gap-1.5"><Utensils size={14} className="text-green-400"/> {meal.carbs || 0}g carbs</span>
-                           <span className="flex items-center gap-1.5"><Zap size={14} className="text-yellow-400"/> {meal.fats || 0}g fat</span>
-                        </div>
-                        <AnimatePresence>
-                        {isExpanded && (
-                            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-                                <div className="mb-4">
-                                    <h5 className="text-xs font-semibold text-gray-500 mb-2">Ingredients</h5>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {meal.ingredients?.map(ing => (
-                                            <span key={ing.name} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded-full">{ing.name}</span>
-                                        ))}
-                                    </div>
+                    <AnimatePresence>
+                    {isExpanded && (
+                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+                            <div className="mb-4">
+                                <h5 className="text-xs font-semibold text-gray-500 mb-2">Ingredients</h5>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {meal.ingredients?.map(ing => (
+                                        <span key={ing.name} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded-full">{ing.name}</span>
+                                    ))}
                                 </div>
-                                <div className="mb-4">
-                                    <h5 className="text-xs font-semibold text-gray-500 mb-2">Instructions</h5>
-                                    <div className="text-xs text-gray-700 bg-gray-50 p-2 rounded-lg prose prose-sm">
-                                        <p>{meal.instructions || 'No instructions available.'}</p>
-                                    </div>
+                            </div>
+                            <div className="mb-4">
+                                <h5 className="text-xs font-semibold text-gray-500 mb-2">Instructions</h5>
+                                <div className="text-xs text-gray-700 bg-gray-50 p-2 rounded-lg prose prose-sm">
+                                    <p>{meal.instructions || 'No instructions available.'}</p>
                                 </div>
-                            </motion.div>
-                        )}
-                        </AnimatePresence>
-                        <div className="border-t border-gray-100 pt-3">
-                            <div className="flex justify-between items-center">
-                                <button onClick={() => setIsExpanded(!isExpanded)} className="text-xs text-blue-600 hover:underline">
-                                    {isExpanded ? 'Show Less' : 'Show Details'}
-                                </button>
-                                <div className="flex items-center gap-1">
-                                    <motion.button whileTap={{ scale: 0.9 }} onClick={() => handleRateMeal('liked')} disabled={!session} className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100 hover:text-green-500'}`}>
-                                        <ThumbsUp size={14} />
-                                    </motion.button>
-                                    <motion.button whileTap={{ scale: 0.9 }} onClick={() => handleRateMeal('disliked')} disabled={!session} className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 hover:bg-red-100 hover:text-red-500'}`}>
-                                        <ThumbsDown size={14} />
-                                    </motion.button>
-                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+                    </AnimatePresence>
+                    <div className="border-t border-gray-100 pt-3">
+                        <div className="flex justify-between items-center">
+                            <button onClick={() => setIsExpanded(!isExpanded)} className="text-xs text-blue-600 hover:underline">
+                                {isExpanded ? 'Show Less' : 'Show Details'}
+                            </button>
+                            <div className="flex items-center gap-1">
+                                <motion.button whileTap={{ scale: 0.9 }} onClick={() => handleRateMeal('liked')} disabled={!session} className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100 hover:text-green-500'}`}>
+                                    <ThumbsUp size={14} />
+                                </motion.button>
+                                <motion.button whileTap={{ scale: 0.9 }} onClick={() => handleRateMeal('disliked')} disabled={!session} className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 hover:bg-red-100 hover:text-red-500'}`}>
+                                    <ThumbsDown size={14} />
+                                </motion.button>
                             </div>
                         </div>
                     </div>
-                )}
-            </div>
-        </motion.div>
-    );
-};
-
+                </div>
+            )}
+        </div>
+    </motion.div>
+);
+}
 // --- Generate Plan Modals ---
 function ModernGeneratePlanModal({ isOpen, onClose, onGenerate }) {
     const [selectedMeals, setSelectedMeals] = useState<Record<string, boolean>>({ Breakfast: true, Lunch: true, Dinner: true, Snacks: false });

@@ -47,20 +47,23 @@ export default function PantryManager() {
   const [activeView, setActiveView] = useState<'expiring' | 'all' | 'expired'>('expiring');
   const [error, setError] = useState("");
 
-  // Load pantry items
   useEffect(() => {
-    if (authLoading) return;
-    if (!session || !userId) {
-      setError("User must be logged in");
-      setDataLoading(false);
-      return;
-    }
+    if (authLoading || !session?.access_token) return; // Wait for the token
+    
     setDataLoading(true);
-    fetch(`${API_URL}/get_ordered_groceries`, { credentials: 'include' })
+    
+    // ✅ FIX: Add the Authorization header to the fetch request
+    const headers = {
+      'Authorization': `Bearer ${session.access_token}`
+    };
+
+    fetch(`${API_URL}/get_ordered_groceries`, { headers }) // Use the new headers
       .then(async res => {
-        const text = await res.text();
-        if (!res.ok) throw new Error(`API Error: ${res.status}`);
-        return JSON.parse(text);
+        if (!res.ok) {
+            const errorText = await res.text();
+            throw new Error(`API Error: ${res.status} - ${errorText}`);
+        }
+        return res.json();
       })
       .then(json => {
             const grouped = json.ordered_groceries || {};
@@ -75,7 +78,7 @@ export default function PantryManager() {
       })
       .catch(err => setError(err.message))
       .finally(() => setDataLoading(false));
-  }, [authLoading, session, userId]);
+  }, [authLoading, session]);
 
   // Date boundaries
   const today = new Date();
@@ -83,11 +86,13 @@ export default function PantryManager() {
 
   // CRUD handlers
   const updateItemExpiration = () => {
-    if (!editing) return;
+    if (!editing || !session?.access_token) return;
     fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${session.access_token}` // ✅ ADD
+      },
       body: JSON.stringify({ item_name: editing, expiration_date: newDate || null })
     })
       .then(r => { if (!r.ok) throw new Error(`Status ${r.status}`); })
@@ -99,11 +104,13 @@ export default function PantryManager() {
   };
 
   const addNewItem = () => {
-    if (!newItemName.trim()) return;
+    if (!newItemName.trim() || !session?.access_token) return;
     fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${session.access_token}` // ✅ ADD
+      },
       body: JSON.stringify({ item_name: newItemName, expiration_date: newItemDate || null })
     })
       .then(r => { if (!r.ok) throw new Error(`Status ${r.status}`); })
@@ -117,10 +124,13 @@ export default function PantryManager() {
   };
 
   const removeItem = (name: string) => {
+    if (!session?.access_token) return;
     fetch(`${API_URL}/update_pantry_item`, {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${session.access_token}` // ✅ ADD
+      },
       body: JSON.stringify({ item_name: name, remove: true })
     })
       .then(r => { if (!r.ok) throw new Error(`Status ${r.status}`); })

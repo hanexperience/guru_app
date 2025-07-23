@@ -158,13 +158,17 @@ const EnhancedWrapUpCard = ({ wrapUp, onClick }: { wrapUp: PastWrapUp; onClick: 
 const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
+  const sortedItems = [...invoice.items].sort((a, b) => 
+    (b.price > 0 ? 1 : 0) - (a.price > 0 ? 1 : 0)
+  );
+
   return (
     <motion.div
       layout
       className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden hover:shadow-lg transition-shadow"
     >
-      <div
-        className="p-5 flex justify-between items-center cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors"
+      <div 
+        className="p-5 flex justify-between items-center cursor-pointer hover:bg-emerald-50 dark:hover:bg-gray-700 transition-colors" // ✅ FIX
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center">
@@ -205,12 +209,13 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
             exit={{ height: 0, opacity: 0 }}
             className="border-t border-gray-100 dark:border-gray-700"
           >
-            <div className="p-5 bg-gray-50 dark:bg-gray-750">
+            <div className="p-5 bg-black-50 dark:bg-gray-750">
               <h4 className="font-medium text-sm mb-3 text-gray-700 dark:text-gray-300">
                 Purchase Details
               </h4>
               <div className="space-y-2 max-h-60 overflow-y-auto">
-                {invoice.items.map((item, index) => (
+                {/* ✅ FIX: Map over the new 'sortedItems' array */}
+                {sortedItems.map((item, index) => (
                   <div
                     key={index}
                     className="flex justify-between items-center py-2 px-3 bg-white dark:bg-gray-800 rounded-lg"
@@ -224,11 +229,11 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
                       </span>
                     </div>
                     <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                      ${(item.price * item.quantity).toFixed(2)}
+                      {item.price > 0 ? `$${(item.price * item.quantity).toFixed(2)}` : 'N/A'}
                     </span>
                   </div>
                 ))}
-              </div>
+              </div>            
             </div>
           </motion.div>
         )}
@@ -251,7 +256,7 @@ const CollapsibleInvoicesSection = ({ invoices }: { invoices: Invoice[] }) => {
       className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden"
     >
       <div 
-        className="p-6 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors"
+        className="p-5 flex justify-between items-center cursor-pointer hover:bg-emerald-50 dark:hover:bg-gray-700 transition-colors" // ✅ FIX
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center justify-between">
@@ -261,17 +266,17 @@ const CollapsibleInvoicesSection = ({ invoices }: { invoices: Invoice[] }) => {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-                Recent Purchases
+          Recent Purchases
               </h2>
               <p className="text-gray-600 dark:text-gray-400">
-                {invoices.length} invoice{invoices.length !== 1 ? 's' : ''} found
+          {invoices.length} invoice{invoices.length !== 1 ? 's' : ''} found
               </p>
             </div>
           </div>
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-4 ml-8">
             <div className="text-right">
               <div className="text-2xl font-bold text-gray-800 dark:text-white">
-                ${invoices.reduce((sum, inv) => sum + inv.total, 0).toFixed(2)}
+          ${invoices.reduce((sum, inv) => sum + inv.total, 0).toFixed(2)}
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">Total Spent</div>
             </div>
@@ -481,6 +486,7 @@ export default function JourneyPage() {
   const { session } = useSupabaseSession();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [pastWrapUps, setPastWrapUps] = useState<PastWrapUp[]>([]);
+  const [savedListItems, setSavedListItems] = useState<{ item_name: string; quantity: number }[]>([]); // ✅ ADD THIS
   const [selectedWrapUp, setSelectedWrapUp] = useState<PastWrapUp | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -537,7 +543,6 @@ export default function JourneyPage() {
   useEffect(() => {
     // We only need the main Supabase session to make our authenticated calls.
     if (!session?.access_token) {
-      // If there's no session token yet, do nothing. The hook will re-run when it becomes available.
       return;
     }
 
@@ -582,9 +587,8 @@ export default function JourneyPage() {
     };
 
     fetchData();
-  }, [session, authToken]);
-    // Add authToken to the dependency array to re-run the effect once you've logged in and have the token.
-
+  }, [session]);
+  
   const handleWrapUpClick = (wrapUp: PastWrapUp) => {
     setSelectedWrapUp(wrapUp);
     setIsModalOpen(true);
@@ -592,7 +596,40 @@ export default function JourneyPage() {
 
   const totalSpent = invoices.reduce((sum, inv) => sum + inv.total, 0);
   const totalItems = invoices.reduce((sum, inv) => sum + inv.items.length, 0);
-  
+
+const SavedListCard = ({ items }: { items: { item_name: string; quantity: number }[] }) => {
+  if (items.length === 0) return null;
+
+  return (
+    <motion.div 
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.3 }}
+      className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700 p-8"
+    >
+      <div className="flex items-center mb-6">
+        <div className="bg-gradient-to-br from-green-500 to-emerald-500 p-3 rounded-2xl mr-4">
+          <ShoppingBag className="w-6 h-6 text-white" />
+        </div>
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800 dark:text-white">Your Shopping List</h2>
+          <p className="text-gray-600 dark:text-gray-400">{items.length} items currently in your list</p>
+        </div>
+      </div>
+      <div className="space-y-3 max-h-48 overflow-y-auto">
+        {items.map((item, index) => (
+          <div key={index} className="flex justify-between items-center py-2 px-3 bg-gray-50 dark:bg-gray-750 rounded-lg">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{item.item_name}</span>
+            <span className="text-sm font-bold bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded-full">
+              Qty: {item.quantity}
+            </span>
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+};
+
   return (
     <div className={`flex min-h-screen ${theme === 'light' ? 'bg-gradient-to-br from-gray-50 to-gray-100' : 'bg-gradient-to-br from-gray-900 to-gray-800'}`}>
       <div className="hidden lg:block">
@@ -651,6 +688,8 @@ export default function JourneyPage() {
                     />
                   </div>
                 )}
+
+                <SavedListCard items={savedListItems} />
 
                 {/* Wrap-ups Section */}
                 <section>
