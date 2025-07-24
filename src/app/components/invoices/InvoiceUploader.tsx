@@ -424,13 +424,13 @@ case "woolworthsSyncComplete":
               
               <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => { window.location.href = '/invoices'; }}
+                    onClick={() => { window.location.href = '/wrapup'; }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-all transform hover:scale-105"
                   >
                     Check out Grocery Unwrapped
                   </button>
                   <button
-                    onClick={() => { window.location.href = '/wrapup'; }}
+                    onClick={() => { window.location.href = '/smart_groceries'; }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white transition-all transform hover:scale-105"
                   >
                     Start Shopping
