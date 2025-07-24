@@ -292,7 +292,7 @@ export default function Home() {
                     >
                         <p className="text-xl font-semibold text-slate-800">Covered Premium</p>
                         <p className="text-6xl md:text-7xl font-black tracking-tighter my-4 text-slate-900">
-                            $2.99<span className="text-2xl font-semibold text-slate-500">/month</span>
+                            $1.99<span className="text-2xl font-semibold text-slate-500">/month</span>
                         </p>
                         <p className="text-lg text-emerald-600 font-semibold mb-6">Includes a 30-day free trial</p>
                         
