@@ -55,49 +55,43 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   const [colesProcessed, setColesProcessed] = useState(0);
   const totalInvoices = useRef(0);
   const processedInvoices = useRef(0);
-
-useEffect(() => {
-  supabase.auth.getSession().then(async ({ data: { session } }) => {
-    if (!session) {
-      router.replace('/auth/login');
-      return;
-    }
-    try {
-      // This fetch call now expects a token in the response
-      const response = await fetch(`${API_URL}/login`, {
-        method: 'POST',
-        // 'credentials: include' is no longer necessary for this login call
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: session.user.id })
-      });
-
-      if (!response.ok) {
-        throw new Error('Backend login failed');
-      }
-
-      const data = await response.json();
-
-      // --- THIS IS THE KEY CHANGE ---
-      // Get the token from the response body and save it to the state
-      if (data.token) {
-        console.log('[AUTH] Token successfully received and set in state.');
-        setAuthToken(data.token);
-        setIsSessionReady(true); // Keep this to enable the UI
+  useEffect(() => {
+    // Get the session and set the token from Supabase directly
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.access_token) {
+          console.log('[AUTH] Supabase session found. Setting auth token.');
+          setAuthToken(session.access_token);
+          setSession(session);
+          setIsSessionReady(true);
       } else {
-        throw new Error('Token not found in login response from backend');
+          console.error("[AUTH] No Supabase session found. Redirecting to login.");
+          router.replace('/auth/login');
       }
+    });
+  
+    // Also, listen for authentication changes to handle token refreshes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) {
+          console.log('[AUTH] Auth state changed. Setting new auth token.');
+          setAuthToken(session.access_token);
+          setSession(session);
+      } else {
+          console.log('[AUTH] Auth state changed to signed out. Clearing token.');
+          setAuthToken(null);
+          setSession(null);
+      }
+    });
+  
+    const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
+    if (storedTheme) setTheme(storedTheme);
+    
+    // Cleanup the listener when the component unmounts
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, [router]);
 
-      setSession(session);
 
-    } catch (error) {
-      console.error("Failed to establish backend session and get token:", error);
-      toast.error("Could not connect to the server. Please try again.");
-    }
-  });
-
-  const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-  if (storedTheme) setTheme(storedTheme);
-}, [router]);
   useEffect(() => {
     if (uploading) {
       const interval = setInterval(() => {
