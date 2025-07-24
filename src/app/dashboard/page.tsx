@@ -73,7 +73,7 @@ const dashboardTourSteps: TourStep[] = [
     targetId: "features-grid", // Add this ID to your FeaturesGrid component
   },
   {
-    emoji: "📈",
+    emoji: "�",
     title: "Your Stats",
     description: "Track your uploaded invoices and grocery items at a glance.",
     targetId: "stats-section", // Add this ID to your StatsSection component
@@ -222,6 +222,7 @@ export default function Dashboard() {
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
 
+  // THE FIX: Using the detailed `setupCompleted` flag again
   const setupCompleted = isMobileApp
   ? onboardingComplete
   : extensionInstalled && invoicesUploaded && onboardingComplete;
@@ -353,10 +354,10 @@ export default function Dashboard() {
     // 1. The entire setup process is complete OR the user was already onboarded.
     // 2. The user has NOT seen the tour before.
     // 3. We are not in the middle of loading the initial setup data.
-    if ((setupCompleted || onboardingComplete) && !hasSeenTour && !isSetupLoading) {
+    if (setupCompleted && !hasSeenTour && !isSetupLoading) {
         setShowGuidedTour(true);
     }
-  }, [setupCompleted, onboardingComplete, hasSeenTour, isSetupLoading]);
+  }, [setupCompleted, hasSeenTour, isSetupLoading]);
 
 
   // Function to mark the tour as complete in Supabase
@@ -765,8 +766,8 @@ useEffect(() => {
       <div
         className={`${containerClasses} relative z-0 min-h-screen overflow-hidden`}
       >
-        {/* THE FIX: This overlay now only shows if onboarding is truly not complete from the DB */}
-        {!onboardingComplete && (
+        {/* THE FIX: This overlay now only shows if the full setup is not complete */}
+        {!setupCompleted && (
           <div className="fixed inset-0 bg-black/60 z-[50] backdrop-blur-sm" />
         )}
         <motion.div
@@ -824,8 +825,8 @@ useEffect(() => {
 
           <main className="flex-1 overflow-y-auto p-1">
             <AnimatePresence mode="wait">
-              {/* THE FIX: The view now switches based on the master onboarding flag */}
-              {!onboardingComplete ? (
+              {/* THE FIX: The view now switches based on the detailed setupCompleted flag */}
+              {!setupCompleted ? (
                 <motion.div
                   key="setup"
                   initial={{ opacity: 0, y: 20 }}
