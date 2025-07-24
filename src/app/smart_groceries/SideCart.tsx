@@ -11,7 +11,7 @@ import type { SideCartProps as ExternalSideCartProps } from './types'
 import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw, ShoppingCart } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import { useCart } from '@/contexts/CartContext'; // NEW
 
@@ -593,9 +593,12 @@ return (
                   </div>
                 </div>
                 <div className="flex-1 overflow-y-auto">
+                  {/* ✅ FIX: Enhanced empty state message */}
                   {visibleEntries.length === 0 ? (
-                    <div className={`flex flex-col items-center justify-center h-64 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-                      <svg className="w-16 h-16 mb-4 text-gray-300 dark:text-gray-600" /> <p>No items in this view</p>
+                    <div className={`flex flex-col items-center justify-center h-full p-8 text-center ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+                        <ShoppingCart size={48} className="mb-4 opacity-70" />
+                        <h4 className={`text-lg font-semibold ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Your cart is empty</h4>
+                        <p className="text-sm mt-1">Add items from the Grocery Hub to see them here.</p>
                     </div>
                   ) : (
                     <div className="p-4 space-y-3">

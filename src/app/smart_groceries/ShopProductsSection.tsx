@@ -1,7 +1,7 @@
 // ShopProductsSection.tsx
 "use client";
 import React from "react";
-import { Loader } from "lucide-react"; 
+import { Loader, Frown } from "lucide-react"; 
 import ShopProductCard from '../components/ShopProductCard'; 
 
 // --- TYPE EXPORTS ---
@@ -57,8 +57,16 @@ export default function ShopProductsSection({
     return <div className="flex justify-center items-center py-16"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
   }
 
+  // ✅ FIX: Enhanced empty state message
   if (products.length === 0) {
-    return <div className={`text-center py-10 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>No products found matching your criteria.</div>;
+    return (
+        <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+            <Frown size={52} className="mx-auto mb-4 text-gray-400" />
+            <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>No Products Found</h3>
+            <p className="mt-2 text-sm">We couldn't find any items matching your current filters.</p>
+            <p className="mt-1 text-sm">Please try adjusting your search or category selection.</p>
+        </div>
+    );
   }
 
 
@@ -75,8 +83,6 @@ return (
             image_url={p.image_url ?? undefined}
             product_name={p.product_name}
             price={p.price ?? 0}
-            was_price={p.was_price ?? undefined}
-            save_amount={p.save_amount ?? undefined}
             category={p.category_path ?? p.canonical_department ?? "Uncategorized"}
             selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
             onQuantityChange={onQuantityChange}

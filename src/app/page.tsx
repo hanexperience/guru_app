@@ -242,7 +242,7 @@ export default function Home() {
                             </Link>
                             
                             {/* Mobile-only: App store buttons */}
-                            <div className="flex flex-col sm:flex-row gap-4 md:hidden">
+                            <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4 md:hidden">
                                 <AppStoreButton store="iOS" href="https://apps.apple.com" />
                                 <AppStoreButton store="Android" href="https://play.google.com" />
                             </div>

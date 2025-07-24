@@ -5,7 +5,8 @@ import { motion, AnimatePresence, animate } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import GuidedTour from "@/components/OnboardingModal";
+// Make sure the path to GuidedTour is correct. I'm assuming it's in `components`
+import GuidedTour, { type TourStep } from "../components/GuidedTour"; 
 import { createPortal } from "react-dom";
 import {
   Bell,
@@ -57,6 +58,39 @@ import { loadStripe } from "@stripe/stripe-js"; // Import loadStripe
 import moment from "moment"; // For date formatting/comparison
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { API_URL } from '@/lib/config';  
+
+// Define the steps for the dashboard tour
+const dashboardTourSteps: TourStep[] = [
+  {
+    emoji: "👋",
+    title: "Welcome to Your Dashboard!",
+    description: "Let's take a quick look at the key features to get you started.",
+  },
+  {
+    emoji: "🥗",
+    title: "Feature Hub",
+    description: "This is your command center. Access smart groceries, meal planning, and more from here.",
+    targetId: "features-grid", // Add this ID to your FeaturesGrid component
+  },
+  {
+    emoji: "📈",
+    title: "Your Stats",
+    description: "Track your uploaded invoices and grocery items at a glance.",
+    targetId: "stats-section", // Add this ID to your StatsSection component
+  },
+  {
+    emoji: "💰",
+    title: "Reward Experiences",
+    description: "Earn points by using the app and redeem them for cool rewards!",
+    targetId: "rewards-section", // Add this ID to the section wrapping RewardsTabs
+  },
+  {
+    emoji: "🚀",
+    title: "You're All Set!",
+    description: "Enjoy exploring your new dashboard. Happy saving!",
+  },
+];
+
 
 // Make sure to load Stripe.js outside of a component’s render to avoid
 // recreating the Stripe object on every render.
@@ -184,6 +218,10 @@ export default function Dashboard() {
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null); // New state for trial end date
   const trialActivatedRef = useRef(false);
 
+  // New states for the guided tour logic
+  const [showGuidedTour, setShowGuidedTour] = useState(false);
+  const [hasSeenTour, setHasSeenTour] = useState(false);
+
   const setupCompleted = isMobileApp
   ? onboardingComplete
   : extensionInstalled && invoicesUploaded && onboardingComplete;
@@ -234,12 +272,7 @@ export default function Dashboard() {
 
 
   useEffect(() => {
-    // No need to set userId state here, it comes from useSupabaseSession
-    // const simulatedUserId = 'your-unique-user-id-here'; // REMOVE THIS LINE
-    // setUserId(simulatedUserId); // REMOVE THIS LINE IF userId is from hook
-
-    if (!userId) { // Use the userId from useSupabaseSession directly
-      // Reset trialActivatedRef if userId becomes null (e.g., user logs out)
+    if (!userId) { 
       trialActivatedRef.current = false;
       return;
     }
@@ -247,85 +280,110 @@ export default function Dashboard() {
     async function loadDashboardData() {
       setIsSetupLoading(true);
       
-      // 1) nickname, onboarding flag & subscription status
+      // Fetch user data including the new 'has_seen_tour' flag
       const { data: userData, error: userError } = await supabase
         .from("users")
-        .select("user_nickname, onboarding_complete, subscription_status, trial_ends_at")
-        .eq("user_id", userId) // Use the userId from useSupabaseSession
+        .select("user_nickname, onboarding_complete, subscription_status, trial_ends_at, has_seen_tour")
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (userError) {
         console.error("[ERROR] loading user data:", userError.message);
       } else if (userData) {
         setUserNickname(userData.user_nickname || "");
-        setOnboardingComplete(!!userData.onboarding_complete); // Update onboarding status
-        setSubscriptionStatus(userData.subscription_status || null); // Update subscription status
-        setTrialEndsAt(userData.trial_ends_at || null); // Update trial end date
+        setOnboardingComplete(!!userData.onboarding_complete);
+        setSubscriptionStatus(userData.subscription_status || null);
+        setTrialEndsAt(userData.trial_ends_at || null);
+        // Store the tour status from the database
+        setHasSeenTour(!!userData.has_seen_tour);
       }
 
-      // 2) invoice count
+      // Fetch invoice count
       const { count, error: invoiceError } = await supabase
         .from("invoices")
         .select("id", { head: true, count: "exact" })
-        .eq("user_id", userId); // Use the userId from useSupabaseSession
+        .eq("user_id", userId); 
 
       if (invoiceError) {
         console.error("[ERROR] loading invoice count:", invoiceError.message);
       }
-      setTotalInvoices(count ?? 0); // Update totalInvoices state
+      setTotalInvoices(count ?? 0); 
 
-      // 3) Fetch reward points
+      // Fetch reward points
       setLoadingPointsState(true);
       try {
-        // Ensure userId is available before making the fetch call
         if (userId) {
           const response = await fetch(
             `${API_URL}/points/get?user_id=${encodeURIComponent(userId)}`
           );
 
-          // First, check if the HTTP request itself was successful
           if (!response.ok) {
-            // Try to get a specific error message from the JSON body,
-            // otherwise fall back to the standard status text.
-            const errorData = await response.json().catch(() => null); // Use .catch() in case the error response isn't valid JSON
+            const errorData = await response.json().catch(() => null); 
             throw new Error(errorData?.error || response.statusText || "Failed to fetch points");
           }
 
           const data = await response.json();
 
-          // *** THE KEY FIX IS HERE ***
-          // Now, validate the structure of the successful response.
-          // Check that `data` is not null and that `data.points` is a number.
           if (data && typeof data.points === 'number') {
             setReward(data.points);
           } else {
-            // This handles cases where the API returns 200 OK but the JSON is malformed.
             console.warn("API response for points was successful, but the 'points' key was missing or not a number.", data);
-            setReward(null); // Set a consistent "error/unknown" state
+            setReward(null); 
           }
           
         } else {
-          // If there's no user, we can safely assume 0 points.
           setReward(0);
         }
       } catch (err) {
-        // This block will now catch network errors AND any errors we threw manually.
         console.error("Error fetching points for RewardsTabs:", err);
-        setReward(null); // On any failure, set to null.
+        setReward(null); 
       } finally {
         setLoadingPointsState(false);
       }
 
-      setIsSetupLoading(false); // This remains here
+      setIsSetupLoading(false); 
     }
-    // This useEffect will now run when userId changes (becomes available after loading)
     loadDashboardData().catch(console.error);
 
-  }, [userId]); // IMPORTANT: Keep userId in dependency array
+  }, [userId]); 
+
+  // New useEffect to decide when to show the guided tour.
+  useEffect(() => {
+    // Show the tour only when:
+    // 1. The entire setup process is complete OR the user was already onboarded.
+    // 2. The user has NOT seen the tour before.
+    // 3. We are not in the middle of loading the initial setup data.
+    if ((setupCompleted || onboardingComplete) && !hasSeenTour && !isSetupLoading) {
+        setShowGuidedTour(true);
+    }
+  }, [setupCompleted, onboardingComplete, hasSeenTour, isSetupLoading]);
+
+
+  // Function to mark the tour as complete in Supabase
+  const handleTourComplete = async () => {
+    setShowGuidedTour(false);
+    if (!userId) return;
+
+    try {
+        const { error } = await supabase
+            .from('users')
+            .update({ has_seen_tour: true })
+            .eq('user_id', userId);
+
+        if (error) {
+            console.error('Error updating tour status:', error);
+        } else {
+            // Also update the local state to prevent re-showing
+            setHasSeenTour(true);
+        }
+    } catch (error) {
+        console.error('An error occurred while updating tour status:', error);
+    }
+  };
+
 
   useEffect(() => {
     // Ensure all necessary data is loaded and conditions are met
-    // userId is now directly from useSupabaseSession, no need for redundant check here
     if (isSetupLoading || !userId || !session?.user?.email) {
       return; // Wait for setup data to load, and ensure user is authenticated
     }
@@ -342,10 +400,10 @@ export default function Dashboard() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              userId: userId, // Use the userId from useSupabaseSession
+              userId: userId, 
               userEmail: session.user.email,
             }),
-            credentials: "include", // Ensure cookies/session are sent
+            credentials: "include", 
           });
 
           if (!response.ok) {
@@ -356,15 +414,13 @@ export default function Dashboard() {
           const responseData = await response.json();
           console.log("Free trial activation response:", responseData);
 
-          // Update local state based on successful activation
           if (responseData.subscriptionStatus) {
             setSubscriptionStatus(responseData.subscriptionStatus);
-            // Re-fetch dashboard data to ensure trialEndsAt is updated
             async function refetchUserData() {
               const { data: userData, error: userError } = await supabase
                 .from("users")
                 .select("subscription_status, trial_ends_at")
-                .eq("user_id", userId) // Use the userId from useSupabaseSession
+                .eq("user_id", userId)
                 .maybeSingle();
 
               if (!userError && userData) {
@@ -375,22 +431,19 @@ export default function Dashboard() {
             refetchUserData();
           }
 
-          trialActivatedRef.current = true; // Mark trial as activated to prevent re-activation
+          trialActivatedRef.current = true; 
 
         } catch (error) {
           console.error("Error activating free trial:", error);
-          // Optionally, display an error message to the user
-          // alert("Failed to activate free trial. Please try again later.");
         }
       };
       activateTrial();
     }
   }, [
     isSetupLoading,
-    userId, // Keep userId here
+    userId, 
     session,
-    onboardingComplete,
-    invoicesUploaded,
+    setupCompleted, // Use setupCompleted here
     subscriptionStatus,
     trialActivatedRef,
   ]);
@@ -415,7 +468,7 @@ export default function Dashboard() {
     return () => {
       window.removeEventListener("message", handleExtensionMessage);
     };
-  }, [isMobileApp]); // Add dependency to re-evaluate if the environment changes.
+  }, [isMobileApp]); 
 
 useEffect(() => {
   const savedTheme = localStorage.getItem("theme") || "light";
@@ -455,31 +508,21 @@ useEffect(() => {
   }, [session]);
 
   useEffect(() => {
-    // Wait until the initial user data has been loaded
     if (loading) {
       return;
     }
-
-    // Check localStorage to see if the one-time redirect has already happened
     const hasRedirected = localStorage.getItem('postSetupRedirectComplete');
-
-    // Only redirect if setup is complete AND the flag has NOT been set
     if (setupCompleted && !hasRedirected) {
-      // 1. Set the flag in localStorage so this logic never runs again on this browser
       localStorage.setItem('postSetupRedirectComplete', 'true');
-      
-      // 2. Perform the one-time redirect
       router.push('/smart_groceries');
     }
-  }, [setupCompleted, loading, router]); // Dependencies remain the same
+  }, [setupCompleted, loading, router]); 
   
   const handleChatSubmit = async () => {
     // ... (existing chat submit logic)
   };
 
-  // Function to initiate Stripe Checkout
   const handleSubscribe = async () => {
-    // This button is now primarily for payment after trial or direct subscription
     if (!session?.user?.id || !session?.user?.email) {
       router.push("/auth/login");
       return;
@@ -537,7 +580,7 @@ useEffect(() => {
       }
 
       const { url } = await response.json();
-      window.location.href = url; // Redirect to Stripe Customer Portal
+      window.location.href = url;
     } catch (error) {
       console.error("Error managing subscription:", error);
       alert("Failed to open subscription management. Please try again later.");
@@ -585,7 +628,6 @@ useEffect(() => {
   };
 
     const handleAlertsLoaded = useCallback((alerts: PriceAlert[]) => {
-    // Transform the alerts into the format the cart context expects (GroceryItem[])
     const newProducts: GroceryItem[] = alerts.map(alert => {
         const priceNum = parseFloat(alert.price);
         return {
@@ -600,11 +642,10 @@ useEffect(() => {
                 woolworths: alert.vendor === 'woolworths' ? [{ price: priceNum, source: 'woolworths' as const }] : [],
                 coles: alert.vendor === 'coles' ? [{ price: priceNum, source: 'coles' as const }] : [],
             },
-            category: 'Specials', // Assign a category for these items
+            category: 'Specials',
         };
     });
 
-    // Add these new products to the global context so the SideCart can see them
     if (newProducts.length > 0) {
         addDynamicProducts(newProducts);
     }
@@ -635,7 +676,6 @@ useEffect(() => {
   };
 
 
-  // Helper function to check if trial is active
   const isTrialActive = () => {
     if (subscriptionStatus === 'trialing' && trialEndsAt) {
       const now = moment();
@@ -649,7 +689,6 @@ useEffect(() => {
     return subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
   };
 
-  // If no session yet, render nothing (or you could show a full-screen loader)
   if (loading)
     return (
       <div
@@ -658,7 +697,6 @@ useEffect(() => {
         <Loader size={48} className="animate-spin text-emerald-500" />
       </div>
     );
-  // While we fetch user/onboarding/invoice data, show ENHANCED spinner
   if (isSetupLoading) {
     return (
       <div
@@ -697,7 +735,6 @@ useEffect(() => {
 
         <NavBar theme={theme} toggleTheme={toggleTheme} />
         <div className="flex h-screen pt-16">
-          {/* This new div wraps ONLY the Sidebar component */}
           <div className="hidden lg:block">
             <Sidebar
               theme={theme}
@@ -716,16 +753,19 @@ useEffect(() => {
     );
   }
 
-  // Once we have session + data, render either Setup or Dashboard
   return (
     <>
-          <div
+      <GuidedTour 
+        steps={dashboardTourSteps}
+        isOpen={showGuidedTour}
+        onClose={handleTourComplete} 
+        onComplete={handleTourComplete}
+      />
+
+      <div
         className={`${containerClasses} relative z-0 min-h-screen overflow-hidden`}
       >
-        {/* --- 1. UI BLOCKER OVERLAY --- */}
-        {/* This div appears when onboarding is not complete, covering the screen
-            and preventing clicks on the header/sidebar underneath. 
-        */}
+        {/* THE FIX: This overlay now only shows if onboarding is truly not complete from the DB */}
         {!onboardingComplete && (
           <div className="fixed inset-0 bg-black/60 z-[50] backdrop-blur-sm" />
         )}
@@ -784,10 +824,8 @@ useEffect(() => {
 
           <main className="flex-1 overflow-y-auto p-1">
             <AnimatePresence mode="wait">
-              {!setupCompleted ? (
-                // --- 2. LIFT SETUP STEPS ABOVE OVERLAY ---
-                // We add `relative` and `z-50` to this container to ensure it renders
-                // on top of the new UI blocker overlay.
+              {/* THE FIX: The view now switches based on the master onboarding flag */}
+              {!onboardingComplete ? (
                 <motion.div
                   key="setup"
                   initial={{ opacity: 0, y: 20 }}
@@ -829,7 +867,6 @@ useEffect(() => {
                           </motion.span>
                         ))}
                     </motion.h1>
-                    {/* Subscription Status Display and Action Button */}
                     {!isSubscribed() ? (
                       <motion.button
                         onClick={handleSubscribe}
@@ -865,45 +902,47 @@ useEffect(() => {
                     )}
                   </div>
 
-                  <StatsSection
-                    totalInvoices={totalInvoices}
-                    totalGroceryItems={totalGroceryItems}
-                  />
+                  {/* ADD ID HERE */}
+                  <div id="stats-section">
+                    <StatsSection
+                      totalInvoices={totalInvoices}
+                      totalGroceryItems={totalGroceryItems}
+                    />
+                  </div>
 
-                  <FeaturesGrid features={features} router={router} theme={theme} />
+                  {/* ADD ID HERE */}
+                  <div id="features-grid">
+                    <FeaturesGrid features={features} router={router} theme={theme} />
+                  </div>
 
-<div className="grid grid-cols-4 gap-6 my-8">
-  {/* Price Alerts: 3/4 width */}
-  <div className="col-span-4 md:col-span-3">
-    <PriceAlerts
-      theme={theme}
-      selectedItems={selectedItems}
-      onQuantityChange={handleQuantityChange}
-      onAlertsLoaded={setPriceAlertsData}
-    />
-  </div>
+                  <div className="grid grid-cols-4 gap-6 my-8">
+                    <div className="col-span-4 md:col-span-3">
+                      <PriceAlerts
+                        theme={theme}
+                        selectedItems={selectedItems}
+                        onQuantityChange={handleQuantityChange}
+                        onAlertsLoaded={setPriceAlertsData}
+                      />
+                    </div>
+                    <div className="col-span-4 md:col-span-1 flex flex-col gap-6">
+                      <SocialPromo
+                        userId={userId as string}
+                        followLinkTwitter="https://twitter.com/wideawakebeets"
+                        shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586"
+                        shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/"
+                        followLinkInstagram="https://www.instagram.com/yourbrand_profile/"
+                        followPointsTwitter={50}
+                        followPointsInstagram={75}
+                        sharePointsFacebook={60}
+                        sharePointsTwitterShare={70}
+                      />
+                    </div>
+                  </div>
+                  <WrapUpCard />
 
-  {/* Social Promo + WrapUpCard: 1/4 width, stacked vertically */}
-  <div className="col-span-4 md:col-span-1 flex flex-col gap-6">
-<SocialPromo
-  userId={userId as string}
-  followLinkTwitter="https://twitter.com/wideawakebeets" // Your X profile URL
-  shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" // The URL of a specific tweet to share
-  shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" // The URL of a specific Facebook post to share
-  followLinkInstagram="https://www.instagram.com/yourbrand_profile/" // Your Instagram profile URL
-
-  followPointsTwitter={50}
-  followPointsInstagram={75}
-  sharePointsFacebook={60}
-  sharePointsTwitterShare={70} // Points for sharing on X
-/>
-
-  </div>
-</div>
-    <WrapUpCard />
-
-
+                  {/* ADD ID HERE */}
                   <section
+                    id="rewards-section"
                     className={`p-6 rounded-xl shadow-lg ${theme === "dark" ? "bg-gray-800/80 backdrop-blur-md" : "bg-white/80 backdrop-blur-md"}`}
                   >
                     <div className="flex items-center justify-between mb-6">

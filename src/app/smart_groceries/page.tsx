@@ -2,11 +2,14 @@
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
-import { Loader } from "lucide-react";
+import { Loader, Inbox, Scale } from "lucide-react";
 import { useCart } from "@/contexts/CartContext"; 
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import { supabase } from '@/lib/supabaseClient';
 import Image from 'next/image';
+
+// --- NEW: Import the Guided Tour component ---
+import GuidedTour, { type TourStep } from "../components/GuidedTour";
 
 // --- 1. IMPORT THE HOOKS ---
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
@@ -17,7 +20,7 @@ import Sidebar from "../components/Sidebar";
 import ChatWindow from "@/components/ChatWindow";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import EnhancedControls, { AppViewMode } from "../components/EnhancedControls";
-import ShopProductsSection, { Vendor, ApiCategory } from './ShopProductsSection';
+import ShopProductsSection, { Vendor, ApiCategory, ShopProduct } from './ShopProductsSection';
 import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView";
 import ShopProductCard from '../components/ShopProductCard';
 import { API_URL } from '@/lib/config';
@@ -26,14 +29,50 @@ import { SpecialsFilterType } from "../components/EnhancedControls"; // <-- Impo
 import RelatedSpecials from '../components/RelatedSpecials'; // Import the new component
 
 
+// --- NEW: Define the updated, more specific tour steps ---
+const smartGroceriesTourSteps: TourStep[] = [
+  {
+    emoji: "🛒",
+    title: "Welcome to Smart Groceries!",
+    description: "This is your hub for shopping smarter. Let's explore the main features.",
+  },
+  {
+    emoji: "🔮",
+    title: "My Predictions",
+    description: "This is your default view. Based on your past purchases, we predict what you'll need for your next shop.",
+    targetId: "tour-tab-predicted", // ID for the 'My Predictions' button
+  },
+  {
+    emoji: "🛍️",
+    title: "Browse Store",
+    description: "Want to browse for something specific? Use this tab to search and explore products from different stores.",
+    targetId: "tour-tab-shop", // ID for the 'Browse' button
+  },
+  {
+    emoji: "✨",
+    title: "Specials",
+    description: "Find the best deals here! We gather all the current specials, including half-price items and personalized offers.",
+    targetId: "tour-tab-specials", // ID for the 'Specials' button
+  },
+  {
+    emoji: "💸",
+    title: "Compare Prices",
+    description: "After adding items to your cart, come here to see a side-by-side price comparison and find the cheapest options.",
+    targetId: "tour-tab-compare", // ID for the 'Compare' button
+  },
+  {
+    emoji: "✅",
+    title: "You're Ready!",
+    description: "The items for your selected view will appear here. You can add them to your cart with a single click.",
+    targetId: "main-content-area",
+  },
+];
+
+
 export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
 
 
 const SPECIALS_DEPARTMENT_ID = -1;
-
-export type SpecialsFilterType = 
-  'for_you' | 'all' | 'half_price' | 'big_discounts' | 
-  'past_orders' | 'trending' | 'new_deals' | 'clearance';
 
 export type VendorPrice = {
   price: number;
@@ -101,6 +140,11 @@ export default function SmartGroceries() {
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [invoicesUploaded, setInvoicesUploaded] = useState(0);
   const [totalInvoices, setTotalInvoices] = useState(0);
+  const [userStorePreference, setUserStorePreference] = useState<string[] | null>(null);
+
+  // --- NEW: State for the guided tour ---
+  const [showGroceriesTour, setShowGroceriesTour] = useState(false);
+  const [hasSeenGroceriesTour, setHasSeenGroceriesTour] = useState(false);
 
   // "My Lists" (Predicted) View State
   const [isLoadingGroceries, setIsLoadingGroceries] = useState(false); 
@@ -123,7 +167,7 @@ export default function SmartGroceries() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
   const [activeShopCategoryId, setActiveShopCategoryId] = useState<number | null>(null);
-  const [specialsSubFilter, setSpecialsSubFilter] = useState<string>("on_my_past_orders");
+  const [specialsSubFilter, setSpecialsSubFilter] = useState<string>("all_current_specials");
   const [pastOrderProductIds, setPastOrderProductIds] = useState<Set<string>>(new Set());
   const [loadingPastOrders, setLoadingPastOrders] = useState(false);
   const [showUploadPrompt, setShowUploadPrompt] = useState(false);
@@ -161,14 +205,67 @@ export default function SmartGroceries() {
     if (!userId) return;
     setIsSetupLoading(true);
     Promise.all([
-      supabase.from('users').select('onboarding_complete').eq('user_id', userId).maybeSingle(),
+      // --- NEW: Fetch the `has_seen_groceries_tour` flag ---
+      supabase.from('users').select('onboarding_complete, usual_shops, has_seen_groceries_tour').eq('user_id', userId).maybeSingle(),
       supabase.from('invoices').select('id', { head: true, count: 'exact' }).eq('user_id', userId),
     ]).then(([prefsData, invCountData]) => {
-      setOnboardingComplete(!!prefsData.data?.onboarding_complete);
+      const userData = prefsData.data;
+      if (userData) {
+        setOnboardingComplete(!!userData.onboarding_complete);
+        setHasSeenGroceriesTour(!!userData.has_seen_groceries_tour); // Set tour status
+        if (userData.usual_shops && Array.isArray(userData.usual_shops)) {
+          setUserStorePreference(userData.usual_shops);
+        }
+      }
       setInvoicesUploaded(invCountData.count ?? 0);
     }).catch(err => console.error("Error checking setup:", err))
       .finally(() => setIsSetupLoading(false));
   }, [userId]);
+  
+  // --- NEW: useEffect to trigger the tour ---
+  useEffect(() => {
+    if (onboardingComplete && !hasSeenGroceriesTour && !isSetupLoading) {
+      setShowGroceriesTour(true);
+    }
+  }, [onboardingComplete, hasSeenGroceriesTour, isSetupLoading]);
+
+
+  // --- NEW: Function to mark the tour as complete ---
+  const handleTourComplete = async () => {
+    setShowGroceriesTour(false);
+    if (!userId) return;
+
+    try {
+        const { error } = await supabase
+            .from('users')
+            .update({ has_seen_groceries_tour: true })
+            .eq('user_id', userId);
+
+        if (error) {
+            console.error('Error updating groceries tour status:', error);
+        } else {
+            setHasSeenGroceriesTour(true);
+        }
+    } catch (error) {
+        console.error('An error occurred while updating tour status:', error);
+    }
+  };
+  
+  // ✅ FIX: Update useEffect to correctly apply the user's preferred store from the array
+  useEffect(() => {
+    // Only apply a preference if the user has selected exactly one store
+    if (userStorePreference && userStorePreference.length === 1) {
+        const preferredShop = userStorePreference[0].toLowerCase();
+        if (preferredShop === 'woolworths' || preferredShop === 'coles') {
+            // This preference should apply to all relevant views
+            setPredictedVendorFilter(preferredShop);
+            setShopVendor(preferredShop);
+            setSpecialsStore(preferredShop);
+        }
+    }
+    // If the array has more than one shop (e.g., ["Woolworths", "Coles"]), is empty, or is null,
+    // we do nothing and keep the default filters.
+  }, [userStorePreference]);
 
   useEffect(() => {
   console.log("Testing /healthcheck endpoint...");
@@ -622,28 +719,41 @@ useEffect(() => {
   }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
   
 
-
+// ✅ FIX: Replaced the entire function to fix the RPC call and add items to cart context.
 const handleQuantityChange = useCallback(
   (db_id: number, delta: number, price: number, wasPrice?: number) => {
-    // This correctly calls the working function from your CartContext.
+    // This correctly calls the working function from your CartContext to update quantities.
     cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
 
-    // This logic runs when you add an item on the 'specials' page.
+    // This logic runs when you add a new item on the 'specials' page to find related items.
     if (viewMode === 'specials' && delta > 0 && db_id !== lastViewedProductId) {
       // Set the ID to prevent re-fetching for the same item repeatedly
       setLastViewedProductId(db_id);
       
       const fetchRelated = async () => {
         try {
-          // ✅ FIX: The RPC call now correctly includes BOTH required parameters.
+          // The error message indicated the function call was wrong.
+          // This ensures both required parameters are correctly passed to the RPC.
           const { data, error } = await supabase.rpc('get_related_specials', {
-            product_id_input: db_id, // This parameter is required
+            product_id_input: db_id,
             store_vendor_input: specialsStore
           });
 
-          if (error) throw error;
+          if (error) {
+            // Throw the error to be caught by the catch block below.
+            throw error;
+          }
           
-          setRelatedSpecials(data || []);
+          const relatedProductsData = data || [];
+          // This state is for the RelatedSpecials component, which expects ShopProduct[]
+          setRelatedSpecials(relatedProductsData);
+
+          // This is the crucial second part of the fix:
+          // Add the newly fetched products to the global cart context so they become "addable".
+          if (relatedProductsData.length > 0) {
+            addDynamicProducts(relatedProductsData);
+          }
+
         } catch (error: any) {
           console.error("Error fetching related specials:", error);
           setRelatedSpecials([]); // Clear old results on error
@@ -658,8 +768,10 @@ const handleQuantityChange = useCallback(
     viewMode,
     lastViewedProductId,
     specialsStore,
+    addDynamicProducts, // add dependency
   ]
 );
+
   const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
     if (level === 0) {
         setSelectedSpecialsDepartmentId(id);
@@ -804,8 +916,16 @@ const handleQuantityChange = useCallback(
     if (isLoadingGroceries) {
         return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     }
+    // ✅ FIX: Enhanced empty state message (already applied in previous fix)
     if (groupedPredictedItems.length === 0) {
-        return <div className="text-center py-16 text-gray-500">No items found. Try adjusting your filters.</div>;
+        return (
+            <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+                <Inbox size={52} className="mx-auto mb-4 text-gray-400" />
+                <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>No Items to Display</h3>
+                <p className="mt-2 text-sm">Your lists are currently empty for this view.</p>
+                <p className="mt-1 text-sm">Try changing the category filter or vendor selection.</p>
+            </div>
+        );
     }
 
 
@@ -870,7 +990,17 @@ const handleQuantityChange = useCallback(
   const renderPriceComparisonView = () => {
     if (loadingAlternatives) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
-    if (itemsForComparison.length === 0) return <div className="text-center py-16 text-gray-500">Add items to your cart to see price comparisons.</div>;
+    // ✅ FIX: Enhanced empty state message (already applied in previous fix)
+    if (itemsForComparison.length === 0) {
+        return (
+            <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+                <Scale size={52} className="mx-auto mb-4 text-gray-400" />
+                <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>Ready to Compare?</h3>
+                <p className="mt-2 text-sm">Add items to your cart from the "My Predictions" or "Browse Store" tabs.</p>
+                <p className="mt-1 text-sm">Once you have items, click the "Compare" view to see alternative prices.</p>
+            </div>
+        );
+    }
     return (<GlobalPriceComparisonView
       items={itemsForComparison}
       comparisonVariants={comparisonVariants}
@@ -892,6 +1022,14 @@ const handleQuantityChange = useCallback(
 
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
+      {/* --- NEW: Add the GuidedTour component here --- */}
+      <GuidedTour 
+        steps={smartGroceriesTourSteps}
+        isOpen={showGroceriesTour}
+        onClose={handleTourComplete}
+        onComplete={handleTourComplete}
+      />
+
       <NavBar theme={theme} toggleTheme={() => setTheme(t => t === 'light' ? 'dark' : 'light')} />
       <div className="flex h-[calc(100vh-4rem)] pt-16">
         <div className="hidden lg:block">
@@ -899,50 +1037,54 @@ const handleQuantityChange = useCallback(
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-7xl mx-auto">
             <>
-               <EnhancedControls
-              viewMode={viewMode} setViewMode={setViewMode} theme={theme}
-              filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
-              predictedCategories={allAvailableCategories}
-              handleSelectAll={() => {}} handleSelectNone={() => setSelectedItems({})}
-              predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
-              isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
-              departments={departments} categories={categories} subCategories={subCategories}
-              selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
-              selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
-              onSearchSubmit={handleSearchSubmit}
-              activeShopCategoryId={activeShopCategoryId} 
-              comparisonStoreFilter={comparisonStoreFilter}
-              setComparisonStoreFilter={setComparisonStoreFilter}
-              onNavigateToCompare={handleNavigateToCompareView}
-              specialsSubFilter={specialsSubFilter}
-              onSpecialsSubFilterChange={setSpecialsSubFilter}
-              pastOrderProductIds={pastOrderProductIds}
-              loadingPastOrders={loadingPastOrders}
-              userId={userId}
-              specialsStore={specialsStore}
-              setSpecialsStore={setSpecialsStore}
-              specialsFilter={specialsFilter}
-              setSpecialsFilter={setSpecialsFilter}
-              specialsDepartments={specialsDepartments}
-              specialsCategories={specialsCategories}
-              specialsSubCategories={specialsSubCategories}
-              selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
-              selectedSpecialsCategoryId={selectedSpecialsCategoryId}
-              selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
-              onSpecialsCategoryChange={handleSpecialsCategoryChange}
-              />
-              {viewMode === 'predicted' && renderPredictedView()}
-              {viewMode === 'shop' && renderShopView()}
-              {viewMode === 'specials' && renderSpecialsView()}
-              {viewMode === 'compare' && renderPriceComparisonView()}
-              {viewMode === 'specials' && (
-                <RelatedSpecials
-                  products={relatedSpecials}
-                  selectedItems={selectedItems}
-                  onQuantityChange={handleQuantityChange}
-                  theme={theme}
-                />
-              )}
+               <div id="enhanced-controls-section">
+                 <EnhancedControls
+                  viewMode={viewMode} setViewMode={setViewMode} theme={theme}
+                  filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
+                  predictedCategories={allAvailableCategories}
+                  handleSelectAll={() => {}} handleSelectNone={() => setSelectedItems({})}
+                  predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
+                  isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
+                  departments={departments} categories={categories} subCategories={subCategories}
+                  selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
+                  selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
+                  onSearchSubmit={handleSearchSubmit}
+                  activeShopCategoryId={activeShopCategoryId} 
+                  comparisonStoreFilter={comparisonStoreFilter}
+                  setComparisonStoreFilter={setComparisonStoreFilter}
+                  onNavigateToCompare={handleNavigateToCompareView}
+                  specialsSubFilter={specialsSubFilter}
+                  onSpecialsSubFilterChange={setSpecialsSubFilter}
+                  pastOrderProductIds={pastOrderProductIds}
+                  loadingPastOrders={loadingPastOrders}
+                  userId={userId}
+                  specialsStore={specialsStore}
+                  setSpecialsStore={setSpecialsStore}
+                  specialsFilter={specialsFilter}
+                  setSpecialsFilter={setSpecialsFilter}
+                  specialsDepartments={specialsDepartments}
+                  specialsCategories={specialsCategories}
+                  specialsSubCategories={specialsSubCategories}
+                  selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
+                  selectedSpecialsCategoryId={selectedSpecialsCategoryId}
+                  selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
+                  onSpecialsCategoryChange={handleSpecialsCategoryChange}
+                  />
+               </div>
+              <div id="main-content-area" className="mt-6">
+                {viewMode === 'predicted' && renderPredictedView()}
+                {viewMode === 'shop' && renderShopView()}
+                {viewMode === 'specials' && renderSpecialsView()}
+                {viewMode === 'compare' && renderPriceComparisonView()}
+                {viewMode === 'specials' && (
+                  <RelatedSpecials
+                    products={relatedSpecials}
+                    selectedItems={selectedItems}
+                    onQuantityChange={handleQuantityChange}
+                    theme={theme}
+                  />
+                )}
+              </div>
               
             </>
             {error && <div className="text-red-500 text-center">Error: {error}</div>}

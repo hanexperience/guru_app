@@ -478,41 +478,42 @@ export default function EnhancedControls({
     <div className="mb-6">
       <div className={`rounded-xl shadow-md border ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
         
-        <div className="grid grid-cols-4 gap-0 p-4 border-b">
-          {mobileCards.map((card) => {
-            const Icon = card.icon;
-            const isActive = viewMode === card.id;
-            return (
-              <button
-                key={card.id}
-                onClick={() => {
-                  setViewMode(card.id);
-                  if (card.id === "compare") {
-                    onNavigateToCompare();
-                  }
-                }}
-                className={`group flex flex-col items-center justify-center p-3 rounded-xl transition-all duration-300 transform text-center ${
-                  isActive ? `scale-[1.02] shadow-lg bg-gradient-to-br ${card.gradient}` : `hover:scale-[1.01] ${isDark ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-50 hover:bg-gray-100'}`
-                }`}
-              >
-                <div className={`p-2 rounded-lg transition-all mb-1 ${
-                  isActive ? 'bg-white/20' : `${isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'}`
-                }`}>
-                  <Icon size={20} className={isActive ? 'text-white' : (isDark ? 'text-gray-300' : 'text-gray-700')} />
-                </div>
-                <div>
-                  <h3 className={`font-semibold text-sm ${isActive ? `text-white` : (isDark ? 'text-gray-300' : 'text-gray-700')}`}>
-                    {card.title}
-                  </h3>
-                   <p className={`text-xs opacity-80 mt-1 ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                    {card.description}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        
+      <div className="grid grid-cols-4 gap-0 p-4 border-b">
+        {mobileCards.map((card) => {
+          const Icon = card.icon;
+          const isActive = viewMode === card.id;
+          return (
+            <button
+              // ADD THE ID FOR THE TOUR HERE
+              id={`tour-tab-${card.id}`}
+              key={card.id}
+              onClick={() => {
+                setViewMode(card.id);
+                if (card.id === "compare") {
+                  onNavigateToCompare();
+                }
+              }}
+              className={`group flex flex-col items-center justify-center p-3 rounded-xl transition-all duration-300 transform text-center ${
+                isActive ? `scale-[1.02] shadow-lg bg-gradient-to-br ${card.gradient}` : `hover:scale-[1.01] ${isDark ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-50 hover:bg-gray-100'}`
+              }`}
+            >
+              <div className={`p-2 rounded-lg transition-all mb-1 ${
+                isActive ? 'bg-white/20' : `${isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'}`
+              }`}>
+                <Icon size={20} className={isActive ? 'text-white' : (isDark ? 'text-gray-300' : 'text-gray-700')} />
+              </div>
+              <div>
+                <h3 className={`font-semibold text-sm ${isActive ? `text-white` : (isDark ? 'text-gray-300' : 'text-gray-700')}`}>
+                  {card.title}
+                </h3>
+                  <p className={`text-xs opacity-80 mt-1 ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                  {card.description}
+                </p>
+              </div>
+            </button>
+          );
+        })}
+      </div>        
         {/* ✅ FIXED: Restored category filters for desktop view */}
         <div>
           {viewMode === 'predicted' && activeDesktopCard && (
