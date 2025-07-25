@@ -199,10 +199,10 @@ export default function Home() {
         return <SplashScreen />;
     }
 
-    return (
+return (
         <div className="min-h-screen bg-gray-50 text-slate-800 font-sans overflow-x-hidden relative" style={{ scrollBehavior: 'smooth' }}>
             <Header isVisible={showNav} />
-            <motion.section ref={heroRef} className="relative h-screen min-h-[800px]">
+<motion.section ref={heroRef} className="relative h-screen min-h-[800px]">
                 <AnimatePresence>
                    <motion.div
                         key={activeBgIndex}
@@ -217,41 +217,66 @@ export default function Home() {
                 <div className="absolute inset-0 bg-black/40"></div>
                 <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center text-left px-6">
                     <div className="max-w-2xl">
-                        {/* --- MODIFICATION START: Adjusted h1 classes to prevent overlap --- */}
-                        <motion.h1 className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-6 leading-tight text-white" style={{ y: textY }}>
-                            <motion.div initial={{ opacity: 0, rotateX: 90 }} animate={{ opacity: 1, rotateX: 0 }} transition={{ duration: 1, delay: 0.2 }}>
-                                <span className="text-white block">Get&nbsp;</span>
-                                <span style={{color: '#00ff9f'}} className="block">Covered</span>
+                        
+                        <motion.h1 
+                            className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-6 text-white" 
+                            style={{ y: textY }}
+                        >
+                            <motion.div 
+                                className="flex flex-col"
+                                initial={{ opacity: 0, rotateX: 90 }} 
+                                animate={{ opacity: 1, rotateX: 0 }} 
+                                transition={{ duration: 1, delay: 0.2 }}
+                            >
+                                <span className="text-white">Get&nbsp;</span>
+                                <span style={{color: '#00ff9f'}}>Covered</span>
                             </motion.div>
                         </motion.h1>
-                        {/* --- MODIFICATION END --- */}
+
                         <motion.p className="max-w-xl text-xl md:text-2xl lg:text-3xl text-slate-200 mb-12 leading-relaxed font-light" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.4 }}>
                             A <span className="font-semibold text-[#00ff9f]">smarter grocery experience</span> that saves you money, reduces waste, and unlocks exclusive rewards.
                         </motion.p>
-                        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} className="flex flex-col items-start gap-6">
-                            {/* --- MODIFICATION START: Swapped buttons for mobile/desktop --- */}
-
-                            {/* Desktop-only: "Early Access" button */}
-                            <Link href="/auth/signup" className="hidden md:block">
-                                <motion.button className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                                    <span className="relative flex items-center gap-4">
-                                        <Zap className="w-6 h-6" />
-                                        Sign Up for Early Access
-                                    </span>
-                                </motion.button>
-                            </Link>
+                        
+                        {/* --- MODIFICATION START --- */}
+                        <motion.div 
+                            initial={{ opacity: 0, y: 30 }} 
+                            animate={{ opacity: 1, y: 0 }} 
+                            transition={{ duration: 0.8, delay: 0.6 }} 
+                            className="flex flex-col items-start gap-6"
+                        >
+                            {/* Desktop-only CTA: "Early Access" button and subtext */}
+                            {/* The `hidden md:flex` classes show this block only on medium screens and up */}
+                            <div className="hidden md:flex flex-col items-start">
+                                <Link href="/auth/signup">
+                                    <motion.button 
+                                        className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" 
+                                        whileHover={{ scale: 1.05 }} 
+                                        whileTap={{ scale: 0.95 }}
+                                    >
+                                        <span className="relative flex items-center gap-4">
+                                            <Zap className="w-6 h-6" />
+                                            Sign Up for Early Access
+                                        </span>
+                                    </motion.button>
+                                </Link>
+                                <p className="mt-2 text-sm text-slate-300">
+                                    available on mobile (beta)
+                                </p>
+                            </div>
                             
-                            {/* Mobile-only: App store buttons */}
+                            {/* Mobile-only CTA: App store buttons */}
+                            {/* The `md:hidden` class shows this block only on small screens */}
                             <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4 md:hidden">
                                 <AppStoreButton store="iOS" href="https://apps.apple.com" />
                                 <AppStoreButton store="Android" href="https://play.google.com" />
                             </div>
-                            {/* --- MODIFICATION END --- */}
-                        </motion.div>                    
+                        </motion.div>
+                        {/* --- MODIFICATION END --- */}
+
                     </div>
                 </div>
             </motion.section>
-
+            
             {/* FEATURES SECTION with ID */}
             <section id="features" className="relative z-10 max-w-7xl mx-auto px-6 py-24">
                  <div className="text-center mb-20">

@@ -492,41 +492,8 @@ export default function JourneyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [authToken, setAuthToken] = useState<string | null>(null);
 
-    useEffect(() => {
-    // We can't do anything without a Supabase user session
-    if (!session?.user?.id) {
-      return;
-    }
-
-    const loginToBackend = async () => {
-      try {
-        console.log("Supabase session found, logging into backend...");
-        const response = await fetch(`${API_URL}/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: session.user.id })
-        });
-
-        if (!response.ok) {
-          throw new Error('Backend login failed. Status: ' + response.status);
-        }
-
-        const data = await response.json();
-        
-        // This is the crucial step that was missing
-        setAuthToken(data.token); 
-        
-        console.log("Successfully stored backend auth token.");
-      } catch (error) {
-        console.error("Failed to log in to backend:", error);
-        setError("Could not authenticate with the server.");
-      }
-    };
-
-    loginToBackend();
-  }, [session]); 
+   
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
     setTheme(savedTheme);
@@ -543,25 +510,26 @@ export default function JourneyPage() {
   useEffect(() => {
     // We only need the main Supabase session to make our authenticated calls.
     if (!session?.access_token) {
+      if (!loading) setLoading(true); // Show loader if session is loading
       return;
     }
 
     const fetchData = async () => {
-      setLoading(true);
       setError(null);
       try {
         const userId = session.user.id;
         
+        // Use the valid Supabase token for all authenticated backend calls
+        const headers = {
+          'Authorization': `Bearer ${session.access_token}`
+        };
+
         const [invoicesRes, wrapUpRes] = await Promise.all([
           // This RPC call is correctly authenticated by the Supabase client library.
           supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
 
-          // This fetch call now uses the session's access token directly.
-          fetch(`${API_URL}/get_past_wrapups`, {
-            headers: {
-              'Authorization': `Bearer ${session.access_token}`
-            }
-          }),
+          // This fetch call now uses the correct session access token.
+          fetch(`${API_URL}/get_past_wrapups`, { headers }),
         ]);
 
         // Process invoices response
@@ -588,7 +556,7 @@ export default function JourneyPage() {
 
     fetchData();
   }, [session]);
-  
+
   const handleWrapUpClick = (wrapUp: PastWrapUp) => {
     setSelectedWrapUp(wrapUp);
     setIsModalOpen(true);
