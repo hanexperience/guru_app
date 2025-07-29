@@ -18,3 +18,8 @@ export const supabase = createBrowserClient(
     },
   }
 )
+
+
+if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
+  (window as any).supabase = supabase;
+}

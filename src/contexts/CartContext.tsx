@@ -101,6 +101,56 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [currentSessionSavings, setCurrentSessionSavings] = useState<number>(0);
   const [totalLifetimeSavings, setTotalLifetimeSavings] = useState<number>(0);
 
+  useEffect(() => {
+    const handleExtensionMessages = (event) => {
+        if (event.source !== window || !event.data?.action) {
+            return;
+        }
+
+        if (event.data.action === "invoiceSaved") {
+            if (event.data.status === "success") {
+                const itemsSaved = event.data.data?.itemsSaved || 0;
+                toast.success(`Order confirmed! ${itemsSaved} items saved to your history.`);
+            } else {
+                toast.error(`Order confirmation failed: ${event.data.message}`);
+            }
+        }
+    };
+
+    window.addEventListener("message", handleExtensionMessages);
+
+    return () => {
+        window.removeEventListener("message", handleExtensionMessages);
+    };
+  }, []);
+
+  // =================================================================================
+  // --- MODIFIED: AUTH TOKEN SYNC WITH EXTENSION ---
+  // =================================================================================
+  useEffect(() => {
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+        (event, session) => {
+            // ✅ FIX: Use window.postMessage to send the token to the content script.
+            // This is the correct way for a web page to communicate with an extension.
+            if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+                const token = session?.access_token;
+                if (token) {
+                    window.postMessage({ action: 'setAuthToken', token: token }, "*");
+                    console.log('Auth token sent to content script.');
+                }
+            } else if (event === 'SIGNED_OUT') {
+                window.postMessage({ action: 'clearAuthToken' }, "*");
+                console.log('Auth token clear message sent to content script.');
+            }
+        }
+    );
+
+    return () => {
+        authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+
   const logSavingEvent = useCallback(async (
     type: 'item_on_sale' | 'price_comparison_swap' | 'recommendation_swap' | 'session_total', 
     itemId: number | null, 
@@ -198,12 +248,11 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       setUserId(session?.user?.id ?? "");
     };
     fetchUserSession();
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user?.id ?? ""));
+    // The main auth listener is now the one that syncs the token
     const savedShopProducts = localStorage.getItem("myApp_shopProducts");
     if (savedShopProducts) try { setShopProductsByVendor(JSON.parse(savedShopProducts)); } catch {}
     const savedCartItems = localStorage.getItem("myApp_selectedItems");
     if (savedCartItems) try { setSelectedItems(JSON.parse(savedCartItems)); } catch {}
-    return () => { authListener.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => { localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProductsByVendor)); }, [shopProductsByVendor]);
@@ -275,16 +324,12 @@ const sendToStore = useCallback(
   const handleQuantityChange = useCallback((id: number, change: number, price: number, wasPrice?: number) => {
     if (typeof id !== 'number' || isNaN(id)) return;
 
-    // 1. Calculate savings adjustment based on this action
     if (wasPrice && wasPrice > price) {
         const savingPerUnit = wasPrice - price;
-        const savingChangeForThisAction = savingPerUnit * change; // 'change' will be +1 or -1
-        
-        // Use functional update to avoid race conditions
+        const savingChangeForThisAction = savingPerUnit * change;
         setCurrentSessionSavings(prevSavings => prevSavings + savingChangeForThisAction);
     }
 
-    // 2. Update the state of selected items
     setSelectedItems(prevItems => {
         const currentQuantity = prevItems[id]?.quantity || 0;
         const newQuantity = Math.max(0, currentQuantity + change);
@@ -298,11 +343,11 @@ const sendToStore = useCallback(
             ...prevItems,
             [id]: {
                 quantity: newQuantity,
-                price: price // FIX: Always use the fresh price from the product card
+                price: price
             }
         };
     });
-  }, [setSelectedItems, setCurrentSessionSavings]); // Dependencies are stable setters
+  }, [setSelectedItems, setCurrentSessionSavings]);
 
   const adjustCurrentSessionSavings = useCallback((amount: number) => {
     setCurrentSessionSavings(prev => prev + amount);
@@ -313,7 +358,7 @@ const sendToStore = useCallback(
     setCurrentSessionSavings(0); 
   }, [setCurrentSessionSavings]);
 
-  const sendToBoth = useCallback((items: { vendor_product_code: string, quantity: number }[]) => { if (isMobileApp && Capacitor.isNativePlatform()) { toast.error("Sending to both stores at once is not currently supported on mobile."); } else { window.postMessage({ action: "sendToWoolworths", items }, "*"); window.post.Message({ action: "sendToColes", items }, "*"); } }, [isMobileApp]);
+  const sendToBoth = useCallback((items: { vendor_product_code: string, quantity: number }[]) => { if (isMobileApp && Capacitor.isNativePlatform()) { toast.error("Sending to both stores at once is not currently supported on mobile."); } else { window.postMessage({ action: "sendToWoolworths", items }, "*"); window.postMessage({ action: "sendToColes", items }, "*"); } }, [isMobileApp]);
   const setPredictedItemsInContext = useCallback((items: GroceryItem[]) => setPredicted(items), []);
   const setOrderedItemsInContext = useCallback((items: GroceryItem[]) => setOrdered(items), []);
   const allProductsForCart: GroceryItem[] = useMemo(() => { const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { if (typeof p.db_id !== 'number') return null; const price = typeof p.price === 'number' ? p.price : 0; return { id: p.db_id, item_name: p.product_name ?? 'Unknown', price, category: p.category_path ?? 'Shop', image_url: p.image_url ?? undefined, woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, coles_product_id: p.vendor === 'coles' ? p.id : undefined, vendor: p.vendor, prices: { woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] }, was_price: p.was_price ?? undefined }; }).filter((item): item is GroceryItem => item !== null); const uniqueMap: Record<number, GroceryItem> = {}; [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { if (item?.id) { const existing = uniqueMap[item.id] || {}; uniqueMap[item.id] = { ...existing, ...item }; } }); return Object.values(uniqueMap); }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);

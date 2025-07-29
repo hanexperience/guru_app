@@ -175,8 +175,11 @@ export default function Home() {
 
     const heroRef = useRef(null);
     const [showNav, setShowNav] = useState(false);
-    const { scrollYProgress } = useScroll();
-    
+    const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+    });
+        
     useEffect(() => {
         const handleScroll = () => {
             if (window.scrollY > 100) setShowNav(true);
@@ -186,15 +189,15 @@ export default function Home() {
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
 
-    const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage6.png", "images/landingimage3.png", "images/landingimage4.png"], []);
+    const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage6.png", "images/landingimage3.png", "images/shop_mobile.png", "images/landingimage4.png"], []);
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const infoFeatures = useMemo(() => [
-        { title: "Save Money, Every Week", description: "Covered tracks what you have, builds smart shopping lists, and helps you only buy what you need — saving you real money.", imageUrl: "images/screenshots/compare.png" },
-        { title: "Cut Food Waste Without Thinking", description: "Use what you buy with expiry reminders and meal suggestions based on what’s in your pantry.", imageUrl: "images/screenshots/store.png" },
+        { title: "Save Money, Every Week", description: "Covered tracks what you have, builds smart shopping lists, and helps you only buy what you need — saving you real money.", imageUrl: "images/screenshots/shop_mobile.png" },
+        { title: "Cut Food Waste Without Thinking", description: "Use what you buy with expiry reminders and meal suggestions based on what’s in your pantry.", imageUrl: "images/screenshots/compare.png" },
         { title: "Enjoy More of What Matters", description: "Covered takes the stress out of meal planning and shopping, so you can spend more time doing what you love.", imageUrl: "images/screenshots/dash.png" },
         { title: "Local Rewards That Give Back", description: "The more you save and reduce waste, the more rewards you unlock from local businesses in your community.", imageUrl: "images/screenshots/rewards.png" },
     ], []);
-    const textY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
+    const textY = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
 
     if (isAuthenticating) {
         return <SplashScreen />;
