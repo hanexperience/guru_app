@@ -284,148 +284,152 @@ export default function SmartGroceries() {
     });
 }, []); // The empty array ensures this runs only once on mount
 
-  // Effect to fetch "My Lists" data
-  useEffect(() => {
-    // 1. CACHING: If data already exists, don't re-fetch.
-    if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
-        setIsLoadingGroceries(false);
-        return;
-    }
-
-    // 2. UNIVERSAL CHECKS: User must be logged in and have completed onboarding for both platforms.
-    if (!userId || !onboardingComplete) {
+// Effect to fetch "My Lists" data
+useEffect(() => {
+  // 1. CACHING: If data already exists, don't re-fetch.
+  if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
       setIsLoadingGroceries(false);
       return;
+  }
+
+  // 2. UNIVERSAL CHECKS: User must be logged in and have completed onboarding for both platforms.
+  if (!userId || !onboardingComplete) {
+    setIsLoadingGroceries(false);
+    return;
+  }
+  
+  // 3. DESKTOP-SPECIFIC CHECKS: For desktop, we still require the extension and invoices.
+  if (!isMobileApp) {
+    if (!extensionInstalled || invoicesUploaded === 0) {
+      setIsLoadingGroceries(false);
+      setShowUploadPrompt(true); // Show prompt if desktop pre-requisites are not met
+      return;
     }
+  }
+
+  // 4. ATTEMPT FETCH: If the checks above pass, proceed to fetch groceries.
+  setIsLoadingGroceries(true);
+  setShowUploadPrompt(false);
+  
+const fetchWithRetry = async (url: string, token: string | null, retries = 2, delay = 1000) => {
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const res = await fetch(url, { headers });
+      if (res.ok) return res.json();
+      if (i === retries) throw new Error(`Request failed after ${retries + 1} attempts.`);
+    } catch (error) {
+      console.warn(`Attempt ${i + 1} for ${url} failed. Retrying in ${delay * (i + 1)}ms...`);
+      if (i < retries) await new Promise(res => setTimeout(res, delay * (i + 1)));
+      else throw error;
+    }
+  }
+};
+
+
+
+  const fetchAllGroceries = async () => {
+    try {
+      // We already have the session object from the useSupabaseSession hook,
+      // so we don't need the extra login call here.
+      if (!session?.access_token) {
+        throw new Error("Authentication token not available.");
+      }
+      
+      // Define the headers once to be reused
+      const headers = {
+          'Authorization': `Bearer ${session.access_token}`
+      };
+
+      const [predictedData, orderedData] = await Promise.all([
+        fetch(`${API_URL}/get_predicted_groceries`, { headers }).then(res => res.json()),
+        fetch(`${API_URL}/get_ordered_groceries`, { headers }).then(res => res.json())
+      ]);
     
-    // 3. DESKTOP-SPECIFIC CHECKS: For desktop, we still require the extension and invoices.
-    if (!isMobileApp) {
-      if (!extensionInstalled || invoicesUploaded === 0) {
+    // 5. MOBILE-SPECIFIC CHECK: After fetching, check if mobile users have any predictions.
+    if (isMobileApp) {
+      const predictions = predictedData?.predicted_groceries;
+      const hasPredictions = predictions && Object.keys(predictions).length > 0 && Object.values(predictions).some(arr => arr.length > 0);
+      
+      if (!hasPredictions) {
+        // THE FIX: Instead of showing the prompt on mobile, we simply stop here.
+        // The empty state message in the render function will be shown instead.
         setIsLoadingGroceries(false);
-        setShowUploadPrompt(true); // Show prompt if desktop pre-requisites are not met
         return;
       }
     }
 
-    // 4. ATTEMPT FETCH: If the checks above pass, proceed to fetch groceries.
-    setIsLoadingGroceries(true);
-    setShowUploadPrompt(false);
-    
-  const fetchWithRetry = async (url: string, token: string | null, retries = 2, delay = 1000) => {
-    for (let i = 0; i <= retries; i++) {
-      try {
-        const headers: HeadersInit = { 'Content-Type': 'application/json' };
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`;
-        }
+    // --- Data enrichment logic from previous fix ---
+    const allItemsFromApi = [
+      ...Object.values(predictedData?.predicted_groceries || {}).flat(),
+      ...Object.values(orderedData?.ordered_groceries || {}).flat()
+    ].filter(Boolean) as GroceryItem[];
 
-        const res = await fetch(url, { headers });
-        if (res.ok) return res.json();
-        if (i === retries) throw new Error(`Request failed after ${retries + 1} attempts.`);
-      } catch (error) {
-        console.warn(`Attempt ${i + 1} for ${url} failed. Retrying in ${delay * (i + 1)}ms...`);
-        if (i < retries) await new Promise(res => setTimeout(res, delay * (i + 1)));
-        else throw error;
-      }
-    }
-  };
+    const productIds = new Set<string>();
+    allItemsFromApi.forEach(item => {
+      if (item.woolworths_product_id) productIds.add(item.woolworths_product_id);
+      if (item.coles_product_id) productIds.add(item.coles_product_id);
+    });
 
+    if (productIds.size > 0) {
+      const { data: liveProductData, error: liveProductError } = await supabase
+        .from('grocery_products')
+        .select('product_id, price, was_price, save_amount, special')
+        .in('product_id', Array.from(productIds));
 
+      if (liveProductError) {
+        console.error("Error fetching live product prices:", liveProductError);
+        setGroceries(predictedData?.predicted_groceries || {});
+        setOrderedGroceries(orderedData?.ordered_groceries || {});
+      } else if (liveProductData) {
+        const priceMap = new Map<string, typeof liveProductData[0]>();
+        liveProductData.forEach(p => priceMap.set(p.product_id, p));
 
-    const fetchAllGroceries = async () => {
-      try {
-        // We already have the session object from the useSupabaseSession hook,
-        // so we don't need the extra login call here.
-        if (!session?.access_token) {
-          throw new Error("Authentication token not available.");
-        }
-        
-        // Define the headers once to be reused
-        const headers = {
-            'Authorization': `Bearer ${session.access_token}`
+        const enrichData = (data: GroceriesData): GroceriesData => {
+          const enriched: GroceriesData = {};
+          for (const category in data) {
+            enriched[category] = data[category].map(item => {
+              const liveData = priceMap.get(item.woolworths_product_id!) || priceMap.get(item.coles_product_id!);
+              if (liveData) {
+                return {
+                  ...item,
+                  price: liveData.price ?? item.price,
+                  was_price: liveData.was_price ?? item.was_price,
+                  save_amount: liveData.save_amount ?? item.save_amount,
+                };
+              }
+              return item;
+            });
+          }
+          return enriched;
         };
 
-        const [predictedData, orderedData] = await Promise.all([
-          fetch(`${API_URL}/get_predicted_groceries`, { headers }).then(res => res.json()),
-          fetch(`${API_URL}/get_ordered_groceries`, { headers }).then(res => res.json())
-        ]);
-      
-      // 5. MOBILE-SPECIFIC CHECK: After fetching, check if mobile users have any predictions.
-      if (isMobileApp) {
-        const predictions = predictedData?.predicted_groceries;
-        const hasPredictions = predictions && Object.keys(predictions).length > 0 && Object.values(predictions).some(arr => arr.length > 0);
-        
-        if (!hasPredictions) {
-          // If no predictions exist on mobile, show the prompt and stop.
-          setShowUploadPrompt(true);
-          setIsLoadingGroceries(false);
-          return;
-        }
+        setGroceries(enrichData(predictedData?.predicted_groceries || {}));
+        setOrderedGroceries(enrichData(orderedData?.ordered_groceries || {}));
       }
-
-      // --- Data enrichment logic from previous fix ---
-      const allItemsFromApi = [
-        ...Object.values(predictedData?.predicted_groceries || {}).flat(),
-        ...Object.values(orderedData?.ordered_groceries || {}).flat()
-      ].filter(Boolean) as GroceryItem[];
-
-      const productIds = new Set<string>();
-      allItemsFromApi.forEach(item => {
-        if (item.woolworths_product_id) productIds.add(item.woolworths_product_id);
-        if (item.coles_product_id) productIds.add(item.coles_product_id);
-      });
-
-      if (productIds.size > 0) {
-        const { data: liveProductData, error: liveProductError } = await supabase
-          .from('grocery_products')
-          .select('product_id, price, was_price, save_amount, special')
-          .in('product_id', Array.from(productIds));
-
-        if (liveProductError) {
-          console.error("Error fetching live product prices:", liveProductError);
-          setGroceries(predictedData?.predicted_groceries || {});
-          setOrderedGroceries(orderedData?.ordered_groceries || {});
-        } else if (liveProductData) {
-          const priceMap = new Map<string, typeof liveProductData[0]>();
-          liveProductData.forEach(p => priceMap.set(p.product_id, p));
-
-          const enrichData = (data: GroceriesData): GroceriesData => {
-            const enriched: GroceriesData = {};
-            for (const category in data) {
-              enriched[category] = data[category].map(item => {
-                const liveData = priceMap.get(item.woolworths_product_id!) || priceMap.get(item.coles_product_id!);
-                if (liveData) {
-                  return {
-                    ...item,
-                    price: liveData.price ?? item.price,
-                    was_price: liveData.was_price ?? item.was_price,
-                    save_amount: liveData.save_amount ?? item.save_amount,
-                  };
-                }
-                return item;
-              });
-            }
-            return enriched;
-          };
-
-          setGroceries(enrichData(predictedData?.predicted_groceries || {}));
-          setOrderedGroceries(enrichData(orderedData?.ordered_groceries || {}));
-        }
-      } else {
-          setGroceries(predictedData?.predicted_groceries || {});
-          setOrderedGroceries(orderedData?.ordered_groceries || {});
-      }
-    } catch (e: any) {
-        console.error("All fetch retries failed:", e.message);
-        setShowUploadPrompt(true);
-    } finally {
-      setIsLoadingGroceries(false);
+    } else {
+        setGroceries(predictedData?.predicted_groceries || {});
+        setOrderedGroceries(orderedData?.ordered_groceries || {});
     }
-  };
+  } catch (e: any) {
+      console.error("All fetch retries failed:", e.message);
+      // THE FIX: Only show the upload prompt on error if it's NOT mobile.
+      if (!isMobileApp) {
+        setShowUploadPrompt(true);
+      }
+  } finally {
+    setIsLoadingGroceries(false);
+  }
+};
 
-    fetchAllGroceries();
-  }, [userId, onboardingComplete, isMobileApp, extensionInstalled, invoicesUploaded, groceries, orderedGroceries]);
-  useEffect(() => {
+  fetchAllGroceries();
+}, [userId, onboardingComplete, isMobileApp, extensionInstalled, invoicesUploaded, groceries, orderedGroceries, session]);
+
+useEffect(() => {
     const handleExtensionResponse = (event: MessageEvent) => {
       if (event.source === window && event.data?.action === "extensionLoaded") {
         console.log("✅ Extension handshake successful!");

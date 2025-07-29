@@ -178,6 +178,7 @@ const LoadingSpinner = ({ loadingStep }) => {
 };
 
 // Main component
+// Main component
 export default function HealthNutritionDashboard() {
   const router = useRouter();
   const { session, userId, loading, sessionLoading } = useSupabaseSession('/auth/login')
@@ -715,8 +716,9 @@ const standardizeMealData = (meals) => {
     }
   };
 
-  // This is the key change: We now wait for BOTH session and meal plan loading.
-  if (sessionLoading || isPlanLoading) {
+  // ✅ THE FIX: Show the loader ONLY if we're loading AND there's no meal plan data yet.
+  // This prevents the full-page loader on background refreshes.
+  if ((sessionLoading || isPlanLoading) && !mealPlan) {
     return <LoadingSpinner loadingStep="Loading your dashboard..." />;
   }
 
