@@ -73,7 +73,7 @@ const dashboardTourSteps: TourStep[] = [
     targetId: "features-grid", // Add this ID to your FeaturesGrid component
   },
   {
-    emoji: "📈",
+    emoji: "�",
     title: "Your Stats",
     description: "Track your uploaded invoices and grocery items at a glance.",
     targetId: "stats-section", // Add this ID to your StatsSection component
@@ -222,18 +222,10 @@ export default function Dashboard() {
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
 
-  // THE FIX: This logic now clearly separates the setup conditions for mobile and desktop.
-  const setupCompleted = (() => {
-    if (isMobileApp) {
-      // For mobile users, the setup is considered complete as soon as their
-      // onboarding questions are done. Invoice uploads are not required to see the dashboard.
-      return onboardingComplete;
-    } else {
-      // For desktop users, they must complete onboarding, install the extension,
-      // AND upload at least one invoice to see the full dashboard.
-      return extensionInstalled && invoicesUploaded && onboardingComplete;
-    }
-  })();
+  // THE FIX: Using the detailed `setupCompleted` flag again
+  const setupCompleted = isMobileApp
+  ? onboardingComplete
+  : extensionInstalled && invoicesUploaded && onboardingComplete;
 
   const currentURL = typeof window !== "undefined" ? window.location.href : "";
 
@@ -359,7 +351,7 @@ export default function Dashboard() {
   // New useEffect to decide when to show the guided tour.
   useEffect(() => {
     // Show the tour only when:
-    // 1. The entire setup process is complete.
+    // 1. The entire setup process is complete OR the user was already onboarded.
     // 2. The user has NOT seen the tour before.
     // 3. We are not in the middle of loading the initial setup data.
     if (setupCompleted && !hasSeenTour && !isSetupLoading) {
