@@ -1,18 +1,15 @@
-// File: src/app/api/analyzer/analyze_cart/route.ts
-export const dynamic = 'force-dynamic';
+// supabase/functions/analyze-cart/index.ts
 
-import { NextRequest, NextResponse } from 'next/server';
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createClient } from '@supabase/supabase-js'
 import {
   fetchUserPreferences,
   buildInitialAnalysisPrompt,
   callMistralAgent,
   parseJsonResponse,
   buildCandidatePickingPrompt,
-} from '@/lib/aiUtils';
+} from '../_shared/aiUtils.ts'
 
 // --- TYPE DEFINITIONS ---
-
 interface ClientCartItem {
   db_id: number;
   product_id: string;
@@ -23,7 +20,6 @@ interface ClientCartItem {
   image_url?: string | null;
   category_path?: string;
 }
-
 interface EnrichedOriginalItem {
   db_id: number;
   product_id: string;
@@ -34,7 +30,6 @@ interface EnrichedOriginalItem {
   vendor_product_code: string;
   canonical_department?: string | null;
 }
-
 interface EnrichedAlternative {
   db_id: number;
   product_id: string;
@@ -51,25 +46,21 @@ interface EnrichedAlternative {
   coles_product_id?: string;
   canonical_department?: string | null;
 }
-
 interface EnrichedRecommendation {
   original_item: EnrichedOriginalItem;
   alternatives: EnrichedAlternative[];
 }
-
 interface FinalAnalyzeResponse {
   analysisId?: number;
   overall_alignment: number;
   alignment_breakdown: Record<string, number>;
   recommendations: EnrichedRecommendation[];
 }
-
 interface AIParsedResponse {
   overall_alignment: number;
   alignment_breakdown: Record<string, number>;
   recommendations: any[];
 }
-
 interface DbCandidate {
   id: number;
   product_id: string;
@@ -82,10 +73,8 @@ interface DbCandidate {
   similarity_score: number;
 }
 
-const MISTRAL_AGENT_ID = process.env.MISTRAL_AGENT_ID || '';
 
 // --- HELPER FUNCTIONS ---
-
 function formatOriginalItem(item: ClientCartItem, specificDepartment?: string | null): EnrichedOriginalItem {
   return {
     db_id: item.db_id,
@@ -98,7 +87,6 @@ function formatOriginalItem(item: ClientCartItem, specificDepartment?: string | 
     canonical_department: specificDepartment || item.category_path || null,
   };
 }
-
 function formatAlternative(
   altCandidate: any,
   reason: string,
@@ -107,7 +95,6 @@ function formatAlternative(
   const store = altCandidate.store as 'woolworths' | 'coles' | undefined;
   const product_sku = pickedSku || altCandidate.product_id;
   const productName = altCandidate.product_name || 'Unnamed Product';
-
   return {
     db_id: altCandidate.id,
     product_id: product_sku,
@@ -127,10 +114,32 @@ function formatAlternative(
 }
 
 
-export async function POST(request: NextRequest) {
+// Function to create a JSON response with CORS headers
+function createJsonResponse(data: any, status: number) {
+  return new Response(JSON.stringify(data), {
+    headers: {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    },
+    status: status,
+  });
+}
+
+Deno.serve(async (req) => {
+  // Handle CORS preflight requests for browser-based calls
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' } });
+  }
+
   try {
-    const body = await request.json();
-    const supabase = createSupabaseServerClient();
+    const MISTRAL_AGENT_ID = Deno.env.get('MISTRAL_AGENT_ID') || '';
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SERVICE_ROLE_KEY')!
+    );
+
+    const body = await req.json();
     const {
       user_id,
       items: clientCartItemsInput,
@@ -146,9 +155,9 @@ export async function POST(request: NextRequest) {
       : (clientCartItemsInput ? [clientCartItemsInput] : []);
 
     if (!user_id || clientCartItems.length === 0) {
-      return NextResponse.json(
+      return createJsonResponse(
         { error: 'user_id and a non-empty array of items are required.' },
-        { status: 400 }
+        400
       );
     }
 
@@ -160,7 +169,7 @@ export async function POST(request: NextRequest) {
     for (const item of clientCartItems) {
       let easyWinFound = false;
 
-      const { data: priceMatch } = await supabase.rpc(
+      const { data: priceMatch } = await supabaseAdmin.rpc(
         'find_direct_price_match',
         { product_db_id: item.db_id, original_price: item.price }
       );
@@ -173,7 +182,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (!easyWinFound) {
-        const { data: storeBrand } = await supabase.rpc(
+        const { data: storeBrand } = await supabaseAdmin.rpc(
           'find_store_brand_equivalent',
           { product_db_id: item.db_id, original_price: item.price }
         );
@@ -196,28 +205,18 @@ export async function POST(request: NextRequest) {
       const userPrefs = await fetchUserPreferences(user_id);
       const initialAnalysisPrompt = buildInitialAnalysisPrompt(user_id, itemsForAI, userPrefs, axes);
       
-      // DEBUG: Log the initial prompt being sent to Mistral
-      console.log('--- Sending Initial Analysis Prompt to Mistral ---');
-      console.log(initialAnalysisPrompt);
-      console.log('--------------------------------------------------');
-
       const rawInitialAIResponse = await callMistralAgent(initialAnalysisPrompt, MISTRAL_AGENT_ID);
-      
-      console.log(`[AI Initial Raw Response] Length: ${rawInitialAIResponse.length}`);
       initialAIAnalysis = parseJsonResponse<AIParsedResponse>(rawInitialAIResponse, 'initial analysis');
       
       if (initialAIAnalysis && Array.isArray(initialAIAnalysis.recommendations)) {
-        console.log(`[AI Initial Parsed] Found ${initialAIAnalysis.recommendations.length} items to check for alternatives.`);
-
         const enrichedRecommendationsPromises = initialAIAnalysis.recommendations.map(
           async (recFromAI) => {
             if (!recFromAI || !recFromAI.original_item) return null;
             const originalClientItemData = itemsForAI.find(cItem => cItem.product_id === recFromAI.original_item.product_id);
             if (!originalClientItemData) return null;
 
-            // --- NEW: ADVANCED CATEGORY LOOKUP ---
             let departmentFilter = originalClientItemData.category_path || null;
-            const { data: catAssignData, error: catError } = await supabase
+            const { data: catAssignData } = await supabaseAdmin
               .from('product_category_assignments')
               .select('categories!inner(id, name, level)')
               .eq('product_id', originalClientItemData.db_id)
@@ -225,17 +224,13 @@ export async function POST(request: NextRequest) {
               .limit(1)
               .single();
 
-            if (catError) {
-                console.warn(`[Category Lookup] Could not find specific category for product ${originalClientItemData.db_id}. Falling back to broad category. Error: ${catError.message}`);
-            } else if (catAssignData && catAssignData.categories) {
-                console.log(`[Category Lookup] Found specific category "${catAssignData.categories.name}" for product ${originalClientItemData.db_id}.`);
+            if (catAssignData && catAssignData.categories) {
                 departmentFilter = catAssignData.categories.name;
             }
-            // --- END NEW LOGIC ---
             
-            const { data: dbCandidatesRpc, error: rpcError } = await supabase.rpc('get_products_with_similarity', {
+            const { data: dbCandidatesRpc } = await supabaseAdmin.rpc('get_products_with_similarity', {
                 search_term: originalClientItemData.name,
-                department_filter: departmentFilter, // USE THE NEW, MORE SPECIFIC FILTER
+                department_filter: departmentFilter,
                 store_filter: originalClientItemData.vendor,
                 price_min: originalClientItemData.price * 0.7,
                 price_max: originalClientItemData.price * 1.3,
@@ -243,26 +238,12 @@ export async function POST(request: NextRequest) {
                 result_limit: 10,
             });
 
-            if (rpcError) {
-              console.error(`[Enrich] RPC failed for "${originalClientItemData.name}":`, rpcError.message);
-            }
             const validDbCandidates: DbCandidate[] = (dbCandidatesRpc || []).filter((c: any) => c.similarity_score >= 0.1);
             
             let enrichedAlts: EnrichedAlternative[] = [];
             if (validDbCandidates.length > 0) {
               const candidatePickingPrompt = buildCandidatePickingPrompt(originalClientItemData.name, originalClientItemData.product_id, originalClientItemData.price, originalClientItemData.vendor, departmentFilter, validDbCandidates, userPrefs, axes);
-              
-              // DEBUG: Log the candidate picking prompt
-              console.log(`--- Sending Candidate Pick Prompt for "${originalClientItemData.name}" ---`);
-              console.log(candidatePickingPrompt);
-              console.log('--------------------------------------------------');
-
               const pickRaw = await callMistralAgent(candidatePickingPrompt, MISTRAL_AGENT_ID);
-              console.log(`[AI Pick for "${originalClientItemData.name}"] Raw Response (first 100 chars): ${pickRaw.substring(0, 100)}...`);
-              
-              // DEBUG: Log the full raw response for picking for easier debugging
-              console.log(`[AI Pick for "${originalClientItemData.name}"] Full Raw Response:`, pickRaw);
-
               const picksFromAI = parseJsonResponse<any[]>(pickRaw, 'candidate picks');
 
               if (picksFromAI.length > 0) {
@@ -295,7 +276,7 @@ export async function POST(request: NextRequest) {
       recommendations: finalRecommendations,
     };
 
-    const { data: savedAnalysis, error: saveError } = await supabase.from('cart_analyses').insert({
+    const { data: savedAnalysis, error: saveError } = await supabaseAdmin.from('cart_analyses').insert({
       user_id,
       alignment_breakdown: finalResponsePayload.alignment_breakdown,
       recommendations: finalResponsePayload.recommendations, 
@@ -309,11 +290,11 @@ export async function POST(request: NextRequest) {
       finalResponsePayload.analysisId = savedAnalysis.id;
     }
 
-    return NextResponse.json(finalResponsePayload);
+    return createJsonResponse(finalResponsePayload, 200);
 
   } catch (err: any) {
-    console.error('🛑 [Analyzer Route] Full unhandled error in POST:', err.message);
+    console.error('🛑 [analyze-cart function] Error:', err.message);
     const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-    return NextResponse.json({ error: 'An unexpected error occurred during analysis.', details: errorMessage }, { status: 500 });
+    return createJsonResponse({ error: 'An unexpected error occurred during analysis.', details: errorMessage }, 500);
   }
-}
+});

@@ -6,15 +6,16 @@ import nextPWA from "next-pwa";
 
 // 1. Create a PWA-wrapper with *only* PluginOptions:
 const withPWA = nextPWA({
-  dest: "public",                      // where to put sw.js
-  register: true,                      // auto register
-  skipWaiting: true,                   // activate new SW immediately
-  disable: process.env.NODE_ENV === "development", // turn off in dev
+  dest: "public",
+  register: true,
+  skipWaiting: true,
+  disable: process.env.NODE_ENV === "development",
 });
 
 // 2. Define your “pure” Next.js config:
 const nextConfig: NextConfig = {
-
+  // Add this line back in
+  output: 'export',
 
   typescript: {
     ignoreBuildErrors: true,
@@ -33,7 +34,6 @@ const nextConfig: NextConfig = {
     // For 'output: export' to work with images, you must disable image optimization.
     unoptimized: true,
   },
-  // …any other Next.js‐supported keys here
 };
 
 // 3. Export your NextConfig *wrapped* by the PWA plugin:
