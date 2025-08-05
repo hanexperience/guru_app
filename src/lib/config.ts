@@ -1,4 +1,3 @@
-/ lib/config.ts
 import { Capacitor } from '@capacitor/core';
 
 console.log(`[Config] React process.env.NODE_ENV is: "${process.env.NODE_ENV}"`);
