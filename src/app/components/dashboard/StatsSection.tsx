@@ -58,36 +58,53 @@ export default function StatsSection({
     });
   }, []);
 
-  useEffect(() => {
+useEffect(() => {
     if (!userId) {
-      if (!rewardPoints && !errorPoints) setLoadingPoints(true);
-      return;
+        if (!rewardPoints && !errorPoints) setLoadingPoints(true);
+        return;
     }
-    
-    setLoadingPoints(true);
-    setErrorPoints(null);
-    setRewardPoints('…');
 
-    fetch(`${API_URL}/points/get?user_id=${encodeURIComponent(userId)}`)
-      .then(async res => {
-        if (!res.ok) {
-          const jsonError = await res.json().catch(() => ({ error: 'Failed to parse error response' }));
-          throw new Error(jsonError.error || `HTTP error ${res.status}`);
+    const fetchPoints = async () => {
+        setLoadingPoints(true);
+        setErrorPoints(null);
+        setRewardPoints('…');
+
+        try {
+            // Get the user session to get the token
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) {
+                throw new Error("User session not found. Cannot fetch points.");
+            }
+
+            const response = await fetch(
+                `https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/points/get`, // Use the new function URL
+                {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${session.access_token}`, // Add the Authorization header
+                    },
+                }
+            );
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => null);
+                throw new Error(errorData?.error || `HTTP error ${response.status}`);
+            }
+
+            const data = await response.json();
+            setRewardPoints(data.points as number);
+
+        } catch (err: any) {
+            console.error('Error fetching points:', err);
+            setErrorPoints(err.message);
+            setRewardPoints('!');
+        } finally {
+            setLoadingPoints(false);
         }
-        return res.json();
-      })
-      .then(data => {
-        setRewardPoints(data.points as number);
-      })
-      .catch(err => {
-        console.error('Error fetching points:', err);
-        setErrorPoints(err.message);
-        setRewardPoints('!');
-      })
-      .finally(() => {
-        setLoadingPoints(false);
-      });
-  }, [userId]);
+    };
+
+    fetchPoints();
+}, [userId]);
 
 
   const stats = [

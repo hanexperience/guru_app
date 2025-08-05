@@ -1,20 +1,20 @@
-// SmartSetupSteps.tsx
 "use client";
 
 import React, { useEffect, useState } from "react";
 import {
   Chrome,
-  Upload,
   CheckCircle,
-  Sparkles,
   BadgeCheck,
   ChevronRight
 } from "lucide-react";
-import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useRouter } from "next/navigation";
-
 import InvoiceUploader from "../invoices/InvoiceUploader";
-import { API_URL } from '@/lib/config';
+
+// FIX: Import the new awardPoints helper and the supabase client
+import { supabase } from "@/lib/supabaseClient";
+import { awardPoints } from "@/lib/points";
+
 
 interface SmartSetupStepsProps {
   userId: string;
@@ -24,7 +24,7 @@ interface SmartSetupStepsProps {
   redirectOnComplete?: boolean;
   onUploadClick?: () => void;
   headerOnly?: boolean;
-  isMobileView?: boolean; // <--- 1. ADD THE NEW PROP
+  isMobileView?: boolean;
 }
 
 export default function SmartSetupSteps({
@@ -35,22 +35,19 @@ export default function SmartSetupSteps({
   redirectOnComplete = true,
   onUploadClick,
   headerOnly = false,
-  isMobileView = false, // <--- 2. SET A DEFAULT VALUE
+  isMobileView = false,
 }: SmartSetupStepsProps) {
   const router = useRouter();
 
-  // On mobile, the extension step is considered complete automatically.
   const effectiveOnboarding = onboardingComplete;
   const effectiveExtension  = extensionInstalled || isMobileView;
   const effectiveInvoices   = invoicesUploaded || isMobileView;
   
-  // Track points
   const [earnedPoints, setEarnedPoints] = useState(0);
   const points        = useMotionValue(0);
   const animated      = useSpring(points, { stiffness: 100, damping: 12 });
   const displayedPts  = useTransform(animated, v => Math.round(v));
 
-  // Step logic
   const [activeStep, setActiveStep] = useState(1);
   useEffect(() => {
     if (!effectiveOnboarding) setActiveStep(1);
@@ -59,74 +56,36 @@ export default function SmartSetupSteps({
     else                          setActiveStep(4);
   }, [effectiveOnboarding, effectiveExtension, effectiveInvoices]);
 
-  // Award points on each milestone
-useEffect(() => {
-  async function award(reason: string) {
-    // --- WRAP THE FETCH CALL IN A TRY...CATCH BLOCK ---
-    try {
-      const res = await fetch(`${API_URL}/points/add`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, points: 50, reason })
+  // FIX: Refactored all points logic into single, clean useEffect hooks
+  useEffect(() => {
+    if (effectiveOnboarding) {
+      awardPoints(supabase, 50, "Completed onboarding").then(newTotal => {
+        if (typeof newTotal === 'number') setEarnedPoints(newTotal);
       });
-
-      if (!res.ok) {
-        // Log the server's response if the request wasn't successful
-        const errorData = await res.text(); // Use .text() in case the response isn't JSON
-        console.error(`[Error] API call failed with status ${res.status}:`, errorData);
-        return; // Stop execution if the request failed
-      }
-
-      const { points } = await res.json();
-      setEarnedPoints(points);
-
-    } catch (error) {
-      // This will catch network errors (CORS, server down, etc.)
-      console.error("[Error] A network error occurred while trying to fetch:", error);
     }
-  }
-  if (effectiveOnboarding) award("Completed onboarding");
-}, [effectiveOnboarding, userId]);
+  }, [effectiveOnboarding]);
 
   useEffect(() => {
-    async function awardExt() {
-      // Don't award points for the extension on mobile, as it's not user-installed
-      if(isMobileView) return;
-      
-      const res = await fetch(`${API_URL}/points/add`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, points: 50, reason: "Installed extension" })
+    if (effectiveExtension && !isMobileView) {
+      awardPoints(supabase, 50, "Installed extension").then(newTotal => {
+        if (typeof newTotal === 'number') setEarnedPoints(newTotal);
       });
-      if (res.ok) {
-        const { points } = await res.json();
-        setEarnedPoints(points);
-      }
     }
-    if (effectiveExtension) awardExt();
-  }, [effectiveExtension, userId, isMobileView]);
+  }, [effectiveExtension, isMobileView]);
 
   useEffect(() => {
-    async function awardInv() {
-      const res = await fetch(`${API_URL}/points/add`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, points: 50, reason: "Synced invoices" })
+    if (effectiveInvoices) {
+      awardPoints(supabase, 50, "Synced invoices").then(newTotal => {
+        if (typeof newTotal === 'number') setEarnedPoints(newTotal);
       });
-      if (res.ok) {
-        const { points } = await res.json();
-        setEarnedPoints(points);
-      }
     }
-    if (effectiveInvoices) awardInv();
-  }, [effectiveInvoices, userId]);
+  }, [effectiveInvoices]);
 
-  // Animate points whenever they change
+
   useEffect(() => {
     points.set(earnedPoints);
   }, [earnedPoints, points]);
   
-  // The number of steps is now dynamic based on the view
   const totalStepsForHeaderText = isMobileView ? "one" : "three";
 
 

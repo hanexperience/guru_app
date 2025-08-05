@@ -15,7 +15,7 @@ import {
     ArrowRight,
     Rocket,
     CheckCircle2,
-    Apple, // Note: You might need to install a library like `lucide-react` or find an SVG for this
+    Apple,
 } from "lucide-react";
 import Link from "next/link";
 import AnimatedLogo from "../components/AnimatedLogo";
@@ -37,7 +37,7 @@ const SplashScreen = () => (
     </div>
 );
 
-// 2. Header Component (Updated with anchor links)
+// 2. Header Component
 const Header = ({ isVisible }) => {
     return (
         <motion.header
@@ -48,14 +48,12 @@ const Header = ({ isVisible }) => {
         >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-20">
-                    {/* --- MODIFICATION START: Replaced Cart Icon with AnimatedLogo --- */}
                     <div className="flex items-center gap-2">
                        <div className="w-10 h-10">
                             <AnimatedLogo />
                         </div>
                         <span className="font-bold text-xl text-slate-800">Covered</span>
                     </div>
-                    {/* --- MODIFICATION END --- */}
                     <div className="hidden md:flex gap-10 text-slate-700 font-medium">
                         <a href="#features" className="hover:text-[#00ff9f] transition-colors">Features</a>
                         <a href="#pricing" className="hover:text-[#00ff9f] transition-colors">Pricing</a>
@@ -121,7 +119,7 @@ const useFeatureCycle = (featureCount, intervalTime) => {
     return [activeIndex, setActiveIndex];
 };
 
-// 5. NEW: App Store Button component (Redesigned)
+// 5. App Store Button component
 const AppStoreButton = ({ store, href }) => {
     const isIOS = store === 'iOS';
     const icon = isIOS ? 
@@ -150,34 +148,32 @@ export default function Home() {
     const router = useRouter();
     const isMobileApp = useIsMobileApp();
     const [isAuthenticating, setIsAuthenticating] = useState(true);
-    const [showAppButtons, setShowAppButtons] = useState(false); // <-- ADD THIS LINE
+    const [showAppButtons, setShowAppButtons] = useState(false);
 
     useEffect(() => {
-        // This effect handles the splash screen and initial redirect for mobile app users
         if (isMobileApp) {
-            const performAuthCheck = async () => {
+            const performAuthCheckAndRedirect = async () => {
                 const { data: { session } } = await supabase.auth.getSession();
-                return session ? '/smart_groceries' : null; // Return null if not logged in
+                if (session) {
+                    router.replace('/smart_groceries');
+                } else {
+                    setIsAuthenticating(false); 
+                }
             };
             const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2000));
-
-            Promise.all([performAuthCheck(), minimumDisplayPromise]).then(([destinationPath]) => {
-                if (destinationPath) {
-                    router.replace(destinationPath);
-                } else {
-                    setIsAuthenticating(false); // If no destination, stop loading and show page
-                }
+            Promise.all([performAuthCheckAndRedirect(), minimumDisplayPromise]).finally(() => {
+                setIsAuthenticating(false);
             });
         } else {
-            setIsAuthenticating(false); // Not a mobile app, don't show splash screen
+            setIsAuthenticating(false); 
         }
     }, [isMobileApp, router]);
 
     const heroRef = useRef(null);
     const [showNav, setShowNav] = useState(false);
     const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
+        target: heroRef,
+        offset: ["start start", "end start"],
     });
         
     useEffect(() => {
@@ -203,10 +199,10 @@ export default function Home() {
         return <SplashScreen />;
     }
 
-return (
+    return (
         <div className="min-h-screen bg-gray-50 text-slate-800 font-sans overflow-x-hidden relative" style={{ scrollBehavior: 'smooth' }}>
             <Header isVisible={showNav} />
-<motion.section ref={heroRef} className="relative h-screen min-h-[800px]">
+            <motion.section ref={heroRef} className="relative h-screen min-h-[800px]">
                 <AnimatePresence>
                    <motion.div
                         key={activeBgIndex}
@@ -219,13 +215,9 @@ return (
                     />
                 </AnimatePresence>
                 <div className="absolute inset-0 bg-black/40"></div>
-<div className="relative z-20 max-w-7xl mx-auto h-full flex items-center text-left px-6">
-                    {/* --- MODIFICATION START --- */}
-                    {/* The parallax style is now on this parent div, so all children move together */}
+                <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center text-left px-6">
                     <motion.div className="max-w-2xl" style={{ y: textY }}>
-                        
                         <motion.h1 
-                            // The style={{ y: textY }} has been REMOVED from here
                             className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-6 text-white" 
                         >
                             <motion.div 
@@ -238,69 +230,80 @@ return (
                                 <span style={{color: '#00ff9f'}}>Covered</span>
                             </motion.div>
                         </motion.h1>
-
                         <motion.p className="max-w-xl text-xl md:text-2xl lg:text-3xl text-slate-200 mb-12 leading-relaxed font-light" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.4 }}>
                             A <span className="font-semibold text-[#00ff9f]">smarter grocery experience</span> that saves you money, reduces waste, and unlocks exclusive rewards.
                         </motion.p>
-                        
                         <motion.div 
                             initial={{ opacity: 0, y: 30 }} 
                             animate={{ opacity: 1, y: 0 }} 
                             transition={{ duration: 0.8, delay: 0.6 }} 
-                            className="flex flex-col items-start gap-2"
+                            className="flex flex-col items-start gap-2 w-full"
                         >
-                            {/* Desktop-only CTA */}
-                            <div className="hidden md:flex flex-col items-start">
-                                <Link href="/auth/signup">
-                                    <motion.button 
-                                        className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" 
-                                        whileHover={{ scale: 1.05 }} 
-                                        whileTap={{ scale: 0.95 }}
-                                    >
-                                        <span className="relative flex items-center gap-4">
-                                            <Zap className="w-6 h-6" />
-                                            Sign Up for Early Access
-                                        </span>
-                                    </motion.button>
-                                </Link>
-                                <motion.button
-                                    onClick={() => setShowAppButtons(true)}
-                                    className="mt-4 text-lg text-slate-200 hover:text-[#00ff9f] transition-colors flex items-center gap-2 font-semibold"
-                                    whileHover={{ x: 3 }}
-                                    animate={{ opacity: showAppButtons ? 0 : 1, y: showAppButtons ? -10 : 0 }}
-                                    transition={{ duration: 0.3 }}
-                                >
-                                    <span>Available on Mobile (Beta)</span>
-                                    <ArrowRight className="w-5 h-5" />
-                                </motion.button>
-                                <AnimatePresence>
-                                    {showAppButtons && (
-                                        <motion.div
-                                            className="mt-4 flex flex-row gap-4"
-                                            initial={{ opacity: 0, y: 10 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, y: 10 }}
+                            {isMobileApp ? (
+                                <div className="w-full flex justify-center">
+                                    <Link href="/auth/signup">
+                                        <motion.button 
+                                            className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30" 
+                                            whileHover={{ scale: 1.05 }} 
+                                            whileTap={{ scale: 0.95 }}
                                         >
-                                            <AppStoreButton store="iOS" href="https://apps.apple.com" />
-                                            <AppStoreButton store="Android" href="https://play.google.com" />
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>
-                            
-                            {/* Mobile-only CTA */}
-                            <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4 md:hidden">
-                                <AppStoreButton store="iOS" href="https://apps.apple.com" />
-                                <AppStoreButton store="Android" href="https://play.google.com" />
-                            </div>
+                                            <span className="relative flex items-center gap-4">
+                                                <Zap className="w-6 h-6" />
+                                                Get Started
+                                            </span>
+                                        </motion.button>
+                                    </Link>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="hidden md:flex flex-col items-start">
+                                        <Link href="/auth/signup">
+                                            <motion.button 
+                                                className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" 
+                                                whileHover={{ scale: 1.05 }} 
+                                                whileTap={{ scale: 0.95 }}
+                                            >
+                                                <span className="relative flex items-center gap-4">
+                                                    <Zap className="w-6 h-6" />
+                                                    Sign Up for Early Access
+                                                </span>
+                                            </motion.button>
+                                        </Link>
+                                        <motion.button
+                                            onClick={() => setShowAppButtons(true)}
+                                            className="mt-4 text-lg text-slate-200 hover:text-[#00ff9f] transition-colors flex items-center gap-2 font-semibold"
+                                            whileHover={{ x: 3 }}
+                                            animate={{ opacity: showAppButtons ? 0 : 1, y: showAppButtons ? -10 : 0 }}
+                                            transition={{ duration: 0.3 }}
+                                        >
+                                            <span>Available on Mobile (Beta)</span>
+                                            <ArrowRight className="w-5 h-5" />
+                                        </motion.button>
+                                        <AnimatePresence>
+                                            {showAppButtons && (
+                                                <motion.div
+                                                    className="mt-4 flex flex-row gap-4"
+                                                    initial={{ opacity: 0, y: 10 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    exit={{ opacity: 0, y: 10 }}
+                                                >
+                                                    <AppStoreButton store="iOS" href="https://apps.apple.com" />
+                                                    <AppStoreButton store="Android" href="https://play.google.com" />
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
+                                    <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4 md:hidden">
+                                        <AppStoreButton store="iOS" href="https://apps.apple.com" />
+                                        <AppStoreButton store="Android" href="https://play.google.com" />
+                                    </div>
+                                </>
+                            )}
                         </motion.div>
                     </motion.div>
-                    {/* --- MODIFICATION END --- */}
                 </div>
-
             </motion.section>
 
-            {/* FEATURES SECTION with ID */}
             <section id="features" className="relative z-10 max-w-7xl mx-auto px-6 py-24">
                  <div className="text-center mb-20">
                     <motion.h2 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tighter mb-8 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
@@ -318,7 +321,6 @@ return (
                 </div>
             </section>
 
-            {/* NEW: PRICING SECTION */}
             <section id="pricing" className="relative py-24 px-6 bg-gray-100">
                 <div className="max-w-4xl mx-auto text-center">
                     <motion.h2 
@@ -361,7 +363,6 @@ return (
                 </div>
             </section>
 
-            {/* FINAL CTA SECTION */}
             <section className="relative py-24 px-6 text-center bg-gray-50">
                 <div className="max-w-4xl mx-auto">
                     <motion.div className="bg-white rounded-3xl p-12 md:p-16 border border-slate-200/50 shadow-xl" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>

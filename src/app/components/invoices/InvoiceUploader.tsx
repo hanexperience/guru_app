@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
 import ActionPrompt from './ActionPrompt';
-import { API_URL } from '@/lib/config';
+import { RAILWAY_URL} } from '@/lib/config';
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
@@ -224,7 +224,7 @@ const handleColesSync = () => {
               return;
           }
 
-          fetch(`${API_URL}/process_coles_base64`, {
+          fetch(`${RAILWAY_URL}/process_coles_base64`, {
             method: "POST",
             headers: { 
                 "Content-Type": "application/json",
@@ -255,7 +255,7 @@ case "woolworthsSyncComplete":
             return; 
         }
 
-        fetch(`${API_URL}/sync_woolworths_past_shops`, {
+        fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

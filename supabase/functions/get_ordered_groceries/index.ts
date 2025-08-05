@@ -1,0 +1,110 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import { serve } from 'https://deno.land/std@0.178.0/http/server.ts';
+import { getProductPrices } from '../shared/get_product_prices.ts'; // Import the helper
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: 'Unauthorized: No Authorization header' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const token = authHeader.replace('Bearer ', '');
+
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SERVICE_ROLE_KEY') ?? ''
+    );
+
+    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token);
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized: Invalid token' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // --- REPLICATE PYTHON PAGINATION LOGIC ---
+    let allRows = [];
+    let offset = 0;
+    const limit = 500;
+    while (true) {
+      const { data, error } = await supabaseAdmin
+        .from('grocery_items')
+        .select(`
+          id, item_name, price, last_purchased, woolworths_product_id, coles_product_id,
+          image_url, category, unit, quantity, source, expiration_date
+        `)
+        .eq('user_id', user.id)
+        .range(offset, offset + limit - 1);
+      
+      if (error) throw error;
+      if (!data || data.length === 0) break;
+
+      allRows.push(...data);
+      offset += limit;
+    }
+
+    // --- REPLICATE PYTHON DATA PROCESSING LOGIC ---
+    const productIds = new Set<string>();
+    allRows.forEach(row => {
+        if (row.woolworths_product_id) productIds.add(row.woolworths_product_id);
+        if (row.coles_product_id) productIds.add(row.coles_product_id);
+    });
+
+    const latestPrices = await getProductPrices(Array.from(productIds));
+    const grouped = {};
+    allRows.forEach(row => {
+        try {
+            const catName = row.category || "Uncategorized";
+            if (!grouped[catName]) grouped[catName] = [];
+            
+            const wooliesPid = row.woolworths_product_id;
+            const colesPid = row.coles_product_id;
+            
+            let currentPrice = row.price;
+            if (row.source === 'woolworths' && wooliesPid && latestPrices[wooliesPid]) {
+                currentPrice = latestPrices[wooliesPid][0]?.price ?? currentPrice;
+            } else if (row.source === 'coles' && colesPid && latestPrices[colesPid]) {
+                currentPrice = latestPrices[colesPid][0]?.price ?? currentPrice;
+            }
+
+            const itemData = {
+                ...row,
+                price: currentPrice,
+                prices: {
+                    woolworths: latestPrices[wooliesPid] || [],
+                    coles: latestPrices[colesPid] || []
+                }
+            };
+
+            grouped[catName].push(itemData);
+        } catch (e) {
+            console.warn(`SKIPPING A PROBLEMATIC ORDERED ITEM due to error: ${e.message}`);
+        }
+    });
+
+    return new Response(JSON.stringify({ ordered_groceries: grouped }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+
+  } catch (err: any) {
+    console.error('CRITICAL FAILURE in /get_ordered_groceries endpoint:', err.message);
+    return new Response(JSON.stringify({ error: 'Failed to fetch ordered groceries', details: err.message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});

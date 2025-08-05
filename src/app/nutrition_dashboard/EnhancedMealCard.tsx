@@ -56,7 +56,7 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
     }));
 
     try {
-      const res = await fetch(`${API_URL}/rate_meal`, {
+      const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/rate_meal`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -113,7 +113,7 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
       onGenerate(mealType);
     } else {
       try {
-        const res = await fetch(`${API_URL}/revise_meal_plan`, {
+        const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/revise_meal_plan`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -152,21 +152,35 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
           </div>
         </div>
         <div className="p-4 flex-grow flex flex-col justify-center items-center text-center text-gray-500">
-          {currentMeal ? (
-            <p className="mb-4">Invalid meal data from AI.<br/>Please try again.</p>
-          ) : (
-            <p className="mb-4">No {mealType} meal available.</p>
-          )}
-          <button
-            className="px-4 py-2 bg-gradient-to-r from-blue-300 to-purple-300 text-white rounded-lg shadow"
-            onClick={() => onGenerate(mealType)}
-          >
-            Generate {mealType}
-          </button>
+            <p className="mb-4">
+            This slot is empty.
+            <br/>Choose an option below.
+            </p>
+            <div className="flex flex-col gap-2 w-full max-w-xs">
+                <button
+                    className="px-4 py-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white rounded-lg shadow hover:shadow-md transition-shadow"
+                    onClick={() => onGenerate(mealType)}
+                >
+                    Generate {mealType}
+                </button>
+                <button
+                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                    onClick={() => console.log("TODO: Set as Leftovers")} // Placeholder for now
+                >
+                    Set as Leftovers
+                </button>
+                <button
+                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                    onClick={() => console.log("TODO: Set as Dining Out")} // Placeholder for now
+                >
+                    Set as Dining Out
+                </button>
+            </div>
         </div>
-      </motion.div>
-    );
-  }
+        </motion.div>
+  );
+}
+
 
   const unusedCount = currentMeal?.ingredients?.filter(i => i.unused).length || 0;
   const rating = currentMeal ? mealRatings[currentMeal.id] : null;

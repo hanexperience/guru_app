@@ -15,12 +15,11 @@ import {
     Loader2
 } from "lucide-react";
 import { supabase } from '@/lib/supabaseClient';
-import { API_URL } from '@/lib/config';
 
-// --- UI Component ---
-// This is the beautiful, full-screen mobile design you liked.
-// It is a "dumb" component that just displays data and calls functions passed to it.
+// FIX: Import the new awardPoints helper
+import { awardPoints } from "@/lib/points";
 
+// --- UI Component (MobileOnboardingScreen) remains exactly the same ---
 const MobileOnboardingScreen = ({ 
   step, 
   theme, 
@@ -39,95 +38,87 @@ const MobileOnboardingScreen = ({
   progress,
   pointsEarned
 }) => {
-  const TOTAL_STEPS = 8;
-
-  const stepConfig = {
-    1: { icon: Sparkles, gradient: 'from-purple-500 via-pink-500 to-red-500', bgGradient: 'from-purple-50 via-pink-50 to-red-50', darkBgGradient: 'from-purple-900 via-pink-900 to-red-900', title: "What should we call you?", subtitle: "Let's personalize your experience", emoji: "👋" },
-    2: { icon: MapPin, gradient: 'from-emerald-500 via-teal-500 to-blue-500', bgGradient: 'from-emerald-50 via-teal-50 to-blue-50', darkBgGradient: 'from-emerald-900 via-teal-900 to-blue-900', title: "Where are you located?", subtitle: "Help us find the best deals near you", emoji: "📍" },
-    3: { icon: Users, gradient: 'from-orange-500 via-amber-500 to-yellow-500', bgGradient: 'from-orange-50 via-amber-50 to-yellow-50', darkBgGradient: 'from-orange-900 via-amber-900 to-yellow-900', title: "How many people live in your home?", subtitle: "We'll tailor recommendations for your household", emoji: "👨‍👩‍👧‍👦" },
-    4: { icon: Users, gradient: 'from-blue-500 via-indigo-500 to-purple-500', bgGradient: 'from-blue-50 via-indigo-50 to-purple-50', darkBgGradient: 'from-blue-900 via-indigo-900 to-purple-900', title: "Tell us about your household", subtitle: "Ages help us suggest appropriate products", emoji: "🎂" },
-    5: { icon: Heart, gradient: 'from-rose-500 via-pink-500 to-fuchsia-500', bgGradient: 'from-rose-50 via-pink-50 to-fuchsia-50', darkBgGradient: 'from-rose-900 via-pink-900 to-fuchsia-900', title: "Any dietary requirements?", subtitle: "We'll make sure to include suitable options", emoji: "🥗" },
-    6: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', bgGradient: 'from-yellow-50 via-orange-50 to-red-50', darkBgGradient: 'from-yellow-900 via-orange-900 to-red-900', title: "How important are specials?", subtitle: "Help us prioritize deals for you", emoji: "⭐" },
-    7: { icon: ShoppingBag, gradient: 'from-cyan-500 via-blue-500 to-indigo-500', bgGradient: 'from-cyan-50 via-blue-50 to-indigo-50', darkBgGradient: 'from-cyan-900 via-blue-900 to-indigo-900', title: "Where do you usually shop?", subtitle: "We'll focus on your favorite stores", emoji: "🛒" },
-    8: { icon: Trash2, gradient: 'from-green-500 via-emerald-500 to-teal-500', bgGradient: 'from-green-50 via-emerald-50 to-teal-50', darkBgGradient: 'from-green-900 via-emerald-900 to-teal-900', title: "Food waste frequency?", subtitle: "Let's help reduce waste together", emoji: "♻️" }
-  };
-
-  const currentStep = stepConfig[step];
-
-  return (
-    <div className={`fixed inset-0 z-50 bg-gradient-to-br ${
-      theme === 'light' ? currentStep.bgGradient : currentStep.darkBgGradient
-    } overflow-auto`}>
-      <div className="absolute inset-0 overflow-hidden">
-        <div className={`absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse`}></div>
-        <div className={`absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse delay-1000`}></div>
-      </div>
-      <div className="relative z-10 flex flex-col min-h-screen">
-        <div className="flex-shrink-0 px-6 pt-12 pb-4">
-          <div className="flex items-center justify-between mb-6">
-            {step > 1 && (
-              <button onClick={onPrev} disabled={isLoading} className={`p-3 rounded-full ${theme === 'light' ? 'bg-white/80 text-gray-700 hover:bg-white' : 'bg-gray-800/80 text-white hover:bg-gray-800'} backdrop-blur-sm shadow-lg transition-all duration-300 transform hover:scale-110`}>
-                <ChevronLeft className="w-6 h-6" />
-              </button>
-            )}
-            <div className="flex-1 mx-4">
-              <div className={`flex items-center justify-between mb-2`}>
-                <span className={`text-sm font-medium ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>Step {step} of {TOTAL_STEPS}</span>
-                <div className={`flex items-center gap-2 px-3 py-1 rounded-full ${theme === 'light' ? 'bg-white/80' : 'bg-gray-800/80'} backdrop-blur-sm shadow-lg`}>
-                  <span className="text-lg">🌟</span>
-                  <span className={`font-bold text-sm ${theme === 'light' ? 'text-orange-600' : 'text-yellow-400'}`}>{pointsEarned}</span>
+    // ... no changes needed in this part of the file
+    const TOTAL_STEPS = 8;
+    const stepConfig = {
+        1: { icon: Sparkles, gradient: 'from-purple-500 via-pink-500 to-red-500', bgGradient: 'from-purple-50 via-pink-50 to-red-50', darkBgGradient: 'from-purple-900 via-pink-900 to-red-900', title: "What should we call you?", subtitle: "Let's personalize your experience", emoji: "👋" },
+        2: { icon: MapPin, gradient: 'from-emerald-500 via-teal-500 to-blue-500', bgGradient: 'from-emerald-50 via-teal-50 to-blue-50', darkBgGradient: 'from-emerald-900 via-teal-900 to-blue-900', title: "Where are you located?", subtitle: "Help us find the best deals near you", emoji: "📍" },
+        3: { icon: Users, gradient: 'from-orange-500 via-amber-500 to-yellow-500', bgGradient: 'from-orange-50 via-amber-50 to-yellow-50', darkBgGradient: 'from-orange-900 via-amber-900 to-yellow-900', title: "How many people live in your home?", subtitle: "We'll tailor recommendations for your household", emoji: "👨‍👩‍👧‍👦" },
+        4: { icon: Users, gradient: 'from-blue-500 via-indigo-500 to-purple-500', bgGradient: 'from-blue-50 via-indigo-50 to-purple-50', darkBgGradient: 'from-blue-900 via-indigo-900 to-purple-900', title: "Tell us about your household", subtitle: "Ages help us suggest appropriate products", emoji: "🎂" },
+        5: { icon: Heart, gradient: 'from-rose-500 via-pink-500 to-fuchsia-500', bgGradient: 'from-rose-50 via-pink-50 to-fuchsia-50', darkBgGradient: 'from-rose-900 via-pink-900 to-fuchsia-900', title: "Any dietary requirements?", subtitle: "We'll make sure to include suitable options", emoji: "🥗" },
+        6: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', bgGradient: 'from-yellow-50 via-orange-50 to-red-50', darkBgGradient: 'from-yellow-900 via-orange-900 to-red-900', title: "How important are specials?", subtitle: "Help us prioritize deals for you", emoji: "⭐" },
+        7: { icon: ShoppingBag, gradient: 'from-cyan-500 via-blue-500 to-indigo-500', bgGradient: 'from-cyan-50 via-blue-50 to-indigo-50', darkBgGradient: 'from-cyan-900 via-blue-900 to-indigo-900', title: "Where do you usually shop?", subtitle: "We'll focus on your favorite stores", emoji: "🛒" },
+        8: { icon: Trash2, gradient: 'from-green-500 via-emerald-500 to-teal-500', bgGradient: 'from-green-50 via-emerald-50 to-teal-50', darkBgGradient: 'from-green-900 via-emerald-900 to-teal-900', title: "Food waste frequency?", subtitle: "Let's help reduce waste together", emoji: "♻️" }
+      };
+      const currentStep = stepConfig[step];
+    return (
+        <div className={`fixed inset-0 z-50 bg-gradient-to-br ${theme === 'light' ? currentStep.bgGradient : currentStep.darkBgGradient} overflow-auto`}>
+          <div className="absolute inset-0 overflow-hidden">
+            <div className={`absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse`}></div>
+            <div className={`absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse delay-1000`}></div>
+          </div>
+          <div className="relative z-10 flex flex-col min-h-screen">
+            <div className="flex-shrink-0 px-6 pt-12 pb-4">
+              <div className="flex items-center justify-between mb-6">
+                {step > 1 && (
+                  <button onClick={onPrev} disabled={isLoading} className={`p-3 rounded-full ${theme === 'light' ? 'bg-white/80 text-gray-700 hover:bg-white' : 'bg-gray-800/80 text-white hover:bg-gray-800'} backdrop-blur-sm shadow-lg transition-all duration-300 transform hover:scale-110`}>
+                    <ChevronLeft className="w-6 h-6" />
+                  </button>
+                )}
+                <div className="flex-1 mx-4">
+                  <div className={`flex items-center justify-between mb-2`}>
+                    <span className={`text-sm font-medium ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>Step {step} of {TOTAL_STEPS}</span>
+                    <div className={`flex items-center gap-2 px-3 py-1 rounded-full ${theme === 'light' ? 'bg-white/80' : 'bg-gray-800/80'} backdrop-blur-sm shadow-lg`}>
+                      <span className="text-lg">🌟</span>
+                      <span className={`font-bold text-sm ${theme === 'light' ? 'text-orange-600' : 'text-yellow-400'}`}>{pointsEarned}</span>
+                    </div>
+                  </div>
+                  <div className={`w-full h-2 rounded-full ${theme === 'light' ? 'bg-white/50' : 'bg-gray-700/50'} backdrop-blur-sm`}>
+                    <div className={`h-2 rounded-full bg-gradient-to-r ${currentStep.gradient} transition-all duration-700 ease-out`} style={{ width: `${progress}%` }} />
+                  </div>
                 </div>
-              </div>
-              <div className={`w-full h-2 rounded-full ${theme === 'light' ? 'bg-white/50' : 'bg-gray-700/50'} backdrop-blur-sm`}>
-                <div className={`h-2 rounded-full bg-gradient-to-r ${currentStep.gradient} transition-all duration-700 ease-out`} style={{ width: `${progress}%` }} />
+                <div className="w-12 h-12"></div>
               </div>
             </div>
-            <div className="w-12 h-12"></div>
-          </div>
-        </div>
-        <div className="flex-1 flex flex-col justify-center px-6 pb-6">
-          <div className="text-center mb-8">
-            <div className="relative inline-block mb-4">
-              <div className={`w-20 h-20 rounded-full bg-gradient-to-r ${currentStep.gradient} shadow-2xl flex items-center justify-center mb-4 animate-pulse`}>
-                <span className="text-4xl">{currentStep.emoji}</span>
+            <div className="flex-1 flex flex-col justify-center px-6 pb-6">
+              <div className="text-center mb-8">
+                <div className="relative inline-block mb-4">
+                  <div className={`w-20 h-20 rounded-full bg-gradient-to-r ${currentStep.gradient} shadow-2xl flex items-center justify-center mb-4 animate-pulse`}>
+                    <span className="text-4xl">{currentStep.emoji}</span>
+                  </div>
+                </div>
+                <h1 className={`text-2xl font-bold mb-3 ${theme === 'light' ? 'text-gray-800' : 'text-white'}`}>{currentStep.title}</h1>
+                <p className={`text-base ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>{currentStep.subtitle}</p>
+              </div>
+              <div className="flex-1 flex items-center justify-center">
+                 {step === 1 && ( <div className="w-full max-w-sm"><input type="text" placeholder="Enter your preferred name" value={formData.user_nickname} onChange={(e) => onChange("user_nickname", e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`} autoFocus/></div>)}
+                 {step === 2 && ( <div className="w-full max-w-sm"><input type="text" placeholder="e.g., Richmond or 3121" value={formData.location} onChange={(e) => onChange("location", e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`} autoFocus/></div>)}
+                 {step === 3 && ( <div className="grid grid-cols-4 gap-4 w-full max-w-xs">{[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (<button key={count} onClick={() => onHouseholdSelection(count)} className={`aspect-square rounded-2xl text-2xl font-bold transition-all duration-300 transform hover:scale-110 shadow-xl ${formData.household_ages.count === count ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-110` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{count}</button>))}</div>)}
+                 {step === 4 && ( <div className="w-full max-w-sm space-y-4">{formData.household_ages.ages.map((_, index) => (<div key={index} className="relative"><input type="number" placeholder={`Person ${index + 1} Age`} value={formData.household_ages.ages[index]} onChange={(e) => onHouseholdAgeUpdate(index, e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}/><div className={`absolute -top-2 -right-2 w-6 h-6 bg-gradient-to-r ${currentStep.gradient} text-white text-sm font-bold rounded-full flex items-center justify-center shadow-lg`}>{index+1}</div></div>))}</div>)}
+                 {step === 5 && ( <div className="w-full max-w-lg space-y-6"><div className="grid grid-cols-2 gap-3">{["Vegetarian", "Vegan", "FODMAP", "Gluten-Free", "Dairy-Free", "None"].map((need) => (<button key={need} onClick={() => onDietaryToggle(need)} className={`p-4 rounded-2xl text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.dietary_needs.includes(need) ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{need}</button>))}</div><div className="text-center"><label className={`block text-sm font-medium mb-3 ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>Or, add one that's not on the list:</label><input type="text" placeholder="e.g., Nut Allergy" value={formData.custom_dietary_need} onChange={onCustomDietaryChange} className={`w-full max-w-xs p-4 rounded-2xl border-0 text-base font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}/></div></div>)}
+                 {step === 6 && ( <div className="w-full max-w-sm space-y-4">{["Very", "Somewhat", "Not Important"].map((level) => (<button key={level} onClick={() => onChange("specials_importance", level)} className={`w-full p-4 rounded-2xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.specials_importance === level ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{level}</button>))}</div>)}
+                 {step === 7 && ( <div className="grid grid-cols-2 gap-4 w-full max-w-sm">{["Woolworths", "Coles", "Aldi", "IGA"].map((shop) => (<button key={shop} onClick={() => onMultiSelectToggle('usual_shops', shop)} className={`p-4 rounded-2xl text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.usual_shops.includes(shop) ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{shop}</button>))}</div>)}
+                 {step === 8 && ( <div className="w-full max-w-sm space-y-4">{["Often", "Sometimes", "Rarely"].map((freq) => (<button key={freq} onClick={() => onChange("food_waste_frequency", freq)} className={`w-full p-4 rounded-2xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.food_waste_frequency === freq ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{freq}</button>))}</div>)}
               </div>
             </div>
-            <h1 className={`text-2xl font-bold mb-3 ${theme === 'light' ? 'text-gray-800' : 'text-white'}`}>{currentStep.title}</h1>
-            <p className={`text-base ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>{currentStep.subtitle}</p>
-          </div>
-          <div className="flex-1 flex items-center justify-center">
-             {/* Form content for each step */}
-             {step === 1 && ( <div className="w-full max-w-sm"><input type="text" placeholder="Enter your preferred name" value={formData.user_nickname} onChange={(e) => onChange("user_nickname", e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`} autoFocus/></div>)}
-             {step === 2 && ( <div className="w-full max-w-sm"><input type="text" placeholder="e.g., Richmond or 3121" value={formData.location} onChange={(e) => onChange("location", e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`} autoFocus/></div>)}
-             {step === 3 && ( <div className="grid grid-cols-4 gap-4 w-full max-w-xs">{[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (<button key={count} onClick={() => onHouseholdSelection(count)} className={`aspect-square rounded-2xl text-2xl font-bold transition-all duration-300 transform hover:scale-110 shadow-xl ${formData.household_ages.count === count ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-110` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{count}</button>))}</div>)}
-             {step === 4 && ( <div className="w-full max-w-sm space-y-4">{formData.household_ages.ages.map((_, index) => (<div key={index} className="relative"><input type="number" placeholder={`Person ${index + 1} Age`} value={formData.household_ages.ages[index]} onChange={(e) => onHouseholdAgeUpdate(index, e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}/><div className={`absolute -top-2 -right-2 w-6 h-6 bg-gradient-to-r ${currentStep.gradient} text-white text-sm font-bold rounded-full flex items-center justify-center shadow-lg`}>{index+1}</div></div>))}</div>)}
-             {step === 5 && ( <div className="w-full max-w-lg space-y-6"><div className="grid grid-cols-2 gap-3">{["Vegetarian", "Vegan", "FODMAP", "Gluten-Free", "Dairy-Free", "None"].map((need) => (<button key={need} onClick={() => onDietaryToggle(need)} className={`p-4 rounded-2xl text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.dietary_needs.includes(need) ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{need}</button>))}</div><div className="text-center"><label className={`block text-sm font-medium mb-3 ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>Or, add one that's not on the list:</label><input type="text" placeholder="e.g., Nut Allergy" value={formData.custom_dietary_need} onChange={onCustomDietaryChange} className={`w-full max-w-xs p-4 rounded-2xl border-0 text-base font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}/></div></div>)}
-             {step === 6 && ( <div className="w-full max-w-sm space-y-4">{["Very", "Somewhat", "Not Important"].map((level) => (<button key={level} onClick={() => onChange("specials_importance", level)} className={`w-full p-4 rounded-2xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.specials_importance === level ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{level}</button>))}</div>)}
-             {step === 7 && ( <div className="grid grid-cols-2 gap-4 w-full max-w-sm">{["Woolworths", "Coles", "Aldi", "IGA"].map((shop) => (<button key={shop} onClick={() => onMultiSelectToggle('usual_shops', shop)} className={`p-4 rounded-2xl text-base font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.usual_shops.includes(shop) ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{shop}</button>))}</div>)}
-             {step === 8 && ( <div className="w-full max-w-sm space-y-4">{["Often", "Sometimes", "Rarely"].map((freq) => (<button key={freq} onClick={() => onChange("food_waste_frequency", freq)} className={`w-full p-4 rounded-2xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.food_waste_frequency === freq ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{freq}</button>))}</div>)}
+            <div className="flex-shrink-0 px-6 pb-8 pt-4">
+              <button onClick={step === TOTAL_STEPS ? onSubmit : onNext} disabled={!isStepComplete(step) || isLoading} className={`w-full p-4 rounded-2xl text-lg font-bold transition-all duration-300 transform hover:scale-105 shadow-2xl flex items-center justify-center gap-3 ${(isStepComplete(step) && !isLoading) ? `bg-gradient-to-r ${currentStep.gradient} hover:shadow-3xl text-white` : theme === 'light' ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-gray-700 text-gray-400 cursor-not-allowed'}`}>
+                {isLoading && step === TOTAL_STEPS ? (
+                  <><Loader2 className="w-6 h-6 animate-spin" /> Saving...</>
+                ) : step === TOTAL_STEPS ? (
+                  <><span className="text-xl">🎉</span>Complete Setup<CheckCircle className="w-6 h-6" /></>
+                ) : (
+                  <>Continue<ChevronRight className="w-6 h-6" /></>
+                )}
+              </button>
+            </div>
           </div>
         </div>
-        <div className="flex-shrink-0 px-6 pb-8 pt-4">
-          <button onClick={step === TOTAL_STEPS ? onSubmit : onNext} disabled={!isStepComplete(step) || isLoading} className={`w-full p-4 rounded-2xl text-lg font-bold transition-all duration-300 transform hover:scale-105 shadow-2xl flex items-center justify-center gap-3 ${(isStepComplete(step) && !isLoading) ? `bg-gradient-to-r ${currentStep.gradient} hover:shadow-3xl text-white` : theme === 'light' ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-gray-700 text-gray-400 cursor-not-allowed'}`}>
-            {isLoading && step === TOTAL_STEPS ? (
-              <><Loader2 className="w-6 h-6 animate-spin" /> Saving...</>
-            ) : step === TOTAL_STEPS ? (
-              <><span className="text-xl">🎉</span>Complete Setup<CheckCircle className="w-6 h-6" /></>
-            ) : (
-              <>Continue<ChevronRight className="w-6 h-6" /></>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+      );
 };
 
 
 // --- Main Page Component ---
-// This is the "smart" component that holds all the state and logic.
-// It uses the MobileOnboardingScreen component for its UI.
-
 export default function GroceryOnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -146,13 +137,12 @@ export default function GroceryOnboardingPage() {
     food_waste_frequency: '',
   });
   
-  // Recalculate progress whenever form data changes
   useEffect(() => {
     const totalFields = Object.keys(formData).length;
     let filledFields = 0;
     if (formData.user_nickname) filledFields++;
     if (formData.location) filledFields++;
-    if (formData.household_ages.count > 0 && formData.household_ages.ages.every(age => age)) filledFields += 2; // Count as 2 fields
+    if (formData.household_ages.count > 0 && formData.household_ages.ages.every(age => age)) filledFields += 2;
     else if (formData.household_ages.count > 0) filledFields++;
     if (formData.dietary_needs.length > 0 || formData.custom_dietary_need) filledFields++;
     if (formData.specials_importance) filledFields++;
@@ -162,7 +152,6 @@ export default function GroceryOnboardingPage() {
     setProgress(Math.round((step / 8) * 100));
   }, [step, formData]);
 
-  // Load theme from localStorage
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") || "light";
     setTheme(storedTheme);
@@ -176,7 +165,6 @@ export default function GroceryOnboardingPage() {
     document.documentElement.classList.toggle('dark', newTheme === 'dark');
   };
 
-  // Check user session
   useEffect(() => {
     async function checkSession() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -191,8 +179,6 @@ export default function GroceryOnboardingPage() {
     }
     checkSession();
   }, [router]);
-
-  // --- Data Handlers ---
 
   const handleChange = (key, value) => {
     setFormData(prev => ({ ...prev, [key]: value }));
@@ -287,12 +273,8 @@ export default function GroceryOnboardingPage() {
 
       if (error) throw new Error(`Supabase error: ${error.message}`);
 
-      // Award points
-      await fetch(`${API_URL}/points/add`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id: session.user.id, points: 100, reason: "Completed onboarding profile" })
-      });
+      // FIX: Use the reliable helper function to award points
+      await awardPoints(supabase, 100, "Completed onboarding profile");
 
       // Redirect to the dashboard
       router.replace('/dashboard');
@@ -307,7 +289,6 @@ export default function GroceryOnboardingPage() {
 
   return (
     <>
-      {/* Theme toggle for demo purposes, can be removed */}
       <div className="fixed top-4 right-4 z-[9999]">
         <button onClick={toggleTheme} className="p-3 rounded-full bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg">
           {theme === 'light' ? '🌙' : '☀️'}
@@ -330,7 +311,7 @@ export default function GroceryOnboardingPage() {
         isStepComplete={isStepComplete}
         isLoading={isLoading}
         progress={progress}
-        pointsEarned={Math.round(progress * 0.5)} // Example points calculation
+        pointsEarned={Math.round(progress * 0.5)}
       />
     </>
   );

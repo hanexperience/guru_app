@@ -448,7 +448,7 @@ useEffect(() => {
 
      useEffect(() => {
     if (viewMode !== 'specials') return;
-    fetch(`${API_URL}/api/categories?level=0&store=${specialsStore}`)
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${specialsStore}`)
       .then(res => res.json())
       .then(data => {
         setSpecialsDepartments([{ id: null, name: "All Departments" }, ...(data || [])] as ApiCategory[]);
@@ -461,7 +461,7 @@ useEffect(() => {
       setSpecialsCategories([]);
       return;
     }
-    fetch(`${API_URL}/api/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`)
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`)
       .then(res => res.json())
       .then(data => setSpecialsCategories(data || []));
   }, [selectedSpecialsDepartmentId, specialsStore]);
@@ -472,7 +472,7 @@ useEffect(() => {
       setSpecialsSubCategories([]);
       return;
     }
-    fetch(`${API_URL}/api/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`)
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`)
       .then(res => res.json())
       .then(data => setSpecialsSubCategories(data || []));
   }, [selectedSpecialsCategoryId, specialsStore]);
@@ -559,19 +559,19 @@ useEffect(() => {
     ]);
 
   useEffect(() => {
-    fetch(`${API_URL}/api/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
       setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...(data || [])]);
     });
   }, [shopVendor]);
 
   useEffect(() => {
     if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID) { setCategories([]); return; }
-    fetch(`${API_URL}/api/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`).then(res => res.json()).then(data => setCategories(data || []));
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`).then(res => res.json()).then(data => setCategories(data || []));
   }, [selectedDepartmentId, shopVendor]);
 
   useEffect(() => {
     if (selectedCategoryId === null) { setSubCategories([]); return; }
-    fetch(`${API_URL}/api/categories?parent_id=${selectedCategoryId}&store=${shopVendor}`).then(res => res.json()).then(data => setSubCategories(data || []));
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedCategoryId}&store=${shopVendor}`).then(res => res.json()).then(data => setSubCategories(data || []));
   }, [selectedCategoryId, shopVendor]);
 
   useEffect(() => {
@@ -692,6 +692,10 @@ useEffect(() => {
       setComparisonError(null);
       const fetchAlternatives = async () => {
         try {
+          // Make sure your Supabase anon key is available here
+          // This is often done via environment variables
+          const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
           const itemsForApi = itemsForComparison.map(item => ({
             id: item.id,
             name: item.item_name,
@@ -699,9 +703,13 @@ useEffect(() => {
             coles_product_id: item.coles_product_id,
           }));
 
-          const response = await fetch(`${API_URL}/api/find_alternatives`, {
+          const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/find_alternatives`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 
+                'Content-Type': 'application/json',
+                // FIX: Add the missing Authorization header
+                'Authorization': `Bearer ${supabaseAnonKey}`,
+              },
               body: JSON.stringify({
                 items: itemsForApi, 
                 storeFilter: comparisonStoreFilter
@@ -721,7 +729,6 @@ useEffect(() => {
       fetchAlternatives();
     }
   }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
-  
 
 // ✅ FIX: Replaced the entire function to fix the RPC call and add items to cart context.
 const handleQuantityChange = useCallback(

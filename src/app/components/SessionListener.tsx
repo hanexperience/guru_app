@@ -1,13 +1,28 @@
+// src/app/components/SessionListener.tsx
 'use client'
 
 import { useEffect } from 'react'
-import { supabase } from '@/lib/supabaseClient'
+// 1. Import the function to create the client
+import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 
+// 2. Make sure it uses a default export
 export default function SessionListener() {
+  // 3. Call the function here to create the client instance
+  const supabase = createSupabaseBrowserClient();
+
   useEffect(() => {
     console.log('[SessionListener] mounted')
 
-    // 1️⃣ On initial load, check for an existing session
+    const upsertUser = async (u: { id: string; email?: string | null }) => {
+        console.log('[SessionListener] upsertUser start →', u.id, u.email)
+        await supabase
+          .from('users')
+          .upsert(
+            { user_id: u.id, email: u.email },
+            { onConflict: 'user_id' }
+          )
+    }
+
     supabase.auth.getSession().then(({ data }) => {
       console.log('[SessionListener] getSession →', data)
       if (data.session?.user) {
@@ -15,8 +30,7 @@ export default function SessionListener() {
       }
     })
 
-    // 2️⃣ Subscribe to EVERY auth‐state change
-    const { data: sub } = supabase.auth.onAuthStateChange(
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         console.log('[SessionListener] onAuthStateChange →', event, session)
         if (event === 'SIGNED_IN' && session?.user) {
@@ -27,20 +41,9 @@ export default function SessionListener() {
 
     return () => {
       console.log('[SessionListener] unsubscribing')
-      sub?.unsubscribe()
+      subscription?.unsubscribe()
     }
-  }, [])
-
-  async function upsertUser(u: { id: string; email: string | null }) {
-    console.log('[SessionListener] upsertUser start →', u.id, u.email)
-    const { data, error } = await supabase
-    .from('users')
-    .upsert(
-      { user_id: u.id, email: u.email },
-      { onConflict: 'user_id' }
-    )
-    console.log('[SessionListener] upsertUser result →', { data, error })
-  }
+  }, [supabase]) // Add supabase to dependency array
 
   return null
 }

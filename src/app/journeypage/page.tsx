@@ -525,13 +525,13 @@ export default function JourneyPage() {
         };
 
         const [invoicesRes, wrapUpRes] = await Promise.all([
-          // This RPC call is correctly authenticated by the Supabase client library.
           supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
 
-          // This fetch call now uses the correct session access token.
-          fetch(`${API_URL}/get_past_wrapups`, { headers }),
+          fetch(`${API_URL}/get_past_wrapups`, { 
+            method: 'POST', // Add this line
+            headers: headers 
+          }),
         ]);
-
         // Process invoices response
         if (invoicesRes.error) {
           throw new Error(`Failed to fetch invoices: ${invoicesRes.error.message}`);

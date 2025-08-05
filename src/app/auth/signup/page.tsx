@@ -34,13 +34,13 @@ const handleSocialLogin = async (provider) => {
 
   // Dynamically set the redirect URL based on the environment
   const redirectUrl = isMobileApp 
-      ? 'com.covered.app://auth/callback'
-      : `${window.location.origin}/auth/callback`;
+      ? 'com.covered.app://auth/callback' // This is the deep link for your app
+      : `${window.location.origin}/auth/callback`; // This is for the web
 
   await supabase.auth.signInWithOAuth({
     provider,
     options: {
-      redirectTo: redirectUrl,
+      redirectTo: redirectUrl, // This correctly sends the right URL based on the platform
     },
   });
 };

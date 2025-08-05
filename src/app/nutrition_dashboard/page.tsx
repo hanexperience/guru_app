@@ -48,6 +48,13 @@ type UserGoals = {
   target_fats: number | null;
 };
 
+
+type Meal = {
+  name: string;
+  ingredients: { name: string }[];
+  // ... other meal properties
+};
+
 // Chat window component
 const ChatWindow = ({ isOpen, onClose, chatInput, setChatInput, chatResponse, chatLoading, handleChatSubmit }) => {
   const chatBoxRef = React.useRef(null);
@@ -193,6 +200,7 @@ export default function HealthNutritionDashboard() {
   const [chatResponse, setChatResponse] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light")
   const [chatLoading, setChatLoading] = useState(false);
+  const [recentlyGeneratedMeals, setRecentlyGeneratedMeals] = useState<Meal[]>([]);
   const [days, setDays] = useState<number>(1);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
   const [isPlanLoading, setIsPlanLoading] = useState(true);
@@ -210,9 +218,9 @@ export default function HealthNutritionDashboard() {
   });
 
 
-    useEffect(() => {
+useEffect(() => {
     if (!userId || !session || !session.access_token) return;
-    fetch(`${API_URL}/get_user_goals`, {
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_user_goals`, {
       headers: { 'Authorization': `Bearer ${session.access_token}` }
     })
       .then(res => res.json())
@@ -225,7 +233,7 @@ export default function HealthNutritionDashboard() {
   }, [userId, session]);
 
 
-  useEffect(() => {
+useEffect(() => {
     if (!session || !session.access_token || !userId) {
       if (!sessionLoading) setIsPlanLoading(false); // Stop loading if no session
       return;
@@ -234,7 +242,8 @@ export default function HealthNutritionDashboard() {
     const fetchMealPlan = async () => {
       setIsPlanLoading(true); // Start loading
       try {
-        const response = await fetch(`${API_URL}/get_meal_plan?user_id=${userId}&days=7`, {
+        // Updated URL and removed the user_id query parameter
+        const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
           headers: {
             'Authorization': `Bearer ${session.access_token}`
           }
@@ -260,10 +269,11 @@ export default function HealthNutritionDashboard() {
     fetchMealPlan();
   }, [session, userId, sessionLoading]);
   
+  
   // ✅ NEW: Fetch all existing meal ratings when the page loads
   useEffect(() => {
     if (!userId || !session || !session.access_token) return;
-    fetch(`${API_URL}/get_all_meal_ratings`, {
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_all_meal_ratings`, {
       headers: { 'Authorization': `Bearer ${session.access_token}` }
     })
       .then(res => res.json())
@@ -362,7 +372,7 @@ export default function HealthNutritionDashboard() {
 
   const fetchUnusedIngredients = async () => {
     try {
-      const response = await fetch(`${API_URL}/get_unused_ingredients?user_id=${userId}`);
+      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_unused_ingredients`);
       if (response.ok) {
         const data = await response.json();
         console.log("[DEBUG] Fetched unused ingredients:", data);
@@ -386,20 +396,21 @@ export default function HealthNutritionDashboard() {
     }
   };
 
-    const generateSingleMeal = async (mealType: string) => {
-    try {
-      const response = await fetch(`${API_URL}/generate_meal`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`
-        },
-        body: JSON.stringify({
-          user_id: userId,
-          meal_type: mealType,
-          mode: 'preference' // Or whatever mode is appropriate
-        })
-      });
+const generateSingleMeal = async (mealType: string, recentMeals: string[]) => {
+  try {
+    const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate_meal`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        meal_type: mealType,
+        mode: 'preference',
+        recently_generated_meals: recentMeals // <-- Pass the list here
+      })
+    });
 
       if (!response.ok) {
         throw new Error("AI failed to generate a meal.");
@@ -412,76 +423,78 @@ export default function HealthNutritionDashboard() {
     }
   };
 
-  const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex) => {
-    
-    // --- PATH 1: SWAP an existing meal ---
-    if (originalMeal?.plan_item_id) {
-      toast.loading(`Finding a new ${mealType}...`);
-      const newMeal = await generateSingleMeal(mealType); // Existing helper function
-      if (!newMeal) {
-        toast.dismiss();
-        toast.error(`Failed to generate a replacement ${mealType}.`);
-        return;
-      }
-      try {
-        const updateResponse = await fetch(`${API_URL}/update_meal_plan_item`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-          body: JSON.stringify({
-            plan_item_id: originalMeal.plan_item_id,
-            new_meal_data: newMeal
-          })
-        });
-        if (!updateResponse.ok) throw new Error("Failed to save the updated meal.");
-        
-        setMealPlan(currentPlan => {
-          const newPlan = { ...currentPlan };
-          newPlan[mealType][dayIndex] = { ...newMeal, plan_item_id: originalMeal.plan_item_id };
-          return newPlan;
-        });
-        toast.dismiss();
-        toast.success(`${mealType} updated!`);
-      } catch (error) {
-        console.error(error);
-        toast.dismiss();
-        toast.error("Could not save the updated meal.");
-      }
-      return; // End the function here for swaps
-    }
-
-    // --- PATH 2: CREATE a new meal for an empty slot ---
+const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex) => {
     const toastId = toast.loading(`Generating a new ${mealType}...`);
+
     try {
-      const response = await fetch(`${API_URL}/create_meal_item`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-        body: JSON.stringify({
-          meal_type: mealType,
-          day_index: dayIndex
-        })
-      });
+        // --- PATH 1: CREATE a new meal for an empty slot ---
+        if (!originalMeal) {
+            const createResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create_meal_item`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({
+                    meal_type: mealType,
+                    day_index: dayIndex,
+                    recently_generated_meals: recentlyGeneratedMeals
+                })
+            });
 
-      if (!response.ok) {
-        throw new Error("Failed to create the new meal.");
+            if (!createResponse.ok) throw new Error("Failed to create the new meal.");
+            
+            // ✅ FIX: Corrected variable name from 'response' to 'createResponse'
+            const data = await createResponse.json(); 
+            const newMeal = data.meal;
+
+            setMealPlan(currentPlan => {
+                const newPlan = { ...currentPlan };
+                newPlan[mealType][dayIndex] = newMeal;
+                return newPlan;
+            });
+
+          if (newMeal?.name) {
+            setRecentlyGeneratedMeals(prev => [...prev, newMeal]);
+          }
+            toast.success(`${mealType} created!`, { id: toastId });
+            return;
+        }
+
+        // --- PATH 2: SWAP an existing meal ---
+        const newMealSuggestion = await generateSingleMeal(mealType, recentlyGeneratedMeals);
+        if (!newMealSuggestion) {
+            throw new Error(`Failed to generate a replacement ${mealType}.`);
+        }
+        
+        const updateResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/update_meal_plan_item`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+            body: JSON.stringify({
+                plan_item_id: originalMeal.plan_item_id,
+                new_meal_data: newMealSuggestion
+            })
+        });
+
+        if (!updateResponse.ok) throw new Error("Failed to save the updated meal.");
+
+        const updatedMeal = { ...newMealSuggestion, plan_item_id: originalMeal.plan_item_id };
+        setMealPlan(currentPlan => {
+            const newPlan = { ...currentPlan };
+            newPlan[mealType][dayIndex] = updatedMeal;
+            return newPlan;
+        });
+
+      if (updatedMeal?.name) {
+        // ✅ FIX 3: Add the ENTIRE updatedMeal object to the list
+        setRecentlyGeneratedMeals(prev => [...prev, updatedMeal]);
       }
-      
-      const data = await response.json();
-      const newMealWithId = data.meal;
 
-      // Update the local state with the newly created and saved meal
-      setMealPlan(currentPlan => {
-        const newPlan = { ...currentPlan };
-        newPlan[mealType][dayIndex] = newMealWithId;
-        return newPlan;
-      });
-
-      toast.success(`${mealType} created!`, { id: toastId });
+        toast.success(`${mealType} updated!`, { id: toastId });
 
     } catch (error) {
-      console.error("Error creating new meal:", error);
-      toast.error(`Could not create ${mealType}.`, { id: toastId });
+        console.error("Error in handleGenerateOrSwapMeal:", error);
+        toast.error(error.message || `Could not process ${mealType}.`, { id: toastId });
     }
-  };
+};
+
 const standardizeMealData = (meals) => {
   if (!meals) return null;
 
@@ -530,7 +543,7 @@ const standardizeMealData = (meals) => {
     const toastId = toast.loading(`Deleting ${mealType}...`);
 
     try {
-      const response = await fetch(`${API_URL}/delete_meal_plan_item`, {
+      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/delete_meal_plan_item`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -564,7 +577,7 @@ const standardizeMealData = (meals) => {
 
   const updateMealPlanInDB = async (newMealPlan) => {
     try {
-      const response = await fetch(`${API_URL}/update_meal_plan`, {
+      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/update_meal_plan`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -580,7 +593,7 @@ const standardizeMealData = (meals) => {
 
   const refetchMealPlan = async () => {
     try {
-      const response = await fetch(`${API_URL}/generate_meal?user_id=${userId}`);
+      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate_meal`);
       if (response.ok) {
         const data = await response.json();
         console.log("[DEBUG] Refetched Meal Plan Data:", data);
@@ -664,7 +677,7 @@ const standardizeMealData = (meals) => {
   console.log("[DEBUG] Sending revise request with mealId:", mealId, "category:", mealCategory);
 
   try {
-    const response = await fetch(`${API_URL}/revise_meal_plan`, {
+    const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/revise_meal_plan`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -695,7 +708,7 @@ const standardizeMealData = (meals) => {
     setChatLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/ai_assistant`, {
+      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/ai_assistant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: chatInput }),

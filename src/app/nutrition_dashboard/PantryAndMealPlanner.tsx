@@ -138,7 +138,8 @@ useEffect(() => {
 
     setIsFindingProducts(true);
     try {
-      const res = await fetch(`${API_URL}/find_products_for_list`, {
+      // FIX: Update the URL to call your new Edge Function
+      const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/fetch_shopping_list_products`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
         body: JSON.stringify({ 
@@ -146,6 +147,7 @@ useEffect(() => {
           store: preferredStore
         })
       });
+      
       if (!res.ok) throw new Error('Failed to fetch products');
       const data = await res.json();
       setShoppingList(data.results || []);
@@ -168,7 +170,7 @@ useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
 
-    fetch(`${API_URL}/get_ordered_groceries`, { headers: { 'Authorization': `Bearer ${session.access_token}` } })
+    fetch(`$https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_ordered_groceries`, { headers: { 'Authorization': `Bearer ${session.access_token}` } })
       .then(res => res.json())
       .then(json => {
         if(isMounted) {
@@ -303,7 +305,7 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
     // ... no changes here ...
     toast.loading('Generating your custom plan...');
     try {
-        const res = await fetch(`${API_URL}/generate_custom_plan`, {
+        const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate_custom_plan`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
             body: JSON.stringify({ meal_types: options.mealTypes, days: options.days, mode: planMode })
@@ -538,7 +540,7 @@ const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRating
         const newRating = currentRating === rating ? null : rating;
         setMealRatings(prev => ({...prev, [meal.id]: newRating}));
         try {
-            const res = await fetch(`${API_URL}/rate_meal`, {
+            const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/rate_meal`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
                 body: JSON.stringify({ meal_id: meal.id, meal_name: meal.name, rating: newRating })
@@ -591,15 +593,23 @@ return (
                 {/* === UPDATED SECTION END === */}
 
             </div>
-            {!meal ? (
-                <div className="text-center py-6">
-                    <motion.button onClick={onGenerate} className="w-12 h-12 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center mx-auto mb-2" whileTap={{ scale: 0.9 }}>
-                        <Plus size={20} className="text-white" />
-                    </motion.button>
-                    <p className="text-xs text-gray-500">Add meal</p>
-                </div>
-            ) : (
-                <div>
+                {!meal ? (
+                    <div className="text-center py-4">
+                        <p className="text-xs text-gray-500 mb-3">Add a meal or set status</p>
+                        <div className="flex justify-center gap-2">
+                            <motion.button onClick={onGenerate} className="flex-1 px-3 py-2 text-xs rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 text-white" whileTap={{ scale: 0.95 }}>
+                                ✨ Generate
+                            </motion.button>
+                            <motion.button onClick={() => console.log("TODO: Leftovers")} className="px-3 py-2 text-xs rounded-lg bg-gray-100 text-gray-600" whileTap={{ scale: 0.95 }}>
+                                 leftovers
+                            </motion.button>
+                             <motion.button onClick={() => console.log("TODO: Dining out")} className="px-3 py-2 text-xs rounded-lg bg-gray-100 text-gray-600" whileTap={{ scale: 0.95 }}>
+                                 dining out
+                            </motion.button>
+                        </div>
+                    </div>
+                ) : (
+                    <div>
                     <h4 className="font-medium text-gray-800 text-sm mb-3 flex-1">{meal.name}</h4>
                     <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-gray-600 mb-4">
                        <span className="flex items-center gap-1.5"><Flame size={14} className="text-orange-400"/> {meal.calories} kcal</span>
@@ -849,7 +859,7 @@ function GoalsModal({ isOpen, onClose, currentGoals, onSave, session }) {
         const payload = { calories: goals.target_calories || null, protein: goals.target_protein || null, carbs: goals.target_carbs || null, fats: goals.target_fats || null };
         const toastId = toast.loading('Saving goals...');
         try {
-            const res = await fetch(`${API_URL}/update_user_goals`, {
+            const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/update_user_goals`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
                 body: JSON.stringify(payload)

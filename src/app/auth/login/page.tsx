@@ -1,8 +1,9 @@
 'use client'
+export const dynamic = 'force-static';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient'; 
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 
@@ -26,20 +27,21 @@ export default function LoginPage() {
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loginMethod, setLoginMethod] = useState('password');
-
+  const supabase = createSupabaseBrowserClient();
+  
 const handleSocialLogin = async (provider) => {
   setLoading(true);
   setMessage(null);
 
   // Dynamically set the redirect URL based on the environment
   const redirectUrl = isMobileApp 
-      ? 'com.covered.app://auth/callback'
-      : `${window.location.origin}/auth/callback`;
+      ? 'com.covered.app://auth/callback' // This is the deep link for your app
+      : `${window.location.origin}/auth/callback`; // This is for the web
 
   await supabase.auth.signInWithOAuth({
     provider,
     options: {
-      redirectTo: redirectUrl,
+      redirectTo: redirectUrl, // This correctly sends the right URL based on the platform
     },
   });
 };
