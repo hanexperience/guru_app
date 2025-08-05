@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
 import ActionPrompt from './ActionPrompt';
-import { RAILWAY_URL} } from '@/lib/config';
+import { RAILWAY_URL} from '@/lib/config';
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
