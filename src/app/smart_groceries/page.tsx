@@ -604,8 +604,11 @@ useEffect(() => {
 
     const fetchProducts = async () => {
       setIsShopLoading(true);
+      setShopProducts([]); // <-- ✅ ADD THIS LINE to fix the flashing/stale data issue
+
       const limit = 20;
 
+      // This logic for the special 'past orders' filter remains the same
       if (
         selectedDepartmentId === SPECIALS_DEPARTMENT_ID &&
         specialsSubFilter === 'on_my_past_orders' &&
@@ -622,7 +625,6 @@ useEffect(() => {
 
           const { data, error } = await supabase
             .from('grocery_products')
-
             .select('id, product_id, product_name, price, was_price, save_amount, image_url, store, availability, canonical_department')
             .eq('special', true)
             .in('product_id', ids)
@@ -640,7 +642,6 @@ useEffect(() => {
             save_amount: p.save_amount ?? null,
             image_url: p.image_url ?? undefined,
             availability: p.availability ?? null,
-            // ✅ FIX 2: Add the 'canonical_department' to the mapped product object.
             category_path: p.canonical_department,
             woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
             coles_product_id: p.store === 'coles' ? p.product_id : undefined,
@@ -658,6 +659,7 @@ useEffect(() => {
         return;
       }
 
+      // This is the main fetch logic that was causing the error
       let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
 
       if (shopSearchQuery) {
@@ -671,8 +673,18 @@ useEffect(() => {
         }
       }
 
-      fetch(url)
-        .then(res => res.json())
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+
+      fetch(url, { headers })
+        .then(res => {
+            if (!res.ok) {
+                throw new Error(`Request to ${res.url} failed with status ${res.status}`);
+            }
+            return res.json();
+        })
         .then(data => {
           const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
           setShopProducts(results);
@@ -684,8 +696,8 @@ useEffect(() => {
     };
 
     fetchProducts();
-  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders]);
-
+  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate]);
+  
   useEffect(() => {
     if (viewMode === 'compare' && itemsForComparison.length > 0) {
       setLoadingAlternatives(true);

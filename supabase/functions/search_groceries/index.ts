@@ -12,11 +12,14 @@ serve(async (req) => {
     }
 
     try {
+        // --- ✅ ADD THIS DEBUG LOG ---
+        console.log("Request received. Headers:", Object.fromEntries(req.headers));
+
         const supabase = createClient(
             Deno.env.get('SUPABASE_URL') ?? '',
             Deno.env.get('SUPABASE_ANON_KEY') ?? ''
         );
-
+        
         const { searchParams } = new URL(req.url);
         const queryTerm = searchParams.get('query') || '';
         const storeFilter = (searchParams.get('store') || 'all').toLowerCase();
@@ -70,14 +73,32 @@ serve(async (req) => {
             mainQuery = mainQuery.or(`product_name.ilike.${ilikeQuery},brand.ilike.${ilikeQuery},description.ilike.${ilikeQuery}`);
         }
         if (categoryDbIdFilter) {
-            // Here we use the PostgreSQL RPC to get the product IDs
-            const { data: categoryProducts, error: rpcError } = await supabase.rpc('get_products_in_category_tree', { p_category_id: parseInt(categoryDbIdFilter) });
-            if (rpcError) throw rpcError;
+            console.log(`[Debug] Filtering by categoryDbIdFilter: ${categoryDbIdFilter} for store: ${storeFilter}`);
+
+            // ✅ FIX: Pass the new p_store_vendor parameter to the RPC call.
+            const { data: categoryProducts, error: rpcError } = await supabase.rpc('get_products_in_category_tree', {
+                p_category_id: parseInt(categoryDbIdFilter),
+                p_store_vendor: storeFilter // Pass the store filter from the URL
+            });
             
-            const productIdsInCategory = categoryProducts.map(p => p.id);
+            if (rpcError) {
+                console.error('[Debug] RPC Error from get_products_in_category_tree:', rpcError);
+                throw rpcError;
+            }
+            
+            const productIdsInCategory = categoryProducts ? categoryProducts.map(p => p.id) : [];
+
+            console.log(`[Debug] RPC returned ${productIdsInCategory.length} product IDs for category ${categoryDbIdFilter} and store ${storeFilter}.`);
+
+            if (productIdsInCategory.length === 0) {
+                return new Response(JSON.stringify({ results: [], suggestions: [], total_count: 0 }), {
+                    status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+                });
+            }
+
+            // This line is now correct and will work as expected.
             mainQuery = mainQuery.in('id', productIdsInCategory);
         }
-
         // --- Execute the main query with pagination ---
         const offset = (page - 1) * limit;
         const { data, count, error } = await mainQuery.range(offset, offset + limit - 1).order('product_name', { ascending: true });

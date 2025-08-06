@@ -6,21 +6,23 @@ import React, {
   useRef,
   KeyboardEvent,
   MouseEvent,
+  useCallback,
+  useMemo,
 } from "react";
 import Image from "next/image";
 import { debounce } from "lodash";
 import { Check } from "lucide-react";
 
 import { API_URL } from '@/lib/config';
+import useSupabaseSession from "@/lib/useSupabaseSession";
 
 export type SearchResult = {
-  id: string; // Changed from number to string
+  id: string;
   product_name: string;
   image_url: string;
-  sap_department: string; // This is fetched by the updated API
-  price: number | null; // Allow null if price can be null
-  brand?: string; // Optional: if you want to use/display it
-  
+  sap_department: string;
+  price: number | null;
+  brand?: string;
 };
 
 type Props = {
@@ -40,6 +42,7 @@ export default function GrocerySearch({
   categoryId,
   theme,
 }: Props) {
+  const { session } = useSupabaseSession();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -51,7 +54,10 @@ export default function GrocerySearch({
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const fetchResults = async (q: string, categoryIdToFilter?: number | null) => {    if (!q) {
+  // FIX: `fetchResults` is now wrapped in `useCallback`.
+  // It only gets re-created when the `session` object changes, ensuring it always has the latest token.
+  const fetchResults = useCallback(async (q: string, categoryIdToFilter?: number | null) => {
+    if (!q) {
       setResults([]);
       setSuggestions([]);
       onResults?.([]);
@@ -59,17 +65,34 @@ export default function GrocerySearch({
     }
     setLoading(true);
 
-     try {
-         // build URL: omit `store` for "all"
-         let url = `${API_URL}/search_groceries?query=${encodeURIComponent(q)}`; //
-         if (mode !== "all") { //
-           url += `&store=${mode}`; //
-         }
-         if (categoryIdToFilter) { // New part
-           url += `&category_db_id=${categoryIdToFilter}`;
-         }
-         const response = await fetch(url, { credentials: "include" });
-         const data = await response.json();
+    try {
+      const params = new URLSearchParams();
+      params.append('query', q);
+
+      if (mode !== "all") {
+        params.append('store', mode);
+      }
+      if (categoryIdToFilter) {
+        params.append('category_db_id', categoryIdToFilter.toString());
+      }
+
+      const url = `${API_URL}/search_groceries?${params.toString()}`;
+
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      } else {
+        // This log will tell us if a search is attempted before the session is ready.
+        console.warn("Search fetch initiated without an access token.");
+      }
+
+      const response = await fetch(url, { headers });
+      
+      if (!response.ok) {
+        throw new Error(`Request failed with status: ${response.status}`);
+      }
+      
+      const data = await response.json();
       const fetchedResults = data.results || [];
       const fetchedSuggestions = data.suggestions || [];
 
@@ -85,14 +108,15 @@ export default function GrocerySearch({
     } finally {
       setLoading(false);
     }
-  };
+  }, [session, mode, onResults]); // Add dependencies
 
-  const debounced = useRef(debounce(fetchResults, 300)).current;
+  // FIX: The debounced function is now created with `useMemo` and depends on our stable `fetchResults` function.
+  const debouncedFetch = useMemo(() => debounce(fetchResults, 300), [fetchResults]);
 
   useEffect(() => {
-    debounced(query);
-    return () => debounced.cancel();
-  }, [query, mode, categoryId]);
+    debouncedFetch(query, categoryId);
+    return () => debouncedFetch.cancel();
+  }, [query, categoryId, debouncedFetch]);
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (!isOpen) return;
@@ -109,7 +133,7 @@ export default function GrocerySearch({
       if (highlightedSug >= 0) {
         const sug = suggestions[highlightedSug];
         setQuery(sug);
-        fetchResults(sug);
+        fetchResults(sug, categoryId); // Pass categoryId here as well
         setIsOpen(false);
       } else if (results[highlighted]) {
         selectItem(results[highlighted]);
@@ -121,13 +145,17 @@ export default function GrocerySearch({
   };
 
   useEffect(() => {
-    const onClick = (e: MouseEvent) => {
+    const onClick = (e: MouseEvent | TouchEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    document.addEventListener("touchstart", onClick);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("touchstart", onClick);
+    }
   }, []);
 
   const selectItem = (item: SearchResult) => {
@@ -142,10 +170,10 @@ export default function GrocerySearch({
     <ul className="space-y-2 p-2">
       {Array.from({ length: 5 }).map((_, i) => (
         <li key={i} className="animate-pulse flex items-center space-x-2">
-          <div className="bg-gray-200 w-10 h-10 rounded" />
+          <div className={`rounded ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'} w-10 h-10`} />
           <div className="flex-1 space-y-1">
-            <div className="h-3 bg-gray-200 rounded w-3/4" />
-            <div className="h-3 bg-gray-200 rounded w-1/2" />
+            <div className={`h-3 rounded w-3/4 ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`} />
+            <div className={`h-3 rounded w-1/2 ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`} />
           </div>
         </li>
       ))}
@@ -167,7 +195,7 @@ export default function GrocerySearch({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={handleKeyDown}
-        className="w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 ${theme === 'dark' ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500' : 'bg-white border-gray-300 text-gray-900 focus:ring-blue-500'}`}
         aria-activedescendant={
           isOpen
             ? highlighted === -1
@@ -180,44 +208,46 @@ export default function GrocerySearch({
       {loading && <LoadingSkeleton />}
 
 
-{isOpen && suggestions.length > 0 && (
-  <div className="suggestions p-2 bg-white border shadow-sm">
-    {suggestions.map((sug, idx) => (
-            <button
-            key={sug}
-            className={`px-2 py-1 m-1 rounded ${
-              idx === highlightedSug ? "bg-blue-200" : "bg-gray-100"
-            }`}
-            onMouseEnter={() => setHighlightedSug(idx)}
-            onClick={() => {
-              console.log("[GrocerySearch] Suggestion clicked:", sug); // DEBUG
-              if (onShowAll) {
-                console.log("[GrocerySearch] Calling onShowAll with query:", sug); // DEBUG
-                onShowAll(sug, results); // `results` is GrocerySearch's internal state
-              }
-              setQuery(sug); 
-              setIsOpen(false);
-            }}
-          >
-            {sug}
-          </button>
-    ))}
-  </div>
-)}
+      {isOpen && suggestions.length > 0 && (
+        <div className={`suggestions p-2 border shadow-sm ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
+          {suggestions.map((sug, idx) => (
+                  <button
+                  key={sug}
+                  className={`px-2 py-1 m-1 rounded text-sm ${
+                    idx === highlightedSug 
+                      ? (theme === 'dark' ? 'bg-blue-600 text-white' : 'bg-blue-200 text-blue-800') 
+                      : (theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-700')
+                  }`}
+                  onMouseEnter={() => setHighlightedSug(idx)}
+                  onClick={() => {
+                    if (onShowAll) {
+                      onShowAll(sug, results);
+                    }
+                    setQuery(sug); 
+                    setIsOpen(false);
+                  }}
+                >
+                  {sug}
+                </button>
+          ))}
+        </div>
+      )}
 
       {isOpen && results.length > 0 && (
         <ul
           id="groceries-listbox"
           role="listbox"
-          className="absolute top-full left-0 right-0 bg-white shadow-lg max-h-[400px] overflow-y-auto z-10 mt-1"
+          className={`absolute top-full left-0 right-0 shadow-lg max-h-[400px] overflow-y-auto z-10 mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}
         >
           <li
             id="opt-show-all"
             role="option"
             aria-selected={highlighted === -1}
-            className={`p-2 flex justify-between items-center cursor-pointer hover:bg-gray-100 ${
-              highlighted === -1 ? "bg-gray-100" : ""
-            } border-b`}
+            className={`p-2 flex justify-between items-center cursor-pointer ${
+              highlighted === -1 
+                ? (theme === 'dark' ? 'bg-gray-700' : 'bg-gray-100') 
+                : (theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100')
+            } border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}
             onMouseEnter={() => setHighlighted(-1)}
             onClick={() => {
               onShowAll?.(query, results);
@@ -235,8 +265,10 @@ export default function GrocerySearch({
               id={`opt-${item.id}`}
               role="option"
               aria-selected={highlighted === idx}
-              className={`p-2 flex gap-2 items-center cursor-pointer hover:bg-gray-100 ${
-                highlighted === idx ? "bg-gray-100" : ""
+              className={`p-2 flex gap-2 items-center cursor-pointer ${
+                highlighted === idx 
+                  ? (theme === 'dark' ? 'bg-gray-700' : 'bg-gray-100') 
+                  : (theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100')
               }`}
               onMouseEnter={() => setHighlighted(idx)}
               onClick={() => selectItem(item)}
@@ -247,15 +279,15 @@ export default function GrocerySearch({
                   alt=""
                   width={40}
                   height={40}
-                  className="rounded"
+                  className="rounded bg-white"
                 />
               )}
               <div className="flex-1">
                 <p className="font-medium line-clamp-2">{item.product_name}</p>
-                <p className="text-sm text-gray-500">{item.sap_department}</p>
+                <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>{item.sap_department}</p>
               </div>
-              <p className="font-semibold text-green-600">
-                {item.price != null ? `$${item.price.toFixed(2)}` : "N/A"}
+              <p className="font-semibold text-green-500">
+                {item.price != null ? `$${item.price.toFixed(2)}` : ""}
               </p>
             </li>
           ))}

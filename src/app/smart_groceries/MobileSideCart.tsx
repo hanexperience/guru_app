@@ -565,12 +565,28 @@ async function onApplyAll() {
               </main>
               <AxisSelector />
               <footer className="p-4 border-t bg-white space-y-3">
-                {analysis && !isRecsPanelVisible ? (
+                {/* FIX: This button now has its own condition and will appear when needed */}
+                {analysis && !isRecsPanelVisible && (
                     <button onClick={() => setIsRecsPanelVisible(true)} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-blue-500 to-cyan-500">Show Recommendations</button>
-                ) : (
-                    <button onClick={handleAnalyze} disabled={analysisLoading} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:bg-gray-400">{analysisLoading ? 'Analyzing...' : 'Get Smart Recommendations'}</button>
                 )}
-                <button onClick={handleSaveList} disabled={isSaving || filteredCartEntries.length === 0} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400">{isSaving ? 'Saving...' : `Save ${vendorFilter !== 'all' ? vendorFilter : ''} List`}</button>
+                
+                {/* FIX: The Analyze button is now independent and always shows. The text changes for better UX. */}
+                <button 
+                  onClick={handleAnalyze} 
+                  disabled={analysisLoading} 
+                  className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:bg-gray-400"
+                >
+                  {analysisLoading ? 'Analyzing...' : (analysis ? 'Re-analyze Cart' : 'Get Smart Recommendations')}
+                </button>
+
+                <button 
+                  onClick={handleSaveList} 
+                  disabled={isSaving || filteredCartEntries.length === 0} 
+                  className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400"
+                >
+                  {isSaving ? 'Saving...' : `Save ${vendorFilter !== 'all' ? vendorFilter : ''} List`}
+                </button>
+                
                 {saveStatus && <p className={`text-sm text-center ${saveStatus.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{saveStatus.message}</p>}
               </footer>
             </motion.div>

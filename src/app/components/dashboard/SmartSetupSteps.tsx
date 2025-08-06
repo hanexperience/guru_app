@@ -10,8 +10,8 @@ import {
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useRouter } from "next/navigation";
 import InvoiceUploader from "../invoices/InvoiceUploader";
+import Link from "next/link"; // <-- FIX 1: Import the Link component
 
-// FIX: Import the new awardPoints helper and the supabase client
 import { supabase } from "@/lib/supabaseClient";
 import { awardPoints } from "@/lib/points";
 
@@ -56,7 +56,6 @@ export default function SmartSetupSteps({
     else                          setActiveStep(4);
   }, [effectiveOnboarding, effectiveExtension, effectiveInvoices]);
 
-  // FIX: Refactored all points logic into single, clean useEffect hooks
   useEffect(() => {
     if (effectiveOnboarding) {
       awardPoints(supabase, 50, "Completed onboarding").then(newTotal => {
@@ -89,7 +88,6 @@ export default function SmartSetupSteps({
   const totalStepsForHeaderText = isMobileView ? "one" : "three";
 
 
-  // If headerOnly, just show the title + points
   if (headerOnly) {
     return (
       <div className="w-full max-w-md mx-auto text-center py-4 px-4 bg-white rounded-xl shadow-sm">
@@ -110,7 +108,6 @@ export default function SmartSetupSteps({
     );
   }
 
-  // Step cards content helper (we’ll no longer show step 3 here)
   const getStepContent = (stepNum: number) => {
     switch (stepNum) {
       case 1:
@@ -122,7 +119,7 @@ export default function SmartSetupSteps({
             ? { text: "Completed", icon: <CheckCircle size={20} /> }
             : { text: "Start", href: "/grocery-onboarding" }
         };
-      case 2: // Kept for desktop view
+      case 2:
         return {
           title: "Install Extension",
           description: "Connect your shopping data seamlessly.",
@@ -141,7 +138,6 @@ export default function SmartSetupSteps({
     <motion.div
       className="min-h-[70vh] flex flex-col items-center bg-gradient-to-tr from-green-50 to-white py-12 px-6"
     >
-      {/* Title */}
       <motion.h1
         className="text-4xl font-bold mb-4 text-gray-800"
         initial={{ opacity: 0, y: -20 }}
@@ -151,7 +147,6 @@ export default function SmartSetupSteps({
         <span className="text-green-600">{totalStepsForHeaderText} easy steps</span>
       </motion.h1>
 
-      {/* Points Earned (always visible once >0) */}
       {earnedPoints > 0 && (
         <motion.div
           className="text-2xl text-green-700 font-bold mb-8 flex items-center gap-2"
@@ -162,7 +157,6 @@ export default function SmartSetupSteps({
         </motion.div>
       )}
 
-      {/* If we’re on Step 3 (sync invoices) and all prerequisites met… */}
       {activeStep === 3 && effectiveOnboarding && effectiveExtension && !effectiveInvoices ? (
         <InvoiceUploader
           extensionInstalled={effectiveExtension}
@@ -175,8 +169,6 @@ export default function SmartSetupSteps({
           onSuccess={onUploadClick}
         />
       ) : (
-        // --- THIS IS THE CORRECTED CONTAINER ---
-        // The conditional logic now sits directly inside this single motion.div
         <motion.div
           className="space-y-6 w-full max-w-xl"
           initial="hidden"
@@ -186,9 +178,7 @@ export default function SmartSetupSteps({
             visible: { opacity: 1, transition: { staggerChildren: 0.3 } }
           }}
         >
-          {/* The redundant inner <div> has been removed from here */}
           {activeStep === 4 ? (
-            // The "All Steps Complete" card is the same for both views
             <motion.div className="bg-green-50 rounded-2xl p-6 text-center shadow">
               <CheckCircle size={48} className="text-green-600 mx-auto mb-4" />
               <h3 className="text-2xl font-bold text-green-800 mb-2">
@@ -205,7 +195,6 @@ export default function SmartSetupSteps({
               </button>
             </motion.div>
           ) : isMobileView ? (
-            // --- MOBILE VIEW: Only show the onboarding step ---
             (() => {
               const stepContent = getStepContent(1);
               if (!stepContent) return null;
@@ -226,16 +215,22 @@ export default function SmartSetupSteps({
                   {action.icon ? (
                     <div className="flex items-center gap-1 text-green-600 font-semibold">{action.icon} {action.text}</div>
                   ) : (
-                    <a href={action.href} className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded">
+                    // FIX 1: Replaced the <a> tag with <Link> for proper client-side navigation
+                    <Link href={action.href} className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded">
                       {action.text} <ChevronRight size={14} />
-                    </a>
+                    </Link>
                   )}
                 </motion.div>
               );
             })()
           ) : (
-            // --- DESKTOP VIEW ---
             [1, 2].map((stepNum) => {
+              // FIX 2: Add a condition to never render step 2 if isMobileView is true.
+              // This acts as a safeguard.
+              if (isMobileView && stepNum === 2) {
+                return null;
+              }
+
               const stepContent = getStepContent(stepNum);
               if (!stepContent) return null;
 
@@ -278,7 +273,6 @@ export default function SmartSetupSteps({
         </motion.div>
       )}
       <div className="mt-8 flex justify-center items-center space-x-2">
-        {/* Progress dots */}
         {(isMobileView ? [1] : [1, 2, 3]).map((step) => (
           <div
             key={step}
