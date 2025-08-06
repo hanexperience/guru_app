@@ -1,3 +1,5 @@
+// src/components/CompactRecommendationCard.tsx
+
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
@@ -89,12 +91,18 @@ export const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({ recom
             {/* Swap/Undo Button */}
             <div className="mt-4">
                 {isSwapped ? (
-                    <button onClick={() => onSwapBack(original.db_id)} className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center justify-center space-x-2 ${isDark ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-blue-100 hover:bg-blue-200 text-blue-800'}`} >
+                    <button onClick={() => {
+                        console.log('[Debug] "Undo Swap" clicked for original item DB ID:', original.db_id); // <-- ADD DEBUG
+                        onSwapBack(original.db_id);
+                    }} className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center justify-center space-x-2 ${isDark ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-blue-100 hover:bg-blue-200 text-blue-800'}`} >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 15l-3-3m0 0l3-3m-3 3h12a6 6 0 010 12h-3" /></svg>
                         <span>Undo Swap</span>
                     </button>
                 ) : (
-                    <button onClick={() => onAcceptSwap(original, currentAlt)} disabled={originalCartItemQty === 0} className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-all duration-200 text-white ${originalCartItemQty === 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 shadow-sm'}`}>
+                    <button onClick={() => {
+                        console.log('[Debug] "Make This Swap" clicked. Original:', original, 'Alternative:', currentAlt); // <-- ADD DEBUG
+                        onAcceptSwap(original, currentAlt);
+                    }} disabled={originalCartItemQty === 0} className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-all duration-200 text-white ${originalCartItemQty === 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 shadow-sm'}`}>
                         Make This Swap
                     </button>
                 )}

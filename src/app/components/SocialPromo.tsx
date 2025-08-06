@@ -7,6 +7,7 @@ import { Twitter, Share2, Instagram, Facebook, Gift, CheckCircle, X, Trophy, Sta
 import Confetti from 'react-confetti';
 import { useWindowSize } from '@uidotdev/usehooks';
 import { API_URL } from '@/lib/config';
+import { supabase } from '@/lib/supabaseClient'; // 1. Import the supabase client
 
 // FIX 2: Added 'shareTwitter' to ActionKey
 type ActionKey = 'followTwitter' | 'shareGeneric' | 'followInstagram' | 'shareFacebook' | 'shareTwitter';
@@ -90,7 +91,7 @@ export default function SocialPromo({
   }), []);
 
   // Load persisted promo status once on mount
-  useEffect(() => {
+useEffect(() => {
     if (!userId) {
       setStatusLoaded(true);
       return;
@@ -98,7 +99,21 @@ export default function SocialPromo({
 
     async function loadStatus() {
       try {
-        const res = await fetch(`${API_URL}/promo/social-status?user_id=${encodeURIComponent(userId)}`, { credentials: 'include' });
+        // 2. Get the user's session to access the auth token
+        const { data: { session } } = await supabase.auth.getSession();
+
+        if (!session) {
+          throw new Error("User is not logged in");
+        }
+
+        // 3. Make the authenticated fetch call
+        const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get-social-status`, {
+          headers: {
+            // Add the Authorization header with the user's token
+            'Authorization': `Bearer ${session.access_token}`,
+          }
+        });
+        
         const data = await res.json();
         if (res.ok) {
           setHasFollowedTwitter(!!data.followTwitter);
@@ -214,44 +229,57 @@ export default function SocialPromo({
     setTimeout(() => setShowConfetti(false), 4000);
   };
 
-  const handleAction = async (key: ActionKey, title: string, desc: string, link: string, setter: React.Dispatch<React.SetStateAction<boolean>>) => {
+const handleAction = async (key: ActionKey, title: string, desc: string, link: string, setter: React.Dispatch<React.SetStateAction<boolean>>) => {
     if (!userId) {
       console.warn("User ID not available. Cannot perform social action.");
       setMessage("Please log in to perform this action.");
       return;
     }
 
-    // Open or share logic remains the same
+    // --- External link logic remains the same ---
     if (key === 'followTwitter' || key === 'followInstagram') {
       window.open(link, '_blank');
-    } else if (key === 'shareFacebook') {
-      window.open(link, '_blank', 'width=600,height=400'); // link is already encoded and contains the full share URL
-    } else if (key === 'shareTwitter') { // FIX 4: Explicitly handle shareTwitter (though falls through to default window.open)
-        window.open(link, '_blank', 'width=600,height=400'); // link is already the full X share intent URL
+    } else if (key === 'shareFacebook' || key === 'shareTwitter') {
+      window.open(link, '_blank', 'width=600,height=400');
     }
-    // No `else if (key === 'shareGeneric')` needed if it's removed from `steps`
 
     setLoadingKey(key);
     setMessage(null);
     setAwardedPoints(0);
+
     try {
-      const res = await fetch(`${API_URL}/promo/social-action`, {
+      // 1. Get the user's session to access the auth token
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error("User is not logged in");
+      }
+
+      // 2. Make the authenticated fetch call to the correct Supabase function
+      const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/record-social-action`, {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: key, user_id: userId })
+        headers: {
+          'Content-Type': 'application/json',
+          // FIX: Add the Authorization header
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        // FIX: Send the correct 'action_type' in the body
+        body: JSON.stringify({ action_type: key })
       });
+
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Action failed');
-      if (json.awarded) {
+
+      // The new function returns a more detailed object
+      if (json.awarded_new) {
         setter(true);
-        setMessage(`+${json.awarded} points!`);
-        setAwardedPoints(json.awarded);
+        setMessage(`+${json.points - awardedPoints} points!`); // Calculate awarded points
+        setAwardedPoints(json.points);
         triggerConfetti();
       } else {
         setter(true);
         setMessage(json.message || 'Already completed');
       }
+
     } catch (e: any) {
       console.error(e);
       setMessage(e.message || 'Error occurred');

@@ -396,32 +396,30 @@ useEffect(() => {
   };
 
 
-  useEffect(() => {
+useEffect(() => {
     // Ensure all necessary data is loaded and conditions are met
     if (isSetupLoading || !userId || !session?.user?.email) {
       return; // Wait for setup data to load, and ensure user is authenticated
     }
-
 
     const isAlreadySubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
 
     if (setupCompleted && !isAlreadySubscribed && !trialActivatedRef.current) {
         const activateTrial = async () => {
             try {
-                // Get the user session to get the token
                 const { data: { session }, error: sessionError } = await supabase.auth.getSession();
                 if (sessionError || !session) {
                     throw new Error("User session not found. Cannot activate trial.");
                 }
 
-                const response = await fetch(`${API_URL}/activate-free-trial`, {
+                const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/activate-free-trial`, {
                     method: "POST",
                     headers: { 
                         "Content-Type": "application/json",
-                        'Authorization': `Bearer ${session.access_token}`, // Send JWT
+                        'Authorization': `Bearer ${session.access_token}`,
                     },
-                    body: JSON.stringify({}), // Empty body since userId/email are in JWT
-                    credentials: "include", 
+                    body: JSON.stringify({}),
+                    // FIX: The 'credentials' line has been removed.
                 });
 
                 if (!response.ok) {
@@ -445,7 +443,7 @@ useEffect(() => {
     setupCompleted,
     subscriptionStatus,
     trialActivatedRef,
-]);  
+]);
   
   // 5. This effect for listening to the Chrome extension will now be skipped on mobile.
   useEffect(() => {

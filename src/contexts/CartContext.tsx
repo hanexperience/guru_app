@@ -1,4 +1,5 @@
-// contexts/CartContext.tsx
+// CartContext.tsx
+
 "use client";
 
 import React, {
@@ -12,7 +13,7 @@ import React, {
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from 'react-hot-toast';
 
-// --- Type Imports ---
+// --- (All type imports remain the same) ---
 import type {
     GroceryItem as PageGroceryItem,
     SelectedItem as PageSelectedItem
@@ -22,19 +23,16 @@ import type {
     ShopProduct as ContextShopProduct
 } from "@/app/smart_groceries/ShopProductsSection";
 
-// --- Correct Imports for Mobile and Desktop ---
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
-import { Http } from '@capacitor-community/http';
 
-
-// --- Type Definitions ---
 export type SelectedItem = PageSelectedItem;
 export type GroceryItem = PageGroceryItem;
 export type ShopProduct = ContextShopProduct;
 export type Vendor = AppVendor;
 
+// --- (Interface remains the same) ---
 interface CartContextType {
   selectedItems: Record<number, SelectedItem>;
   setSelectedItems: React.Dispatch<React.SetStateAction<Record<number, SelectedItem>>>;
@@ -51,6 +49,7 @@ interface CartContextType {
   shopProductsByVendor: { woolworths: ShopProduct[]; coles: ShopProduct[] };
   handleShopProductsUpdate: (items: ShopProduct[], vendor: Vendor) => void;
   handleQuantityChange: (id: number, change: number, price: number, wasPrice?: number) => void; 
+  handleSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void; 
   clearAll: () => void;
   setPredictedItemsInContext: (items: GroceryItem[]) => void;
   setOrderedItemsInContext: (items: GroceryItem[]) => void;
@@ -77,10 +76,10 @@ interface CartContextType {
   adjustCurrentSessionSavings: (amount: number) => void; 
 }
 
-
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider = ({ children }: { children: React.ReactNode }) => {
+  // --- (All state hooks remain the same) ---
   const isMobileApp = useIsMobileApp();
   const [retryAction, setRetryAction] = useState<{ store: Exclude<Vendor, "all">; items: any[] } | null>(null);
   const [userId, setUserId] = useState<string>("");
@@ -92,21 +91,17 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [cartOpen, setCartOpen] = useState(false);
   const [vendorFilter, setVendorFilter] = useState<Vendor>("all");
   const [loginRequest, setLoginRequest] = useState<{ store: 'woolworths' | 'coles' } | null>(null);
-
   const [isGuidedSearchActive, setIsGuidedSearchActive] = useState(false);
   const [guidedItems, setGuidedItems] = useState<any[]>([]);
   const [currentGuidedItemIndex, setCurrentGuidedItemIndex] = useState(0);
   const [guidedStore, setGuidedStore] = useState<Exclude<Vendor, "all">>('woolworths');
-
   const [currentSessionSavings, setCurrentSessionSavings] = useState<number>(0);
   const [totalLifetimeSavings, setTotalLifetimeSavings] = useState<number>(0);
 
+  // --- (All useEffects remain the same) ---
   useEffect(() => {
-    const handleExtensionMessages = (event) => {
-        if (event.source !== window || !event.data?.action) {
-            return;
-        }
-
+    const handleExtensionMessages = (event: MessageEvent) => {
+        if (event.source !== window || !event.data?.action) { return; }
         if (event.data.action === "invoiceSaved") {
             if (event.data.status === "success") {
                 const itemsSaved = event.data.data?.itemsSaved || 0;
@@ -116,41 +111,20 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
             }
         }
     };
-
     window.addEventListener("message", handleExtensionMessages);
-
-    return () => {
-        window.removeEventListener("message", handleExtensionMessages);
-    };
+    return () => { window.removeEventListener("message", handleExtensionMessages); };
   }, []);
-
-  // =================================================================================
-  // --- MODIFIED: AUTH TOKEN SYNC WITH EXTENSION ---
-  // =================================================================================
   useEffect(() => {
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-        (event, session) => {
-            // ✅ FIX: Use window.postMessage to send the token to the content script.
-            // This is the correct way for a web page to communicate with an extension.
-            if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
-                const token = session?.access_token;
-                if (token) {
-                    window.postMessage({ action: 'setAuthToken', token: token }, "*");
-                    console.log('Auth token sent to content script.');
-                }
-            } else if (event === 'SIGNED_OUT') {
-                window.postMessage({ action: 'clearAuthToken' }, "*");
-                console.log('Auth token clear message sent to content script.');
-            }
+    const { data: authListener } = supabase.auth.onAuthStateChange( (event, session) => {
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+            const token = session?.access_token;
+            if (token) { window.postMessage({ action: 'setAuthToken', token: token }, "*"); }
+        } else if (event === 'SIGNED_OUT') {
+            window.postMessage({ action: 'clearAuthToken' }, "*");
         }
-    );
-
-    return () => {
-        authListener.subscription.unsubscribe();
-    };
+    });
+    return () => { authListener.subscription.unsubscribe(); };
   }, []);
-
-
   const logSavingEvent = useCallback(async (
     type: 'item_on_sale' | 'price_comparison_swap' | 'recommendation_swap' | 'session_total', 
     itemId: number | null, 
@@ -160,66 +134,29 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     amountSaved: number, 
     sessionId?: string
   ) => {
-    if (!userId) {
-      console.warn("User not logged in, cannot log saving event.");
-      return;
-    }
-
+    if (!userId) { return; }
     if (amountSaved <= 0 && type !== 'session_total') return; 
-
     try {
-      const { data, error } = await supabase
-        .from('user_savings')
-        .insert({
-          user_id: userId,
-          session_id: sessionId,
-          amount_saved: amountSaved,
-          event_type: type,
-          item_id: itemId, 
-          original_price: originalPrice, 
-          saved_price: savedPrice, 
-          quantity: quantity, 
+      const { error } = await supabase.from('user_savings').insert({
+          user_id: userId, session_id: sessionId, amount_saved: amountSaved, event_type: type,
+          item_id: itemId, original_price: originalPrice, saved_price: savedPrice, quantity: quantity, 
         });
-
-      if (error) {
-        console.error("Error logging saving event:", error.message);
-      } else {
-        console.log("Saving event logged:", data);
-        if (type === 'session_total') {
-            setTotalLifetimeSavings(prev => prev + amountSaved);
-        }
-      }
-    } catch (e) {
-      console.error("Exception logging saving event:", e);
-    }
+      if (error) { console.error("Error logging saving event:", error.message); } 
+      else { if (type === 'session_total') { setTotalLifetimeSavings(prev => prev + amountSaved); } }
+    } catch (e) { console.error("Exception logging saving event:", e); }
   }, [userId]);
-
-
   useEffect(() => {
     const fetchTotalSavings = async () => {
       if (!userId) return;
       try {
-        const { data, error } = await supabase
-          .from('user_savings')
-          .select('amount_saved')
-          .eq('user_id', userId);
-
-        if (error) {
-          console.error("Error fetching total lifetime savings:", error.message);
-          return;
-        }
-
+        const { data, error } = await supabase.from('user_savings').select('amount_saved').eq('user_id', userId);
+        if (error) { return; }
         const sum = data.reduce((acc, current) => acc + current.amount_saved, 0);
         setTotalLifetimeSavings(sum);
-      } catch (e) {
-        console.error("Exception fetching total lifetime savings:", e);
-      }
+      } catch (e) { console.error("Exception fetching total lifetime savings:", e); }
     };
-
     fetchTotalSavings();
   }, [userId]);
-
-
   const startGuidedSearch = (store: Exclude<Vendor, "all">, items: any[]) => {
     const itemsWithName = items.filter(item => item.quantity > 0 && item.item_name);
     if (itemsWithName.length > 0) {
@@ -231,77 +168,49 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       toast.error("No items with names to send.");
     }
   };
-
-  const nextGuidedItem = () => {
-    setCurrentGuidedItemIndex(prevIndex => prevIndex + 1);
-  };
-
+  const nextGuidedItem = () => { setCurrentGuidedItemIndex(prevIndex => prevIndex + 1); };
   const endGuidedSearch = () => {
     setIsGuidedSearchActive(false);
     setGuidedItems([]);
     setCurrentGuidedItemIndex(0);
   };
-  
   useEffect(() => {
     const fetchUserSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       setUserId(session?.user?.id ?? "");
     };
     fetchUserSession();
-    // The main auth listener is now the one that syncs the token
     const savedShopProducts = localStorage.getItem("myApp_shopProducts");
     if (savedShopProducts) try { setShopProductsByVendor(JSON.parse(savedShopProducts)); } catch {}
     const savedCartItems = localStorage.getItem("myApp_selectedItems");
     if (savedCartItems) try { setSelectedItems(JSON.parse(savedCartItems)); } catch {}
   }, []);
-
   useEffect(() => { localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProductsByVendor)); }, [shopProductsByVendor]);
   useEffect(() => { localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems)); }, [selectedItems]);
-
 const sendToStore = useCallback(
     async (store: Exclude<Vendor, "all">, items: { vendor_product_code: string; quantity: number, item_name?: string }[]) => {
       const capitalizedStore = store.charAt(0).toUpperCase() + store.slice(1);
       const itemsWithQuantity = items.filter(item => item.quantity > 0 && item.item_name);
-
-      if (itemsWithQuantity.length === 0) {
-        toast.error(`No items with names to send to ${capitalizedStore}.`);
-        return;
-      }
-
+      if (itemsWithQuantity.length === 0) { toast.error(`No items with names to send to ${capitalizedStore}.`); return; }
       if (currentSessionSavings > 0) {
           logSavingEvent('session_total', null, null, null, null, currentSessionSavings, `session_${Date.now()}`);
           setCurrentSessionSavings(0);
       }
-
-      if (!isMobileApp || !Capacitor.isNativePlatform()) {
-        window.postMessage({ action: `sendTo${capitalizedStore}`, items: itemsWithQuantity }, "*");
-        return;
-      }
-
+      if (!isMobileApp || !Capacitor.isNativePlatform()) { window.postMessage({ action: `sendTo${capitalizedStore}`, items: itemsWithQuantity }, "*"); return; }
       toast.loading(`Taking you to ${capitalizedStore}...`);
       let navigationUrl = '';
-
       if (store === 'woolworths') {
-        const searchTerms = itemsWithQuantity
-          .map(item => `searchTerm=${encodeURIComponent(item.item_name!)}`)
-          .join('&');
+        const searchTerms = itemsWithQuantity.map(item => `searchTerm=${encodeURIComponent(item.item_name!)}`).join('&');
         navigationUrl = `https://www.woolworths.com.au/shop/search/products?${searchTerms}`;
-
       } else if (store === 'coles') {
         const searchTerms = encodeURIComponent(itemsWithQuantity.map(item => item.item_name!).join(' '));
         navigationUrl = `https://www.coles.com.au/search?q=${searchTerms}`;
       }
-
-      if (navigationUrl) {
-        await Browser.open({ url: navigationUrl });
-        toast.dismiss();
-      } else {
-        toast.error("Could not generate a search URL for the selected store.");
-      }
+      if (navigationUrl) { await Browser.open({ url: navigationUrl }); toast.dismiss(); } 
+      else { toast.error("Could not generate a search URL for the selected store."); }
     },
     [isMobileApp, currentSessionSavings, logSavingEvent]
   ); 
-  
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       const listenerPromise = Browser.addListener('browserFinished', () => {
@@ -315,60 +224,125 @@ const sendToStore = useCallback(
     }
   }, [retryAction, sendToStore]);
 
-
   const clearLoginRequest = () => setLoginRequest(null);
   const toggleCart = useCallback(() => setCartOpen(prev => !prev), []);
-  const handleShopProductsUpdate = useCallback((newItems: ShopProduct[], vendor: Vendor) => { if (!vendor || (vendor !== 'woolworths' && vendor !== 'coles')) return; setShopProductsByVendor(currentData => { const itemsMap = new Map<number, ShopProduct>((currentData[vendor] || []).map(item => [item.db_id, item])); newItems.forEach(newItem => { if (newItem?.db_id) itemsMap.set(newItem.db_id, newItem); }); return { ...currentData, [vendor]: Array.from(itemsMap.values()) }; }); }, []);
-  const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => { if (!newProducts || newProducts.length === 0) return; setDynamicProducts(current => { const productMap = new Map(current.map(p => [p.id, p])); newProducts.forEach(p => productMap.set(p.id, p)); return Array.from(productMap.values()); }); }, []);
+
+  const handleShopProductsUpdate = useCallback((newItems: ShopProduct[], vendor: Vendor) => { 
+    if (!vendor || (vendor !== 'woolworths' && vendor !== 'coles')) return; 
+    setShopProductsByVendor(currentData => { 
+        const itemsMap = new Map<number, ShopProduct>((currentData[vendor] || []).map(item => [item.db_id, item])); 
+        newItems.forEach(newItem => { if (newItem?.db_id) itemsMap.set(newItem.db_id, newItem); }); 
+        return { ...currentData, [vendor]: Array.from(itemsMap.values()) }; 
+    }); 
+  }, []);
+
+  const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => { 
+    if (!newProducts || newProducts.length === 0) return; 
+    setDynamicProducts(current => { 
+        const productMap = new Map(current.map(p => [p.id, p])); 
+        newProducts.forEach(p => productMap.set(p.id, p)); 
+        return Array.from(productMap.values()); 
+    }); 
+  }, []);
   
   const handleQuantityChange = useCallback((id: number, change: number, price: number, wasPrice?: number) => {
     if (typeof id !== 'number' || isNaN(id)) return;
-
     if (wasPrice && wasPrice > price) {
         const savingPerUnit = wasPrice - price;
         const savingChangeForThisAction = savingPerUnit * change;
         setCurrentSessionSavings(prevSavings => prevSavings + savingChangeForThisAction);
     }
-
     setSelectedItems(prevItems => {
         const currentQuantity = prevItems[id]?.quantity || 0;
         const newQuantity = Math.max(0, currentQuantity + change);
-
         if (newQuantity === 0) {
             const { [id]: _, ...rest } = prevItems;
             return rest;
         }
-
-        return {
-            ...prevItems,
-            [id]: {
-                quantity: newQuantity,
-                price: price
-            }
-        };
+        return { ...prevItems, [id]: { quantity: newQuantity, price: price } };
     });
-  }, [setSelectedItems, setCurrentSessionSavings]);
+  }, [setCurrentSessionSavings]); 
 
+  const handleSwap = useCallback((originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
+    console.log(`[Debug] handleSwap in CartContext reached. Swapping ${originalId} for ${replacementId}.`); // <-- ADD DEBUG
+    if (typeof originalId !== 'number' || typeof replacementId !== 'number') return;
+    
+    setSelectedItems(prevItems => {
+        console.log('[Debug] Current selectedItems (before swap):', prevItems); // <-- ADD DEBUG
+        
+        const { [originalId]: _, ...rest } = prevItems;
+        
+        const newItems = {
+          ...rest,
+          [replacementId]: {
+              quantity: quantity,
+              price: replacementPrice
+          }
+        };
+
+        console.log('[Debug] New selectedItems (after swap):', newItems); // <-- ADD DEBUG
+        return newItems;
+    });
+  }, [setSelectedItems]);
   const adjustCurrentSessionSavings = useCallback((amount: number) => {
     setCurrentSessionSavings(prev => prev + amount);
-}, [setCurrentSessionSavings]);
+  }, [setCurrentSessionSavings]);
 
   const clearAll = useCallback(() => {
     setSelectedItems({});
     setCurrentSessionSavings(0); 
-  }, [setCurrentSessionSavings]);
+  }, [setSelectedItems, setCurrentSessionSavings]);
 
-  const sendToBoth = useCallback((items: { vendor_product_code: string, quantity: number }[]) => { if (isMobileApp && Capacitor.isNativePlatform()) { toast.error("Sending to both stores at once is not currently supported on mobile."); } else { window.postMessage({ action: "sendToWoolworths", items }, "*"); window.postMessage({ action: "sendToColes", items }, "*"); } }, [isMobileApp]);
+  const sendToBoth = useCallback((items: { vendor_product_code: string, quantity: number }[]) => { 
+    if (isMobileApp && Capacitor.isNativePlatform()) { 
+        toast.error("Sending to both stores at once is not currently supported on mobile."); 
+    } else { 
+        window.postMessage({ action: "sendToWoolworths", items }, "*"); 
+        window.postMessage({ action: "sendToColes", items }, "*"); 
+    } 
+  }, [isMobileApp]);
+
   const setPredictedItemsInContext = useCallback((items: GroceryItem[]) => setPredicted(items), []);
   const setOrderedItemsInContext = useCallback((items: GroceryItem[]) => setOrdered(items), []);
-  const allProductsForCart: GroceryItem[] = useMemo(() => { const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { if (typeof p.db_id !== 'number') return null; const price = typeof p.price === 'number' ? p.price : 0; return { id: p.db_id, item_name: p.product_name ?? 'Unknown', price, category: p.category_path ?? 'Shop', image_url: p.image_url ?? undefined, woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, coles_product_id: p.vendor === 'coles' ? p.id : undefined, vendor: p.vendor, prices: { woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] }, was_price: p.was_price ?? undefined }; }).filter((item): item is GroceryItem => item !== null); const uniqueMap: Record<number, GroceryItem> = {}; [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { if (item?.id) { const existing = uniqueMap[item.id] || {}; uniqueMap[item.id] = { ...existing, ...item }; } }); return Object.values(uniqueMap); }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
+  const allProductsForCart: GroceryItem[] = useMemo(() => { 
+      const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { 
+          if (typeof p.db_id !== 'number') return null; 
+          const price = typeof p.price === 'number' ? p.price : 0; 
+          return { 
+              id: p.db_id, 
+              item_name: p.product_name ?? 'Unknown', 
+              price, 
+              category: p.category_path ?? 'Shop', 
+              image_url: p.image_url ?? undefined, 
+              woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
+              coles_product_id: p.vendor === 'coles' ? p.id : undefined, 
+              vendor: p.vendor, 
+              prices: { 
+                  woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], 
+                  coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] 
+              }, 
+              was_price: p.was_price ?? undefined 
+          }; 
+      }).filter((item): item is GroceryItem => item !== null); 
+      
+      const uniqueMap: Record<number, GroceryItem> = {}; 
+      [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { 
+          if (item?.id) { 
+              const existing = uniqueMap[item.id] || {}; 
+              uniqueMap[item.id] = { ...existing, ...item }; 
+          } 
+      }); 
+      return Object.values(uniqueMap); 
+  }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
 
   return (
     <CartContext.Provider value={{
       selectedItems, setSelectedItems, allProductsForCart, cartOpen, toggleCart,
       vendorFilter, setVendorFilter, sendToStore, sendToBoth,
       shopProductsByVendor, handleShopProductsUpdate,
-      handleQuantityChange, clearAll,
+      handleQuantityChange, 
+      handleSwap,
+      clearAll,
       setPredictedItemsInContext, setOrderedItemsInContext, addDynamicProducts,
       loginRequest, clearLoginRequest, isGuidedSearchActive,
       guidedItems,

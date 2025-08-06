@@ -29,6 +29,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     sendToBoth,
     allProductsForCart,
     handleQuantityChange,
+    handleSwap,
     clearAll,
     addDynamicProducts,
     startGuidedSearch,
@@ -86,6 +87,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           selectedItems={selectedItems}
           groceryItems={allProductsForCart}
           onQuantityChange={handleQuantityChange}
+          onSwap={handleSwap} 
           onClearAll={clearAll}
           vendorFilter={vendorFilter}
           setVendorFilter={setVendorFilter} // <-- This prop is now correctly passed
@@ -100,6 +102,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           groceryItems={allProductsForCart}
           onQuantityChange={handleQuantityChange}
           onClearAll={clearAll}
+          onSwap={handleSwap} 
           vendorFilter={vendorFilter}
           setVendorFilter={setVendorFilter} // The desktop cart also needs it
           sendToStore={sendToStore}

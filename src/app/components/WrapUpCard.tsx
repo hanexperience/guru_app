@@ -28,7 +28,7 @@ const cardVariants = {
 export default function WrapUpCard() {
   return (
     <MotionLink
-      href="/grocery_unwrapped"
+      href="/journeypage"
       className="block cursor-pointer rounded-2xl bg-gradient-to-br from-green-400 via-emerald-500 to-green-600 p-6 text-white shadow-lg hover:shadow-2xl transition-shadow duration-200"
       variants={cardVariants}
       initial="initial"

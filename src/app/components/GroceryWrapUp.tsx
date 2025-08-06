@@ -68,7 +68,7 @@ export default function GroceryWrapUp() {
       setLoading(true);
       try {
         // ✅ FIX: Use the existing Supabase token directly
-        const res = await fetch(`${API_URL}/generate_wrapup`, {
+        const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-wrapup`, {
           method: 'POST',
           headers: {
             // Use the valid token from the user's current session
