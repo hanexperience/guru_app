@@ -1,13 +1,16 @@
-// supabase/functions/analyze-cart/index.ts
+// /supabase/functions/analyze-cart/index.ts
 
-import { createClient } from '@supabase/supabase-js'
-import {
-  fetchUserPreferences,
-  buildInitialAnalysisPrompt,
-  callMistralAgent,
-  parseJsonResponse,
-  buildCandidatePickingPrompt,
-} from '../_shared/aiUtils.ts'
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0'
+import { serve } from 'https://deno.land/std@0.178.0/http/server.ts'
+
+// --- CORS HEADERS ---
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+// --- MISTRAL API DETAILS ---
+const MISTRAL_API_KEY = Deno.env.get('MISTRAL_API_KEY')
 
 // --- TYPE DEFINITIONS ---
 interface ClientCartItem {
@@ -20,176 +23,182 @@ interface ClientCartItem {
   image_url?: string | null;
   category_path?: string;
 }
-interface EnrichedOriginalItem {
-  db_id: number;
-  product_id: string;
-  name: string;
-  quantity: number;
-  price: number;
-  image_url?: string | null;
-  vendor_product_code: string;
-  canonical_department?: string | null;
-}
-interface EnrichedAlternative {
-  db_id: number;
-  product_id: string;
-  item_name: string;
-  name: string;
-  price: number;
-  unit_price?: any;
-  image_url?: string | null;
-  reason: string;
-  vendor_product_code: string;
-  store?: 'woolworths' | 'coles';
-  vendor?: 'woolworths' | 'coles';
-  woolworths_product_id?: string;
-  coles_product_id?: string;
-  canonical_department?: string | null;
-}
+
 interface EnrichedRecommendation {
-  original_item: EnrichedOriginalItem;
-  alternatives: EnrichedAlternative[];
+  original_item: any;
+  alternatives: any[];
 }
+
 interface FinalAnalyzeResponse {
   analysisId?: number;
   overall_alignment: number;
   alignment_breakdown: Record<string, number>;
   recommendations: EnrichedRecommendation[];
 }
+
 interface AIParsedResponse {
   overall_alignment: number;
   alignment_breakdown: Record<string, number>;
   recommendations: any[];
 }
-interface DbCandidate {
-  id: number;
-  product_id: string;
-  product_name: string;
-  price: number;
-  unit_price?: string | null;
-  image_url?: string | null;
-  store?: string;
-  canonical_department?: string | null;
-  similarity_score: number;
+
+// --- AI UTILS ---
+async function fetchUserPreferences(supabase: SupabaseClient, userId: string) {
+    const { data, error } = await supabase
+        .from('users')
+        .select('diet_type, food_allergies, goals, grocery_budget')
+        .eq('user_id', userId)
+        .single();
+    if (error) throw new Error(`Failed to fetch user preferences: ${error.message}`);
+    return data;
 }
 
 
-// --- HELPER FUNCTIONS ---
-function formatOriginalItem(item: ClientCartItem, specificDepartment?: string | null): EnrichedOriginalItem {
-  return {
-    db_id: item.db_id,
-    product_id: item.product_id,
-    name: item.name,
-    quantity: item.quantity,
-    price: item.price,
-    image_url: item.image_url || null,
-    vendor_product_code: item.product_id,
-    canonical_department: specificDepartment || item.category_path || null,
-  };
-}
-function formatAlternative(
-  altCandidate: any,
-  reason: string,
-  pickedSku?: string
-): EnrichedAlternative {
-  const store = altCandidate.store as 'woolworths' | 'coles' | undefined;
-  const product_sku = pickedSku || altCandidate.product_id;
-  const productName = altCandidate.product_name || 'Unnamed Product';
-  return {
-    db_id: altCandidate.id,
-    product_id: product_sku,
-    item_name: productName,
-    name: productName,
-    price: altCandidate.price,
-    unit_price: altCandidate.unit_price,
-    image_url: altCandidate.image_url,
-    reason: reason,
-    vendor_product_code: product_sku,
-    store: store,
-    vendor: store,
-    woolworths_product_id: store === 'woolworths' ? product_sku : undefined,
-    coles_product_id: store === 'coles' ? product_sku : undefined,
-    canonical_department: altCandidate.canonical_department,
-  };
-}
+function buildInitialAnalysisPrompt(userId: string, items: any[], userPrefs: any, axes: string[]) {
+    // This new, more detailed prompt gives the AI a clear role and instructions.
+    return `
+      You are an expert grocery shopping assistant. Your goal is to analyze the user's shopping cart and find opportunities for improvement based on their stated preferences and the analysis axes provided. You must be critical and proactive in identifying potential swaps.
 
+      **Analysis Axes:** ${axes.join(', ')}
 
-// Function to create a JSON response with CORS headers
-function createJsonResponse(data: any, status: number) {
-  return new Response(JSON.stringify(data), {
-    headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    },
-    status: status,
-  });
+      **User ID:** ${userId}
+
+      **User Preferences:**
+      ${JSON.stringify(userPrefs, null, 2)}
+
+      **Cart Items:**
+      ${JSON.stringify(items.map(i => ({ product_id: i.product_id, name: i.name, price: i.price, quantity: i.quantity, category_path: i.category_path })), null, 2)}
+
+      **Your Task:**
+      1.  Review each item in the "Cart Items" list against the "User Preferences" and "Analysis Axes".
+      2.  Identify **any and all** items that have poor alignment. An item has poor alignment if, for example:
+          - It's potentially too expensive for its category (for the 'budget' axis).
+          - It conflicts with the user's dietary goals, like being high in sugar or low in protein (for 'diet' or 'protein' axes).
+          - It contains a known or likely allergen (for the 'allergies' axis).
+          - A more sustainable option might be available (for the 'sustainability' axis).
+      3.  For each poorly aligned item you identify, create an entry in the "recommendations" array.
+
+      **Output Format:**
+      You MUST return ONLY a valid JSON object. Do not include any other text, greetings, or explanations. The JSON must follow this exact format:
+      {
+        "overall_alignment": <A score from 0 to 100 representing the overall quality of the cart>,
+        "alignment_breakdown": { "diet": <score>, "budget": <score>, "allergies": <score> },
+        "recommendations": [
+          {
+            "original_item": { "product_id": "PRODUCT_ID_OF_POOR_ITEM", "name": "PRODUCT_NAME_OF_POOR_ITEM" },
+            "reason_for_swap": "A brief but clear explanation of WHY this item is poorly aligned with the user's goals."
+          }
+        ]
+      }
+
+      If you find NO items that can be improved, and only in that case, return an empty "recommendations" array. Be thorough and critical in your analysis.
+    `;
 }
 
-Deno.serve(async (req) => {
-  // Handle CORS preflight requests for browser-based calls
+function buildCandidatePickingPrompt(originalItemName: string, originalProductId: string, originalPrice: number, originalVendor: string, department: string | null, candidates: any[], userPrefs: any, axes: string[]) {
+    return `
+      Given the original item and a list of potential alternatives, pick the best 1-3 replacements.
+      Focus on the user's preferences for these axes: ${axes.join(', ')}.
+
+      Original Item:
+      - Name: ${originalItemName}
+      - Product ID: ${originalProductId}
+      - Price: ${originalPrice}
+      - Store: ${originalVendor}
+      - Department: ${department || 'Any'}
+
+      User Preferences: ${JSON.stringify(userPrefs, null, 2)}
+
+      Candidates:
+      ${JSON.stringify(candidates.map(c => ({ product_id: c.product_id, name: c.product_name, price: c.price, store: c.store, similarity: c.similarity_score })), null, 2)}
+
+      Return ONLY a valid JSON array of the best candidates in this exact format:
+      [
+        { "product_id": "CANDIDATE_ID", "name": "CANDIDATE_NAME", "reason": "EXPLANATION_OF_CHOICE" }
+      ]
+    `;
+}
+
+async function callMistralAI(prompt: string, expectJson: boolean = true) {
+    const response = await fetch(`https://api.mistral.ai/v1/chat/completions`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${MISTRAL_API_KEY}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            model: 'mistral-large-latest',
+            messages: [{ role: 'user', content: prompt }],
+            ...(expectJson && { response_format: { type: "json_object" } })
+        })
+    });
+    if (!response.ok) {
+        const errorBody = await response.text();
+        throw new Error(`Mistral API failed with status ${response.status}: ${errorBody}`);
+    }
+    const result = await response.json();
+    return result.choices[0].message.content;
+}
+
+function parseJsonResponse<T>(rawJson: string, context: string): T {
+    try {
+        return JSON.parse(rawJson) as T;
+    } catch (e) {
+        console.error(`[DEBUG] Failed to parse JSON for ${context}. Raw data:`, rawJson);
+        throw new Error(`AI response for ${context} was not valid JSON.`);
+    }
+}
+
+// --- MAIN SERVER LOGIC ---
+serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' } });
+    return new Response('ok', { headers: corsHeaders });
   }
 
   try {
-    const MISTRAL_AGENT_ID = Deno.env.get('MISTRAL_AGENT_ID') || '';
+    console.log("--- DEBUG: ANALYZE-CART FUNCTION START ---");
+    const { items: clientCartItemsInput, axes = ['diet', 'budget', 'allergies'] } = await req.json();
+    
     const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SERVICE_ROLE_KEY')!
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SERVICE_ROLE_KEY') ?? ''
     );
+    const authHeader = req.headers.get('Authorization')!;
+    const { data: { user } } = await supabaseAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
+    if (!user) throw new Error("User not found");
+    const user_id = user.id;
 
-    const body = await req.json();
-    const {
-      user_id,
-      items: clientCartItemsInput,
-      axes = ['diet', 'budget', 'allergies'],
-    } = body as {
-      user_id: string;
-      items: ClientCartItem[] | ClientCartItem;
-      axes?: string[];
-    };
-
-    const clientCartItems: ClientCartItem[] = Array.isArray(clientCartItemsInput)
-      ? clientCartItemsInput
-      : (clientCartItemsInput ? [clientCartItemsInput] : []);
-
-    if (!user_id || clientCartItems.length === 0) {
-      return createJsonResponse(
-        { error: 'user_id and a non-empty array of items are required.' },
-        400
-      );
+    const clientCartItems: ClientCartItem[] = Array.isArray(clientCartItemsInput) ? clientCartItemsInput : [clientCartItemsInput];
+    if (clientCartItems.length === 0) {
+      throw new Error('A non-empty array of items is required.');
     }
+    console.log(`[DEBUG] Received ${clientCartItems.length} items from client.`);
 
     let finalRecommendations: EnrichedRecommendation[] = [];
     let itemsForAI: ClientCartItem[] = [];
-    let initialAIAnalysis: AIParsedResponse | null = null; 
+    let initialAIAnalysis: AIParsedResponse | null = null;
 
     // --- STAGE 1: HEURISTICS ---
+    console.log("--- DEBUG: STAGE 1: HEURISTICS START ---");
     for (const item of clientCartItems) {
       let easyWinFound = false;
-
-      const { data: priceMatch } = await supabaseAdmin.rpc(
-        'find_direct_price_match',
-        { product_db_id: item.db_id, original_price: item.price }
-      );
+      const { data: priceMatch } = await supabaseAdmin.rpc('find_direct_price_match', { product_db_id: item.db_id, original_price: item.price });
       if (priceMatch) {
+        console.log(`[DEBUG] Heuristic WIN for "${item.name}": Found direct price match.`);
         finalRecommendations.push({
-          original_item: formatOriginalItem(item),
-          alternatives: [formatAlternative(priceMatch, `Found the same item for less at ${priceMatch.store}.`)],
+          original_item: { ...item, vendor_product_code: item.product_id },
+          alternatives: [{ ...priceMatch, item_name: priceMatch.product_name, name: priceMatch.product_name, reason: `Found the same item for less at ${priceMatch.store}.`, vendor_product_code: priceMatch.product_id }],
         });
         easyWinFound = true;
       }
 
       if (!easyWinFound) {
-        const { data: storeBrand } = await supabaseAdmin.rpc(
-          'find_store_brand_equivalent',
-          { product_db_id: item.db_id, original_price: item.price }
-        );
+        const { data: storeBrand } = await supabaseAdmin.rpc('find_store_brand_equivalent', { product_db_id: item.db_id, original_price: item.price });
         if (storeBrand) {
+          console.log(`[DEBUG] Heuristic WIN for "${item.name}": Found store brand equivalent.`);
           finalRecommendations.push({
-            original_item: formatOriginalItem(item),
-            alternatives: [formatAlternative(storeBrand, 'A cheaper store-brand alternative is available.')],
+            original_item: { ...item, vendor_product_code: item.product_id },
+            alternatives: [{ ...storeBrand, item_name: storeBrand.product_name, name: storeBrand.product_name, reason: 'A cheaper store-brand alternative is available.', vendor_product_code: storeBrand.product_id }],
           });
           easyWinFound = true;
         }
@@ -199,73 +208,61 @@ Deno.serve(async (req) => {
         itemsForAI.push(item);
       }
     }
-    
+    console.log(`[DEBUG] Heuristics complete. Found ${finalRecommendations.length} easy wins. ${itemsForAI.length} items remaining for AI.`);
+
     // --- STAGE 2: AI ANALYSIS ---
     if (itemsForAI.length > 0) {
-      const userPrefs = await fetchUserPreferences(user_id);
+      console.log("--- DEBUG: STAGE 2: AI ANALYSIS START ---");
+      const userPrefs = await fetchUserPreferences(supabaseAdmin, user_id);
       const initialAnalysisPrompt = buildInitialAnalysisPrompt(user_id, itemsForAI, userPrefs, axes);
       
-      const rawInitialAIResponse = await callMistralAgent(initialAnalysisPrompt, MISTRAL_AGENT_ID);
+      console.log("[DEBUG] Sending initial analysis prompt to Mistral...");
+      const rawInitialAIResponse = await callMistralAI(initialAnalysisPrompt);
+      console.log("[DEBUG] Raw initial AI response:", rawInitialAIResponse);
+
       initialAIAnalysis = parseJsonResponse<AIParsedResponse>(rawInitialAIResponse, 'initial analysis');
+      console.log("[DEBUG] Parsed initial AI analysis:", JSON.stringify(initialAIAnalysis, null, 2));
       
-      if (initialAIAnalysis && Array.isArray(initialAIAnalysis.recommendations)) {
-        const enrichedRecommendationsPromises = initialAIAnalysis.recommendations.map(
-          async (recFromAI) => {
-            if (!recFromAI || !recFromAI.original_item) return null;
-            const originalClientItemData = itemsForAI.find(cItem => cItem.product_id === recFromAI.original_item.product_id);
-            if (!originalClientItemData) return null;
+      if (initialAIAnalysis?.recommendations && initialAIAnalysis.recommendations.length > 0) {
+        const enrichedPromises = initialAIAnalysis.recommendations.map(async (recFromAI) => {
+          const originalClientItem = itemsForAI.find(c => c.product_id === recFromAI.original_item.product_id);
+          if (!originalClientItem) return null;
 
-            let departmentFilter = originalClientItemData.category_path || null;
-            const { data: catAssignData } = await supabaseAdmin
-              .from('product_category_assignments')
-              .select('categories!inner(id, name, level)')
-              .eq('product_id', originalClientItemData.db_id)
-              .order('level', { foreignTable: 'categories', ascending: false })
-              .limit(1)
-              .single();
+          console.log(`--- DEBUG: ENRICHING RECOMMENDATION FOR: "${originalClientItem.name}" ---`);
+          const { data: candidates } = await supabaseAdmin.rpc('get_products_with_similarity', {
+            search_term: originalClientItem.name,
+            department_filter: originalClientItem.category_path,
+            store_filter: originalClientItem.vendor,
+            price_min: originalClientItem.price * 0.7,
+            price_max: originalClientItem.price * 1.3,
+            exclude_db_id: originalClientItem.db_id,
+            result_limit: 10,
+          });
+          console.log(`[DEBUG] Found ${candidates?.length || 0} DB candidates for alternatives.`);
 
-            if (catAssignData && catAssignData.categories) {
-                departmentFilter = catAssignData.categories.name;
-            }
+          let alternatives: any[] = [];
+          if (candidates && candidates.length > 0) {
+            const pickingPrompt = buildCandidatePickingPrompt(originalClientItem.name, originalClientItem.product_id, originalClientItem.price, originalClientItem.vendor, originalClientItem.category_path || null, candidates, userPrefs, axes);
             
-            const { data: dbCandidatesRpc } = await supabaseAdmin.rpc('get_products_with_similarity', {
-                search_term: originalClientItemData.name,
-                department_filter: departmentFilter,
-                store_filter: originalClientItemData.vendor,
-                price_min: originalClientItemData.price * 0.7,
-                price_max: originalClientItemData.price * 1.3,
-                exclude_db_id: originalClientItemData.db_id,
-                result_limit: 10,
-            });
+            console.log(`[DEBUG] Sending candidate picking prompt for "${originalClientItem.name}"...`);
+            const picksRaw = await callMistralAI(pickingPrompt);
+            console.log("[DEBUG] Raw AI picks response:", picksRaw);
 
-            const validDbCandidates: DbCandidate[] = (dbCandidatesRpc || []).filter((c: any) => c.similarity_score >= 0.1);
+            const picks = parseJsonResponse<any[]>(picksRaw, 'candidate picks');
+            console.log("[DEBUG] Parsed AI picks:", JSON.stringify(picks, null, 2));
             
-            let enrichedAlts: EnrichedAlternative[] = [];
-            if (validDbCandidates.length > 0) {
-              const candidatePickingPrompt = buildCandidatePickingPrompt(originalClientItemData.name, originalClientItemData.product_id, originalClientItemData.price, originalClientItemData.vendor, departmentFilter, validDbCandidates, userPrefs, axes);
-              const pickRaw = await callMistralAgent(candidatePickingPrompt, MISTRAL_AGENT_ID);
-              const picksFromAI = parseJsonResponse<any[]>(pickRaw, 'candidate picks');
-
-              if (picksFromAI.length > 0) {
-                enrichedAlts = picksFromAI.map((pick) => {
-                  const pickedDbCandidate = validDbCandidates.find(c => c.product_id === pick.product_id && c.product_name === pick.name);
-                  if (pickedDbCandidate) {
-                    return formatAlternative(pickedDbCandidate, pick.reason, pick.product_id);
-                  }
-                  return null;
-                }).filter(alt => alt !== null) as EnrichedAlternative[];
-              }
-            }
-
-            return {
-              original_item: formatOriginalItem(originalClientItemData, departmentFilter),
-              alternatives: enrichedAlts,
-            };
+            alternatives = picks.map(pick => {
+              const dbCandidate = candidates.find(c => c.product_id === pick.product_id);
+              if (!dbCandidate) return null;
+              return { ...dbCandidate, item_name: dbCandidate.product_name, name: dbCandidate.product_name, reason: pick.reason, vendor_product_code: dbCandidate.product_id };
+            }).filter(Boolean);
           }
-        );
-
-        const successfulAIRecommendations = (await Promise.all(enrichedRecommendationsPromises)).filter((rec): rec is EnrichedRecommendation => rec !== null);
-        finalRecommendations.push(...successfulAIRecommendations);
+          
+          return { original_item: { ...originalClientItem, vendor_product_code: originalClientItem.product_id }, alternatives };
+        });
+        
+        const aiRecs = (await Promise.all(enrichedPromises)).filter(Boolean) as EnrichedRecommendation[];
+        finalRecommendations.push(...aiRecs);
       }
     }
 
@@ -276,25 +273,31 @@ Deno.serve(async (req) => {
       recommendations: finalRecommendations,
     };
 
-    const { data: savedAnalysis, error: saveError } = await supabaseAdmin.from('cart_analyses').insert({
+    console.log("--- DEBUG: FINALIZING RESPONSE ---");
+    console.log("Final recommendations object:", JSON.stringify(finalResponsePayload, null, 2));
+
+    const { data: savedAnalysis } = await supabaseAdmin.from('cart_analyses').insert({
       user_id,
       alignment_breakdown: finalResponsePayload.alignment_breakdown,
-      recommendations: finalResponsePayload.recommendations, 
-      applied_swaps: [], 
+      recommendations: finalResponsePayload.recommendations,
+      applied_swaps: [],
       axes,
     }).select('id').single();
 
-    if (saveError) {
-      console.error('[Analyzer Route] Supabase error saving analysis:', saveError);
-    } else if (savedAnalysis) {
+    if (savedAnalysis) {
       finalResponsePayload.analysisId = savedAnalysis.id;
     }
 
-    return createJsonResponse(finalResponsePayload, 200);
+    return new Response(JSON.stringify(finalResponsePayload), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 200,
+    });
 
   } catch (err: any) {
-    console.error('🛑 [analyze-cart function] Error:', err.message);
-    const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-    return createJsonResponse({ error: 'An unexpected error occurred during analysis.', details: errorMessage }, 500);
+    console.error('--- DEBUG: FATAL ERROR in analyze-cart function ---', err.message);
+    return new Response(JSON.stringify({ error: err.message }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 500,
+    });
   }
 });
