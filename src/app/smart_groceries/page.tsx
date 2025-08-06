@@ -284,30 +284,26 @@ export default function SmartGroceries() {
     });
 }, []); // The empty array ensures this runs only once on mount
 
-// Effect to fetch "My Lists" data
 useEffect(() => {
-  // 1. CACHING: If data already exists, don't re-fetch.
+  // This caching logic is now more effective without the loop
   if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
       setIsLoadingGroceries(false);
       return;
   }
 
-  // 2. UNIVERSAL CHECKS: User must be logged in and have completed onboarding for both platforms.
   if (!userId || !onboardingComplete) {
     setIsLoadingGroceries(false);
     return;
   }
   
-  // 3. DESKTOP-SPECIFIC CHECKS: For desktop, we still require the extension and invoices.
   if (!isMobileApp) {
     if (!extensionInstalled || invoicesUploaded === 0) {
       setIsLoadingGroceries(false);
-      setShowUploadPrompt(true); // Show prompt if desktop pre-requisites are not met
+      setShowUploadPrompt(true);
       return;
     }
   }
 
-  // 4. ATTEMPT FETCH: If the checks above pass, proceed to fetch groceries.
   setIsLoadingGroceries(true);
   setShowUploadPrompt(false);
   
@@ -334,13 +330,10 @@ const fetchWithRetry = async (url: string, token: string | null, retries = 2, de
 
   const fetchAllGroceries = async () => {
     try {
-      // We already have the session object from the useSupabaseSession hook,
-      // so we don't need the extra login call here.
       if (!session?.access_token) {
         throw new Error("Authentication token not available.");
       }
       
-      // Define the headers once to be reused
       const headers = {
           'Authorization': `Bearer ${session.access_token}`
       };
@@ -350,20 +343,16 @@ const fetchWithRetry = async (url: string, token: string | null, retries = 2, de
         fetch(`${API_URL}/get_ordered_groceries`, { headers }).then(res => res.json())
       ]);
     
-    // 5. MOBILE-SPECIFIC CHECK: After fetching, check if mobile users have any predictions.
     if (isMobileApp) {
       const predictions = predictedData?.predicted_groceries;
-      const hasPredictions = predictions && Object.keys(predictions).length > 0 && Object.values(predictions).some(arr => arr.length > 0);
+      const hasPredictions = predictions && Object.keys(predictions).length > 0 && Object.values(predictions).some(arr => (arr as any[]).length > 0);
       
       if (!hasPredictions) {
-        // THE FIX: Instead of showing the prompt on mobile, we simply stop here.
-        // The empty state message in the render function will be shown instead.
         setIsLoadingGroceries(false);
         return;
       }
     }
 
-    // --- Data enrichment logic from previous fix ---
     const allItemsFromApi = [
       ...Object.values(predictedData?.predicted_groceries || {}).flat(),
       ...Object.values(orderedData?.ordered_groceries || {}).flat()
@@ -417,7 +406,6 @@ const fetchWithRetry = async (url: string, token: string | null, retries = 2, de
     }
   } catch (e: any) {
       console.error("All fetch retries failed:", e.message);
-      // THE FIX: Only show the upload prompt on error if it's NOT mobile.
       if (!isMobileApp) {
         setShowUploadPrompt(true);
       }
@@ -425,9 +413,9 @@ const fetchWithRetry = async (url: string, token: string | null, retries = 2, de
     setIsLoadingGroceries(false);
   }
 };
-
   fetchAllGroceries();
-}, [userId, onboardingComplete, isMobileApp, extensionInstalled, invoicesUploaded, groceries, orderedGroceries, session]);
+}, [userId, onboardingComplete, isMobileApp, extensionInstalled, invoicesUploaded, session]);
+
 
 useEffect(() => {
     const handleExtensionResponse = (event: MessageEvent) => {
@@ -697,7 +685,7 @@ useEffect(() => {
 
     fetchProducts();
   }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate]);
-  
+
   useEffect(() => {
     if (viewMode === 'compare' && itemsForComparison.length > 0) {
       setLoadingAlternatives(true);

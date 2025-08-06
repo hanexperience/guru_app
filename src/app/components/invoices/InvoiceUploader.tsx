@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageCircle, Receipt, ShoppingCart, ArrowRight, X, Loader2, PartyPopper } from "lucide-react";
+import { MessageCircle, Receipt, ShoppingCart, ArrowRight, X, Loader2, PartyPopper, CheckCircle } from "lucide-react"; // Added CheckCircle
 import { useRouter } from "next/navigation";
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
@@ -55,37 +55,24 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   const [colesProcessed, setColesProcessed] = useState(0);
   const totalInvoices = useRef(0);
   const processedInvoices = useRef(0);
+
+  // This useEffect for session management is correct and doesn't need changes.
   useEffect(() => {
-    // Get the session and set the token from Supabase directly
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.access_token) {
-          console.log('[AUTH] Supabase session found. Setting auth token.');
           setAuthToken(session.access_token);
           setSession(session);
           setIsSessionReady(true);
       } else {
-          console.error("[AUTH] No Supabase session found. Redirecting to login.");
           router.replace('/auth/login');
       }
     });
-  
-    // Also, listen for authentication changes to handle token refreshes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.access_token) {
-          console.log('[AUTH] Auth state changed. Setting new auth token.');
-          setAuthToken(session.access_token);
-          setSession(session);
-      } else {
-          console.log('[AUTH] Auth state changed to signed out. Clearing token.');
-          setAuthToken(null);
-          setSession(null);
-      }
+      setAuthToken(session?.access_token ?? null);
+      setSession(session);
     });
-  
     const storedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
     if (storedTheme) setTheme(storedTheme);
-    
-    // Cleanup the listener when the component unmounts
     return () => {
       subscription?.unsubscribe();
     };
@@ -101,61 +88,89 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     }
   }, [uploading]);
 
-const handleWoolworthsSync = () => {
-    if (!extensionInstalled) return toast.error("Please install the browser extension first.");
-    
-    setUploading(true);
-    setUploadingStore("woolworths");
-    
-    // --- FIX: Revert to the original, simple message. No token is needed here. ---
-    window.postMessage({ action: "syncWoolworthsPastShops" }, "*");
-};
+  // ✅ MODIFIED: This function now just sends the message.
+  // The UI state is set before this is called.
+  const handleWoolworthsSync = () => {
+      if (!extensionInstalled || !session?.user?.id) return;
+      window.postMessage({ action: "syncWoolworthsPastShops" }, "*");
+  };
 
-const handleColesSync = () => {
+  // ✅ MODIFIED: This function now just sends the message.
+  const handleColesSync = () => {
+      if (!extensionInstalled || !session?.user?.id) return;
+      window.postMessage({ 
+          action: "getColesInvoices", 
+          userId: session.user.id
+      }, "*");
+  };
+  
+  // ✅ MODIFIED: This function now sets the initial loading state.
+  const startWoolworths = () => {
     if (!extensionInstalled) return toast.error("Please install the browser extension first.");
-    
-    // --- FIX: Check for the session and pass the user ID ---
-    if (session?.user?.id) {
+    if (!isSessionReady) return toast.error("Session not ready, please wait.");
+
+    setPromptConfig({
+      title: 'Sync Woolworths History',
+      message: "Please ensure you are logged into Woolworths in another browser tab before continuing.",
+      gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
+      onConfirm: () => {
+        setPromptConfig(null);
+        // Set initial loading state immediately
+        setUploading(true);
+        setUploadingStore("woolworths");
+        setStatusText("Connecting to browser extension...");
+        setProgress(5);
+        // Call the sync function
+        handleWoolworthsSync();
+      },
+    });
+  };
+
+  // ✅ MODIFIED: This function now sets the initial loading state.
+  const startColes = () => {
+    if (!extensionInstalled) return toast.error("Please install the browser extension first.");
+    if (!isSessionReady) return toast.error("Session not ready, please wait.");
+
+    setPromptConfig({
+      title: 'Sync Coles History',
+      message: "This will open the extension to sync your Coles purchase history. Please ensure you are logged in.",
+      gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
+      onConfirm: () => {
+        setPromptConfig(null);
+        // Set initial loading state immediately
         setUploading(true);
         setUploadingStore("coles");
-        window.postMessage({ 
-            action: "getColesInvoices", 
-            userId: session.user.id // Pass the user's ID
-        }, "*");
-    } else {
-        toast.error("Your session is not ready yet. Please wait a moment and try again.");
-    }
-};
+        setStatusText("Connecting to browser extension...");
+        setProgress(5);
+        // Call the sync function
+        handleColesSync();
+      },
+    });
+  };
 
-  const startWoolworths = () => setPromptConfig({
-    title: 'Sync Woolworths History',
-    message: "Please ensure you are logged into Woolworths in another browser tab before continuing.",
-    gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
-    onConfirm: () => { setPromptConfig(null); handleWoolworthsSync(); },
-  });
-
-  const startColes = () => setPromptConfig({
-    title: 'Sync Coles History',
-    message: "This will open the extension to sync your Coles purchase history. Please ensure you are logged in.",
-    gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
-    onConfirm: () => { setPromptConfig(null); handleColesSync(); },
-  });
 
   useEffect(() => {
     if (colesTotal > 0 && colesProcessed > 0 && colesProcessed === colesTotal) {
       console.log("[React] Coles batch processing complete. Showing completion prompt.");
+      setStatusText("Analysis complete!");
+      setProgress(100);
       toast.success("Coles sync complete!");
-      setUploading(false);
-      setCompletedStore("coles");
-      setShowCompletionPrompt(true);
-      // Reset state for next run
+      
+      setTimeout(() => {
+        setUploading(false);
+        setCompletedStore("coles");
+        setShowCompletionPrompt(true);
+        if (onSuccess) onSuccess();
+      }, 1500);
+
       setColesTotal(0);
       setColesProcessed(0);
       totalInvoices.current = 0;
       processedInvoices.current = 0;
-      if (onSuccess) onSuccess();
     }
   }, [colesProcessed, colesTotal, router, onSuccess]);
+
+
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -163,6 +178,57 @@ const handleColesSync = () => {
       const { action, status, message, invoice_id, base64Pdf, total, site, loginUrl, processed, text } = event.data;
 
       switch (action) {
+        
+        // ✅ NEW: Handle this new message from the extension
+        case "scrapingStarted":
+            console.log(`[React] Extension has started scraping ${site}.`);
+            setStatusText(`Analyzing your ${site} purchase history...`);
+            setProgress(15); // Show a bit more progress
+            break;
+
+        case "startColesBatch":
+            console.log(`[React] Coles batch started. Total invoices: ${total}`);
+            totalInvoices.current = total;
+            processedInvoices.current = 0;
+            setColesTotal(total);
+            setColesProcessed(0);
+            setProgress(25); // Start the main progress bar
+            setStatusText(`Found ${total} invoices. Starting upload...`);
+            break;
+
+        // The rest of the logic remains the same as the previous fix
+        case "processColesInvoiceBase64":
+          if (!authToken) {
+              toast.error("Authentication error: Token not available.");
+              processedInvoices.current += 1;
+              setColesProcessed(prev => prev + 1);
+              return;
+          }
+
+          fetch(`${RAILWAY_URL}/process_coles_base64`, {
+            method: "POST",
+            headers: { 
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${authToken}`
+            },
+            body: JSON.stringify({ invoice_id, pdf_base64: base64Pdf })
+          })
+          .catch(err => {
+              console.error(`Error processing invoice ${invoice_id}:`, err);
+          })
+          .finally(() => {
+              processedInvoices.current += 1;
+              setColesProcessed(prev => prev + 1);
+              if (totalInvoices.current > 0) {
+                  const baseProgress = 25;
+                  const processingProgress = (processedInvoices.current / totalInvoices.current) * 75;
+                  setProgress(baseProgress + processingProgress);
+                  setStatusText(`Processing ${processedInvoices.current} / ${totalInvoices.current} invoices...`);
+              }
+          });
+          break;
+
+
         case "loginRequired":
           console.log(`[React] Login required for ${site}.`);
           setUploading(false);
@@ -178,18 +244,6 @@ const handleColesSync = () => {
             },
           });
           break;
-
-        case "startColesBatch":
-            console.log(`[React] Coles batch started. Total invoices: ${total}`);
-            setUploading(true);
-            setUploadingStore("coles");
-            totalInvoices.current = total;
-            processedInvoices.current = 0;
-            setProgress(0);
-            setColesTotal(total);
-            setColesProcessed(0);
-            setStatusText("");
-            break;
 
       case "startWoolworthsBatch":
             console.log(`[React] Woolworths batch started. Total invoices: ${total}`);
@@ -214,30 +268,6 @@ const handleColesSync = () => {
             setStatusText(text);
             setProgress(75);
             break;
-
-        case "processColesInvoiceBase64":
-          // Check that the token exists before making the call
-          if (!authToken) {
-              toast.error("Authentication error: Token not available. Please refresh.");
-              console.error("[AUTH] Tried to process Coles invoice, but no auth token was found.");
-              setColesProcessed(prev => prev + 1); // Ensure batch can finish
-              return;
-          }
-
-          fetch(`${RAILWAY_URL}/process_coles_base64`, {
-            method: "POST",
-            headers: { 
-                "Content-Type": "application/json",
-                // --- THIS HEADER IS ESSENTIAL ---
-                "Authorization": `Bearer ${authToken}`
-            },
-            body: JSON.stringify({ invoice_id, pdf_base64: base64Pdf })
-          }).then(res => {
-              // ... your existing logic for handling the response
-          });
-          break;
-
-
 
 case "woolworthsSyncComplete":
     const { status, message, data } = event.data;
@@ -302,7 +332,7 @@ case "woolworthsSyncComplete":
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [onSuccess, router, colesTotal]);
+  }, [onSuccess, router, colesTotal, authToken]);
 
   const isDark = theme === "dark";
 

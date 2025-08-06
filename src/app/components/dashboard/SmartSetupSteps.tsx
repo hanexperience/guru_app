@@ -10,7 +10,7 @@ import {
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useRouter } from "next/navigation";
 import InvoiceUploader from "../invoices/InvoiceUploader";
-import Link from "next/link"; // <-- FIX 1: Import the Link component
+import Link from "next/link"; // Import the Link component
 
 import { supabase } from "@/lib/supabaseClient";
 import { awardPoints } from "@/lib/points";
@@ -194,7 +194,7 @@ export default function SmartSetupSteps({
                 Go to Grocery Hub
               </button>
             </motion.div>
-          ) : isMobileView ? (
+          ) : isMobileView ? ( // This is the native app view
             (() => {
               const stepContent = getStepContent(1);
               if (!stepContent) return null;
@@ -215,7 +215,6 @@ export default function SmartSetupSteps({
                   {action.icon ? (
                     <div className="flex items-center gap-1 text-green-600 font-semibold">{action.icon} {action.text}</div>
                   ) : (
-                    // FIX 1: Replaced the <a> tag with <Link> for proper client-side navigation
                     <Link href={action.href} className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded">
                       {action.text} <ChevronRight size={14} />
                     </Link>
@@ -223,23 +222,22 @@ export default function SmartSetupSteps({
                 </motion.div>
               );
             })()
-          ) : (
+          ) : ( // This is the DESKTOP & WEB BROWSER view
             [1, 2].map((stepNum) => {
-              // FIX 2: Add a condition to never render step 2 if isMobileView is true.
-              // This acts as a safeguard.
-              if (isMobileView && stepNum === 2) {
-                return null;
-              }
-
               const stepContent = getStepContent(stepNum);
               if (!stepContent) return null;
 
               const { title, description, icon, action } = stepContent;
               const isActive = stepNum === activeStep;
+
+              // ✅ FIX 2: Use responsive classes. "hidden lg:flex" means this div (and the step inside it)
+              // will be hidden on small screens and only appear as a flexbox on large (lg) screens.
+              const wrapperClasses = stepNum === 2 ? "hidden lg:flex" : "flex";
+
               return (
                 <motion.div
                   key={stepNum}
-                  className={`flex items-center justify-between p-6 rounded-xl bg-white shadow ${
+                  className={`${wrapperClasses} items-center justify-between p-6 rounded-xl bg-white shadow ${
                     isActive ? "border-l-4 border-green-500" : ""
                   }`}
                   variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
@@ -257,14 +255,23 @@ export default function SmartSetupSteps({
                     <div className="flex items-center gap-1 text-green-600 font-semibold">
                       {action.icon} {action.text}
                     </div>
-                  ) : (
+                  ) : // ✅ FIX 1: Intelligently use <Link> for internal routes and <a> for external ones.
+                  action.href.startsWith("http") ? (
                     <a
                       href={action.href}
                       className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded"
-                      target={action.href?.startsWith("http") ? "_blank" : undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
                       {action.text} <ChevronRight size={14} />
                     </a>
+                  ) : (
+                    <Link
+                      href={action.href}
+                      className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded"
+                    >
+                      {action.text} <ChevronRight size={14} />
+                    </Link>
                   )}
                 </motion.div>
               );
