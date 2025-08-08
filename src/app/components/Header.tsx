@@ -16,6 +16,8 @@ import UpgradePopup from './UpgradePopup';
 import { loadStripe } from "@stripe/stripe-js";
 import { API_URL } from '@/lib/config';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+import { MessageSquare } from 'lucide-react';
+import { useChat } from "@/contexts/ChatContext";
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -39,6 +41,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
   const [listCount, setListCount] = useState(0);
+  const { toggleChat } = useChat();
 
     useEffect(() => {
     const fetchListCount = async () => {
@@ -152,65 +155,62 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     setShowUpgradePopup(false); // Close the popup immediately
 
     try {
-      const currentUser = await supabase.auth.getUser();
-      const userId = currentUser.data?.user?.id;
-      const userEmail = currentUser.data?.user?.email;
-
-      if (userId && userEmail) {
-        // ✅ MODIFIED: Directly await stripePromise here. If key was missing, stripe will be null.
-        const stripe = await stripePromise;
-        if (!stripe) {
-            console.error("Stripe.js failed to load or publishable key is missing. Cannot proceed with checkout.");
-            alert("Payment service is not ready. Please try again in a moment.");
-            return; // Exit if Stripe is not loaded
-        }
-
-        const response = await fetch(`${API_URL}/create-checkout-session`, { // ✅ This is the critical line: make sure API_URL is used
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: userId, userEmail: userEmail }),
-          credentials: "include",
-        });
-        const data = await response.json();
-        
-        // ✅ NEW: Add logging for debugging
-        console.log("Stripe API Response Data (Checkout Session):", data);
-
-        if (response.ok && data.sessionId) {
-          console.log("Received sessionId:", data.sessionId);
-          
-          // ✅ MODIFIED: Use the 'stripe' object directly obtained above
-          console.log("Redirecting to Stripe Checkout with sessionId:", data.sessionId);
-          stripe.redirectToCheckout({ sessionId: data.sessionId });
-        } else {
-          console.error('Failed to get Stripe Checkout Session ID:', data.error || data.message || 'Unknown error');
-          alert("Failed to start subscription. Please try again later."); // User-friendly alert
-        }
-      } else {
-        console.error("User ID or Email not available for checkout session.");
-        router.push("/auth/login"); // Redirect to login
+      // 1. Get the current user's session to access their auth token
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session) {
+        throw new Error("User not authenticated. Please log in again.");
       }
-    } catch (error) {
+
+      const stripe = await stripePromise;
+      if (!stripe) {
+        throw new Error("Payment service is not ready. Please try again in a moment.");
+      }
+      
+      // 2. Prepare the headers, including the Authorization token
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`, // <-- This is the critical fix
+      };
+
+      const response = await fetch(`${API_URL}/create-checkout-session`, {
+        method: 'POST',
+        headers: headers, // <-- Use the new headers object
+        // NOTE: The body is no longer needed because your function now gets the user from the token
+        body: JSON.stringify({}), 
+      });
+
+      const data = await response.json();
+      
+      if (response.ok && data.sessionId) {
+        stripe.redirectToCheckout({ sessionId: data.sessionId });
+      } else {
+        // Throw the error message from the server if it exists
+        throw new Error(data.error || 'Failed to create a checkout session.');
+      }
+    } catch (error: any) {
       console.error("Error creating Stripe checkout session:", error);
-      alert("Failed to start subscription. Please try again later."); // User-friendly alert
+      alert(`Failed to start subscription: ${error.message}`);
     }
-    // (Implementation unchanged)
   };
 
+  
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
     { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
+    { href: "/nutrition_dashboard", label: "Plate", icon: CookingPot },
     { href: "/nutrition_dashboard", label: "Prep", icon: CookingPot },
     { href: "/rewards", label: "Rewards", icon: Award },
     { href: "/journeypage", label: "Insights", icon: BarChart2 },
   ];
 
   // 2. Create a new array for mobile navigation
-  const mobileNavItems = [
-      ...navItems,
-      { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
-  ];
-
+const mobileNavItems = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
+  { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
+  { action: toggleChat, label: "Assistant", icon: MessageSquare },
+  { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
+  { href: "/rewards", label: "Rewards", icon: Award },
+];
   return (
     <>
       <nav className="fixed top-0 w-full backdrop-blur-md z-40" style={{
@@ -231,11 +231,16 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={handlePremiumClick}
-              className={`relative flex items-center justify-center p-2 rounded-full transition-colors group ${
-                isSubscribed ? "bg-purple-600 hover:bg-purple-700" : "bg-emerald-500 hover:bg-emerald-600"
+              // FIX: Padding is adjusted to look good with or without text
+              className={`relative flex items-center justify-center p-2 transition-colors group ${
+                isSubscribed ? "bg-purple-600 hover:bg-purple-700 rounded-full" 
+                : isTrialing ? "bg-emerald-500 hover:bg-emerald-600 rounded-full"
+                // When text is visible, add more horizontal padding
+                : "bg-emerald-500 hover:bg-emerald-600 rounded-full px-3" 
               }`}
               title={getPremiumTooltip()}
             >
+              {/* This is the existing "days left" badge logic */}
               {isTrialing && daysLeft !== null && daysLeft > 0 && (
                 <motion.span
                   key={daysLeft}
@@ -248,7 +253,17 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                   {daysLeft} day{daysLeft !== 1 ? 's' : ''} left
                 </motion.span>
               )}
-              <Zap size={20} className="text-white" />
+
+              <Zap size={20} className="text-white flex-shrink-0" />
+              
+              {/* NEW: Conditionally render the "Go Premium" text */}
+              {!isSubscribed && !isTrialing && (
+                <span className="ml-1.5 text-sm font-bold text-white whitespace-nowrap">
+                  Go Premium
+                </span>
+              )}
+
+              {/* This is the existing hover tooltip logic */}
               <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
                 {getPremiumTooltip()}
               </div>
@@ -296,13 +311,23 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 </motion.span>
               )}
             </motion.button>
-
+            <motion.button 
+              whileHover={{ scale: 1.05 }} 
+              onClick={toggleChat} 
+              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+              title="AI Assistant"
+            >
+              <MessageSquare size={20} className="text-emerald-500" />
+            </motion.button>
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
               <Settings size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
             </motion.button>
+
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-700" onClick={handleSignOut} title="Sign Out">
               <LogOut size={20} className={theme === "dark" ? "text-red-400" : "text-red-600"} />
             </motion.button>
+
+                      
           </div>
         </div>
       </nav>
@@ -317,11 +342,13 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         <div className="flex justify-around items-center h-16">
           {mobileNavItems.map((item) => {
             const isActive = pathname === item.href;
+            const handleClick = item.action ? item.action : () => router.push(item.href);
+
             const isListsIcon = item.href === '/shopping-lists';
             return (
               <button
                 key={item.label}
-                onClick={() => router.push(item.href)}
+                onClick={handleClick}
                 className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
                   isActive
                     ? 'text-emerald-500'

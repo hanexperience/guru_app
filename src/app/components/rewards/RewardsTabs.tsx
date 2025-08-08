@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import AvailableRewards from "./AvailableRewards";
 import { PointsProgress } from "./PointsProgress";
 import { RedemptionHistory } from "./RedemptionHistory";
+import BetaMessage from "./BetaMessage";
 
 export interface RewardExperience {
   id: number;
@@ -14,20 +15,40 @@ export interface RewardExperience {
   savings: string;
   expires: string;
   image: string;
+  // --- FIX 1: Change this field name back to 'postcode' to match your database table ---
+  postcode: string; 
 }
 
 interface RewardsTabsProps {
   availableExperiences: RewardExperience[];
   userPoints: number;
+  userLocation: string | null; 
 }
 
-export default function RewardsTabs({ availableExperiences, userPoints }: RewardsTabsProps) {
+const betaPostcodes = ['3195', '3196', '3197'];
+
+export default function RewardsTabs({ availableExperiences, userPoints, userLocation }: RewardsTabsProps) {
   const [activeTab, setActiveTab] = useState<"available" | "progress" | "history">("available");
 
+  const isUserInBetaArea = userLocation ? betaPostcodes.includes(userLocation.trim()) : false;
+  
   const tabContent = () => {
     switch (activeTab) {
       case "available":
-        return <AvailableRewards availableExperiences={availableExperiences} userPoints={userPoints} />;
+        // To debug, you can log the list before and after filtering
+        // console.log("Experiences BEFORE filter:", availableExperiences);
+        const filteredExperiences = availableExperiences.filter(exp => betaPostcodes.includes(exp.postcode));
+        // console.log("Experiences AFTER filter:", filteredExperiences);
+
+        return isUserInBetaArea ? (
+          <AvailableRewards 
+            // --- FIX 2: Filter by 'exp.postcode' to match the database field ---
+            availableExperiences={filteredExperiences} 
+            userPoints={userPoints} 
+          />
+        ) : (
+          <BetaMessage />
+        );
       case "progress":
         return <PointsProgress />;
       case "history":
@@ -39,8 +60,8 @@ export default function RewardsTabs({ availableExperiences, userPoints }: Reward
 
   return (
     <div className="mt-8">
-      {/* Tabs */}
-      <div className="flex border-b border-gray-300 mb-4">
+      {/* Your tab buttons and other JSX remain the same */}
+      <div className="flex border-b border-gray-300 dark:border-gray-700 mb-4">
         {[
           { label: "Available Experiences", value: "available" },
           { label: "Leaderboard", value: "progress" },
@@ -59,8 +80,6 @@ export default function RewardsTabs({ availableExperiences, userPoints }: Reward
           </button>
         ))}
       </div>
-
-      {/* Animated Tab Content */}
       <div className="min-h-[200px]">
         <AnimatePresence mode="wait">
           <motion.div
@@ -69,7 +88,6 @@ export default function RewardsTabs({ availableExperiences, userPoints }: Reward
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
-            className=""
           >
             {tabContent()}
           </motion.div>

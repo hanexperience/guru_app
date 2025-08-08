@@ -263,27 +263,28 @@ const sendToStore = useCallback(
     });
   }, [setCurrentSessionSavings]); 
 
+  // FIX: Replace the existing handleSwap with this more robust version
   const handleSwap = useCallback((originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
-    console.log(`[Debug] handleSwap in CartContext reached. Swapping ${originalId} for ${replacementId}.`); // <-- ADD DEBUG
-    if (typeof originalId !== 'number' || typeof replacementId !== 'number') return;
-    
     setSelectedItems(prevItems => {
-        console.log('[Debug] Current selectedItems (before swap):', prevItems); // <-- ADD DEBUG
-        
-        const { [originalId]: _, ...rest } = prevItems;
-        
-        const newItems = {
-          ...rest,
-          [replacementId]: {
-              quantity: quantity,
-              price: replacementPrice
-          }
-        };
+        // Create a mutable copy of the previous items
+        const newItems = { ...prevItems };
 
-        console.log('[Debug] New selectedItems (after swap):', newItems); // <-- ADD DEBUG
+        // Remove the original item if it exists
+        if (newItems[originalId]) {
+            delete newItems[originalId];
+        }
+
+        // Add the new item with the correct quantity and price
+        newItems[replacementId] = {
+            quantity: quantity,
+            price: replacementPrice
+        };
+        
         return newItems;
     });
   }, [setSelectedItems]);
+
+
   const adjustCurrentSessionSavings = useCallback((amount: number) => {
     setCurrentSessionSavings(prev => prev + amount);
   }, [setCurrentSessionSavings]);

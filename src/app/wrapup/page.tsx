@@ -27,6 +27,9 @@ export default function InvoicesPage() {
   const [userName, setUserName] = useState<string>('')
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [dataLoading, setDataLoading] = useState<boolean>(true)
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+
 
   // ─── Theme Initialization ─────────────────────
   useEffect(() => {
@@ -44,14 +47,18 @@ export default function InvoicesPage() {
     if (!userId) return
 
     async function loadUserData() {
-      // 1) sidebar name
+      // 1) sidebar name and subscription status
       const { data: u, error: userErr } = await supabase
         .from('users')
-        .select('user_nickname')
+        .select('user_nickname, subscription_status, trial_ends_at')
         .eq('user_id', userId)
         .single()
 
-      if (!userErr && u) setUserName(u.user_nickname || '')
+      if (!userErr && u) {
+        setUserName(u.user_nickname || '')
+        setSubscriptionStatus(u.subscription_status);
+        setTrialEndsAt(u.trial_ends_at);
+      }
 
       // 2) invoices list
       const { data: invs, error: invErr } = await supabase
@@ -84,17 +91,20 @@ export default function InvoicesPage() {
 
   // ─── Early Returns ────────────────────────────
   if (authLoading) {
-    // waiting on Supabase auth
     return null
   }
-
+  
   // now session is guaranteed (or we've been redirected)
   // but data may still be loading
-  // We keep showing the page frame (NavBar/Sidebar) but with a loading indicator
   if (dataLoading) {
     return (
       <div className={`relative min-h-screen overflow-hidden ${theme==='light' ? 'bg-white text-gray-900' : 'bg-gray-900 text-white'}`}>
-        <NavBar theme={theme} toggleTheme={() => setTheme(t => t==='light'?'dark':'light')} />
+        <NavBar 
+          theme={theme} 
+          toggleTheme={() => setTheme(t => t==='light'?'dark':'light')} 
+          subscriptionStatus={subscriptionStatus}
+          trialEndsAt={trialEndsAt}
+        />
         <div className="flex h-screen pt-16">
           <Sidebar theme={theme} userName={userName} />
           <main className="flex-1 flex items-center justify-center">
@@ -108,24 +118,19 @@ export default function InvoicesPage() {
   // ─── Final Render ─────────────────────────────
   return (
     <div className={`relative min-h-screen overflow-hidden ${theme==='light' ? 'bg-white text-gray-900' : 'bg-gray-900 text-white'}`}>
-      {/* Theme toggle */}
-      <button
-        onClick={() => setTheme(t => (t==='light'?'dark':'light'))}
-        className="fixed top-4 right-4 p-2 rounded-full bg-gray-200 dark:bg-gray-800 z-50"
-      >
-        {theme==='light' ? <Moon size={20} /> : <Sun size={20} />}
-      </button>
-
-      {/* Header */}
-      <NavBar theme={theme} toggleTheme={() => setTheme(t => (t==='light'?'dark':'light'))} />
-
+      <NavBar 
+        theme={theme} 
+        toggleTheme={() => setTheme(t => t==='light'?'dark':'light')}
+        subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
+      />
       <div className="flex h-screen pt-16">
         <Sidebar theme={theme} userName={userName} />
-
         <main className="flex-1 overflow-y-auto p-6">
-
-
-          <GroceryWrapUp />
+          {/* FIX: This wrapper div centers and constrains your content */}
+          <div className="max-w-7xl mx-auto">
+            <GroceryWrapUp />
+          </div>
         </main>
       </div>
     </div>

@@ -1,29 +1,39 @@
+// supabase/functions/create-checkout-session/index.ts
+
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 import { serve } from 'https://deno.land/std@0.178.0/http/server.ts';
 import Stripe from 'npm:stripe';
 
-// --- IMPORTANT: Configure your environment variables in Supabase Dashboard ---
-// SUPABASE_URL
-// SERVICE_ROLE_KEY
-// STRIPE_SECRET_KEY
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
   apiVersion: '2022-11-15',
   httpClient: Stripe.createFetchHttpClient(),
 });
 
-// Assuming you have this configured in your environment
 const STRIPE_PRODUCT_PRICE_ID = Deno.env.get('STRIPE_PRODUCT_PRICE_ID')!;
 
 serve(async (req) => {
+  // ==================== START OF FIX ====================
+  // NEW: Dynamically handle CORS headers based on the request origin.
+  // This is the crucial part that solves the CORS error.
+
+  const allowedOrigins = [
+    'http://127.0.0.1:3000',
+    'http://localhost:3000',
+    'https://enjoycovered.com' // <-- IMPORTANT: Add your production URL here!
+  ];
+  const origin = req.headers.get('Origin') || '';
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': allowedOrigins.includes(origin) ? origin : allowedOrigins[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Credentials': 'true',
+  };
+
+  // This handles the browser's preflight request with the correct headers.
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
+  // ===================== END OF FIX =====================
 
   try {
     const authHeader = req.headers.get('Authorization');
@@ -84,7 +94,7 @@ serve(async (req) => {
       payment_method_types: ['card'],
       line_items: [
         {
-          price: STRIPE_PRODUCT_PRICE_ID, // Use the price ID from env variable
+          price: STRIPE_PRODUCT_PRICE_ID,
           quantity: 1,
         },
       ],

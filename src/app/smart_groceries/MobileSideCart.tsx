@@ -70,6 +70,8 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   // --- STATE MANAGEMENT (from original SideCart) ---
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
+
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
   const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet', 'budget', 'allergies']);
@@ -225,6 +227,7 @@ async function handleAnalyze() {
     }
     finally { setAnalysisLoading(false); }
 }
+
 
 async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
     console.log('[Debug] onAcceptSwap called in MobileSideCart.tsx', { originalItem, replacementAlternative });
@@ -431,6 +434,52 @@ async function onApplyAll() {
     }
   }
 
+    const handleAnalyzeCart = async () => {
+    setLoadingAnalysis(true);
+    setError(null);
+    setAppliedSwaps({});
+
+    try {
+      const itemsForApi = Object.entries(selectedItems)
+        .map(([db_id, { quantity }]) => {
+          const itemData = getItemData(Number(db_id));
+          if (!itemData || !itemData.item_name) return null;
+          return {
+            db_id: Number(db_id),
+            name: itemData.item_name,
+            quantity: quantity,
+            woolworths_product_id: (itemData as any).woolworths_product_id,
+            coles_product_id: (itemData as any).coles_product_id,
+          };
+        })
+        .filter(Boolean);
+
+      if (itemsForApi.length === 0) {
+        throw new Error("No items in the cart to analyze.");
+      }
+
+      const response = await fetch(`${API_URL}/cart-analysis`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: itemsForApi }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Analysis failed with status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      // FIX: Add this line to save the analysis results to the component's state
+      setAnalysis(data);
+
+    } catch (e: any) {
+      setError(e.message);
+      setAnalysis(null);
+    } finally {
+      setLoadingAnalysis(false);
+    }
+  };
   // --- UPDATED SAVE LIST FUNCTION ---
   const handleSaveList = async () => {
     setIsSaving(true);

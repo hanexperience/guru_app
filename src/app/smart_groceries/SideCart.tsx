@@ -106,15 +106,18 @@ export default function SideCart(props: ExternalSideCartProps) {
     [selectedItems]
   );
   const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
+    // First, check the main list of all known products
     const foundInGrocery = groceryItems.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
 
+    // If not found, check inside the analysis recommendations (for swapped items)
     if (analysis) {
         for (const rec of analysis.recommendations) {
             if (rec.original_item.db_id === target_db_id) {
                 return { ...rec.original_item, item_name: rec.original_item.name };
             }
-            const altMatch = rec.alternatives.find(a => a.db_id === target_db_id);
+            // FIX: Correctly check for the alternative item's ID, which might be `id` or `db_id`
+            const altMatch = rec.alternatives.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
             if (altMatch) {
                 return { ...altMatch, item_name: altMatch.name };
             }
@@ -122,6 +125,8 @@ export default function SideCart(props: ExternalSideCartProps) {
     }
     return undefined;
   }, [groceryItems, analysis]);
+
+
   const vendorsInCart = useMemo(() => {
     const vendors = new Set<'woolworths' | 'coles'>();
     cartEntries.forEach(({ db_id }) => {
@@ -323,33 +328,25 @@ const closeRecommendations = () => {
 
 
 
-async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
-    console.log('[Debug] onAcceptSwap called in SideCart.tsx', { originalItem, replacementAlternative });
-    if (!analysis || !analysis.analysisId) {
-        console.log('[Debug] onAcceptSwap returning early: no analysis or analysisId.');
-        return;
-    }
+  async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
+    if (!analysis || !analysis.analysisId) return;
 
     const originalDbId = originalItem.db_id;
-    
-    // FIX: The replacement item's ID might be in an 'id' property instead of 'db_id'.
+    // FIX: Ensure we get the replacement ID, whether it's 'id' or 'db_id'
     const replacementDbId = (replacementAlternative as any).db_id || (replacementAlternative as any).id;
     
     if (!replacementDbId) {
-        console.error("[Debug] CRITICAL: replacementDbId is undefined. The alternative item object is missing its ID. Object:", replacementAlternative);
+        console.error("Critical error: replacement item is missing its ID.", replacementAlternative);
         return;
     }
 
     const originalCartItem = selectedItems[originalDbId];
-    if (!originalCartItem) {
-        console.log(`[Debug] onAcceptSwap returning early: originalCartItem with ID ${originalDbId} not found in selectedItems.`, selectedItems);
-        return;
-    }
+    if (!originalCartItem) return;
 
     const quantityToSwap = originalCartItem.quantity;
-    console.log(`[Debug] Calling onSwap with: originalId=${originalDbId}, replacementId=${replacementDbId}, price=${replacementAlternative.price}, qty=${quantityToSwap}`);
-
-    onSwap(originalDbId, replacementDbId, replacementAlternative.price, quantityToSwap);
+    
+    // FIX: Rely on the central handleSwap from the context
+    handleSwap(originalDbId, replacementDbId, replacementAlternative.price, quantityToSwap);
 
     const newSwapInfo = {
         replacement_db_id: replacementDbId,
@@ -384,33 +381,23 @@ async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementA
 
 // REPLACE your existing handleSwapBack function with this one
 
-async function handleSwapBack(originalItemDbId: number) {
-    console.log(`[Debug] handleSwapBack called in SideCart.tsx for original ID: ${originalItemDbId}`); // <-- ADD DEBUG
-    if (!analysis || !analysis.analysisId) {
-        console.log('[Debug] handleSwapBack returning early: no analysis or analysisId.'); // <-- ADD DEBUG
-        return;
-    }
+  async function handleSwapBack(originalItemDbId: number) {
+    if (!analysis || !analysis.analysisId) return;
+    
     const swapToUndo = appliedSwaps[originalItemDbId];
     const recommendation = analysis.recommendations.find(rec => rec.original_item.db_id === originalItemDbId);
-    if (!swapToUndo || !recommendation) {
-        console.log('[Debug] handleSwapBack returning early: no swapToUndo or recommendation found.'); // <-- ADD DEBUG
-        return;
-    }
+    if (!swapToUndo || !recommendation) return;
 
     const { replacement_db_id } = swapToUndo;
     const { original_item } = recommendation;
-
     const replacementCartItem = selectedItems[replacement_db_id];
-    if (!replacementCartItem) {
-        console.log(`[Debug] handleSwapBack returning early: replacementCartItem with ID ${replacement_db_id} not found in selectedItems.`, selectedItems); // <-- ADD DEBUG
-        return;
-    }
+    if (!replacementCartItem) return;
 
     const quantityToSwap = replacementCartItem.quantity;
 
-    console.log(`[Debug] Calling onSwap to revert: originalId=${replacement_db_id}, replacementId=${originalItemDbId}, price=${original_item.price}, qty=${quantityToSwap}`); // <-- ADD DEBUG
-    onSwap(replacement_db_id, originalItemDbId, original_item.price, quantityToSwap);
-
+    // FIX: Use the central handleSwap function to revert the change
+    handleSwap(replacement_db_id, originalItemDbId, original_item.price, quantityToSwap);
+    
     // This part that adjusts savings is correct
     if (replacementCartItem.price < original_item.price && quantityToSwap > 0) {
         const lostSavingAmount = (original_item.price - replacementCartItem.price) * quantityToSwap;

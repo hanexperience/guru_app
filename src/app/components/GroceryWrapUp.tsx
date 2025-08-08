@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+// 1. Import the Link component and icons for the new cards
+import Link from 'next/link'
 import {
   ChevronRight,
   TrendingUp,
@@ -10,7 +12,11 @@ import {
   PieChart,
   Sparkles,
   Play,
-  Pause
+  Pause,
+  LayoutDashboard, // For Dashboard card
+  Salad,           // For Grocery Hub card
+  BookOpenCheck,   // For Prep & Plate card
+  Gift,            // For Rewards card
 } from 'lucide-react'
 
 export interface TopItem {
@@ -36,6 +42,7 @@ import useSupabaseSession from "@/lib/useSupabaseSession";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL!
 
+// 2. Add the new "Next Steps" slide to the end of the array
 const slides = [
   { id: 'welcome',     title: 'Your 2024 Grocery Journey' },
   { id: 'spending',    title: 'Money Matters' },
@@ -44,12 +51,12 @@ const slides = [
   { id: 'top-items',   title: 'Your Top Items' },
   { id: 'categories',  title: 'Category Breakdown' },
   { id: 'fun-fact',    title: 'Fun Fact' },
-  { id: 'summary',     title: 'Year in Review' },
+  { id: 'next-steps',  title: 'Continue Your Journey' }, // New slide
 ]
 
 
 export default function GroceryWrapUp() {
-  const { session } = useSupabaseSession(); // Assuming you have access to this
+  const { session } = useSupabaseSession();
   const [data, setData] = useState<WrapUpData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,51 +65,49 @@ export default function GroceryWrapUp() {
   const [summary, setSummary]     = useState<string>('')
   const [dietAlignment, setDietAlignment] = useState<string>('')
 
+  useEffect(() => {
+    if (!session?.access_token) return;
 
+    async function generateAndFetchWrapUp() {
+      setLoading(true);
+      try {
+        const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-wrapup`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`
+          }
+        });
 
-  useEffect(() => {
-    // This effect should depend on the session object to know when the user is available.
-    if (!session?.access_token) return;
+        if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.error || 'Failed to generate wrap-up data');
+        }
 
-    async function generateAndFetchWrapUp() {
-      setLoading(true);
-      try {
-        // ✅ FIX: Use the existing Supabase token directly
-        const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-wrapup`, {
-          method: 'POST',
-          headers: {
-            // Use the valid token from the user's current session
-            'Authorization': `Bearer ${session.access_token}`
-          }
-        });
+        const wrapUp = await res.json();
+        setData(wrapUp);
 
-        if (!res.ok) {
-          const errorData = await res.json();
-          throw new Error(errorData.error || 'Failed to generate wrap-up data');
-        }
+      } catch (e: any) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
 
-        const wrapUp = await res.json();
-        setData(wrapUp);
-        // ... (rest of the function is the same)
-
-      } catch (e: any) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    generateAndFetchWrapUp();
-  }, [session]);
+    generateAndFetchWrapUp();
+  }, [session]);
 
   // autoplay
   useEffect(() => {
     if (!isAutoPlaying) return
+    if (slides[currentSlide].id === 'next-steps') {
+        setIsAutoPlaying(false);
+        return;
+    }
     const id = setInterval(() => {
       setCurrentSlide((s) => (s + 1) % slides.length)
     }, 4000)
     return () => clearInterval(id)
-  }, [isAutoPlaying])
+  }, [isAutoPlaying, currentSlide])
 
   const nextSlide = () => setCurrentSlide((s) => (s + 1) % slides.length)
   const prevSlide = () => setCurrentSlide((s) => (s - 1 + slides.length) % slides.length)
@@ -141,12 +146,6 @@ export default function GroceryWrapUp() {
     )
   }
 
-  // safe data references
-  const breakdown = data.top_categories || []; // Use the correct key: 'top_categories'
-  const maxSpent  = breakdown.length > 0
-    ? Math.max(...breakdown.map((c) => c.amount)) // And the correct nested key: 'amount'
-    : 0;
-
   const slideVariants = {
     enter: { opacity: 0, x: 30, scale: 0.98 },
     center: { opacity: 1, x: 0, scale: 1 },
@@ -166,6 +165,7 @@ export default function GroceryWrapUp() {
   const renderSlideContent = () => {
     const slide = slides[currentSlide];
     switch (slide.id) {
+      // ... all your other cases (welcome, spending, etc.) remain the same
       case "welcome":
         return (
           <div className="text-center space-y-12">
@@ -259,7 +259,7 @@ export default function GroceryWrapUp() {
                 </div>
                 <h2 className="text-2xl font-semibold text-gray-800 mb-4">Rewards Earned</h2>
                 <div className="text-5xl font-bold bg-gradient-to-r from-yellow-600 to-orange-600 bg-clip-text text-transparent mb-2">
-                  {(data.points_earned || 0).toLocaleString()}
+                  {(data.points || 0).toLocaleString()}
                 </div>
                 <p className="text-gray-600">points collected this year! 🏆</p>
               </GlassCard>
@@ -350,7 +350,13 @@ export default function GroceryWrapUp() {
           </div>
         );
 
-case "categories":
+      case "categories":
+        // Fallback to an empty array if category_breakdown is missing
+        const breakdown = data.category_breakdown || [];
+        const maxSpent  = breakdown.length > 0
+          ? Math.max(...breakdown.map((c) => c.spent || 0))
+          : 0;
+          
         return (
           <div className="max-w-2xl mx-auto space-y-8">
             <div className="text-center">
@@ -359,7 +365,7 @@ case "categories":
               <p className="text-gray-600">Where your grocery budget went</p>
             </div>
             <div className="space-y-3 max-h-80 overflow-y-auto">
-              {data.top_categories.map((cat, i) => (
+              {breakdown.map((cat, i) => (
                 <motion.div
                   key={i}
                   custom={i}
@@ -370,12 +376,12 @@ case "categories":
                   <GlassCard className="p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-lg font-semibold text-gray-800">{cat.category}</h3>
-                      <span className="text-xl font-bold text-gray-800">${(cat.amount || 0).toFixed(0)}</span>
+                      <span className="text-xl font-bold text-gray-800">${(cat.spent || 0).toFixed(0)}</span>
                     </div>
                     <div className="w-full bg-gray-200/50 rounded-full h-2">
                       <motion.div
                         initial={{ width: 0 }}
-                        animate={{ width: `${((cat.amount || 0) / (data.total_spent || 1)) * 100}%` }}
+                        animate={{ width: `${((cat.spent || 0) / (data.total_spent || 1)) * 100}%` }}
                         transition={{ delay: i * 0.1, duration: 0.8 }}
                         className="bg-gradient-to-r from-emerald-400 to-teal-400 h-2 rounded-full shadow-sm"
                       />
@@ -386,6 +392,7 @@ case "categories":
             </div>
           </div>
         );
+
       case "fun-fact":
         return (
           <div className="text-center space-y-8">
@@ -402,14 +409,46 @@ case "categories":
             </motion.div>
           </div>
         );
-
-      case "summary":
+      
+      // 3. Add the new case for the 'next-steps' slide
+      case "next-steps":
+        const navCards = [
+          { title: "My Grocery Hub",  href: "/smart_groceries",    icon: Salad,           color: "from-green-400 to-emerald-500" },
+          { title: "Dashboard",       href: "/dashboard",          icon: LayoutDashboard, color: "from-blue-400 to-cyan-500" },
+          { title: "Prep and Plate",  href: "/nutrition_dashboard",icon: BookOpenCheck,   color: "from-orange-400 to-amber-500" },
+          { title: "Rewards",         href: "/dashboard#rewards",  icon: Gift,            color: "from-purple-400 to-pink-500" },
+        ];
+        
         return (
-          <div className="text-center space-y-8 max-w-2xl mx-auto">
-            <GlassCard className="p-8" gradient="bg-gradient-to-br from-indigo-500/20 to-purple-500/20">
-              <h2 className="text-3xl font-bold text-gray-800 mb-6">Year in Review</h2>
-              <p className="text-lg text-gray-700 leading-relaxed whitespace-pre-line">{summary}</p>
-            </GlassCard>
+          <div className="space-y-8 max-w-4xl mx-auto">
+            <div className="text-center">
+              <h2 className="text-3xl font-bold text-gray-800 mb-2">Continue Your Journey</h2>
+              <p className="text-gray-600">Where to next? The choice is yours.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {navCards.map((card, idx) => (
+                <motion.div
+                  key={card.href}
+                  custom={idx}
+                  variants={itemVariants}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <Link href={card.href} passHref>
+                    {/* FIX: Added group-hover effects for scaling and a new shadow to create a 'highlight' */}
+                    <GlassCard className="p-6 h-full flex flex-col items-center text-center hover:bg-white/30 transition-all duration-300 cursor-pointer group group-hover:scale-105 group-hover:shadow-emerald-500/20">
+                      <div className={`relative w-16 h-16 mb-4 rounded-full bg-gradient-to-r ${card.color} flex items-center justify-center shadow-lg`}>
+                        <card.icon className="w-8 h-8 text-white" />
+                      </div>
+                      <h3 className="text-xl font-semibold text-gray-800 mb-2">{card.title}</h3>
+                      
+                      {/* REMOVED: The div containing the arrow icon has been deleted from here. */}
+
+                    </GlassCard>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
           </div>
         );
 
@@ -420,14 +459,12 @@ case "categories":
 
   return (
     <div className="relative bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 overflow-hidden min-h-screen">
-      {/* Enhanced floating elements */}
       <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-300/30 rounded-full filter blur-3xl" />
       <div className="absolute top-20 right-[-6rem] w-80 h-80 bg-teal-300/25 rounded-full filter blur-3xl" />
       <div className="absolute bottom-[-4rem] left-1/3 w-96 h-96 bg-cyan-300/20 rounded-full filter blur-3xl" />
       <div className="absolute top-1/2 left-[-2rem] w-64 h-64 bg-purple-300/15 rounded-full filter blur-2xl" />
 
       <div className="relative z-10 p-6 max-w-5xl mx-auto flex flex-col h-screen">
-        {/* Refined header */}
         <header className="flex justify-between items-center mb-8 pt-4">
           <h1 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
             Grocery Wrapped ✨
@@ -448,7 +485,6 @@ case "categories":
           </div>
         </header>
 
-        {/* Slides container */}
         <div className="flex-grow flex items-center justify-center py-8">
           <AnimatePresence mode="wait">
             <motion.div
@@ -465,7 +501,6 @@ case "categories":
           </AnimatePresence>
         </div>
 
-        {/* Navigation footer */}
         <footer className="flex items-center justify-center space-x-4 pb-6">
           <button
             onClick={prevSlide}
@@ -474,7 +509,6 @@ case "categories":
             <ChevronRight className="w-5 h-5 transform rotate-180 text-emerald-600 group-hover:text-emerald-700" />
           </button>
           
-          {/* Slide indicators */}
           <div className="flex space-x-2">
             {slides.map((_, idx) => (
               <button

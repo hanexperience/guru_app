@@ -1,7 +1,6 @@
+// /app/page.tsx
 "use client";
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
 import {
     motion,
     useScroll,
@@ -15,176 +14,131 @@ import {
     ArrowRight,
     Rocket,
     CheckCircle2,
-    Apple,
 } from "lucide-react";
 import Link from "next/link";
 import AnimatedLogo from "../components/AnimatedLogo";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 
-// --- START: HELPER COMPONENTS AND HOOKS ---
+// --- MAIN PAGE COMPONENT (Now just renders the marketing content) ---
+export default function Home() {
+    return <MarketingPageContent />;
+}
 
-// 1. Splash Screen Component
-const SplashScreen = () => (
-    <div className="flex flex-col items-center justify-center h-screen w-screen bg-gradient-to-br from-green-50 to-blue-50">
-        <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-            className="w-48 h-48"
-        >
-            <AnimatedLogo />
-        </motion.div>
-    </div>
-);
-
-// 2. Header Component
-const Header = ({ isVisible }) => {
-    return (
-        <motion.header
-            className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-slate-200/50 shadow-sm"
-            initial={{ y: -100, opacity: 0 }}
-            animate={isVisible ? { y: 0, opacity: 1 } : { y: -100, opacity: 0 }}
-            transition={{ duration: 0.5, ease: "easeInOut" }}
-        >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex justify-between items-center h-20">
-                    <div className="flex items-center gap-2">
-                       <div className="w-10 h-10">
-                            <AnimatedLogo />
+// --- MARKETING PAGE COMPONENT ---
+// Contains all the state and JSX for the marketing website.
+const MarketingPageContent = () => {
+    // Helper components are defined here
+    const Header = ({ isVisible }) => {
+        return (
+            <motion.header
+                className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-slate-200/50 shadow-sm"
+                initial={{ y: -100, opacity: 0 }}
+                animate={isVisible ? { y: 0, opacity: 1 } : { y: -100, opacity: 0 }}
+                transition={{ duration: 0.5, ease: "easeInOut" }}
+            >
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex justify-between items-center h-20">
+                        <div className="flex items-center gap-2">
+                           <div className="w-10 h-10">
+                                <AnimatedLogo />
+                            </div>
+                            <span className="font-bold text-xl text-slate-800">Covered</span>
                         </div>
-                        <span className="font-bold text-xl text-slate-800">Covered</span>
-                    </div>
-                    <div className="hidden md:flex gap-10 text-slate-700 font-medium">
-                        <a href="#features" className="hover:text-[#00ff9f] transition-colors">Features</a>
-                        <a href="#pricing" className="hover:text-[#00ff9f] transition-colors">Pricing</a>
-                        <a href="#" className="hover:text-[#00ff9f] transition-colors">About</a>
-                    </div>
-                    <div>
-                        <Link href="/auth/signup">
-                            <motion.button
-                                className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40"
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                            >
-                                Free Trial
-                            </motion.button>
-                        </Link>
+                        <div className="hidden md:flex gap-10 text-slate-700 font-medium">
+                            <a href="#features" className="hover:text-[#00ff9f] transition-colors">Features</a>
+                            <a href="#pricing" className="hover:text-[#00ff9f] transition-colors">Pricing</a>
+                            <a href="#" className="hover:text-[#00ff9f] transition-colors">About</a>
+                        </div>
+                        <div>
+                            <Link href="/auth/signup">
+                                <motion.button
+                                    className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40"
+                                    whileHover={{ scale: 1.05 }}
+                                    whileTap={{ scale: 0.95 }}
+                                >
+                                    Free Trial
+                                </motion.button>
+                            </Link>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </motion.header>
-    );
-};
-
-// 3. InfoCard Component
-const InfoCard = ({ title, description, imageUrl, index = 0 }) => {
-    const ref = useRef(null);
-    const isInView = useInView(ref, { once: true, amount: 0.3 });
-
-    return (
-        <motion.div
-            ref={ref}
-            className="relative rounded-3xl shadow-xl overflow-hidden group aspect-square"
-            initial={{ opacity: 0, y: 50 }}
-            animate={isInView ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.8, delay: index * 0.1 }}
-        >
-            <img
-                src={imageUrl}
-                alt={title}
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-in-out group-hover:scale-105"
-                onError={(e) => { 
-                    e.currentTarget.onerror = null; 
-                    e.currentTarget.src = 'https://placehold.co/800x800/f3f4f6/374151?text=Image+Not+Found'; 
-                }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent" />
-            <div className="relative z-10 flex flex-col justify-end h-full p-8 md:p-12 text-white">
-                <h3 className="text-3xl md:text-4xl font-bold text-white mb-4" style={{textShadow: '0 2px 4px rgba(0,0,0,0.5)'}}>{title}</h3>
-                <p className="text-lg text-slate-200 leading-relaxed" style={{textShadow: '0 1px 3px rgba(0,0,0,0.5)'}}>{description}</p>
-            </div>
-        </motion.div>
-    );
-};
-
-// 4. useFeatureCycle Custom Hook
-const useFeatureCycle = (featureCount, intervalTime) => {
-    const [activeIndex, setActiveIndex] = useState(0);
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setActiveIndex((prev) => (prev + 1) % featureCount);
-        }, intervalTime);
-        return () => clearInterval(interval);
-    }, [featureCount, intervalTime]);
-    return [activeIndex, setActiveIndex];
-};
-
-// 5. App Store Button component
-const AppStoreButton = ({ store, href }) => {
-    const isIOS = store === 'iOS';
-    const icon = isIOS ? 
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg> :
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.6 16.2a2.4 2.4 0 0 1-3.6 3.6l-1.6-1.6a2.4 2.4 0 0 1 0-3.4l.2-.2a2.4 2.4 0 0 1 3.4 0l1.6 1.6z"/><path d="m14.6 7.4-.2.2a2.4 2.4 0 0 0 0 3.4l1.6 1.6a2.4 2.4 0 0 0 3.6-3.6L18 7.4a2.4 2.4 0 0 0-3.4 0z"/><path d="M10.4 2.2a2.4 2.4 0 0 0-3.6 0L2.2 6.8a2.4 2.4 0 0 0 0 3.6l1.6 1.6a2.4 2.4 0 0 0 3.4 0l4.6-4.6a2.4 2.4 0 0 0 0-3.6zM2.2 13.8l4.6 4.6a2.4 2.4 0 0 0 3.6 0l1.6-1.6a2.4 2.4 0 0 0 0-3.6l-4.6-4.6a2.4 2.4 0 0 0-3.6 0z"/></svg>;
+            </motion.header>
+        );
+    };
     
-    return (
-        <a href={href} target="_blank" rel="noopener noreferrer">
+    const InfoCard = ({ title, description, imageUrl, index = 0 }) => {
+        const ref = useRef(null);
+        const isInView = useInView(ref, { once: true, amount: 0.3 });
+    
+        return (
             <motion.div
-                className="flex items-center gap-3 bg-gradient-to-r from-emerald-500 to-green-500 text-white px-5 py-3 rounded-xl shadow-lg hover:shadow-emerald-500/50 transition-shadow duration-300"
-                whileHover={{ scale: 1.05, y: -3 }}
-                whileTap={{ scale: 0.95 }}
+                ref={ref}
+                className="relative rounded-3xl shadow-xl overflow-hidden group aspect-square"
+                initial={{ opacity: 0, y: 50 }}
+                animate={isInView ? { opacity: 1, y: 0 } : {}}
+                transition={{ duration: 0.8, delay: index * 0.1 }}
             >
-                {icon}
-                <div className="text-left">
-                    <p className="text-xs font-medium opacity-90">GET IT ON</p>
-                    <p className="text-xl font-bold leading-tight">{isIOS ? 'App Store' : 'Google Play'}</p>
+                <img
+                    src={imageUrl}
+                    alt={title}
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-in-out group-hover:scale-105"
+                    onError={(e) => { 
+                        e.currentTarget.onerror = null; 
+                        e.currentTarget.src = 'https://placehold.co/800x800/f3f4f6/374151?text=Image+Not+Found'; 
+                    }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent" />
+                <div className="relative z-10 flex flex-col justify-end h-full p-8 md:p-12 text-white">
+                    <h3 className="text-3xl md:text-4xl font-bold text-white mb-4" style={{textShadow: '0 2px 4px rgba(0,0,0,0.5)'}}>{title}</h3>
+                    <p className="text-lg text-slate-200 leading-relaxed" style={{textShadow: '0 1px 3px rgba(0,0,0,0.5)'}}>{description}</p>
                 </div>
             </motion.div>
-        </a>
-    );
-};
+        );
+    };
+    
+    const useFeatureCycle = (featureCount, intervalTime) => {
+        const [activeIndex, setActiveIndex] = useState(0);
+        useEffect(() => {
+            const interval = setInterval(() => {
+                setActiveIndex((prev) => (prev + 1) % featureCount);
+            }, intervalTime);
+            return () => clearInterval(interval);
+        }, [featureCount, intervalTime]);
+        return [activeIndex, setActiveIndex];
+    };
+    
+    const AppStoreButton = ({ store, href }) => {
+        const isIOS = store === 'iOS';
+        const icon = isIOS ? 
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg> :
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.6 16.2a2.4 2.4 0 0 1-3.6 3.6l-1.6-1.6a2.4 2.4 0 0 1 0-3.4l.2-.2a2.4 2.4 0 0 1 3.4 0l1.6 1.6z"/><path d="m14.6 7.4-.2.2a2.4 2.4 0 0 0 0 3.4l1.6 1.6a2.4 2.4 0 0 0 3.6-3.6L18 7.4a2.4 2.4 0 0 0-3.4 0z"/><path d="M10.4 2.2a2.4 2.4 0 0 0-3.6 0L2.2 6.8a2.4 2.4 0 0 0 0 3.6l1.6 1.6a2.4 2.4 0 0 0 3.4 0l4.6-4.6a2.4 2.4 0 0 0 0-3.6zM2.2 13.8l4.6 4.6a2.4 2.4 0 0 0 3.6 0l1.6-1.6a2.4 2.4 0 0 0 0-3.6l-4.6-4.6a2.4 2.4 0 0 0-3.6 0z"/></svg>;
+        
+        return (
+            <a href={href} target="_blank" rel="noopener noreferrer">
+                <motion.div
+                    className="flex items-center gap-3 bg-gradient-to-r from-emerald-500 to-green-500 text-white px-5 py-3 rounded-xl shadow-lg hover:shadow-emerald-500/50 transition-shadow duration-300"
+                    whileHover={{ scale: 1.05, y: -3 }}
+                    whileTap={{ scale: 0.95 }}
+                >
+                    {icon}
+                    <div className="text-left">
+                        <p className="text-xs font-medium opacity-90">GET IT ON</p>
+                        <p className="text-xl font-bold leading-tight">{isIOS ? 'App Store' : 'Google Play'}</p>
+                    </div>
+                </motion.div>
+            </a>
+        );
+    };
 
-// --- MAIN PAGE COMPONENT ---
-export default function Home() {
-    const router = useRouter();
-    const isMobileApp = useIsMobileApp();
-    const [isAuthenticating, setIsAuthenticating] = useState(true);
-    const [showAppButtons, setShowAppButtons] = useState(false);
-
-    useEffect(() => {
-        if (isMobileApp) {
-            const performAuthCheckAndRedirect = async () => {
-                const { data: { session } } = await supabase.auth.getSession();
-                if (session) {
-                    router.replace('/smart_groceries');
-                } else {
-                    setIsAuthenticating(false); 
-                }
-            };
-            const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2000));
-            Promise.all([performAuthCheckAndRedirect(), minimumDisplayPromise]).finally(() => {
-                setIsAuthenticating(false);
-            });
-        } else {
-            setIsAuthenticating(false); 
-        }
-    }, [isMobileApp, router]);
-
+    // Hooks and state specific to the marketing page
     const heroRef = useRef(null);
     const [showNav, setShowNav] = useState(false);
-    const { scrollYProgress } = useScroll({
-        target: heroRef,
-        offset: ["start start", "end start"],
-    });
-        
+    const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
     useEffect(() => {
-        const handleScroll = () => {
-            if (window.scrollY > 100) setShowNav(true);
-            else setShowNav(false);
-        };
+        const handleScroll = () => { setShowNav(window.scrollY > 100); };
         window.addEventListener("scroll", handleScroll);
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
-
     const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage6.png", "images/landingimage3.png", "images/shop_mobile.png", "images/landingimage4.png"], []);
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const infoFeatures = useMemo(() => [
@@ -194,13 +148,11 @@ export default function Home() {
         { title: "Local Rewards That Give Back", description: "The more you save and reduce waste, the more rewards you unlock from local businesses in your community.", imageUrl: "images/screenshots/rewards.png" },
     ], []);
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
-
-    if (isAuthenticating) {
-        return <SplashScreen />;
-    }
+    const [showAppButtons, setShowAppButtons] = useState(false);
+    const isMobileApp = useIsMobileApp();
 
     return (
-        <div className="min-h-screen bg-gray-50 text-slate-800 font-sans overflow-x-hidden relative" style={{ scrollBehavior: 'smooth' }}>
+        <div style={{ scrollBehavior: 'smooth' }}>
             <Header isVisible={showNav} />
             <motion.section ref={heroRef} className="relative h-screen min-h-[800px]">
                 <AnimatePresence>

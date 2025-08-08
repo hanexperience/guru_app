@@ -267,23 +267,6 @@ export default function SmartGroceries() {
     // we do nothing and keep the default filters.
   }, [userStorePreference]);
 
-  useEffect(() => {
-  console.log("Testing /healthcheck endpoint...");
-  fetch('http://localhost:5000/healthcheck')
-    .then(response => {
-      if (!response.ok) {
-        throw new Error(`Health check failed with status: ${response.status}`);
-      }
-      return response.json();
-    })
-    .then(data => {
-      console.log("✅ Health check SUCCESS:", data);
-    })
-    .catch(error => {
-      console.error("❌ Health check FAILED:", error);
-    });
-}, []); // The empty array ensures this runs only once on mount
-
 useEffect(() => {
   // This caching logic is now more effective without the loop
   if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
@@ -413,6 +396,7 @@ const fetchWithRetry = async (url: string, token: string | null, retries = 2, de
     setIsLoadingGroceries(false);
   }
 };
+
   fetchAllGroceries();
 }, [userId, onboardingComplete, isMobileApp, extensionInstalled, invoicesUploaded, session]);
 
@@ -873,6 +857,7 @@ const handleQuantityChange = useCallback(
   const isPastOrdersView = viewMode === 'predicted' && filteredCategory === 'All Past Orders';
 
   const filteredPredictedItems = useMemo(() => {
+    // This function body should already exist in your file
     if (viewMode !== 'predicted') return [];
     
     const currentData = isPastOrdersView ? orderedGroceries : groceries;
@@ -888,6 +873,22 @@ const handleQuantityChange = useCallback(
     return itemsToDisplay.filter(i => (i.price ?? 0) > 0);
   }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries, isPastOrdersView]);
 
+  const handleSelectAll = useCallback(() => {
+    const itemsToSelect = filteredPredictedItems;
+
+    const newSelectedItems = itemsToSelect.reduce((acc, item) => {
+      if (item && typeof item.id === 'number') {
+        acc[item.id] = {
+          quantity: 1, // Default quantity to 1 for each item
+          price: item.price || 0
+        };
+      }
+      return acc;
+    }, {} as Record<number, SelectedItem>);
+
+    // This replaces the current cart with all the visible items
+    setSelectedItems(newSelectedItems);
+  }, [filteredPredictedItems, setSelectedItems]);
 
   const allAvailableCategories = useMemo(() => {
       const cats = new Set<string>(["Next Shop Prediction", "All Past Orders"]);
@@ -1053,7 +1054,8 @@ const handleQuantityChange = useCallback(
                   viewMode={viewMode} setViewMode={setViewMode} theme={theme}
                   filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
                   predictedCategories={allAvailableCategories}
-                  handleSelectAll={() => {}} handleSelectNone={() => setSelectedItems({})}
+                  handleSelectAll={handleSelectAll}
+                  handleSelectNone={() => setSelectedItems({})}
                   predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
                   isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
                   departments={departments} categories={categories} subCategories={subCategories}

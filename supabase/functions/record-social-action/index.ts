@@ -14,6 +14,7 @@ const POINTS_MAP = {
     "shareGeneric": 50,
     "followInstagram": 50,
     "shareFacebook": 50,
+    "shareTwitter": 50, // FIX: Add the new action type here
 };
 
 serve(async (req) => {

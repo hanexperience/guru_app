@@ -1,3 +1,5 @@
+// PriceAlerts.tsx
+
 'use client'
 
 import { useState, useEffect } from 'react'
@@ -7,6 +9,7 @@ import Image from 'next/image'
 import { supabase } from '@/lib/supabaseClient'
 
 export interface PriceAlert {
+  id: number // FIX: Changed from product_id to the internal database ID
   product_id: string
   vendor: 'woolworths' | 'coles'
   product_name: string
@@ -19,7 +22,8 @@ export interface PriceAlert {
 export interface PriceAlertsProps {
   theme: 'light' | 'dark'
   selectedItems: Record<number, { quantity: number; price: number }>
-  onQuantityChange: (id: number, delta: number, price: number) => void
+  // FIX: Added was_price to the function signature to allow savings tracking
+  onQuantityChange: (id: number, delta: number, price: number, wasPrice?: number) => void
   onAlertsLoaded?: (alerts: PriceAlert[]) => void
 }
 
@@ -32,7 +36,7 @@ export default function PriceAlerts({
   const [alerts, setAlerts] = useState<PriceAlert[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [showAll, setShowAll] = useState(false) // Initial state for showing all or limited items
+  const [showAll, setShowAll] = useState(false)
   const [itemAddedFeedback, setItemAddedFeedback] = useState<number | null>(null);
 
   useEffect(() => {
@@ -92,7 +96,8 @@ export default function PriceAlerts({
 
       const { data: specials, error: spErr } = await supabase
         .from('grocery_products')
-        .select('product_id, product_name, was_price, price, save_amount, image_url, store')
+        // FIX: Added 'id' (the database primary key) to the select statement.
+        .select('id, product_id, product_name, was_price, price, save_amount, image_url, store')
         .eq('special', true)
         .in('product_id', Array.from(savedIds));
 
@@ -105,6 +110,7 @@ export default function PriceAlerts({
 
       const matched: PriceAlert[] = (specials || [])
         .map((s: any) => ({
+          id: s.id, // ADD: Map the database ID to our alert object
           product_id: String(s.product_id),
           vendor: (s.store as 'woolworths' | 'coles') || idToVendor.get(String(s.product_id)) || 'woolworths',
           product_name: s.product_name,
@@ -126,8 +132,9 @@ export default function PriceAlerts({
     fetchPriceAlerts();
   }, [onAlertsLoaded]);
 
-  const handleQtyChangeWithFeedback = (id: number, delta: number, price: number) => {
-    onQuantityChange(id, delta, price);
+  // FIX: Pass wasPrice through to the onQuantityChange handler
+  const handleQtyChangeWithFeedback = (id: number, delta: number, price: number, wasPrice?: number) => {
+    onQuantityChange(id, delta, price, wasPrice);
     if (delta > 0) {
       setItemAddedFeedback(id);
       setTimeout(() => setItemAddedFeedback(null), 1000);
@@ -153,9 +160,7 @@ export default function PriceAlerts({
     </div>
   )
 
-  // This determines which alerts are displayed: the first 5 (for one row) or all
   const displayed = showAll ? alerts : alerts.slice(0, 5);
-  // This determines if the "Show More/Less" button should be visible
   const canToggle = alerts.length > 4;
   const cardBg = theme === 'dark' 
     ? 'bg-gradient-to-br from-gray-900 to-gray-800 backdrop-blur-sm text-white border border-gray-700/70' 
@@ -186,26 +191,25 @@ export default function PriceAlerts({
         {displayed.map((alert) => {
           const priceNum = parseFloat(alert.price);
           const wasPriceNum = parseFloat(alert.was_price);
-          const id = parseInt(alert.product_id, 10);
+          // FIX: Use the correct database ID from the alert object
+          const id = alert.id;
           const qty = selectedItems[id]?.quantity || 0;
           const isAdded = itemAddedFeedback === id;
 
           return (
             <motion.div
               layout
-              key={id}
+              key={id} // Use the unique database ID as the key
               initial={{ opacity: 0, y: 20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
               transition={{ type: "spring", stiffness: 150, damping: 20 }}
               className={`${cardBg} relative rounded-xl shadow-lg p-4 flex flex-col group overflow-hidden hover:shadow-emerald-500/30 transition-shadow duration-300`}
             >
-              {/* Subtle background overlay with a gradient for each card */}
               <motion.div
                 className={`absolute inset-0 bg-gradient-to-br from-emerald-300/10 to-teal-200/10 opacity-0 group-hover:opacity-20 transition-opacity duration-300`}
               />
 
-              {/* Sale Badge */}
               <div className="absolute top-0 right-0 bg-emerald-500 text-white text-xs font-semibold px-3 py-1 rounded-bl-lg z-10">
                 SAVE ${parseFloat(alert.save_amount).toFixed(2)}
               </div>
@@ -220,7 +224,8 @@ export default function PriceAlerts({
                     alt={alert.product_name}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
-                    className="object-cover group-hover:scale-110 transition-transform duration-300 ease-in-out"
+                    // FIX: Changed object-cover to object-contain
+                    className="object-contain group-hover:scale-110 transition-transform duration-300 ease-in-out"
                   />
                 </motion.div>
               )}
@@ -245,7 +250,7 @@ export default function PriceAlerts({
                 <motion.button
                   whileTap={{ scale: 0.85, rotate: -10 }}
                   whileHover={{ scale: 1.1, backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)' }}
-                  onClick={() => handleQtyChangeWithFeedback(id, -1, priceNum)}
+                  onClick={() => handleQtyChangeWithFeedback(id, -1, priceNum, wasPriceNum)}
                   disabled={qty === 0}
                   className={`w-9 h-9 flex items-center justify-center rounded-lg ${buttonBg} ${buttonText} transition-colors ${qty === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
@@ -253,30 +258,30 @@ export default function PriceAlerts({
                 </motion.button>
 
                 <motion.span
-                key={qty}
-                initial={{ opacity: 0, y: isAdded ? -10 : 0, scale: isAdded ? 1.5 : 1 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: isAdded ? 10 : 0 }}
-                transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                className="font-medium text-lg tabular-nums w-8 text-center"
-            >
-                {qty}
-            </motion.span>
+                  key={qty}
+                  initial={{ opacity: 0, y: isAdded ? -10 : 0, scale: isAdded ? 1.5 : 1 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: isAdded ? 10 : 0 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 15 }}
+                  className="font-medium text-lg tabular-nums w-8 text-center"
+                >
+                    {qty}
+                </motion.span>
                 {isAdded && (
                   <motion.span
                   initial={{ opacity:1, y:0, scale:1, color: theme === 'dark' ? '#34D399' : '#10B981' }}
                   animate={{ opacity:0, y:-20, scale:1.5 }}
                   transition={{ duration: 0.7, ease: "easeOut" }}
                   className="absolute left-1/2 -translate-x-1/2 -top-5 text-emerald-500 font-bold"
-              >
-                +1
-              </motion.span>
+                  >
+                    +1
+                  </motion.span>
                 )}
 
                 <motion.button
                   whileTap={{ scale: 0.85, rotate: 10 }}
                   whileHover={{ scale: 1.1, backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)' }}
-                  onClick={() => handleQtyChangeWithFeedback(id, 1, priceNum)}
+                  onClick={() => handleQtyChangeWithFeedback(id, 1, priceNum, wasPriceNum)}
                   className={`w-9 h-9 flex items-center justify-center rounded-lg ${buttonBg} ${buttonText} transition-colors`}
                 >
                   <Plus size={18} />

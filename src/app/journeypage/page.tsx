@@ -168,7 +168,7 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
       className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden hover:shadow-lg transition-shadow"
     >
       <div 
-        className="p-5 flex justify-between items-center cursor-pointer hover:bg-emerald-50 dark:hover:bg-gray-700 transition-colors" // ✅ FIX
+        className="p-5 flex justify-between items-center cursor-pointer hover:bg-emerald-50 dark:hover:bg-gray-700 transition-colors"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center">
@@ -209,12 +209,11 @@ const InvoiceCard = ({ invoice }: { invoice: Invoice }) => {
             exit={{ height: 0, opacity: 0 }}
             className="border-t border-gray-100 dark:border-gray-700"
           >
-            <div className="p-5 bg-black-50 dark:bg-gray-750">
+            <div className="p-5 bg-gray-50 dark:bg-gray-750">
               <h4 className="font-medium text-sm mb-3 text-gray-700 dark:text-gray-300">
                 Purchase Details
               </h4>
               <div className="space-y-2 max-h-60 overflow-y-auto">
-                {/* ✅ FIX: Map over the new 'sortedItems' array */}
                 {sortedItems.map((item, index) => (
                   <div
                     key={index}
@@ -256,37 +255,35 @@ const CollapsibleInvoicesSection = ({ invoices }: { invoices: Invoice[] }) => {
       className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden"
     >
       <div 
-        className="p-5 flex justify-between items-center cursor-pointer hover:bg-emerald-50 dark:hover:bg-gray-700 transition-colors" // ✅ FIX
+        className="p-5 flex justify-between items-center cursor-pointer hover:bg-emerald-50 dark:hover:bg-gray-700 transition-colors"
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
+        <div className="flex items-center">
             <div className="bg-gradient-to-br from-blue-500 to-indigo-500 p-3 rounded-2xl mr-4">
               <FileText className="w-6 h-6 text-white" />
             </div>
             <div>
               <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-          Recent Purchases
+                Recent Purchases
               </h2>
               <p className="text-gray-600 dark:text-gray-400">
-          {invoices.length} invoice{invoices.length !== 1 ? 's' : ''} found
+                {invoices.length} invoice{invoices.length !== 1 ? 's' : ''} found
               </p>
             </div>
-          </div>
-          <div className="flex items-center space-x-4 ml-8">
-            <div className="text-right">
-              <div className="text-2xl font-bold text-gray-800 dark:text-white">
-          ${invoices.reduce((sum, inv) => sum + inv.total, 0).toFixed(2)}
-              </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Total Spent</div>
+        </div>
+        <div className="flex items-center space-x-4">
+          <div className="text-right">
+            <div className="text-2xl font-bold text-gray-800 dark:text-white">
+              ${invoices.reduce((sum, inv) => sum + inv.total, 0).toFixed(2)}
             </div>
-            <motion.div 
-              animate={{ rotate: isExpanded ? 180 : 0 }}
-              className="text-gray-400"
-            >
-              {isExpanded ? <ChevronUp className="w-6 h-6" /> : <ChevronDown className="w-6 h-6" />}
-            </motion.div>
+            <div className="text-sm text-gray-500 dark:text-gray-400">Total Spent</div>
           </div>
+          <motion.div 
+            animate={{ rotate: isExpanded ? 180 : 0 }}
+            className="text-gray-400"
+          >
+            {isExpanded ? <ChevronUp className="w-6 h-6" /> : <ChevronDown className="w-6 h-6" />}
+          </motion.div>
         </div>
       </div>
 
@@ -341,159 +338,103 @@ const CollapsibleInvoicesSection = ({ invoices }: { invoices: Invoice[] }) => {
   );
 };
 
-// --- Enhanced Modal Component ---
-const WrapUpDetailModal = ({
-  isOpen,
-  onClose,
-  data,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  data: PastWrapUp | null;
-}) => {
+
+const WrapUpDetailModal = ({ isOpen, onClose, data }: { isOpen: boolean; onClose: () => void; data: PastWrapUp | null; }) => {
   if (!isOpen || !data) return null;
-
-  const { 
-    title = "Grocery Wrap-Up", 
-    summary = "No summary available.", 
-    diet_alignment = "No dietary alignment analysis available.",
-    wrapup_data,
-    created_at
-  } = data;
-
-  const DetailItem = ({ icon, label, value, color }: any) => (
-    <div className={`bg-white/80 dark:bg-gray-900/80 p-6 rounded-3xl text-center shadow-lg backdrop-blur-sm`}>
-      <div className={`inline-block p-4 rounded-full bg-gradient-to-br ${color} mb-4`}>
-        {icon}
-      </div>
-      <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">{label}</p>
-      <p className="text-2xl font-bold text-gray-800 dark:text-white">{value}</p>
-    </div>
-  );
 
   return (
     <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-        onClick={onClose}
-      >
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-md z-50 flex items-center justify-center p-4">
         <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-3xl w-full max-w-4xl shadow-2xl relative max-h-[90vh] overflow-y-auto"
-          onClick={(e) => e.stopPropagation()}
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.9 }}
+          className="relative bg-white dark:bg-gray-800 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700"
         >
-          <button
-            onClick={onClose}
-            className="absolute top-6 right-6 bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded-full p-2 text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-gray-100 z-10 transition-colors"
-          >
-            <X className="w-5 h-5" />
+          <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors z-10">
+            <X size={24} />
           </button>
+          
+          <div className="p-8 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-gray-800 dark:to-gray-900 rounded-t-3xl">
+            <h2 className="text-3xl font-bold text-gray-800 dark:text-white">{data.title}</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Generated on {new Date(data.created_at).toLocaleDateString()}</p>
+          </div>
 
-          <div className="p-8 md:p-12">
-            <div className="text-center mb-10">
-              <div className="inline-block bg-gradient-to-br from-purple-500 to-pink-500 p-4 rounded-full mb-4">
-                <Sparkles className="w-8 h-8 text-white" />
-              </div>
-              <h2 className="text-4xl font-bold text-gray-800 dark:text-white mb-2">{title}</h2>
-              <p className="text-gray-500 dark:text-gray-400">Generated on {new Date(created_at).toLocaleDateString()}</p>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-10">
-              <DetailItem 
-                icon={<TrendingUp className="w-7 h-7 text-white"/>} 
-                label="Total Spent" 
-                value={`$${(wrapup_data?.total_spent ?? 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}
-                color="from-green-400 to-emerald-500"
-              />
-              <DetailItem 
-                icon={<ShoppingBag className="w-7 h-7 text-white"/>} 
-                label="Total Items" 
-                value={wrapup_data?.total_items ?? 0}
-                color="from-sky-400 to-blue-500"
-              />
-              <DetailItem 
-                icon={<Award className="w-7 h-7 text-white"/>} 
-                label="Points Earned" 
-                value={(wrapup_data?.points_earned ?? 0).toLocaleString()}
-                color="from-yellow-400 to-orange-500"
-              />
-              <DetailItem 
-                icon={<Target className="w-7 h-7 text-white"/>} 
-                label="Top Item" 
-                value={wrapup_data?.most_frequent_item?.name ?? 'N/A'}
-                color="from-red-400 to-rose-500"
-              />
-            </div>
-
-            <div className="grid lg:grid-cols-2 gap-8 mb-8">
-              <div className="bg-white/80 dark:bg-gray-900/80 p-8 rounded-3xl shadow-lg backdrop-blur-sm">
-                <div className="flex items-center gap-3 mb-6">
-                  <MessageSquare className="w-7 h-7 text-purple-500" />
-                  <h3 className="text-2xl font-semibold text-gray-800 dark:text-white">Monthly Summary</h3>
-                </div>
-                <p className="text-gray-600 dark:text-gray-300 leading-relaxed text-lg">{summary}</p>
-              </div>
-
-              <div className="bg-white/80 dark:bg-gray-900/80 p-8 rounded-3xl shadow-lg backdrop-blur-sm">
-                <div className="flex items-center gap-3 mb-6">
-                  <Sparkles className="w-7 h-7 text-amber-500" />
-                  <h3 className="text-2xl font-semibold text-gray-800 dark:text-white">Dietary Alignment</h3>
-                </div>
-                <p className="text-gray-600 dark:text-gray-300 leading-relaxed text-lg">{diet_alignment}</p>
-              </div>
-            </div>
-
-            <div className="bg-white/80 dark:bg-gray-900/80 p-8 rounded-3xl shadow-lg backdrop-blur-sm">
-              <div className="flex items-center gap-3 mb-6">
-                <PieChart className="w-7 h-7 text-cyan-500"/>
-                <h3 className="text-2xl font-semibold text-gray-800 dark:text-white">Spending Breakdown</h3>
-              </div>
-              <div className="space-y-4">
-                {(wrapup_data?.top_categories ?? []).length > 0 ? (wrapup_data.top_categories.map((cat, index) => (
-                  <div key={cat.category} className="bg-white/50 dark:bg-gray-800/50 p-4 rounded-2xl">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="font-semibold text-gray-700 dark:text-gray-200">{cat.category}</span>
-                      <span className="font-bold text-gray-800 dark:text-white">${(cat.amount ?? 0).toFixed(2)}</span>
+          <div className="flex-1 overflow-y-auto p-8 space-y-8">
+            <section>
+              <h3 className="font-bold text-lg mb-4 text-gray-700 dark:text-gray-300">Summary</h3>
+              <p className="text-gray-600 dark:text-gray-400 leading-relaxed">{data.summary}</p>
+            </section>
+            
+            {data.wrapup_data && (
+              <>
+                <section>
+                  <h3 className="font-bold text-lg mb-4 text-gray-700 dark:text-gray-300">Key Stats</h3>
+                  {/* FIX: Grid is now responsive and only contains the 3 number stats */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="p-4 bg-gray-100 dark:bg-gray-700 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">${data.wrapup_data.total_spent.toFixed(2)}</div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">Total Spent</div>
                     </div>
-                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
-                      <motion.div 
-                        initial={{ width: 0 }}
-                        animate={{ width: `${((cat.amount ?? 0) / (wrapup_data?.total_spent || 1)) * 100}%` }}
-                        transition={{ delay: index * 0.1, duration: 0.8 }}
-                        className="bg-gradient-to-r from-cyan-500 to-blue-500 h-3 rounded-full"
-                      />
+                    <div className="p-4 bg-gray-100 dark:bg-gray-700 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{data.wrapup_data.total_items}</div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">Total Items</div>
                     </div>
+                    <div className="p-4 bg-gray-100 dark:bg-gray-700 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">{data.wrapup_data.points_earned}</div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">Points Earned</div>
+                    </div>
+                    {/* The Diet Score card has been MOVED from this grid */}
                   </div>
-                ))) : (
-                  <p className="text-gray-500 dark:text-gray-400 text-center py-8">No category spending data available.</p>
-                )}
-              </div>
-            </div>
+                </section>
+                
+                {/* NEW: A dedicated section for the Diet Score / Insights */}
+                <section>
+                  <h3 className="font-bold text-lg mb-4 text-gray-700 dark:text-gray-300">Diet Insights</h3>
+                  <div className="p-6 bg-gray-100 dark:bg-gray-700 rounded-2xl">
+                    <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                      {data.diet_alignment}
+                    </p>
+                  </div>
+                </section>
+                
+                <section>
+                  <h3 className="font-bold text-lg mb-4 text-gray-700 dark:text-gray-300">Top Categories</h3>
+                  <div className="space-y-3">
+                    {data.wrapup_data.top_categories.slice(0, 3).map((cat, i) => (
+                      <div key={i} className="p-4 bg-gray-100 dark:bg-gray-700 rounded-xl">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="font-medium text-gray-700 dark:text-gray-300">{cat.category}</span>
+                          <span className="font-semibold text-gray-800 dark:text-gray-200">${cat.amount.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
           </div>
         </motion.div>
-      </motion.div>
+      </div>
     </AnimatePresence>
   );
 };
 
 // --- Main Component ---
 export default function JourneyPage() {
-  const { session } = useSupabaseSession();
+  const { session, loading: sessionLoading } = useSupabaseSession();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [pastWrapUps, setPastWrapUps] = useState<PastWrapUp[]>([]);
-  const [savedListItems, setSavedListItems] = useState<{ item_name: string; quantity: number }[]>([]); // ✅ ADD THIS
+  const [savedListItems, setSavedListItems] = useState<{ item_name: string; quantity: number }[]>([]);
   const [selectedWrapUp, setSelectedWrapUp] = useState<PastWrapUp | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string>('');
 
-   
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
     setTheme(savedTheme);
@@ -506,39 +447,40 @@ export default function JourneyPage() {
   
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
-
   useEffect(() => {
-    // We only need the main Supabase session to make our authenticated calls.
     if (!session?.access_token) {
-      if (!loading) setLoading(true); // Show loader if session is loading
+      if (!sessionLoading) setLoading(false);
       return;
     }
+    
+    const fetchUserData = async () => {
+        const { data, error } = await supabase
+            .from('users')
+            .select('user_nickname, subscription_status, trial_ends_at')
+            .eq('user_id', session.user.id)
+            .single();
+        if (data) {
+            setUserName(data.user_nickname || session.user.email || 'User');
+            setSubscriptionStatus(data.subscription_status);
+            setTrialEndsAt(data.trial_ends_at);
+        }
+    };
+    fetchUserData();
 
     const fetchData = async () => {
       setError(null);
       try {
         const userId = session.user.id;
-        
-        // Use the valid Supabase token for all authenticated backend calls
-        const headers = {
-          'Authorization': `Bearer ${session.access_token}`
-        };
+        const headers = { 'Authorization': `Bearer ${session.access_token}` };
 
         const [invoicesRes, wrapUpRes] = await Promise.all([
           supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
-
-          fetch(`${API_URL}/get_past_wrapups`, { 
-            method: 'POST', // Add this line
-            headers: headers 
-          }),
+          fetch(`${API_URL}/get_past_wrapups`, { method: 'POST', headers: headers }),
         ]);
-        // Process invoices response
-        if (invoicesRes.error) {
-          throw new Error(`Failed to fetch invoices: ${invoicesRes.error.message}`);
-        }
+
+        if (invoicesRes.error) throw new Error(`Failed to fetch invoices: ${invoicesRes.error.message}`);
         setInvoices(invoicesRes.data as Invoice[]);
 
-        // Process wrap-ups response
         if (wrapUpRes.ok) {
           setPastWrapUps(await wrapUpRes.json());
         } else {
@@ -555,7 +497,7 @@ export default function JourneyPage() {
     };
 
     fetchData();
-  }, [session]);
+  }, [session, sessionLoading]);
 
   const handleWrapUpClick = (wrapUp: PastWrapUp) => {
     setSelectedWrapUp(wrapUp);
@@ -565,169 +507,157 @@ export default function JourneyPage() {
   const totalSpent = invoices.reduce((sum, inv) => sum + inv.total, 0);
   const totalItems = invoices.reduce((sum, inv) => sum + inv.items.length, 0);
 
-const SavedListCard = ({ items }: { items: { item_name: string; quantity: number }[] }) => {
-  if (items.length === 0) return null;
+  const SavedListCard = ({ items }: { items: { item_name: string; quantity: number }[] }) => {
+    const [isExpanded, setIsExpanded] = useState(false);
+    if (items.length === 0) return null;
+    return (
+      <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-md border border-gray-100 dark:border-gray-700">
+        <h3 className="font-bold mb-4">From Saved Lists</h3>
+        <p className="text-sm text-gray-500">{items.length} items</p>
+      </div>
+    );
+  };
+  
+  if (sessionLoading) {
+      return <div className="min-h-screen flex items-center justify-center bg-white dark:bg-gray-900"><div className="animate-spin h-10 w-10 rounded-full border-4 border-t-purple-500"></div></div>;
+  }
 
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3 }}
-      className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700 p-8"
-    >
-      <div className="flex items-center mb-6">
-        <div className="bg-gradient-to-br from-green-500 to-emerald-500 p-3 rounded-2xl mr-4">
-          <ShoppingBag className="w-6 h-6 text-white" />
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800 dark:text-white">Your Shopping List</h2>
-          <p className="text-gray-600 dark:text-gray-400">{items.length} items currently in your list</p>
-        </div>
-      </div>
-      <div className="space-y-3 max-h-48 overflow-y-auto">
-        {items.map((item, index) => (
-          <div key={index} className="flex justify-between items-center py-2 px-3 bg-gray-50 dark:bg-gray-750 rounded-lg">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{item.item_name}</span>
-            <span className="text-sm font-bold bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded-full">
-              Qty: {item.quantity}
-            </span>
-          </div>
-        ))}
-      </div>
-    </motion.div>
-  );
-};
+    <div className={`min-h-screen ${theme === 'light' ? 'bg-gradient-to-br from-gray-50 to-gray-100' : 'bg-gradient-to-br from-gray-900 to-gray-800'}`}>
+      <NavBar 
+        theme={theme} 
+        toggleTheme={toggleTheme}
+        subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
+      />
 
-  return (
-    <div className={`flex min-h-screen ${theme === 'light' ? 'bg-gradient-to-br from-gray-50 to-gray-100' : 'bg-gradient-to-br from-gray-900 to-gray-800'}`}>
-      <div className="hidden lg:block">
-      <Sidebar theme={theme} userName={session?.user?.id || 'User'} /></div>
-      <div className="flex-1 flex flex-col">
-        <NavBar theme={theme} toggleTheme={toggleTheme} />
-        <main className="flex-1 p-6 lg:p-10 overflow-y-auto mt-12">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            {/* Header Section */}
-            <div className="mb-12">
-              <h1 className="text-5xl font-bold mb-4 text-gray-900 dark:text-gray-500">
-                My Journey
-              </h1>
-              <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl">
-                Discover insights from your generated wrap-ups and track your spending patterns over time.
-              </p>
-            </div>
+      <div className="flex h-screen pt-16">
+        <div className="hidden lg:block">
+          <Sidebar theme={theme} userName={userName} />
+        </div>
 
-            {loading ? (
-              <div className="flex items-center justify-center py-20">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-                <span className="ml-4 text-gray-600 dark:text-gray-400">Loading your journey...</span>
+        <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
+          <div className="max-w-7xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+            >
+              <div className="mb-12">
+                <h1 className="text-5xl font-bold mb-4 text-gray-900 dark:text-gray-100">
+                  My Journey
+                </h1>
+                <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl">
+                  Discover insights from your generated wrap-ups and track your spending patterns over time.
+                </p>
               </div>
-            ) : error ? (
-              <div className="text-center py-20">
-                <div className="bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700 rounded-2xl p-8 max-w-md mx-auto">
-                  <p className="text-red-600 dark:text-red-400">{error}</p>
+
+              {loading ? (
+                <div className="flex items-center justify-center py-20">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+                  <span className="ml-4 text-gray-600 dark:text-gray-400">Loading your journey...</span>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-12">
-                {/* Quick Stats */}
-                {(invoices.length > 0 || pastWrapUps.length > 0) && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <StatsCard
-                      icon={<Sparkles className="w-6 h-6" />}
-                      label="AI Wrap-ups Generated"
-                      value={pastWrapUps.length}
-                      color="from-purple-500 to-pink-500"
-                    />
-                    <StatsCard
-                      icon={<TrendingUp className="w-6 h-6" />}
-                      label="Total Spent"
-                      value={`$${totalSpent.toFixed(2)}`}
-                      color="from-emerald-500 to-teal-500"
-                    />
-                    <StatsCard
-                      icon={<ShoppingBag className="w-6 h-6" />}
-                      label="Items Purchased"
-                      value={totalItems}
-                      color="from-blue-500 to-indigo-500"
-                    />
+              ) : error ? (
+                <div className="text-center py-20">
+                  <div className="bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700 rounded-2xl p-8 max-w-md mx-auto">
+                    <p className="text-red-600 dark:text-red-400">{error}</p>
                   </div>
-                )}
-
-                <SavedListCard items={savedListItems} />
-
-                {/* Wrap-ups Section */}
-                <section>
-                  <div className="flex items-center mb-8">
-                    <div className="bg-gradient-to-br from-purple-500 to-pink-500 p-3 rounded-2xl mr-4">
-                      <Sparkles className="w-6 h-6 text-white" />
+                </div>
+              ) : (
+                <div className="space-y-12">
+                  {(invoices.length > 0 || pastWrapUps.length > 0) && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      <StatsCard
+                        icon={<Sparkles className="w-6 h-6" />}
+                        label="AI Wrap-ups Generated"
+                        value={pastWrapUps.length}
+                        color="from-purple-500 to-pink-500"
+                      />
+                      <StatsCard
+                        icon={<TrendingUp className="w-6 h-6" />}
+                        label="Total Spent"
+                        value={`$${totalSpent.toFixed(2)}`}
+                        color="from-emerald-500 to-teal-500"
+                      />
+                      <StatsCard
+                        icon={<ShoppingBag className="w-6 h-6" />}
+                        label="Items Purchased"
+                        value={totalItems}
+                        color="from-blue-500 to-indigo-500"
+                      />
                     </div>
-                    <div>
-                      <h2 className="text-3xl font-bold text-gray-600 dark:text-grey">Wrap-ups</h2>
-                      <p className="text-gray-600 dark:text-gray-400">Your personalized spending insights</p>
-                    </div>
-                  </div>
-                  
-                  {pastWrapUps.length > 0 ? (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-8">
-                      {pastWrapUps.map((wrapUp, index) => (
-                        <motion.div
-                          key={wrapUp.id}
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: index * 0.1 }}
-                        >
-                          <EnhancedWrapUpCard
-                            wrapUp={wrapUp}
-                            onClick={() => handleWrapUpClick(wrapUp)}
-                          />
-                        </motion.div>
-                      ))}
-                    </div>
-                  ) : (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="text-center py-16 bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700"
-                    >
-                      <div className="bg-gradient-to-br from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 p-6 rounded-full w-24 h-24 mx-auto mb-6 flex items-center justify-center">
-                        <BookOpen className="w-12 h-12 text-purple-600 dark:text-purple-400" />
-                      </div>
-                      <h3 className="text-xl font-semibold text-gray-800 dark:text-white mb-2">No Wrap-ups Yet</h3>
-                      <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                        Your AI-generated insights will appear here once you start uploading invoices and our system processes them.
-                      </p>
-                    </motion.div>
                   )}
-                </section>
 
-                {/* Invoices Section */}
-                <section>
-                  {invoices.length > 0 ? (
-                    <CollapsibleInvoicesSection invoices={invoices} />
-                  ) : (
-                    <motion.div
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.4 }}
-                      className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700 p-12 text-center"
-                    >
-                      <div className="bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30 p-6 rounded-full w-24 h-24 mx-auto mb-6 flex items-center justify-center">
-                        <FileText className="w-12 h-12 text-blue-600 dark:text-blue-400" />
+                  <SavedListCard items={savedListItems} />
+
+                  <section>
+                    <div className="flex items-center mb-8">
+                      <div className="bg-gradient-to-br from-purple-500 to-pink-500 p-3 rounded-2xl mr-4">
+                        <Sparkles className="w-6 h-6 text-white" />
                       </div>
-                      <h3 className="text-xl font-semibold text-gray-800 dark:text-white mb-2">No Invoices Found</h3>
-                      <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                        Upload your first grocery receipt to start tracking your spending and get personalized insights.
-                      </p>
-                    </motion.div>
-                  )}
-                </section>
-              </div>
-            )}
-          </motion.div>
+                      <div>
+                        <h2 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Wrap-ups</h2>
+                        <p className="text-gray-600 dark:text-gray-400">Your personalized spending insights</p>
+                      </div>
+                    </div>
+                    
+                    {pastWrapUps.length > 0 ? (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-8">
+                        {pastWrapUps.map((wrapUp, index) => (
+                          <motion.div
+                            key={wrapUp.id}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.1 }}
+                          >
+                            <EnhancedWrapUpCard
+                              wrapUp={wrapUp}
+                              onClick={() => handleWrapUpClick(wrapUp)}
+                            />
+                          </motion.div>
+                        ))}
+                      </div>
+                    ) : (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="text-center py-16 bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700"
+                      >
+                        <div className="bg-gradient-to-br from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 p-6 rounded-full w-24 h-24 mx-auto mb-6 flex items-center justify-center">
+                          <BookOpen className="w-12 h-12 text-purple-600 dark:text-purple-400" />
+                        </div>
+                        <h3 className="text-xl font-semibold text-gray-800 dark:text-white mb-2">No Wrap-ups Yet</h3>
+                        <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto">
+                          Your AI-generated insights will appear here once you start uploading invoices and our system processes them.
+                        </p>
+                      </motion.div>
+                    )}
+                  </section>
+
+                  <section>
+                    {invoices.length > 0 ? (
+                      <CollapsibleInvoicesSection invoices={invoices} />
+                    ) : (
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.4 }}
+                        className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-700 p-12 text-center"
+                      >
+                        <div className="bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30 p-6 rounded-full w-24 h-24 mx-auto mb-6 flex items-center justify-center">
+                          <FileText className="w-12 h-12 text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <h3 className="text-xl font-semibold text-gray-800 dark:text-white mb-2">No Invoices Found</h3>
+                        <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto">
+                          Upload your first grocery receipt to start tracking your spending and get personalized insights.
+                        </p>
+                      </motion.div>
+                    )}
+                  </section>
+                </div>
+              )}
+            </motion.div>
+          </div>
         </main>
       </div>
 

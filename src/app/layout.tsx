@@ -1,13 +1,18 @@
-// app/layout.tsx
-
-export const dynamic = 'force-static';
-
-import type { Metadata } from "next";
+// /app/layout.tsx
+"use client";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { useIsMobileApp } from "../hooks/useIsMobileApp";
+import SplashScreen from "../components/SplashScreen";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import RootClient from "./RootClient";
 import { Toaster } from 'react-hot-toast';
 
+import { CartProvider } from "@/contexts/CartContext";
+import { ChatProvider } from "@/contexts/ChatContext"; // 1. Import the new provider
+import AppShell from "./AppShell";
+import SessionListener from "./components/SessionListener";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,19 +23,70 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Covered",
-  description: "Shop wisely",
+const AppLayout = ({ children }: { children: React.ReactNode }) => {
+  return (
+    // 2. Wrap your CartProvider with the ChatProvider
+    <ChatProvider>
+      <CartProvider>
+        <AppShell>
+          <SessionListener />
+          {children}
+        </AppShell>
+      </CartProvider>
+    </ChatProvider>
+  );
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en">
-      {/* ✅ Add background classes to the body */}
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gradient-to-br from-green-50 to-blue-50`}>
-        <RootClient>{children}</RootClient>
-        <Toaster position="top-right" />
-      </body>
-    </html>
-  );
+export default function RootLayout({
+    children,
+}: {
+    children: React.ReactNode;
+}) {
+    const router = useRouter();
+    const isMobileApp = useIsMobileApp();
+    const [isLoading, setIsLoading] = useState(true);
+    const [isRedirecting, setIsRedirecting] = useState(false);
+
+    useEffect(() => {
+        if (isMobileApp === true) {
+            const performAuthCheckAndRedirect = async () => {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (session) {
+                    const { data: userProfile } = await supabase
+                        .from('users')
+                        .select('onboarding_complete')
+                        .eq('user_id', session.user.id)
+                        .single();
+                    
+                    setIsRedirecting(true);
+                    if (userProfile?.onboarding_complete) {
+                        router.replace('/smart_groceries');
+                    } else {
+                        router.replace('/dashboard');
+                    }
+                }
+            };
+            const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2500));
+            Promise.all([performAuthCheckAndRedirect(), minimumDisplayPromise]).finally(() => {
+                if (!isRedirecting) {
+                    setIsLoading(false);
+                }
+            });
+        } else if (isMobileApp === false) {
+            setIsLoading(false);
+        }
+    }, [isMobileApp, router, isRedirecting]);
+
+    return (
+        <html lang="en">
+            <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+                {(isLoading && isMobileApp) ? (
+                    <SplashScreen />
+                ) : (
+                    <AppLayout>{children}</AppLayout>
+                )}
+                <Toaster position="top-right" />
+            </body>
+        </html>
+    );
 }

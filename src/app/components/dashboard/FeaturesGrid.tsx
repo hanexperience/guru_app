@@ -3,10 +3,10 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
-import Image from "next/image"; // Import Image component
+import type { LucideIcon } from "lucide-react"; // Import the icon type
 
-
-export function FeaturesGrid({ features, router, theme }) {
+// The component now expects an 'icon' property for each feature
+export function FeaturesGrid({ features, router }) {
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: { opacity: 1, transition: { staggerChildren: 0.1 } }
@@ -16,21 +16,6 @@ export function FeaturesGrid({ features, router, theme }) {
     visible: { y: 0, opacity: 1 }
   };
 
-  // Adjusted featureCardClasses for a more pronounced gradient and hover effects
-  const featureCardClasses = theme === "dark"
-    ? `relative overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 to-gray-800 border border-gray-700 shadow-sm backdrop-blur-xl p-6 h-full transition-all duration-300 hover:border-emerald-400 hover:shadow-lg`
-    : `relative overflow-hidden rounded-2xl bg-gradient-to-br from-white to-gray-50 border border-gray-200 shadow-md p-6 h-full backdrop-blur-xl transition-all duration-300 hover:border-emerald-300 hover:shadow-lg`;
-
-  // Updated featureTitleClass to be larger and white
-  const featureTitleClass = "text-3xl font-bold mt-2 mb-2 text-white";
-  // Updated featureDescClass to be larger and white with some opacity
-  const featureDescClass = "text-lg text-white opacity-90";
-
-  // Define the text shadow style
-  const textShadowStyle = {
-    textShadow: "0px 0px 8px rgba(0, 0, 0, 0.9)", // Black shadow with 60% opacity
-  };
-  
   return (
     <motion.div
       variants={containerVariants}
@@ -39,55 +24,40 @@ export function FeaturesGrid({ features, router, theme }) {
       className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8"
     >
       {features.map((feature, index) => {
-        const featureHoverOverlayClass = `absolute inset-0 bg-gradient-to-br ${feature.color} opacity-0 group-hover:opacity-20 transition-opacity duration-300`;
+        const Icon = feature.icon as LucideIcon; // Define the icon component
 
         return (
           <motion.div
             key={index}
             variants={itemVariants}
-            onHoverStart={() => {}}
-            onHoverEnd={() => {}}
-            onClick={() => feature.action ? feature.action(router) : router.push(feature.lizznk)}
-            className="relative group cursor-pointer"
+            onClick={() => feature.action ? feature.action(router) : router.push(feature.link)}
+            className="group relative cursor-pointer"
+            whileHover={{ scale: 1.03, transition: { type: 'spring', stiffness: 300 } }}
           >
-            <div className={featureCardClasses}>
-              {/* Background image container */}
-              {feature.backgroundImage && (
-                <motion.div
-                  className="absolute inset-0 z-0" // Placed behind other content
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.5 }}
-                >
-                  <Image
-                    src={feature.backgroundImage}
-                    alt={`${feature.title} background`}
-                    fill
-                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                    className="object-cover blur-[3px] opacity-100 group-hover:opacity-40 transition-opacity duration-300" // Blurred and subtle opacity
-                    onError={(e) => {
-                      e.currentTarget.src = 'https://placehold.co/600x400/FFF/000?text=Placeholder'; // Fallback image
-                    }}
-                  />
-                </motion.div>
-              )}
+            {/* FIX: The main card now uses the feature's color for a vibrant gradient */}
+            <div className={`relative overflow-hidden rounded-2xl p-6 h-full flex flex-col justify-between
+                           bg-gradient-to-br ${feature.color} text-white shadow-lg transition-all duration-300
+                           group-hover:shadow-xl`}>
+              
+              {/* Background decorative patterns */}
+              <div className="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full opacity-50 blur-xl"></div>
+              <div className="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full opacity-50 blur-2xl"></div>
 
-              {/* Background gradient overlay */}
-              <motion.div
-                className={featureHoverOverlayClass}
-              />
-              <div className="relative z-10 flex items-start justify-between">
-                <div>
-                  {/* Title with text shadow */}
-                  <h3 className={featureTitleClass} style={textShadowStyle}>{feature.title}</h3>
-                  {/* Description with text shadow */}
-                  <p className={featureDescClass} style={textShadowStyle}>{feature.description}</p>
-                </div>
-                <ChevronRight
-                  className="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-emerald-500"
-                  size={20}
-                />
+              <div className="relative z-10">
+                {/* Icon in the top-left */}
+                {Icon && (
+                  <div className="w-12 h-12 flex items-center justify-center bg-white/20 rounded-xl mb-4 shadow-md backdrop-blur-sm">
+                    <Icon size={24} className="text-white opacity-90" />
+                  </div>
+                )}
               </div>
+              
+              <div className="relative z-10 mt-auto">
+                 {/* Title and Description at the bottom */}
+                <h3 className="text-xl font-bold mb-1 drop-shadow-md">{feature.title}</h3>
+                <p className="text-sm opacity-80 leading-snug drop-shadow-sm">{feature.description}</p>
+              </div>
+
             </div>
           </motion.div>
         );

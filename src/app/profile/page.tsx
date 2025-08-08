@@ -1,163 +1,380 @@
 "use client";
-import React, { useState, useEffect } from "react";
+
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Bell, Settings, Home, Save, MessageCircle, Sun, Moon } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  User,
+  CreditCard,
+  Trash2,
+  Save,
+  AlertTriangle,
+  Loader,
+  ExternalLink,
+  Edit,
+  ChevronDown,
+} from "lucide-react";
 import Sidebar from "../components/Sidebar";
+import ConfirmationModal from "../components/ConfirmationModal";
 import NavBar from "../components/Header";
-import { API_URL } from '@/lib/config';
+import { supabase } from "@/lib/supabaseClient";
+import useSupabaseSession from "@/lib/useSupabaseSession";
+import { API_URL } from "@/lib/config";
 
-export default function ProfilePage() {
-  const router = useRouter();
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [formData, setFormData] = useState({
-    diet: "",
-    goals: "",
-    medical_conditions: "",
-    grocery_budget: "",
-    meal_preferences: "",
-    household_ages: { count: 0, ages: [] as string[] },
-    activity_level: "",
-    meal_structure: "",
-    cooking_time: "",
-    food_allergies: [] as string[],
-  });
+// --- Helper Components ---
 
-  // Chat state
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [chatResponse, setChatResponse] = useState("");
-  const [chatLoading, setChatLoading] = useState(false);
-  const [userName, setUserName] = useState("");
-  
+const SettingsCard = ({ icon, title, description, children }) => (
+  <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm">
+    <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex items-center gap-4">
+        <div className="bg-emerald-100 dark:bg-emerald-900/50 p-3 rounded-lg">
+          {icon}
+        </div>
+        <div>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">{title}</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>
+        </div>
+      </div>
+    </div>
+    <div className="p-6">{children}</div>
+  </div>
+);
 
-  // Load and apply theme
-  useEffect(() => {
-    const saved = (localStorage.getItem("theme") as "light" | "dark") || "light";
-    setTheme(saved);
-  }, []);
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+const ActionButton = ({ onClick, children, className = "", isLoading = false }) => (
+  <button
+    onClick={onClick}
+    disabled={isLoading}
+    className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-semibold transition-all duration-200 ${className}`}
+  >
+    {isLoading ? <Loader className="animate-spin" size={20} /> : children}
+  </button>
+);
 
-  // Fetch profile data
-  useEffect(() => {
-    async function fetchProfile() {
-      try {
-        const res = await fetch(`${API_URL}/get_user_profile`, { credentials: "include" });
-        if (!res.ok) throw new Error(res.statusText);
-        const data = await res.json();
-        setFormData(data);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    fetchProfile();
-  }, []);
-
-  const handleChange = (key: string, value: any) => {
-    setFormData((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const handleSave = async () => {
-    try {
-      const res = await fetch(`${API_URL}/update_user_profile`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(formData),
-      });
-      if (!res.ok) throw new Error(res.statusText);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleChatSubmit = async () => {
-    if (!chatInput) return;
-    setChatLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/ai_assistant`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ query: chatInput }),
-      });
-      const data = await res.json();
-      setChatResponse(res.ok ? data.reply : "⚠️ Error retrieving response.");
-    } catch {
-      setChatResponse("⚠️ Network error.");
-    } finally {
-      setChatLoading(false);
-      setChatInput("");
-    }
+// NEW: A dedicated component for the detailed, collapsible form
+const DetailedProfileForm = ({ formData, setFormData }) => {
+  const handleMultiSelectToggle = (key, value) => {
+    setFormData(prev => {
+      const currentValues = prev[key];
+      const newValues = currentValues.includes(value) ? currentValues.filter(v => v !== value) : [...currentValues, value];
+      return { ...prev, [key]: newValues };
+    });
   };
 
   return (
-    <div className={`relative min-h-screen ${theme === 'light' ? 'bg-gray-50 text-gray-900' : 'bg-gray-900 text-white'} overflow-hidden`}>      
-      {/* Theme toggle */}
-      <button
-        onClick={() => setTheme(t => (t === 'light' ? 'dark' : 'light'))}
-        className="fixed top-4 right-4 z-50 p-2 rounded-full bg-white dark:bg-gray-800 shadow-lg"
-      >
-        {theme === 'light' ? <Moon size={20} className="text-gray-700" /> : <Sun size={20} className="text-yellow-400" />}
-      </button>
-
-      <NavBar
-        theme={theme}
-        toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
-        />
-        
-      <div className="flex h-screen pt-16">
-        <Sidebar theme={theme} userName={formData.diet || 'User'} />
-
-        {/* Main content area */}
-        <main className="flex-1 overflow-y-auto p-8 lg:p-12">
-        <h1
-                className="text-3xl font-bold dashboard-heading"
-                style={{ color: "#00E676" }}
+    <motion.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: "auto", opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      className="overflow-hidden"
+    >
+      <div className="space-y-4 pt-6 border-t border-gray-200 dark:border-gray-700">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Where do you usually shop?</label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {["Woolworths", "Coles", "Aldi", "IGA"].map((shop) => (
+              <button
+                key={shop}
+                onClick={() => handleMultiSelectToggle('usual_shops', shop)}
+                className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+                  formData.usual_shops.includes(shop)
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+                }`}
               >
-                Your Profile
-              </h1>
-
-          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-3xl shadow-lg p-8">
-            <form className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {Object.entries(formData).map(([key, value]) => (
-                <div key={key}>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    {key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                  </label>
-                  <input
-                    type="text"
-                    value={typeof value === 'object' ? JSON.stringify(value) : (value as string)}
-                    onChange={e => handleChange(key, e.target.value)}
-                    className="w-full p-3 bg-gray-50 dark:bg-white-700 border border-gray-200 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition"
-                  />
-                </div>
-              ))}
-            </form>
-
-            <button
-              onClick={handleSave}
-              className="mt-8 w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-md transition"
-            >
-              <Save size={20} className="inline mr-2" /> Save Changes
-            </button>
+                {shop}
+              </button>
+            ))}
           </div>
-        </main>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How often does your household waste food?</label>
+          <select
+            value={formData.food_waste_frequency}
+            onChange={e => setFormData({ ...formData, food_waste_frequency: e.target.value })}
+            className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="">Select frequency...</option>
+            <option value="Often">Often</option>
+            <option value="Sometimes">Sometimes</option>
+            <option value="Rarely">Rarely</option>
+          </select>
+        </div>
       </div>
+    </motion.div>
+  );
+};
 
-      {/* Chat trigger */}
-      <motion.button
-        whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-        onClick={() => setIsChatOpen(true)}
-        className="fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-xl z-50"
-      >
-        <MessageCircle size={24} />
-      </motion.button>
+// --- Main Page Component ---
 
-      {/* ChatWindow would go here */}
-    </div>
+export default function ProfilePage() {
+  const router = useRouter();
+  const { session, userId } = useSupabaseSession();
+  
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  const [formData, setFormData] = useState({
+    user_nickname: "",
+    location: "",
+    specials_importance: "",
+    usual_shops: [] as string[],
+    food_waste_frequency: "",
+  });
+  
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [isSocialLogin, setIsSocialLogin] = useState(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  const [isEditingDetails, setIsEditingDetails] = useState(false); 
+  const [isDeleting, setIsDeleting] = useState(false); 
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  
+  useEffect(() => {
+    const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
+    setTheme(savedTheme);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.className = theme;
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (userId) {
+      const fetchProfile = async () => {
+        setLoading(true);
+        const { data, error } = await supabase
+          .from("users")
+          .select("user_nickname, location, specials_importance, usual_shops, food_waste_frequency, subscription_status, trial_ends_at")
+          .eq("user_id", userId)
+          .single();
+
+        if (data) {
+          setFormData({
+            user_nickname: data.user_nickname || "",
+            location: data.location || "",
+            specials_importance: data.specials_importance || "",
+            usual_shops: data.usual_shops || [],
+            food_waste_frequency: data.food_waste_frequency || "",
+          });
+          setSubscriptionStatus(data.subscription_status);
+          setTrialEndsAt(data.trial_ends_at);
+        }
+        
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user?.app_metadata?.provider === 'google' || user?.app_metadata?.provider === 'facebook') {
+            setIsSocialLogin(true);
+        }
+
+        setLoading(false);
+      };
+      fetchProfile();
+    }
+  }, [userId]);
+
+  const handleChange = (key, value) => {
+    setFormData(prev => ({ ...prev, [key]: value }));
+  };
+
+  const handleSaveProfile = async () => {
+    if (!userId || !formData.user_nickname.trim()) return;
+    setSaving(true);
+    
+    try {
+      // NOTE: Ensure you create a Supabase function named 'update-user-profile' for this to work
+      const response = await fetch(`${API_URL}/update-user-profile`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+        body: JSON.stringify(formData),
+      });
+      if (!response.ok) throw new Error("Failed to save profile.");
+    } catch (error) {
+      console.error("Error saving profile:", error);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    try {
+      const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+      });
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (error) {
+      console.error("Error creating customer portal session:", error);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    setShowDeleteConfirm(true);
+  };
+
+  // 4. Create a new function for the actual deletion logic
+  const confirmDeleteAccount = async () => {
+    setIsDeleting(true);
+    try {
+      const response = await fetch(`${API_URL}/delete-user-account`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to delete account.");
+      }
+
+      await supabase.auth.signOut();
+      router.replace('/auth/login');
+
+    } catch (error: any) {
+      console.error("Account deletion failed:", error);
+      alert(`Error: ${error.message}`);
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
+    }
+  };
+
+if (loading) {
+    // This shows a centered spinner while data is being fetched
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${
+        theme === 'dark' ? 'bg-gray-900' : 'bg-white'
+      }`}>
+        <Loader className="animate-spin text-emerald-500" size={48} />
+      </div>
+    );
+  }
+  return (
+    <> 
+<div className={`min-h-screen ${theme === 'light' ? 'bg-gray-50 text-white' : 'bg-gray-900 text-white'}`}>
+      <NavBar 
+        theme={theme} 
+        toggleTheme={() => setTheme(t => (t === 'light' ? 'dark' : 'light'))} 
+      />
+    
+    <div className="flex h-screen pt-16">
+        <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
+        
+        <main className="flex-1 overflow-y-auto p-6 lg:p-10">
+          <div className="max-w-4xl mx-auto space-y-8">
+            <div className="mb-8">
+              <h1 className="text-3xl font-bold text-black dark:text-gray-400">Settings</h1>
+              <p className="text-gray-400 mt-1 dark:text-gray-400">Manage your account and preferences.</p>
+            </div>
+            
+            <SettingsCard
+              icon={<User className="text-emerald-600 dark:text-emerald-400" />}
+              title="Profile Information"
+              description="Update your public profile and preferences."
+            >
+              <div className="space-y-4">
+                {/* Basic profile fields */}
+                <div>
+                  <label htmlFor="nickname" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nickname</label>
+                  <input id="nickname" type="text" value={formData.user_nickname} onChange={e => handleChange("user_nickname", e.target.value)} className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"/>
+                </div>
+                <div>
+                  <label htmlFor="location" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Location</label>
+                  <input id="location" type="text" value={formData.location} onChange={e => handleChange("location", e.target.value)} className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"/>
+                </div>
+                <div>
+                  <label htmlFor="specials" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Specials Importance</label>
+                  <select id="specials" value={formData.specials_importance} onChange={e => handleChange("specials_importance", e.target.value)} className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="">Select...</option>
+                    <option value="Very">Very Important</option>
+                    <option value="Somewhat">Somewhat Important</option>
+                    <option value="Not Important">Not Important</option>
+                  </select>
+                </div>
+              </div>
+              
+              {/* Collapsible section for detailed settings */}
+              <AnimatePresence>
+                {isEditingDetails && (
+                  <DetailedProfileForm formData={formData} setFormData={setFormData} />
+                )}
+              </AnimatePresence>
+
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <ActionButton
+                  onClick={() => setIsEditingDetails(prev => !prev)}
+                  className="bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-600 dark:hover:bg-gray-500 dark:text-white"
+                >
+                  <motion.div animate={{ rotate: isEditingDetails ? 180 : 0 }} className="flex items-center">
+                    <ChevronDown size={18} />
+                  </motion.div>
+                   {isEditingDetails ? 'Hide' : 'Show'} More Settings
+                </ActionButton>
+                <ActionButton
+                  onClick={handleSaveProfile}
+                  isLoading={saving}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <Save size={18} /> Save Changes
+                </ActionButton>
+              </div>
+            </SettingsCard>
+
+            <SettingsCard
+                icon={<CreditCard className="text-blue-600 dark:text-blue-400" />}
+                title="Manage Subscription"
+                description="View your plan details and manage your billing."
+            >
+                 <ActionButton onClick={handleManageSubscription} className="bg-blue-600 hover:bg-blue-700 text-white">
+                    <ExternalLink size={18} /> Go to Stripe Portal
+                 </ActionButton>
+            </SettingsCard>
+
+            <SettingsCard
+              icon={<Trash2 className="text-red-600 dark:text-red-400" />}
+              title="Account Deletion"
+              description="Permanently delete your account and all associated data."
+            >
+              {isSocialLogin && (
+                <div className="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-lg text-sm text-yellow-800 dark:text-yellow-300">
+                  <p>You signed in with a social provider (Google/Facebook). To delete your account, you must first remove this app's access from your provider's settings.</p>
+                  <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="font-semibold underline mt-2 inline-block">Manage Google Permissions &rarr;</a>
+                </div>
+              )}
+              <ActionButton
+                onClick={handleDeleteAccount}
+                isLoading={isDeleting}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                <AlertTriangle size={18} /> 
+                {isDeleting ? 'Deleting Account...' : 'Delete My Account'}
+              </ActionButton>
+            </SettingsCard>
+           </div>
+          </main>
+        </div>
+      </div> 
+
+      <ConfirmationModal
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={confirmDeleteAccount}
+        title="Are you absolutely sure?"
+        message="This action is irreversible. All your data, including saved lists, preferences, and rewards points, will be permanently deleted."
+        confirmText="Yes, delete my account"
+        isLoading={isDeleting}
+        theme={theme}
+      />
+    </>
   );
 }

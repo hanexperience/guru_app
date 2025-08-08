@@ -33,7 +33,8 @@ import {
   Clock,
   Sun,
   Moon,
-  Zap, // Added for premium
+  Zap, ShoppingBasket,
+  CookingPot
 } from "lucide-react";
 import AnimatedLogo from "@/components/AnimatedLogo2";
 import Sidebar from "../components/Sidebar";
@@ -41,11 +42,9 @@ import NavBar from "../components/Header";
 import PriceAlerts, { type PriceAlert } from "../components/PriceAlerts";
 import { useCart } from "@/contexts/CartContext";
 import SideCart from "../smart_groceries/SideCart";
-import ChatWindow from "@/components/ChatWindow";
 import { FeaturesGrid } from "../components/dashboard/FeaturesGrid";
 import { ProfileProgressSection } from "../components/dashboard/ProfileProgressSection";
 import { UpcomingTripCard } from "../components/dashboard/UpcomingTripCard";
-import RewardsTabs from "../components/rewards/RewardsTabs";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import InvoiceUploader from "../components/invoices/InvoiceUploader";
 import StatsSection from "../components/dashboard/StatsSection";
@@ -58,6 +57,8 @@ import { loadStripe } from "@stripe/stripe-js"; // Import loadStripe
 import moment from "moment"; // For date formatting/comparison
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { API_URL } from '@/lib/config';  
+import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs"; // Import the type
+
 
 // Define the steps for the dashboard tour
 const dashboardTourSteps: TourStep[] = [
@@ -105,40 +106,31 @@ const stripePromise = loadStripe(
 const features = [
   {
     title: "My Grocery Hub",
-    description: "Grocery predictions & shopping",
-    icon: "🥗", // This can be animated in FeaturesGrid
-    color: "from-emerald-300 to-teal-200",
-    backgroundImage: "/images/groceryhub.png",
+    description: "Shop smarter, compare prices, and get AI-powered predictions.",
+    // FIX: Use the imported Lucide icon component
+    icon: ShoppingBasket,
+    // FIX: Use a more vibrant color for the gradient background
+    color: "from-blue-500 to-cyan-500",
+    // The action function remains the same
     action: async (router) => {
-      const {
-        data: { session },
-        error: authErr,
-      } = await supabase.auth.getSession();
-
+      const { data: { session }, error: authErr } = await supabase.auth.getSession();
       if (authErr || !session) {
-        console.warn("[WARN] Not signed in—redirecting to login");
         router.push("/auth/login");
         return;
       }
-
       const { data: prefs, error } = await supabase
         .from("users")
-        .select("onboarding_complete, subscription_status") // Fetch subscription status
+        .select("onboarding_complete, subscription_status")
         .eq("user_id", session.user.id)
         .maybeSingle();
-
       if (error) {
-        console.error("[ERROR] loading onboarding/subscription status:", error.message);
+        console.error("Error loading user status:", error.message);
         return;
       }
-
-      // Check subscription status before redirecting to premium feature
       if (prefs?.onboarding_complete && (prefs.subscription_status === 'active' || prefs.subscription_status === 'trialing')) {
         router.push("/smart_groceries");
       } else if (prefs?.onboarding_complete) {
-        // If onboarding complete but not subscribed, maybe show upgrade modal or redirect to upgrade page
-        alert("Please subscribe to access My Grocery Hub!"); // Simple alert for demo
-        // router.push("/upgrade"); // Or handle upgrade within dashboard
+        alert("Please subscribe to access My Grocery Hub!");
       } else {
         router.push("/grocery-onboarding");
       }
@@ -146,38 +138,31 @@ const features = [
   },
   {
     title: "Prep & Plate",
-    description: "Plan meals and prep ingredients",
-    icon: "🍽️", // This can be animated in FeaturesGrid
-    color: "from-emerald-300 to-teal-200",
-    backgroundImage: "/images/prepplate.png",
+    description: "Plan meals, track nutrition, and discover healthy recipes.",
+    // FIX: Use the imported Lucide icon component
+    icon: CookingPot,
+    // FIX: Use a more vibrant color for the gradient background
+    color: "from-amber-500 to-orange-500",
+    // The action function remains the same
     action: async (router) => {
-      const {
-        data: { session },
-        error: authErr,
-      } = await supabase.auth.getSession();
-
+      const { data: { session }, error: authErr } = await supabase.auth.getSession();
       if (authErr || !session) {
-        console.warn("[WARN] Not signed in—redirecting to login");
         router.push("/auth/login");
         return;
       }
-
       const { data: prefs, error } = await supabase
         .from("users")
         .select("onboarding_complete, subscription_status")
         .eq("user_id", session.user.id)
         .maybeSingle();
-
       if (error) {
-        console.error("[ERROR] loading onboarding/subscription status:", error.message);
+        console.error("Error loading user status:", error.message);
         return;
       }
-
       if (prefs?.onboarding_complete && (prefs.subscription_status === 'active' || prefs.subscription_status === 'trialing')) {
         router.push("/nutrition_dashboard");
       } else if (prefs?.onboarding_complete) {
         alert("Please subscribe to access Prep & Plate!");
-        // router.push("/upgrade");
       } else {
         router.push("/nutrition_dashboard");
       }
@@ -196,10 +181,6 @@ export default function Dashboard() {
   const [showOnboardingPrompt, setShowOnboardingPrompt] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
   const [showInvoiceReminder, setShowInvoiceReminder] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [chatResponse, setChatResponse] = useState("");
-  const [chatLoading, setChatLoading] = useState(false);
   const [groceries, setGroceries] = useState(null);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
   const [showCart, setShowCart] = useState(false);
@@ -217,6 +198,8 @@ export default function Dashboard() {
   >(null); // New state for subscription status
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null); // New state for trial end date
   const trialActivatedRef = useRef(false);
+  const [userLocation, setUserLocation] = useState<string | null>(null);
+  const [experiences, setExperiences] = useState<RewardExperience[]>([]);
 
   // New states for the guided tour logic
   const [showGuidedTour, setShowGuidedTour] = useState(false);
@@ -247,22 +230,7 @@ export default function Dashboard() {
     sendToBoth,
   } = useCart();
 
-  const [priceAlertsData, setPriceAlertsData] = useState<PriceAlert[]>([]);
-  const mergedCartItems = [
-    ...allProductsForCart,
-    ...priceAlertsData.map((alert) => ({
-      id: parseInt(alert.product_id, 10),
-      item_name: alert.product_name,
-      price: alert.price,
-      estimated_next_purchase: "",
-      woolworths_product_id: alert.vendor === 'woolworths' ? alert.product_id : undefined,
-      coles_product_id: alert.vendor === 'coles' ? alert.product_id : undefined,
-      category: "Price Alerts",
-      image_url: alert.image_url,
-      quantity:
-        selectedItems[parseInt(alert.product_id, 10)]?.quantity || 0,
-    })),
-  ];
+
 
   // 4. On mobile, we can mark the extension as installed immediately.
   useEffect(() => {
@@ -284,7 +252,7 @@ useEffect(() => {
       // Fetch user data including the new 'has_seen_tour' flag
       const { data: userData, error: userError } = await supabase
         .from("users")
-        .select("user_nickname, onboarding_complete, subscription_status, trial_ends_at, has_seen_tour")
+        .select("user_nickname, onboarding_complete, subscription_status, trial_ends_at, has_seen_tour, location")
         .eq("user_id", userId)
         .maybeSingle();
 
@@ -297,6 +265,17 @@ useEffect(() => {
         setTrialEndsAt(userData.trial_ends_at || null);
         // Store the tour status from the database
         setHasSeenTour(!!userData.has_seen_tour);
+        setUserLocation(userData.location);
+      }
+
+      const { data: experiencesData, error: experiencesError } = await supabase
+        .from('experiences')
+        .select('*');
+      
+      if (experiencesError) {
+        console.error("Error fetching experiences:", experiencesError);
+      } else if (experiencesData) {
+        setExperiences(experiencesData as RewardExperience[]);
       }
 
       // Fetch invoice count
@@ -514,9 +493,6 @@ useEffect(() => {
     }
   }, [setupCompleted, loading, router]); 
   
-  const handleChatSubmit = async () => {
-    // ... (existing chat submit logic)
-  };
 
 const handleSubscribe = async () => {
     if (!session?.user?.id || !session?.user?.email) {
@@ -633,11 +609,12 @@ const handleManageSubscription = async () => {
     }
   };
 
-    const handleAlertsLoaded = useCallback((alerts: PriceAlert[]) => {
+  const handleAlertsLoaded = useCallback((alerts: PriceAlert[]) => {
     const newProducts: GroceryItem[] = alerts.map(alert => {
         const priceNum = parseFloat(alert.price);
         return {
-            id: parseInt(alert.product_id, 10),
+            // FIX: Use the correct database ID from the alert object itself.
+            id: alert.id,
             item_name: alert.product_name,
             price: priceNum,
             vendor: alert.vendor,
@@ -656,6 +633,7 @@ const handleManageSubscription = async () => {
         addDynamicProducts(newProducts);
     }
   }, [addDynamicProducts]);
+
 
   const upcomingCardClasses =
     theme === "dark" ? "lg:col-span-2 bg-gray-800" : "";
@@ -927,7 +905,7 @@ const handleManageSubscription = async () => {
                         theme={theme}
                         selectedItems={selectedItems}
                         onQuantityChange={handleQuantityChange}
-                        onAlertsLoaded={setPriceAlertsData}
+                        onAlertsLoaded={handleAlertsLoaded}
                       />
                     </div>
                     <div className="col-span-4 md:col-span-1 flex flex-col gap-6">
@@ -973,21 +951,15 @@ const handleManageSubscription = async () => {
                                 : "0 Points"}
                           </span>
                         </motion.div>
-                        <motion.button
-                          className="bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 text-white py-2 px-4 rounded-lg flex items-center shadow-md hover:shadow-lg transition-all duration-300"
-                          whileHover={{ scale: 1.05, y: -2 }}
-                          whileTap={{ scale: 0.95 }}
-                        >
-                          <TrendingUp size={18} className="mr-2" />
-                          <span>Boost Savings</span>
-                        </motion.button>
+                        
                       </div>
                     </div>
                     <div className="mt-4"></div>
                     <RewardsTabs
                       userPoints={rewardPoints ?? 0}
-                      availableExperiences={[]}
+                      availableExperiences={experiences}
                       theme={theme}
+                      userLocation={userLocation}
                     />
                   </section>
                 </motion.div>
@@ -996,41 +968,12 @@ const handleManageSubscription = async () => {
           </main>
         </div>
 
-        <motion.button
-          whileHover={{
-            scale: 1.15,
-            rotate: 5,
-            backgroundColor:
-              theme === "dark" ? "rgb(22 163 74)" : "rgb(16 185 129)",
-          }}
-          whileTap={{ scale: 0.9 }}
-          onClick={() => setIsChatOpen((prev) => !prev)}
-          className="fixed bottom-10 right-20 bg-emerald-500 text-white rounded-full p-4 shadow-lg z-50"
-          drag
-          dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
-          dragElastic={0.7}
-        >
-          <MessageCircle size={28} />
-        </motion.button>
-
-        {isChatOpen && (
-          <ChatWindow
-            isOpen={isChatOpen}
-            onClose={() => setIsChatOpen(false)}
-            theme={theme}
-            chatInput={chatInput}
-            setChatInput={setChatInput}
-            handleChatSubmit={handleChatSubmit}
-            chatResponse={chatResponse}
-            chatLoading={chatLoading}
-          />
-        )}
 
         <SideCart
           isOpen={cartOpen}
           onClose={toggleCart}
           selectedItems={selectedItems}
-          groceryItems={mergedCartItems}
+          groceryItems={allProductsForCart}
           onQuantityChange={handleQuantityChange}
           onClearAll={clearAllItems}
           vendorFilter={vendorFilter}
