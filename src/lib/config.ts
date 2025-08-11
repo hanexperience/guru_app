@@ -7,6 +7,7 @@ const SUPABASE_FUNCTIONS_URL = process.env.NEXT_PUBLIC_API_URL;
 
 // --- FIX STARTS HERE ---
 // Get the Railway URL from environment variables
+// Use NEXT_PUBLIC_RAILWAY_API_URL to ensure it's available on the client-side
 let railwayApiUrl = process.env.NEXT_PUBLIC_RAILWAY_API_URL || '';
 
 // Safeguard: Automatically add the https:// protocol if it's missing.
