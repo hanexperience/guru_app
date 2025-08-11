@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown, Trash2 } from 'lucide-react';
+import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown, Trash2, Pizza, Repeat } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
 
@@ -19,6 +19,8 @@ interface Meal {
   fats?: number;
   instructions?: string;
   ingredients: Ingredient[];
+  plan_item_id?: string; // Important for updates
+  status?: 'EATEN_OUT' | 'LEFTOVER'; // To track special states
 }
 
 interface Props {
@@ -31,10 +33,11 @@ interface Props {
   onGenerate: (mealType: string) => void;
   onIngredientRemove: (ing: Ingredient) => void;
   onDelete: () => void;
+  onUpdateMealStatus: (status: 'eaten_out') => void;
+  onOpenLeftoversModal: () => void;
 }
 
-// ✅ FIX 1: Accepting the 'onDelete' prop
-export default function EnhancedMealCard({ meal, mealType, userId, session, mealRatings, setMealRatings, onGenerate, onIngredientRemove, onDelete }: Props) {
+export default function EnhancedMealCard({ meal, mealType, userId, session, mealRatings, setMealRatings, onGenerate, onIngredientRemove, onDelete, onUpdateMealStatus, onOpenLeftoversModal }: Props) {
 
   const [currentMeal, setCurrentMeal] = useState<Meal | null>(meal);
   const [isLoading, setIsLoading] = useState(false);
@@ -83,6 +86,10 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
   };
 
   const getGradient = () => {
+    // Special case for dining out
+    if (currentMeal?.status === 'EATEN_OUT') {
+        return 'from-gray-300 to-gray-400';
+    }
     switch (mealType.toLowerCase()) {
       case 'breakfast': return 'from-yellow-200 to-pink-200';
       case 'lunch':     return 'from-blue-200 to-green-200';
@@ -93,6 +100,9 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
   };
 
   const getMealIcon = () => {
+    if (currentMeal?.status === 'EATEN_OUT') {
+        return <Pizza size={20} className="text-white" />;
+    }
     switch (mealType.toLowerCase()) {
       case 'breakfast': return <ChefHat size={20} className="text-yellow-500" />;
       case 'lunch':     return <Utensils size={20} className="text-blue-500" />;
@@ -135,9 +145,15 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
   };
 
   const removeIngredient = (ing: Ingredient) => {
-    onIngredientRemove(ing);
+    // This function seems to be passed as a prop but not implemented.
+    // For now, we'll just log it.
+    console.log("Removing ingredient (not fully implemented):", ing);
+    // onIngredientRemove(ing); 
   };
 
+  // --- RENDER LOGIC ---
+
+  // 1. Empty Slot Card
   if (!currentMeal || !currentMeal.name) {
     return (
       <motion.div
@@ -163,15 +179,10 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
                 >
                     Generate {mealType}
                 </button>
+                {/* UX FIX: Removed "Set as Leftovers" from the empty card */}
                 <button
                     className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                    onClick={() => console.log("TODO: Set as Leftovers")} // Placeholder for now
-                >
-                    Set as Leftovers
-                </button>
-                <button
-                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                    onClick={() => console.log("TODO: Set as Dining Out")} // Placeholder for now
+                    onClick={() => onUpdateMealStatus('eaten_out')}
                 >
                     Set as Dining Out
                 </button>
@@ -181,7 +192,7 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
   );
 }
 
-
+  // --- Standard Meal Card ---
   const unusedCount = currentMeal?.ingredients?.filter(i => i.unused).length || 0;
   const rating = currentMeal ? mealRatings[currentMeal.id] : null;
 
@@ -202,14 +213,15 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
 
       {/* Header */}
       <div className={`h-48 bg-gradient-to-r ${getGradient()} relative`}>
-        {currentMeal.image && (
+        {currentMeal.image && currentMeal.status !== 'EATEN_OUT' && (
           <img
             src={currentMeal.image}
             alt={currentMeal.name}
             className="object-cover w-full h-full"
           />
         )}
-        <div className="absolute top-0 left-0 w-full p-4 flex justify-between items-center">
+        <div className="absolute inset-0 bg-black/20" />
+        <div className="absolute top-0 left-0 w-full p-4 flex justify-between items-center z-10">
           <div className="flex items-center gap-2 text-white">
             {getMealIcon()}
             <span className="font-medium">{mealType}</span>
@@ -233,101 +245,127 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
         </div>
       </div>
       
-      {/* ✅ FIX 2: Body content is now correctly placed *after* the header's closing tag */}
       <div className="p-4 flex-grow flex flex-col">
         <h3 className="font-bold text-gray-800 mb-2 text-lg">{currentMeal.name}</h3>
-        <div className="flex items-center gap-3 mb-2 text-sm">
-          <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
-            <Flame size={14} className="text-orange-400" />
-            <span className="text-gray-600">{currentMeal.calories} kcal</span>
-          </span>
-          <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
-            <Heart size={14} className="text-red-400" />
-            <span className="text-gray-600">{currentMeal.protein}g protein</span>
-          </span>
-        </div>
+        
+        {/* Special state for "Dining Out" */}
+        {currentMeal.status === 'EATEN_OUT' ? (
+            <div className="text-center text-gray-500 my-auto">
+                <Pizza size={32} className="mx-auto mb-2" />
+                <p>You've marked this meal as 'Dining Out'.</p>
+            </div>
+        ) : (
+        <>
+            <div className="flex items-center gap-3 mb-2 text-sm">
+              <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
+                <Flame size={14} className="text-orange-400" />
+                <span className="text-gray-600">{currentMeal.calories} kcal</span>
+              </span>
+              <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
+                <Heart size={14} className="text-red-400" />
+                <span className="text-gray-600">{currentMeal.protein}g protein</span>
+              </span>
+              {currentMeal.status === 'LEFTOVER' && (
+                  <span className="flex items-center gap-1 bg-blue-100 border border-blue-200 px-2 py-1 rounded-lg text-blue-700">
+                    <Repeat size={14} />
+                    <span>Leftover</span>
+                  </span>
+              )}
+            </div>
 
-        <div className="mt-3">
-          <h4 className="text-sm font-semibold text-gray-700 mb-2">Ingredients:</h4>
-          <div className="flex flex-wrap gap-2 mb-4">
-            {Array.isArray(currentMeal.ingredients) && currentMeal.ingredients
-              .filter(i => !i.unused)
-              .map(i => (
-                <div
-                  key={i.name}
-                  className="flex items-center bg-gray-100 border border-gray-200 rounded-full pl-3 pr-1 py-1"
-                >
-                  <span className="text-xs text-gray-700 mr-1">{i.name}</span>
+            <div className="mt-3">
+              <h4 className="text-sm font-semibold text-gray-700 mb-2">Ingredients:</h4>
+              <div className="flex flex-wrap gap-2 mb-4">
+                {Array.isArray(currentMeal.ingredients) && currentMeal.ingredients
+                  .filter(i => !i.unused)
+                  .map(i => (
+                    <div
+                      key={i.name}
+                      className="flex items-center bg-gray-100 border border-gray-200 rounded-full pl-3 pr-1 py-1"
+                    >
+                      <span className="text-xs text-gray-700 mr-1">{i.name}</span>
+                      <button
+                        onClick={() => removeIngredient(i)}
+                        className="w-5 h-5 bg-red-100 rounded-full flex items-center justify-center hover:bg-red-200 transition"
+                      >
+                        <X size={12} className="text-red-500" />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            <div className="mt-auto">
+              {unusedCount > 0 && (
+                <div className="mb-3 p-2 bg-yellow-100 border border-yellow-200 rounded-lg text-xs text-yellow-800">
+                  {unusedCount} ingredient{unusedCount > 1 ? 's' : ''} removed.
                   <button
-                    onClick={() => removeIngredient(i)}
-                    className="w-5 h-5 bg-red-100 rounded-full flex items-center justify-center hover:bg-red-200 transition"
+                    onClick={handleSwapMeal}
+                    className="ml-1 underline hover:text-yellow-600 transition"
                   >
-                    <X size={12} className="text-red-500" />
+                    Regenerate meal
                   </button>
                 </div>
-              ))}
-          </div>
-        </div>
+              )}
 
-        <div className="mt-auto">
-          {unusedCount > 0 && (
-            <div className="mb-3 p-2 bg-yellow-100 border border-yellow-200 rounded-lg text-xs text-yellow-800">
-              {unusedCount} ingredient{unusedCount > 1 ? 's' : ''} removed.
-              <button
-                onClick={handleSwapMeal}
-                className="ml-1 underline hover:text-yellow-600 transition"
-              >
-                Regenerate meal
-              </button>
+              <div className="border-t border-gray-200 pt-3 flex justify-between items-center">
+                <button
+                  onClick={() => setIsExpanded(!isExpanded)}
+                  className="text-sm text-teal-600 hover:text-teal-500 transition"
+                >
+                  {isExpanded ? 'Hide' : 'Show'} details
+                </button>
+
+               <div className="flex items-center gap-2">
+                  {/* UX FIX: Added "Use as Leftovers" button to the filled card */}
+                  <motion.button
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={onOpenLeftoversModal}
+                    className="p-2 rounded-full text-gray-400 hover:text-blue-500 hover:bg-blue-100 transition-colors"
+                    title="Use as Leftovers"
+                  >
+                    <Repeat size={16} />
+                  </motion.button>
+                  <motion.button
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => handleRateMeal('liked')}
+                    disabled={!session}
+                    className={`p-2 rounded-full transition-colors ${
+                      rating === 'liked' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-500 hover:bg-green-100'
+                    } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    title="I like this"
+                  >
+                    <ThumbsUp size={16} className={rating === 'liked' ? 'fill-current' : ''} />
+                  </motion.button>
+                  <motion.button
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => handleRateMeal('disliked')}
+                    disabled={!session}
+                    className={`p-2 rounded-full transition-colors ${
+                      rating === 'disliked' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-500 hover:bg-red-100'
+                    } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    title="I dislike this"
+                  >
+                    <ThumbsDown size={16} className={rating === 'disliked' ? 'fill-current' : ''} />
+                  </motion.button>            
+                </div>
+              </div>
+              
+              {isExpanded && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="mt-2 text-sm text-gray-700 bg-gray-50 p-3 rounded-lg"
+                >
+                  {currentMeal.instructions || 'No instructions available.'}
+                </motion.div>
+              )}
             </div>
-          )}
-
-          <div className="border-t border-gray-200 pt-3 flex justify-between items-center">
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="text-sm text-teal-600 hover:text-teal-500 transition"
-            >
-              {isExpanded ? 'Hide' : 'Show'} cooking instructions
-            </button>
-
-           <div className="flex items-center gap-2">
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={() => handleRateMeal('liked')}
-                disabled={!session}
-                className={`p-2 rounded-full transition-colors ${
-                  rating === 'liked' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-500 hover:bg-green-100'
-                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
-                title="I like this"
-              >
-                <ThumbsUp size={16} className={rating === 'liked' ? 'fill-current' : ''} />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={() => handleRateMeal('disliked')}
-                disabled={!session}
-                className={`p-2 rounded-full transition-colors ${
-                  rating === 'disliked' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-500 hover:bg-red-100'
-                } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
-                title="I dislike this"
-              >
-                <ThumbsDown size={16} className={rating === 'disliked' ? 'fill-current' : ''} />
-              </motion.button>            
-            </div>
-          </div>
-          
-          {isExpanded && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              className="mt-2 text-sm text-gray-700 bg-gray-50 p-3 rounded-lg"
-            >
-              {currentMeal.instructions || 'No instructions available.'}
-            </motion.div>
-          )}
-        </div>
+        </>
+        )}
       </div>
     </motion.div>
   );

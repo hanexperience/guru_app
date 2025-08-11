@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
@@ -185,7 +185,6 @@ const LoadingSpinner = ({ loadingStep }) => {
 };
 
 // Main component
-// Main component
 export default function HealthNutritionDashboard() {
   const router = useRouter();
   const { session, userId, loading, sessionLoading } = useSupabaseSession('/auth/login')
@@ -217,6 +216,9 @@ export default function HealthNutritionDashboard() {
     target_fats: null,
   });
 
+  // FIX: Add a ref to prevent the useEffect from running multiple times
+  const hasFetched = useRef(false);
+
 
 useEffect(() => {
     if (!userId || !session || !session.access_token) return;
@@ -233,44 +235,90 @@ useEffect(() => {
   }, [userId, session]);
 
 
-useEffect(() => {
+  // Effect to fetch the meal plan and proactively generate one if it's empty
+  useEffect(() => {
+    // FIX: Check the ref to see if we've already run this effect
+    if (hasFetched.current) {
+        console.log('[DEBUG] Meal plan effect already run. Skipping.');
+        return;
+    }
+    
+    console.log('[DEBUG] Meal plan effect triggered.', {
+        hasSession: !!session,
+        hasToken: !!session?.access_token,
+        hasUserId: !!userId,
+        isSessionLoading: sessionLoading
+    });
+
     if (!session || !session.access_token || !userId) {
-      if (!sessionLoading) setIsPlanLoading(false); // Stop loading if no session
+      if (!sessionLoading) setIsPlanLoading(false);
+      console.log('[DEBUG] Exiting meal plan effect early due to missing session, token, or userId.');
       return;
     }
 
+    const generateDraftPlan = async () => {
+        console.log('[DEBUG] Attempting to generate a draft plan.');
+        toast.loading('Creating a draft plan for your week...', { id: 'draft-toast' });
+        try {
+            const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate_custom_plan`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ 
+                    meal_types: ['Breakfast', 'Lunch', 'Dinner'], 
+                    days: [0, 1, 2, 3, 4, 5, 6], 
+                    mode: 'preference'
+                })
+            });
+            if (!res.ok) throw new Error('Failed to generate draft plan.');
+            const data = await res.json();
+            setMealPlan(standardizeMealData(data.meals));
+            toast.success('Your draft plan is ready!', { id: 'draft-toast' });
+            console.log('[DEBUG] Draft plan generated successfully.');
+        } catch (error) {
+            toast.error('Could not create draft plan.', { id: 'draft-toast' });
+            console.error("Error generating draft plan:", error);
+            setMealPlan({ Breakfast: [], Lunch: [], Dinner: [], Snacks: [] });
+        }
+    };
+
     const fetchMealPlan = async () => {
-      setIsPlanLoading(true); // Start loading
+      setIsPlanLoading(true);
+      console.log('[DEBUG] Starting to fetch meal plan.');
       try {
-        // Updated URL and removed the user_id query parameter
         const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
-          headers: {
-            'Authorization': `Bearer ${session.access_token}`
-          }
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
-        if (!response.ok) throw new Error("Failed to fetch meal plan.");
+        
+        if (!response.ok) {
+            throw new Error(`Failed to fetch meal plan, status: ${response.status}`);
+        }
+        
         const data = await response.json();
-        if (data.meals && Object.keys(data.meals).length > 0) {
+        const mealsExist = data.meals && Object.values(data.meals).some(day => Array.isArray(day) && day.some(meal => meal !== null));
+
+        if (mealsExist) {
+          console.log('[DEBUG] Found existing meal plan.');
           setMealPlan(standardizeMealData(data.meals));
         } else {
-          console.log("No saved meal plan found for this week.");
-          // Initialize with an empty structure if no plan exists
-          setMealPlan({ Breakfast: [], Lunch: [], Dinner: [], Snacks: [] });
+          console.log("[DEBUG] No saved meal plan found. Generating a draft plan.");
+          await generateDraftPlan();
         }
       } catch (error) {
-        console.error("Error fetching saved meal plan:", error);
-        // Initialize with an empty structure on error
-        setMealPlan({ Breakfast: [], Lunch: [], Dinner: [], Snacks: [] });
+        console.error("[DEBUG] Error fetching saved meal plan, attempting to generate a new one:", error);
+        await generateDraftPlan();
       } finally {
-        setIsPlanLoading(false); // Stop loading
+        setIsPlanLoading(false);
+        console.log('[DEBUG] Finished fetching/generating meal plan.');
       }
     };
 
+    console.log('[DEBUG] Conditions met, calling fetchMealPlan.');
     fetchMealPlan();
+    // FIX: Set the ref to true after the logic has run for the first time
+    hasFetched.current = true;
   }, [session, userId, sessionLoading]);
   
   
-  // ✅ NEW: Fetch all existing meal ratings when the page loads
   useEffect(() => {
     if (!userId || !session || !session.access_token) return;
     fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_all_meal_ratings`, {
@@ -286,8 +334,6 @@ useEffect(() => {
   }, [userId, session]);
 
   useEffect(() => {
-    console.log("%c[page.tsx] Meal Plan state changed:", "color: #ff79c6", mealPlan);
-
     if (mealPlan) {
       let calories = 0, protein = 0, carbs = 0, fats = 0;
 
@@ -309,9 +355,8 @@ useEffect(() => {
         totalFat: fats
       });
     }
-  }, [mealPlan]); // This hook depends on the mealPlan state
+  }, [mealPlan]);
 
-    // NEW STATE: For tracking unused ingredients
     const [unusedIngredients, setUnusedIngredients] = useState<{name: string, category: string}[]>([]);
 
     const [isUnusedPanelOpen, setIsUnusedPanelOpen] = useState(false);
@@ -328,7 +373,6 @@ useEffect(() => {
 
     const allIngredients = [];
 
-    // Collect all ingredients from all meals
     Object.values(mealPlanData).forEach((mealGroup) => {
       mealGroup.forEach((meal) => {
         if (meal.ingredients && Array.isArray(meal.ingredients)) {
@@ -342,7 +386,6 @@ useEffect(() => {
       });
     });
 
-    // Set unused ingredients
     setUnusedIngredients(allIngredients);
   };
 
@@ -408,7 +451,7 @@ const generateSingleMeal = async (mealType: string, recentMeals: string[]) => {
         user_id: userId,
         meal_type: mealType,
         mode: 'preference',
-        recently_generated_meals: recentMeals // <-- Pass the list here
+        recently_generated_meals: recentMeals
       })
     });
 
@@ -416,7 +459,7 @@ const generateSingleMeal = async (mealType: string, recentMeals: string[]) => {
         throw new Error("AI failed to generate a meal.");
       }
       const data = await response.json();
-      return data.meal; // Returns the new meal object
+      return data.meal;
     } catch (error) {
       console.error("Error generating single meal:", error);
       return null;
@@ -427,7 +470,6 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex) => {
     const toastId = toast.loading(`Generating a new ${mealType}...`);
 
     try {
-        // --- PATH 1: CREATE a new meal for an empty slot ---
         if (!originalMeal) {
             const createResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create_meal_item`, {
                 method: 'POST',
@@ -441,7 +483,6 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex) => {
 
             if (!createResponse.ok) throw new Error("Failed to create the new meal.");
             
-            // ✅ FIX: Corrected variable name from 'response' to 'createResponse'
             const data = await createResponse.json(); 
             const newMeal = data.meal;
 
@@ -458,7 +499,6 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex) => {
             return;
         }
 
-        // --- PATH 2: SWAP an existing meal ---
         const newMealSuggestion = await generateSingleMeal(mealType, recentlyGeneratedMeals);
         if (!newMealSuggestion) {
             throw new Error(`Failed to generate a replacement ${mealType}.`);
@@ -483,7 +523,6 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex) => {
         });
 
       if (updatedMeal?.name) {
-        // ✅ FIX 3: Add the ENTIRE updatedMeal object to the list
         setRecentlyGeneratedMeals(prev => [...prev, updatedMeal]);
       }
 
@@ -500,20 +539,16 @@ const standardizeMealData = (meals) => {
 
   const standardized = {};
   Object.entries(meals).forEach(([category, mealList]) => {
-    // Ensure mealList is an array before mapping
     if (!Array.isArray(mealList)) {
         standardized[category] = [];
         return;
     }
     
     standardized[category] = mealList.map(meal => {
-      // ✅ FIX: Check if the meal object is null or undefined. 
-      // If it is, return null immediately for that meal slot.
       if (!meal) {
         return null;
       }
 
-      // If the meal exists, proceed with standardization.
       const mealId = meal.id ? meal.id : `meal-${Math.random().toString(36).substr(2, 9)}`;
       let ingredients = [];
       if (meal.ingredients) {
@@ -556,11 +591,10 @@ const standardizeMealData = (meals) => {
         throw new Error("Failed to delete the meal from the database.");
       }
 
-      // On success, update the local state to remove the meal visually
       setMealPlan(currentPlan => {
         const newPlan = { ...currentPlan };
         if (newPlan[mealType] && newPlan[mealType][dayIndex]) {
-          newPlan[mealType][dayIndex] = null; // Set the meal slot to null
+          newPlan[mealType][dayIndex] = null;
         }
         return newPlan;
       });
@@ -598,8 +632,6 @@ const standardizeMealData = (meals) => {
         const data = await response.json();
         console.log("[DEBUG] Refetched Meal Plan Data:", data);
         setMealPlan(data.meals || {});
-        // Recalculate nutrition totals here if needed...
-        // And update unused ingredients by calling the new endpoint.
         fetchUnusedIngredients();
       } else {
         console.error("Failed to refetch meal plan");
@@ -635,7 +667,6 @@ const standardizeMealData = (meals) => {
       })
     };
 
-    // Update local state only
     setMealPlan(standardizeMealData(updatedMealPlan));
     setUnusedIngredients(prev => {
       if (!prev.includes(ingredientName)) {
@@ -648,24 +679,18 @@ const standardizeMealData = (meals) => {
       setIsUnusedPanelOpen(true);
     }
 
-    // Recalculate nutrition totals locally
     calculateNutritionTotals(updatedMealPlan);
   };
 
  const handleRegenerateWithUnused = async (mealCategory, mealId, newMeal = null) => {
-  // If newMeal is provided (from a previous API call), update state and DB.
   if (newMeal) {
-    // Existing code remains the same
     return;
   }
 
-  // Get user ID
   let currentUserId = localStorage.getItem("user_id");
   if (!currentUserId) {
-    // Your existing code for fetching user ID
   }
 
-  // Check for unused ingredients
   if (!unusedIngredients || unusedIngredients.length === 0) {
     console.warn("[WARNING] No unused ingredients available for regeneration.");
     alert("No unused ingredients available for regeneration.");
@@ -673,7 +698,6 @@ const standardizeMealData = (meals) => {
   }
 
 
-  // Modified: Use POST with request body instead of URL parameters
   console.log("[DEBUG] Sending revise request with mealId:", mealId, "category:", mealCategory);
 
   try {
@@ -695,14 +719,12 @@ const standardizeMealData = (meals) => {
 
     const newMealData = await response.json();
     console.log("[DEBUG] New meal generated from agent:", newMealData);
-    // Rest of your existing handling code
   } catch (error) {
     console.error("[ERROR] Failed to regenerate meal:", error);
     alert("Failed to regenerate the meal. Please try again.");
   }
 };
 
-  // Chat submission handler
   const handleChatSubmit = async () => {
     if (!chatInput.trim()) return;
     setChatLoading(true);
@@ -729,16 +751,11 @@ const standardizeMealData = (meals) => {
     }
   };
 
-  // ✅ THE FIX: Show the loader ONLY if we're loading AND there's no meal plan data yet.
-  // This prevents the full-page loader on background refreshes.
   if ((sessionLoading || isPlanLoading) && !mealPlan) {
     return <LoadingSpinner loadingStep="Loading your dashboard..." />;
   }
 
-  // This check prevents rendering if the user is not logged in.
   if (!session || !userId) {
-     // You can redirect or show a login prompt here.
-     // For now, we'll return a simple message.
      return (
         <div className="flex items-center justify-center h-screen">
           <p>Please log in to view your dashboard.</p>
@@ -752,7 +769,6 @@ const standardizeMealData = (meals) => {
     className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
       } relative z-0 min-h-screen overflow-hidden`}
   >
-    {/* Background Effects */}
     <motion.div
       animate={{ opacity: [0.3, 0.6, 0.3], scale: [1, 1.2, 1], rotate: [0, 45, 0] }}
       transition={{ duration: 10, repeat: Infinity }}

@@ -6,7 +6,7 @@ import EnhancedMealCard from './EnhancedMealCard';
 import { useRouter } from 'next/navigation';
 import { 
     RefreshCw, ChevronLeft, ChevronRight, FileText, Check, Award, ShoppingBag, 
-    Calendar, Utensils, Zap, Edit, ChefHat, Sparkles, Heart, Star, Plus, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2
+    Calendar, Utensils, Zap, Edit, ChefHat, Sparkles, Heart, Star, Plus, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2, Pizza, Repeat
 } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
@@ -95,6 +95,9 @@ export default function PantryAndMealPlanner({ userId, session, userGoals, setUs
   const { addDynamicProducts } = useCart();
   const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
   const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
+  
+  const [isLeftoversModalOpen, setIsLeftoversModalOpen] = useState(false);
+  const [leftoverSourceMeal, setLeftoverSourceMeal] = useState(null);
  
   const nutritionStats = useMemo(() => {
     if (!mealPlan) return { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 };
@@ -138,7 +141,6 @@ useEffect(() => {
 
     setIsFindingProducts(true);
     try {
-      // FIX: Update the URL to call your new Edge Function
       const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/fetch_shopping_list_products`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
@@ -161,40 +163,76 @@ useEffect(() => {
   calculateAndFetchShoppingList();
 }, [mealPlan, pantryItems, session, preferredStore]);
 
-  useEffect(() => {
-    if (!userId || !session || !session.access_token) {
-        setIsLoading(false);
-        return;
-    }
-    
-    let isMounted = true;
-    setIsLoading(true);
+  const handleUpdateMealStatus = async (planItemId, status, mealType, dayIndex) => {
+    const toastId = toast.loading('Updating meal...');
+    try {
+      const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/update-meal-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+        body: JSON.stringify({ plan_item_id: planItemId, status })
+      });
+      if (!res.ok) throw new Error('Failed to update status.');
+      
+      const { updatedMeal } = await res.json();
 
-    fetch(`$https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_ordered_groceries`, { headers: { 'Authorization': `Bearer ${session.access_token}` } })
-      .then(res => res.json())
-      .then(json => {
-        if(isMounted) {
-            const grouped = json.ordered_groceries || {};
-            const mapped = Object.values(grouped).flat().map((r: any) => ({ name: r.item_name, expiration_date: r.last_purchased, used: false }));
-            setPantryItems(mapped);
-        }
-      })
-      .catch(err => {
-        if(isMounted) setError(err.message)
-      })
-      .finally(() => {
-        if(isMounted) setIsLoading(false)
+      setMealPlan(currentPlan => {
+        const newPlan = { ...currentPlan };
+        newPlan[mealType][dayIndex] = updatedMeal.meal_data;
+        newPlan[mealType][dayIndex].plan_item_id = updatedMeal.id;
+        return newPlan;
       });
 
-    return () => { isMounted = false };
-  }, [userId, session]);
+      toast.success('Meal status updated!', { id: toastId });
+    } catch (error) {
+      toast.error('Could not update meal status.', { id: toastId });
+      console.error(error);
+    }
+  };
+
+  const handleOpenLeftoversModal = (sourceMeal) => {
+    setLeftoverSourceMeal(sourceMeal);
+    setIsLeftoversModalOpen(true);
+  };
+  
+  const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
+    if (!leftoverSourceMeal) return;
+    
+    const toastId = toast.loading('Copying leftovers...');
+    try {
+        const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/copy-meal-to-slot`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+            body: JSON.stringify({
+                source_plan_item_id: leftoverSourceMeal.plan_item_id,
+                target_day_index: targetDayIndex,
+                target_meal_type: targetMealType
+            })
+        });
+
+        if (!res.ok) throw new Error('Failed to copy meal.');
+
+        const { updatedMeal } = await res.json();
+        
+        setMealPlan(currentPlan => {
+            const newPlan = { ...currentPlan };
+            newPlan[targetMealType][targetDayIndex] = updatedMeal.meal_data;
+            newPlan[targetMealType][targetDayIndex].plan_item_id = updatedMeal.id;
+            return newPlan;
+        });
+
+        toast.success('Leftovers added!', { id: toastId });
+        setIsLeftoversModalOpen(false);
+        setLeftoverSourceMeal(null);
+
+    } catch (error) {
+        toast.error('Could not add leftovers.', { id: toastId });
+        console.error(error);
+    }
+  };
+
 
   if (!isClient) {
     return null;
-  }
-
-  if (isLoading) {
-      return <LoadingComponent />;
   }
 
 const MobileLayout = () => (
@@ -202,14 +240,13 @@ const MobileLayout = () => (
         <StickyNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="pt-4">
             <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                {/* ✅ FIX: Pass mobileMealTypes as a prop */}
-                <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} />
+                <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onOpenLeftoversModal={handleOpenLeftoversModal} />
             </div>
             <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                 <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} /></div>
             </div>
             <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
-                <div className="p-4"><PantryManager initialItems={pantryItems} /></div>
+                <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
             </div>
         </div>
     </div>
@@ -220,14 +257,14 @@ const DesktopLayout = () => (
         <DesktopNav activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="px-4 sm:px-0">
             <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                {/* ✅ FIX: Pass mobileMealTypes as a prop */}
-                <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore}  />
+                <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} planMode={planMode} setPlanMode={setPlanMode} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onOpenLeftoversModal={handleOpenLeftoversModal} />
             </div>
             <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                 <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} />
             </div>
             <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
-                <PantryManager initialItems={pantryItems} />
+                {/* FIX: Pass the isActive prop to PantryManager */}
+                <PantryManager isActive={activeTab === 'Pantry Manager'} />
             </div>
         </div>
     </div>
@@ -236,15 +273,21 @@ const DesktopLayout = () => (
   return (
     <>
       {isMobileApp ? <MobileLayout /> : <DesktopLayout />}
-       {/* ✅ FIX: Pass mobileMealTypes as a prop to the modal as well */}
       <GoalsModal isOpen={isGoalsModalOpen} onClose={() => setIsGoalsModalOpen(false)} currentGoals={userGoals} session={session} onSave={(newGoals) => { setUserGoals(newGoals); setIsGoalsModalOpen(false); }} />
+      <LeftoversModal 
+        isOpen={isLeftoversModalOpen}
+        onClose={() => setIsLeftoversModalOpen(false)}
+        mealPlan={mealPlan}
+        currentDayIndex={currentDayIndex}
+        onSelectSlot={handleCopyMealToSlot}
+        sourceMeal={leftoverSourceMeal}
+      />
     </>
   );
 }
 
 // --- Navigation Components ---
 const StickyNavigation = ({ activeTab, setActiveTab }) => (
-    // ... no changes here ...
     <motion.div className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-gray-100" initial={{ y: -100 }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
         <div className="px-4 py-3">
             <div className="flex items-center justify-between mb-3">
@@ -268,7 +311,6 @@ const StickyNavigation = ({ activeTab, setActiveTab }) => (
 );
 
 const DesktopNav = ({ activeTab, setActiveTab }) => (
-    // ... no changes here ...
     <div className="flex gap-3 justify-center mb-8">
         {desktopTabs.map(tab => (
             <motion.button key={tab} onClick={() => setActiveTab(tab)} className={`px-6 py-2 rounded-xl transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-gradient-to-r from-green-400 to-teal-400 text-white shadow' : 'bg-white text-gray-700 border border-gray-200 hover:shadow-sm'}`}>
@@ -279,17 +321,14 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
     </div>
 );
 
-// ✅ FIX: Accept `mobileMealTypes` as a prop here
-function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, mealRatings, setMealRatings, onMealSwap, nutritionStats, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore }) {  
+function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, mealRatings, setMealRatings, onMealSwap, nutritionStats, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal }) {  
   const dayNames = useMemo(() => {
-    // ... no changes here ...
     const todayIndex = new Date().getDay();
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     return [...days.slice(todayIndex), ...days.slice(0, todayIndex)].map((day, index) => index === 0 ? 'Today' : day);
   }, []);
 
   const dayIndexMap = useMemo(() => {
-    // ... no changes here ...
     const jsDayOfWeek = new Date().getDay();
     const jsToBackendIndex = [6, 0, 1, 2, 3, 4, 5];
     const backendWeek = [0, 1, 2, 3, 4, 5, 6];
@@ -302,7 +341,6 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
 
   const handleGeneratePlan = async (options) => {
     setLoading(true);
-    // ... no changes here ...
     toast.loading('Generating your custom plan...');
     try {
         const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate_custom_plan`, {
@@ -325,7 +363,6 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
   };
 
   const handleDragEnd = (event, info) => {
-    // ... no changes here ...
     const swipeThreshold = 50;
     if (info.offset.x > swipeThreshold) {
         setCurrentDayIndex(Math.max(0, currentDayIndex - 1));
@@ -397,6 +434,8 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
                                     mealRatings={mealRatings}
                                     setMealRatings={setMealRatings}
                                     onDelete={() => onMealDelete(mealForThisCard.plan_item_id, name, absoluteDayIndex)}
+                                    onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard.plan_item_id, status, name, absoluteDayIndex)}
+                                    onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)}
                                 />
                             ) : (
                                 <EnhancedMealCard 
@@ -409,7 +448,9 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
                                     setMealRatings={setMealRatings}
                                     onGenerate={() => onMealSwap(mealForThisCard, name, absoluteDayIndex)}
                                     onDelete={() => onMealDelete(mealForThisCard.plan_item_id, name, absoluteDayIndex)}
-                                    onIngredientRemove={() => {}} 
+                                    onIngredientRemove={() => {}}
+                                    onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard.plan_item_id, status, name, absoluteDayIndex)}
+                                    onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)}
                                 />
                             );
                         })}
@@ -532,7 +573,7 @@ const ActionButtons = ({ onOpenGoalsModal, onOpenGenerateModal }) => (
   </motion.div>
 );
 
-const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRatings, setMealRatings, onDelete }) => {
+const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRatings, setMealRatings, onDelete, onUpdateMealStatus, onOpenLeftoversModal }) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const handleRateMeal = async (rating) => {
         if (!meal || !session) return;
@@ -567,7 +608,6 @@ return (
                     <h3 className="font-semibold text-gray-800 text-sm">{mealType}</h3>
                 </div>
                 
-                {/* === UPDATED SECTION START === */}
                 <div className="flex items-center gap-2">
                     <motion.button 
                         onClick={onGenerate} 
@@ -578,7 +618,6 @@ return (
                         <RefreshCw size={14} className="text-gray-600" />
                     </motion.button>
 
-                    {/* Show delete button only if a meal exists */}
                     {meal && (
                         <motion.button 
                             onClick={onDelete} 
@@ -590,21 +629,17 @@ return (
                         </motion.button>
                     )}
                 </div>
-                {/* === UPDATED SECTION END === */}
 
             </div>
-                {!meal ? (
+                {!meal || !meal.name ? (
                     <div className="text-center py-4">
                         <p className="text-xs text-gray-500 mb-3">Add a meal or set status</p>
                         <div className="flex justify-center gap-2">
                             <motion.button onClick={onGenerate} className="flex-1 px-3 py-2 text-xs rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 text-white" whileTap={{ scale: 0.95 }}>
                                 ✨ Generate
                             </motion.button>
-                            <motion.button onClick={() => console.log("TODO: Leftovers")} className="px-3 py-2 text-xs rounded-lg bg-gray-100 text-gray-600" whileTap={{ scale: 0.95 }}>
-                                 leftovers
-                            </motion.button>
-                             <motion.button onClick={() => console.log("TODO: Dining out")} className="px-3 py-2 text-xs rounded-lg bg-gray-100 text-gray-600" whileTap={{ scale: 0.95 }}>
-                                 dining out
+                             <motion.button onClick={() => onUpdateMealStatus('eaten_out')} className="px-3 py-2 text-xs rounded-lg bg-gray-100 text-gray-600" whileTap={{ scale: 0.95 }}>
+                                 Dining Out
                             </motion.button>
                         </div>
                     </div>
@@ -643,6 +678,9 @@ return (
                                 {isExpanded ? 'Show Less' : 'Show Details'}
                             </button>
                             <div className="flex items-center gap-1">
+                                <motion.button whileTap={{ scale: 0.9 }} onClick={onOpenLeftoversModal} className="w-7 h-7 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-blue-100 hover:text-blue-500 transition-colors" title="Use as Leftovers">
+                                    <Repeat size={14} />
+                                </motion.button>
                                 <motion.button whileTap={{ scale: 0.9 }} onClick={() => handleRateMeal('liked')} disabled={!session} className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100 hover:text-green-500'}`}>
                                     <ThumbsUp size={14} />
                                 </motion.button>
@@ -660,10 +698,8 @@ return (
 }
 
 
-// ✅ FIX: Accept `mobileMealTypes` as a prop here
-function ModernGeneratePlanModal({ isOpen, onClose, onGenerate, mobileMealTypes }) {
+function ModernGeneratePlanModal({ isOpen, onClose, onGenerate }) {
     const [selectedMeals, setSelectedMeals] = useState<Record<string, boolean>>({ Breakfast: true, Lunch: true, Dinner: true, Snacks: false });
-    // ... (rest of the component logic is unchanged)
     const [selectedDays, setSelectedDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
     const allDays = [ { name: 'Mon', value: 0 }, { name: 'Tue', value: 1 }, { name: 'Wed', value: 2 }, { name: 'Thu', value: 3 }, { name: 'Fri', value: 4 }, { name: 'Sat', value: 5 }, { name: 'Sun', value: 6 }];
 
@@ -905,3 +941,72 @@ function GoalsModal({ isOpen, onClose, currentGoals, onSave, session }) {
         </AnimatePresence>
     )
   }
+
+// --- NEW Leftovers Modal Component ---
+function LeftoversModal({ isOpen, onClose, mealPlan, currentDayIndex, onSelectSlot, sourceMeal }) {
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const mealTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+
+    // Find the backend index for the current view
+    const jsDayOfWeek = new Date().getDay();
+    const jsToBackendIndex = [6, 0, 1, 2, 3, 4, 5]; 
+    const backendWeek = [0, 1, 2, 3, 4, 5, 6];
+    const todayAsBackendIndex = jsToBackendIndex[jsDayOfWeek];
+    const orderedBackendWeek = [...backendWeek.slice(todayAsBackendIndex), ...backendWeek.slice(0, todayAsBackendIndex)];
+    const currentBackendDayIndex = orderedBackendWeek[currentDayIndex];
+
+    if (!isOpen) return null;
+
+    return (
+        <AnimatePresence>
+            {isOpen && (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
+                    <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
+                        <h2 className="text-xl font-bold text-gray-800 mb-2">Add Leftovers To...</h2>
+                        <p className="text-gray-500 text-sm mb-6">Select an empty slot in the future to add your leftovers from <span className="font-semibold text-gray-700">{sourceMeal?.name}</span>.</p>
+                        
+                        <div className="space-y-4 max-h-80 overflow-y-auto">
+                            {orderedBackendWeek.map((dayIdx, viewIndex) => {
+                                // Only show today and future days
+                                if (viewIndex < currentDayIndex) return null;
+
+                                const isToday = viewIndex === currentDayIndex;
+                                const daySlots = mealTypes.map(mealType => {
+                                    const meal = mealPlan?.[mealType]?.[dayIdx];
+                                    const canSelect = !meal || meal.status === 'EATEN_OUT';
+                                    return { mealType, canSelect };
+                                }).filter(slot => slot.canSelect);
+
+                                // If no slots are available for this day, don't render the day header
+                                if (daySlots.length === 0) return null;
+
+                                return (
+                                    <div key={dayIdx}>
+                                        <h3 className="font-semibold text-gray-700 border-b pb-1 mb-2">
+                                            {isToday ? "Today" : dayNames[dayIdx]}
+                                        </h3>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {daySlots.map(({ mealType }) => (
+                                                <button 
+                                                    key={mealType}
+                                                    onClick={() => onSelectSlot(dayIdx, mealType)}
+                                                    className="w-full text-left p-3 bg-gray-50 hover:bg-blue-100 rounded-lg transition-colors text-sm text-gray-800"
+                                                >
+                                                    {mealType}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="mt-8 flex justify-end">
+                            <button onClick={onClose} className="px-4 py-2 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200">Cancel</button>
+                        </div>
+                    </motion.div>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}

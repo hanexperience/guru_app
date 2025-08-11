@@ -416,3 +416,25 @@ entrypoint = "./functions/request-suburb/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/request-suburb/*.html" ]
+
+[functions.update-meal-status]
+enabled = true
+verify_jwt = true
+import_map = "./functions/update-meal-status/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/update-meal-status/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/update-meal-status/*.html" ]
+
+[functions.copy-meal-to-slot]
+enabled = true
+verify_jwt = true
+import_map = "./functions/copy-meal-to-slot/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/copy-meal-to-slot/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/copy-meal-to-slot/*.html" ]

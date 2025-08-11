@@ -5,6 +5,7 @@ async function getUserDataForPrompt(userId: string) {
         Deno.env.get('SUPABASE_URL') ?? '',
         Deno.env.get('SERVICE_ROLE_KEY') ?? ''
     );
+    // This is placeholder data and should be replaced with actual user data fetching
     return {
         user_prefs_string: "User preferences: a balanced diet with no allergies.",
         pantry_list: []
@@ -16,15 +17,21 @@ async function searchRecipes(searchQuery: string) {
         Deno.env.get('SUPABASE_URL') ?? '',
         Deno.env.get('SERVICE_ROLE_KEY') ?? ''
     );
+    // This is placeholder data and should be replaced with actual recipe searching
     return [
         { name: "Spicy Chicken Stir-Fry", ingredients: ["Chicken", "Broccoli", "Soy Sauce"] },
         { name: "Creamy Pesto Pasta", ingredients: ["Pasta", "Pesto", "Cream"] }
     ];
 }
 
-async function callMistralAI(promptContent: string) {
-    const MISTRAL_API_KEY = Deno.env.get("MISTRAL_API_KEY")!;
-    const MISTRAL_MODEL = "mistral-large-2411"; 
+// FIX: Added the 'export' keyword to make this function available to other files.
+export async function callMistralAI(promptContent: string) {
+    const MISTRAL_API_KEY = Deno.env.get("MISTRAL_API_KEY");
+    if (!MISTRAL_API_KEY) {
+        throw new Error("MISTRAL_API_KEY is not set in the environment variables.");
+    }
+
+    const MISTRAL_MODEL = "mistral-large-latest"; // Using the latest model
     
     const mistralResponse = await fetch(`https://api.mistral.ai/v1/chat/completions`, {
         method: 'POST',
@@ -46,6 +53,7 @@ async function callMistralAI(promptContent: string) {
     const mistralData = await mistralResponse.json();
     const rawContent = mistralData.choices[0]?.message.content.trim();
 
+    // Clean the response to ensure it's valid JSON
     let cleanedContent = rawContent;
     if (cleanedContent.startsWith("```json")) {
         cleanedContent = cleanedContent.substring("```json".length);

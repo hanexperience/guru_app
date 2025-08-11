@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { format, parseISO, isBefore, addDays, differenceInDays } from "date-fns";
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -35,9 +35,9 @@ const ErrorBox = ({ message }: { message: string }) => (
   </div>
 );
 
-export default function PantryManager() {
+export default function PantryManager({ isActive }) {
   const { session, userId, loading: authLoading } = useSupabaseSession();
-  const [dataLoading, setDataLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(false); // Default to false
   const [items, setItems] = useState<PantryItem[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [newDate, setNewDate] = useState("");
@@ -46,9 +46,13 @@ export default function PantryManager() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [activeView, setActiveView] = useState<'expiring' | 'all' | 'expired'>('expiring');
   const [error, setError] = useState("");
+  const hasFetched = useRef(false); // Ref to track if fetch has occurred
 
   useEffect(() => {
-    if (authLoading || !session?.access_token) return; 
+    // Only fetch if the tab is active, user is logged in, and we haven't fetched before.
+    if (!isActive || authLoading || !session?.access_token || hasFetched.current) {
+        return;
+    }
     
     setDataLoading(true);
     
@@ -56,7 +60,6 @@ export default function PantryManager() {
       'Authorization': `Bearer ${session.access_token}`
     };
 
-    // ✅ FIX 1: Change the endpoint from /get_ordered_groceries to /get_predicted_groceries
     fetch(`${API_URL}/get_predicted_groceries`, { headers })
       .then(async res => {
         if (!res.ok) {
@@ -66,21 +69,20 @@ export default function PantryManager() {
         return res.json();
       })
       .then(json => {
-            // ✅ FIX 2: Change the key to match the new endpoint's response
             const grouped = json.predicted_groceries || {};
             const mapped: PantryItem[] = Object.values(grouped)
               .flat()
               .map((r: any) => ({
                 name: r.item_name,
-                // ✅ FIX 3: Use the more logical 'estimated_next_purchase' date for the pantry
                 expiration_date: r.estimated_next_purchase,
                 used: false,
               }));
             setItems(mapped);
+            hasFetched.current = true; // Mark as fetched
       })
       .catch(err => setError(err.message))
       .finally(() => setDataLoading(false));
-  }, [authLoading, session]);
+  }, [isActive, authLoading, session]); // Depend on isActive
   
   // Date boundaries
   const today = new Date();
@@ -93,7 +95,7 @@ export default function PantryManager() {
       method: "POST",
       headers: { 
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${session.access_token}` // ✅ ADDED
+        "Authorization": `Bearer ${session.access_token}`
       },
       body: JSON.stringify({ item_name: editing, expiration_date: newDate || null })
     })
@@ -111,7 +113,7 @@ export default function PantryManager() {
       method: "POST",
       headers: { 
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${session.access_token}` // ✅ ADDED
+        "Authorization": `Bearer ${session.access_token}`
       },
       body: JSON.stringify({ item_name: newItemName, expiration_date: newItemDate || null })
     })
@@ -131,7 +133,7 @@ export default function PantryManager() {
       method: "POST",
       headers: { 
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${session.access_token}` // ✅ ADDED
+        "Authorization": `Bearer ${session.access_token}`
       },
       body: JSON.stringify({ item_name: name, remove: true })
     })
@@ -190,7 +192,7 @@ export default function PantryManager() {
               ))}
             </div>
           ) : (
-            <div className="bg-red-100 border border-red-300 p-8 text-center rounded">No expiring items.</div>
+            <div className="bg-gray-100 border border-gray-200 p-8 text-center rounded-lg">No expiring items.</div>
           )}
         </div>
       );
@@ -240,7 +242,7 @@ export default function PantryManager() {
           </tbody>
         </table>
       ) : (
-        <div className="bg-green-100 border border-green-300 p-8 text-center rounded">No expired items. Great job!</div>
+        <div className="bg-green-100 border border-green-200 p-8 text-center rounded-lg">No expired items. Great job!</div>
       );
     }
     return null;
@@ -264,7 +266,7 @@ export default function PantryManager() {
               className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow transition-colors ${
                 activeView === 'expiring' 
                   ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-white' 
-                  : 'bg-black/20 hover:bg-black/30 text-gray-300'
+                  : 'bg-white hover:bg-gray-100 text-gray-600'
               }`}
             >
               <Clock size={16} />
@@ -276,7 +278,7 @@ export default function PantryManager() {
               className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow transition-colors ${
                 activeView === 'all' 
                   ? 'bg-gradient-to-r from-blue-500 to-blue-400 text-white' 
-                  : 'bg-black/20 hover:bg-black/30 text-gray-600'
+                  : 'bg-white hover:bg-gray-100 text-gray-600'
               }`}
             >
               <ShoppingBag size={16} />
@@ -288,7 +290,7 @@ export default function PantryManager() {
               className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow transition-colors ${
                 activeView === 'expired' 
                   ? 'bg-gradient-to-r from-red-500 to-red-400 text-white' 
-                  : 'bg-black/20 hover:bg-black/30 text-gray-600'
+                  : 'bg-white hover:bg-gray-100 text-gray-600'
               }`}
             >
               <AlertTriangle size={16} />
@@ -307,31 +309,31 @@ export default function PantryManager() {
 
         {/* Stats cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="bg-gradient-to-br from-amber-500/20 to-amber-600/20 rounded-xl p-4 border border-amber-500/30 shadow-sm relative overflow-hidden">
-            <div className="absolute right-0 top-0 w-16 h-16 opacity-20">
-              <Clock size={64} className="text-amber-400" />
+          <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm relative overflow-hidden">
+            <div className="absolute right-0 top-0 w-16 h-16 opacity-10">
+              <Clock size={64} className="text-amber-500" />
             </div>
-            <h3 className="text-lg font-semibold text-amber-400 mb-1">Expiring Soon</h3>
-            <div className="text-3xl font-bold text-amber-300">{sortedExpiringItems.length}</div>
-            <p className="text-sm text-amber-500/80">Items to use in the next 7 days</p>
+            <h3 className="text-lg font-semibold text-amber-600 mb-1">Expiring Soon</h3>
+            <div className="text-3xl font-bold text-amber-500">{sortedExpiringItems.length}</div>
+            <p className="text-sm text-gray-500">Items to use in the next 7 days</p>
           </div>
           
-          <div className="bg-gradient-to-br from-green-500/20 to-green-600/20 rounded-xl p-4 border border-green-500/30 shadow-sm relative overflow-hidden">
-            <div className="absolute right-0 top-0 w-16 h-16 opacity-20">
-              <ShoppingBag size={64} className="text-green-400" />
+          <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm relative overflow-hidden">
+            <div className="absolute right-0 top-0 w-16 h-16 opacity-10">
+              <ShoppingBag size={64} className="text-green-500" />
             </div>
-            <h3 className="text-lg font-semibold text-green-400 mb-1">Fresh Items</h3>
-            <div className="text-3xl font-bold text-green-300">{goodItems.length}</div>
-            <p className="text-sm text-green-600/80">Items with plenty of time left</p>
+            <h3 className="text-lg font-semibold text-green-600 mb-1">Fresh Items</h3>
+            <div className="text-3xl font-bold text-green-500">{goodItems.length}</div>
+            <p className="text-sm text-gray-500">Items with plenty of time left</p>
           </div>
           
-          <div className="bg-gradient-to-br from-red-500/20 to-red-600/20 rounded-xl p-4 border border-red-500/30 shadow-sm relative overflow-hidden">
-            <div className="absolute right-0 top-0 w-16 h-16 opacity-20">
-              <AlertTriangle size={64} className="text-red-400" />
+          <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm relative overflow-hidden">
+            <div className="absolute right-0 top-0 w-16 h-16 opacity-10">
+              <AlertTriangle size={64} className="text-red-500" />
             </div>
-            <h3 className="text-lg font-semibold text-red-400 mb-1">Expired</h3>
-            <div className="text-3xl font-bold text-red-300">{expiredItems.length}</div>
-            <p className="text-sm text-red-700/90">Items past their expiration date</p>
+            <h3 className="text-lg font-semibold text-red-600 mb-1">Expired</h3>
+            <div className="text-3xl font-bold text-red-500">{expiredItems.length}</div>
+            <p className="text-sm text-gray-500">Items past their expiration date</p>
           </div>
         </div>
       </div>
@@ -363,28 +365,28 @@ export default function PantryManager() {
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Item Name</label>
+                <label className="block text-sm text-gray-500 mb-1">Item Name</label>
                 <input
                   type="text"
                   value={newItemName}
                   onChange={(e) => setNewItemName(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-3 py-2 text-white"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
                   placeholder="Enter item name"
                 />
               </div>
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Expiration Date (Optional)</label>
+                <label className="block text-sm text-gray-500 mb-1">Expiration Date (Optional)</label>
                 <input
                   type="date"
                   value={newItemDate}
                   onChange={(e) => setNewItemDate(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-3 py-2 text-white"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
                 />
               </div>
               <div className="flex items-end">
                 <button
                   onClick={addNewItem}
-                  className="bg-gradient-to-r from-blue-500 to-purple-500 px-4 py-2 rounded-lg w-full"
+                  className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-4 py-2 rounded-lg w-full"
                 >
                   Add to Pantry
                 </button>
@@ -418,13 +420,13 @@ function PantryItemRow({
   const today = new Date();
   const daysRemainingClass = expirationDate ? 
     (isBefore(parseISO(expirationDate), today) ? 
-      "text-red-400" : 
+      "text-red-500" : 
       isBefore(parseISO(expirationDate), addDays(today, 3)) ? 
-        "text-amber-400" : "text-gray-300"
-    ) : "text-gray-400";
+        "text-amber-500" : "text-gray-600"
+    ) : "text-gray-500";
 
   return (
-    <tr className="border-t border-white/5 hover:bg-white/5 transition-colors">
+    <tr className="border-t border-gray-200 hover:bg-gray-50 transition-colors">
       <td className="py-3 px-4">
         <div className="flex items-center gap-2">
           <span>{name}</span>
@@ -437,7 +439,7 @@ function PantryItemRow({
             type="date"
             value={newDate}
             onChange={(e) => setNewDate(e.target.value)}
-            className="bg-black/50 border border-white/20 rounded-lg px-2 py-1 text-white"
+            className="border border-gray-300 rounded-lg px-2 py-1"
           />
         ) : (
           expirationDate ? format(parseISO(expirationDate), "MMM d, yyyy") : "—"
@@ -448,28 +450,28 @@ function PantryItemRow({
           <div className="flex justify-end gap-2">
             <button
               onClick={onSaveClick}
-              className="px-2 py-1 bg-green-600/50 text-green-200 rounded-lg hover:bg-green-600/70 transition-colors"
+              className="p-2 bg-green-100 text-green-600 rounded-lg hover:bg-green-200 transition-colors"
             >
               <Check size={16} />
             </button>
             <button
               onClick={() => setNewDate(expirationDate || "")}
-              className="px-2 py-1 bg-red-600/50 text-red-200 rounded-lg hover:bg-red-600/70 transition-colors"
+              className="p-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors"
             >
-              <Trash2 size={16} />
+              <X size={16} />
             </button>
           </div>
         ) : (
           <div className="flex justify-end gap-2">
             <button
               onClick={onEditClick}
-              className="px-2 py-1 bg-blue-600/30 text-blue-200 rounded-lg hover:bg-blue-600/50 transition-colors"
+              className="p-2 text-gray-500 rounded-lg hover:bg-gray-100 transition-colors"
             >
               <Edit2 size={16} />
             </button>
             <button
               onClick={onRemoveClick}
-              className="px-2 py-1 bg-red-600/30 text-red-200 rounded-lg hover:bg-red-600/50 transition-colors"
+              className="p-2 text-red-500 rounded-lg hover:bg-red-100 transition-colors"
             >
               <Trash2 size={16} />
             </button>
