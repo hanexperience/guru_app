@@ -6,6 +6,8 @@ const allowedOrigins = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
   'https://localhost',
+  'https://enjoycovered.com',
+  'http://www.enjoycovered.com',
 ];
 
 const MISTRAL_API_KEY = Deno.env.get("MISTRAL_API_KEY")!;

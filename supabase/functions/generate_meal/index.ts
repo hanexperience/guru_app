@@ -37,14 +37,20 @@ serve(async (req) => {
     const userId = user.id;
 
     const data = await req.json();
-    const { meal_type, recently_generated_meals = [] } = data;
+        const { meal_type, recently_generated_meals = [], mode = 'preference' } = data;
     
     if (!meal_type) {
       return new Response(JSON.stringify({ error: "meal_type is required" }), { status: 400, headers: corsHeaders });
     }
 
     // Call the shared, robust meal generation helper function
-    const newMealObject = await generateSingleMealObject(userId, meal_type, recently_generated_meals);
+    const newMealObject = await generateSingleMealObject(
+    supabaseAdmin, 
+    userId, 
+    meal_type, 
+    recently_generated_meals, 
+    mode
+);
 
     if (!newMealObject) {
       return new Response(JSON.stringify({ error: "Failed to generate a new meal." }), { status: 500, headers: corsHeaders });

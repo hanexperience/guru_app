@@ -3,27 +3,22 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
-
 export default function AuthCallbackPage() {
-  const router = useRouter()
+  const router = useRouter();
+  const isMobileApp = useIsMobileApp(); // Get the mobile state
 
   useEffect(() => {
-    // This function will be called to redirect the user
     const handleRedirect = () => {
-      // Use replace so the callback page isn't in the browser history
-      router.replace('/dashboard');
+      const redirectPath = isMobileApp ? '/smart_groceries' : '/dashboard';
+      router.replace(redirectPath);
     };
 
-    // 1. Set up the listener for when the auth state changes.
-    // This handles the standard case where the user signs in on this page.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) {
         handleRedirect();
       }
     });
 
-    // 2. Proactively check if a session already exists.
-    // This handles the race condition where the session is ready before the listener.
     const checkSession = async () => {
       const { data } = await supabase.auth.getSession();
       if (data.session) {
@@ -33,11 +28,10 @@ export default function AuthCallbackPage() {
 
     checkSession();
 
-    // When the component is unmounted, unsubscribe from the listener
     return () => {
       subscription.unsubscribe();
     };
-  }, [router]);
+  }, [router, isMobileApp]); // Add isMobileApp to the dependency array
 
   return (
     <div className="min-h-screen flex items-center justify-center">

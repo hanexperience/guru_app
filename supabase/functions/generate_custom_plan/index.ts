@@ -1,14 +1,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 import { serve } from 'https://deno.land/std@0.178.0/http/server.ts';
-// We are now importing the real Mistral AI helper function
 import { callMistralAI } from '../shared/meal_generation.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-
-// The mock getAiCompletion function has been removed.
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -32,7 +29,7 @@ serve(async (req) => {
     const { meal_types: mealTypesToPlan, days: daysToPlan, mode } = await req.json();
     if (!mealTypesToPlan || !daysToPlan) throw new Error('meal_types and days are required');
 
-    // 1. Fetch user preferences to build the prompt
+    // 1. Fetch user preferences
     const { data: userProfile, error: profileError } = await supabaseAdmin
         .from('users')
         .select('dietary_needs, target_calories, target_protein')
@@ -40,22 +37,39 @@ serve(async (req) => {
         .single();
     if (profileError) throw new Error('Could not fetch user profile.');
 
-    // 2. Construct a single, powerful prompt for the entire week
+    // --- NEW: Pantry-Aware Prompt Logic ---
+    let pantryPromptSection = "";
+    if (mode === 'pantry') {
+        const { data: pantryItems, error: pantryError } = await supabaseAdmin
+            .from('predicted_groceries')
+            .select('item_name, estimated_next_purchase')
+            .eq('user_id', userId)
+            .order('estimated_next_purchase', { ascending: true });
+        
+        if (pantryError) {
+            console.error("Could not fetch pantry items, proceeding without them.");
+        } else if (pantryItems && pantryItems.length > 0) {
+            const pantryList = pantryItems.map(item => `${item.item_name} (use by ${item.estimated_next_purchase})`).join(', ');
+            pantryPromptSection = `
+              CRITICAL INSTRUCTION: The user wants to use up ingredients they already have. Prioritize creating meals that heavily feature these items, especially those expiring soon:
+              - Pantry Items: ${pantryList}
+            `;
+        }
+    }
+
+    // 2. Construct the prompt, now including the pantry section if applicable
     const prompt = `
       Generate a full 7-day meal plan for a user with the following preferences:
       - Dietary Needs: ${userProfile.dietary_needs?.join(', ') || 'None'}
       - Target Daily Calories: ~${userProfile.target_calories || 2000} kcal
       - Target Daily Protein: ~${userProfile.target_protein || 120}g
-
+      ${pantryPromptSection}
       The plan should only include the following meal types: ${mealTypesToPlan.join(', ')}.
       Generate meals for all 7 days of the week (day 0 to day 6).
-
       IMPORTANT: Ensure there is a variety of different meals throughout the week. Do not repeat the same meal.
-
       Respond with ONLY a single, valid JSON object. The keys should be the meal types ("Breakfast", "Lunch", "Dinner", "Snacks").
       The value for each key should be an array of 7 items, where each item is either a meal object or null.
       Each meal object must have these exact keys: "name" (string), "calories" (number), "protein" (number), "ingredients" (an array of objects, each with a "name" key).
-
       Example format:
       {
         "Breakfast": [ { "name": "Oatmeal", ... }, { "name": "Yogurt", ... }, ... ],
@@ -64,7 +78,7 @@ serve(async (req) => {
       }
     `;
 
-    // 3. Make ONE call to the real Mistral AI function
+    // 3. Make ONE call to the AI
     const aiResponseString = await callMistralAI(prompt);
     const weeklyPlanObject = JSON.parse(aiResponseString);
 
@@ -80,7 +94,7 @@ serve(async (req) => {
         const mealsForType = weeklyPlanObject[mealType];
         for (let dayIndex = 0; dayIndex < mealsForType.length; dayIndex++) {
             const mealData = mealsForType[dayIndex];
-            if (mealData) { // Only insert if a meal was generated
+            if (mealData) {
                 const mealDate = new Date(startOfWeek);
                 mealDate.setDate(mealDate.getDate() + dayIndex);
                 
@@ -124,7 +138,6 @@ serve(async (req) => {
 
     for (const item of fetchedItems) {
         const mealDate = new Date(item.date);
-        // Adjust day index: Monday is 0, Sunday is 6
         const dayIndex = (mealDate.getDay() + 6) % 7; 
         const mealObj = item.meal_data;
         if (mealObj) {

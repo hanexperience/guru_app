@@ -37,7 +37,7 @@ serve(async (req) => {
     const userId = user.id;
 
     const data = await req.json();
-    const { meal_type, day_index, recently_generated_meals = [] } = data;
+    const { meal_type, day_index, recently_generated_meals = [], mode = 'preference' } = data;
 
     if (!meal_type || day_index === null) {
       return new Response(JSON.stringify({ error: 'meal_type and day_index are required' }), {
@@ -47,7 +47,13 @@ serve(async (req) => {
     }
 
     // 1. Generate the meal object using the shared helper
-    const newMealObject = await generateSingleMealObject(userId, meal_type, recently_generated_meals);
+    const newMealObject = await generateSingleMealObject(
+    supabaseAdmin, 
+    userId, 
+    meal_type, 
+    recently_generated_meals, 
+    mode
+);
 
     // Handle the case where meal generation fails
     if (!newMealObject) {

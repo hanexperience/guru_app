@@ -17,53 +17,67 @@ serve(async (req) => {
   }
 
   try {
-    // 1. Authenticate the user
+    console.log('[Function Start] generate-wrapup initiated.')
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SERVICE_ROLE_KEY') ?? ''
     )
     const authHeader = req.headers.get('Authorization')!
-    const { data: { user } } = await supabaseAdmin.auth.getUser(authHeader.replace('Bearer ', ''))
+    
+    console.log('[Auth] Attempting to get user from auth header.')
+    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(authHeader.replace('Bearer ', ''))
+    if (userError) {
+      console.error('[Auth Error]', userError)
+      throw new Error("Failed to get user from session.")
+    }
     if (!user) throw new Error("User not found")
+    console.log('[Auth Success] User found:', user.id)
 
-    // 2. Idempotency Check: See if a wrap-up for this month already exists
-    const now = new Date()
-    const month = now.toLocaleString('default', { month: 'long' })
-    const year = now.getFullYear()
-    const title_for_month = `Grocery Wrap-Up for ${month} ${year}`
+    // FIX: Changed title to be specific to the current week
+    const now = new Date();
+    const dateString = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const title_for_week = `Grocery Wrap-Up for ${dateString}`;
 
+    console.log('[Database] Checking for existing wrap-up with title:', title_for_week)
     const { data: existing, error: checkError } = await supabaseAdmin
       .from('grocery_wrapups')
-      .select('*')
+      .select('wrapup_data, summary, diet_alignment')
       .eq('user_id', user.id)
-      .eq('title', title_for_month)
+      .eq('title', title_for_week) // This is the updated line
       .maybeSingle()
       
     if (checkError) throw checkError
       
     if (existing) {
-      console.log(`Wrap-up for ${title_for_month} already exists. Returning cached data.`)
+      console.log(`[Database Success] Wrap-up for ${title_for_week} already exists. Returning cached data.`)
       const responsePayload = { ...existing.wrapup_data, summary: existing.summary, diet_alignment: existing.diet_alignment }
       return new Response(JSON.stringify(responsePayload), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
       })
     }
-
-    // 3. Compute wrap-up data by calling the SQL function
+    
+    console.log('[Database] No existing wrap-up found. Computing new data.')
     const { data: wrap_data, error: rpcError } = await supabaseAdmin.rpc('compute_wrapup_data', {
       p_user_id: user.id
     })
     if (rpcError) throw rpcError
-
-    // 4. Fetch user preferences for the AI prompt
-    const { data: userPrefs } = await supabaseAdmin
+    console.log('[RPC Success] Computed wrap-up data successfully.')
+    
+    console.log('[Database] Fetching user preferences.')
+    const { data: userPrefsArr, error: userPrefsError } = await supabaseAdmin
       .from('users')
       .select('diet_type, goals, medical_conditions, grocery_budget, meal_preferences')
       .eq('user_id', user.id)
-      .single()
 
-    // 5. Call Mistral AI to get the summary
+    if (userPrefsError) throw userPrefsError
+    if (!userPrefsArr || userPrefsArr.length === 0) {
+      console.warn('[Database Warning] No user preferences found for user:', user.id)
+    }
+
+    const userPrefs = userPrefsArr && userPrefsArr.length > 0 ? userPrefsArr[0] : {};
+
+    console.log('[AI] Preparing prompt for Mistral AI.')
     const prompt = `
       Generate a warm, engaging “Grocery Wrap-Up” narrative for this user, 
       highlighting their top items, spending habits, and points earned.
@@ -80,55 +94,59 @@ serve(async (req) => {
       }
       \`\`\`
     `
-    // FIX: Use the correct Mistral API endpoint for chat completions
+    
+    console.log('[AI] Calling Mistral API.')
     const mistralResponse = await fetch(`https://api.mistral.ai/v1/chat/completions`, {
         method: 'POST',
         headers: {
             'Authorization': `Bearer ${MISTRAL_API_KEY}`,
             'Content-Type': 'application/json'
         },
-        // FIX: Use the standard payload with a model name and request JSON output
         body: JSON.stringify({
             model: 'mistral-large-latest', 
             messages: [{ role: 'user', content: prompt }],
             response_format: { type: "json_object" } 
         })
     });
-
+    
+    console.log('[AI Response] Mistral API responded with status:', mistralResponse.status)
     if (!mistralResponse.ok) {
         const errorBody = await mistralResponse.text();
+        console.error('[AI Error]', errorBody)
         throw new Error(`Mistral API failed with status: ${mistralResponse.status} - ${errorBody}`)
     }
     
     const mistralResult = await mistralResponse.json()
     const rawContent = mistralResult.choices[0].message.content
+    console.log('[AI Response Body] Raw content from Mistral:', rawContent)
     
-    // Since we requested JSON directly, we can parse the content without needing a regex
     const { summary, diet_alignment } = JSON.parse(rawContent)
+    console.log('[AI Success] Parsed AI response. Summary:', summary)
 
-    // 6. Save the new wrap-up to the database
-    const { data: newRecord, error: insertError } = await supabaseAdmin
+    console.log('[Database] Inserting new wrap-up record.')
+    const { data: newRecords, error: insertError } = await supabaseAdmin
       .from('grocery_wrapups')
       .insert({
         user_id: user.id,
-        title: title_for_month,
+        title: title_for_week, // This is the updated line
         summary: summary,
         diet_alignment: diet_alignment,
         wrapup_data: wrap_data
       })
       .select()
-      .single()
 
     if (insertError) throw insertError
+    const newRecord = newRecords[0];
+    console.log('[Database Success] New wrap-up record created with ID:', newRecord.id)
 
-    // 7. Return the final data to the frontend
     const responsePayload = { ...newRecord.wrapup_data, summary: newRecord.summary, diet_alignment: newRecord.diet_alignment }
     return new Response(JSON.stringify(responsePayload), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 201, // 201 Created
+      status: 201,
     })
 
   } catch (err: any) {
+    console.error('[Function Error]', err.message)
     return new Response(JSON.stringify({ error: err.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,

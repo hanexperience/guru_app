@@ -1,37 +1,16 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 
-async function getUserDataForPrompt(userId: string) {
-    const supabaseAdmin = createClient(
-        Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SERVICE_ROLE_KEY') ?? ''
-    );
-    // This is placeholder data and should be replaced with actual user data fetching
-    return {
-        user_prefs_string: "User preferences: a balanced diet with no allergies.",
-        pantry_list: []
-    };
-}
-
-async function searchRecipes(searchQuery: string) {
-    const supabaseAdmin = createClient(
-        Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SERVICE_ROLE_KEY') ?? ''
-    );
-    // This is placeholder data and should be replaced with actual recipe searching
-    return [
-        { name: "Spicy Chicken Stir-Fry", ingredients: ["Chicken", "Broccoli", "Soy Sauce"] },
-        { name: "Creamy Pesto Pasta", ingredients: ["Pasta", "Pesto", "Cream"] }
-    ];
-}
-
-// FIX: Added the 'export' keyword to make this function available to other files.
+/**
+ * This function calls the Mistral AI API with a given prompt.
+ * It's exported so other backend functions can use it if needed.
+ */
 export async function callMistralAI(promptContent: string) {
     const MISTRAL_API_KEY = Deno.env.get("MISTRAL_API_KEY");
     if (!MISTRAL_API_KEY) {
         throw new Error("MISTRAL_API_KEY is not set in the environment variables.");
     }
 
-    const MISTRAL_MODEL = "mistral-large-latest"; // Using the latest model
+    const MISTRAL_MODEL = "mistral-large-latest";
     
     const mistralResponse = await fetch(`https://api.mistral.ai/v1/chat/completions`, {
         method: 'POST',
@@ -41,117 +20,122 @@ export async function callMistralAI(promptContent: string) {
         },
         body: JSON.stringify({
             model: MISTRAL_MODEL,
-            messages: [{ role: 'user', content: promptContent }]
+            messages: [{ role: 'user', content: promptContent }],
+            // Enforce JSON output from the model
+            response_format: { "type": "json_object" }
         }),
     });
 
     if (!mistralResponse.ok) {
         const errorData = await mistralResponse.json();
-        throw new Error(`Mistral API call failed with status: ${mistralResponse.status}. Details: ${JSON.stringify(errorData)}`);
+        throw new Error(`Mistral API call failed: ${JSON.stringify(errorData)}`);
     }
 
     const mistralData = await mistralResponse.json();
-    const rawContent = mistralData.choices[0]?.message.content.trim();
-
-    // Clean the response to ensure it's valid JSON
-    let cleanedContent = rawContent;
-    if (cleanedContent.startsWith("```json")) {
-        cleanedContent = cleanedContent.substring("```json".length);
-    }
-    if (cleanedContent.endsWith("```")) {
-        cleanedContent = cleanedContent.substring(0, cleanedContent.length - "```".length);
-    }
-    
-    const firstBrace = cleanedContent.indexOf('{');
-    const lastBrace = cleanedContent.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1) {
-        cleanedContent = cleanedContent.substring(firstBrace, lastBrace + 1);
-    }
-    
-    cleanedContent = cleanedContent.trim();
-    
-    console.log(`[DEBUG] Cleaned Mistral Response:`, cleanedContent);
-
-    return cleanedContent;
+    return mistralData.choices[0]?.message.content.trim();
 }
+/**
+ * Generates a single meal object by calling an AI model.
+ * It can operate in 'pantry' mode to prioritize using available ingredients.
+ * @param supabaseAdmin - An authenticated Supabase admin client instance.
+ * @param userId - The ID of the user for whom to generate the meal.
+ * @param mealType - The type of meal to generate (e.g., "Dinner").
+ * @param recentlyGenerated - An array of recent meal names to avoid duplicates.
+ * @param mode - The generation mode: 'pantry' or 'preference'.
+ * @returns A meal object or null if generation fails.
+ */
 
-// Helper to safely parse a string as an integer, handling units like "g"
-function safeParseInt(value: any): number {
-  if (typeof value === 'string') {
-    const match = value.match(/(\d+)/);
-    return match ? parseInt(match[1]) : 0;
-  }
-  return parseInt(value) || 0;
-}
+
 
 export async function generateSingleMealObject(
-    userId: string,
-    mealType: string,
-    recentlyGenerated: any[] = []
+  supabaseAdmin: SupabaseClient,
+  userId: string,
+  mealType: string,
+  recentlyGenerated: string[] = [],
+  mode: 'pantry' | 'preference' = 'preference'
 ) {
-    const { user_prefs_string, pantry_list } = await getUserDataForPrompt(userId);
+  // 1. Fetch user's profile
+  const { data: userProfile, error: profileError } = await supabaseAdmin
+    .from('users')
+    .select('dietary_needs, meal_preferences, food_allergies')
+    .eq('user_id', userId)
+    .single();
 
-    let searchQuery = "";
-    const mealKeywords = {
-        "Breakfast": ["oatmeal", "smoothie"],
-        "Lunch": ["hearty soup", "grain bowl"],
-        "Dinner": ["stir-fry", "roast"],
-        "Snacks": ["energy bites", "fruit parfait"]
-    };
-    const randomKeyword = mealKeywords[mealType]?.[0] || "tasty";
-    searchQuery = `A creative ${randomKeyword} ${mealType} recipe that fits the profile: ${user_prefs_string}`;
+  // 2. Build the pantry-aware prompt section
+  let pantryPromptSection = "";
+  if (mode === 'pantry') {
+    const { data: pantryItems, error: pantryError } = await supabaseAdmin
+      .from('predicted_groceries')
+      .select('item_name') // Using just the name to keep the prompt concise
+      .eq('user_id', userId);
     
-    const retrievedRecipes = await searchRecipes(searchQuery);
-    const retrievedContext = retrievedRecipes.map(recipe => `Title: ${recipe.name}`).join('\n\n');
-
-    const avoidanceInstruction = recentlyGenerated.length > 0 ?
-        `CRITICAL: Avoid generating meals similar to these: ${recentlyGenerated.join(', ')}.` : '';
-
-    const promptContent = (
-        `You are a meal planning expert. Your response MUST be a single, valid JSON object and nothing else. ` +
-        `The JSON object must have the following top-level keys: 'name', 'ingredients', 'calories', 'protein', 'carbs', 'fats', 'instructions'. ` +
-        `The 'ingredients' key must be an array of objects with a 'name' key. ` +
-        `The nutritional values ('calories', 'protein', etc.) must be numbers, not strings with units. ` +
-        `Provide the 'instructions' as a single string, with each step separated by a newline character.` +
-        `Based on all the above, create a creative and unique meal for a single meal card, and provide the JSON response now.`
-    );
-
-    const rawResponse = await callMistralAI(promptContent);
-
-    let meal;
-    try {
-        const aiResponse = JSON.parse(rawResponse);
+    if (pantryError) {
+      console.error("Could not fetch pantry items:", pantryError.message);
+    } else if (pantryItems && pantryItems.length > 0) {
+      const pantryList = pantryItems.map(item => item.item_name).join(', ');
+      
+      // FIX: New, smarter prompt for the AI
+      pantryPromptSection = `
+        CRITICAL INSTRUCTION: The user wants to use ingredients from their pantry. From the "Available Pantry Items" list below, first identify which items are most relevant for making a "${mealType}", and then create a single meal that heavily features those relevant items.
         
-        // Final, defensive reformatting
-        const mealDataFromAI = aiResponse[mealType.toLowerCase()] || aiResponse;
-
-        // Check if the instructions field is an array or a string
-        let instructions = mealDataFromAI.instructions;
-        if (Array.isArray(instructions)) {
-            instructions = instructions.join('\n');
-        } else if (typeof instructions !== 'string') {
-            instructions = "";
-        }
-
-        meal = {
-            id: aiResponse.id || crypto.randomUUID(),
-            name: mealDataFromAI.title || mealDataFromAI.name || "Unnamed Meal",
-            ingredients: (mealDataFromAI.ingredients || []).map(ing => ({ 
-                name: ing.name || ing.item || ing, 
-                unused: false 
-            })),
-            calories: safeParseInt(mealDataFromAI.calories || mealDataFromAI.nutritional_info?.calories || "0"),
-            protein: safeParseInt(mealDataFromAI.protein || mealDataFromAI.nutritional_info?.protein || "0"),
-            carbs: safeParseInt(mealDataFromAI.carbs || mealDataFromAI.nutritional_info?.carbohydrates || "0"),
-            fats: safeParseInt(mealDataFromAI.fats || mealDataFromAI.nutritional_info?.healthy_fats || "0"),
-            instructions: instructions,
-            tags: mealDataFromAI.tags || mealDataFromAI.categories || [],
-            image: mealDataFromAI.image || null,
-        };
-    } catch (e) {
-        console.error(`[ERROR] Failed to parse or reformat Mistral response. The raw response was: "${rawResponse}"`);
-        meal = { name: "Generation Failed", ingredients: [], calories: 0, protein: 0, carbs: 0, fats: 0, instructions: "AI failed to return a valid meal." };
+        Available Pantry Items:
+        ${pantryList}
+      `;
+    } else {
+       pantryPromptSection = `NOTE: The user wants to use items from their pantry, but their pantry is currently empty. Generate a simple, low-ingredient meal.`;
     }
+  }
+
+  // 3. Construct the full prompt
+  const dietaryNeeds = Array.isArray(userProfile?.dietary_needs) ? userProfile.dietary_needs.join(', ') : (userProfile?.dietary_needs || 'None');
+  const cuisinePrefs = Array.isArray(userProfile?.meal_preferences) ? userProfile.meal_preferences.join(', ') : (userProfile?.meal_preferences || 'Any');
+  const foodAllergies = Array.isArray(userProfile?.food_allergies) ? userProfile.food_allergies.join(', ') : (userProfile?.food_allergies || 'None');
+  const avoidanceInstruction = recentlyGenerated.length > 0 ?
+    `Do NOT suggest any of these previously generated meals: ${recentlyGenerated.join(', ')}.` : '';
+
+  const promptContent = `
+    You are an expert meal planning AI. Your response MUST be a single, valid JSON object and nothing else.
     
-    return meal;
+    Generate a single meal suggestion for a user with the following profile:
+    - Meal Type: "${mealType}"
+    - Dietary Needs: ${dietaryNeeds}
+    - Cuisine Preferences: ${cuisinePrefs}
+    - Food Allergies: ${foodAllergies}
+    
+    ${pantryPromptSection}
+    
+    Constraints:
+    - ${avoidanceInstruction}
+    - The JSON object must have these exact top-level keys: "name", "calories", "protein", "carbs", "fats", "instructions", "ingredients".
+    - Nutritional values must be numbers.
+    - 'ingredients' must be an array of objects, where each object has a single key "name" of type string.
+    - 'instructions' must be a single string, with steps separated by a newline character (\\n).
+    
+    Now, generate the meal and provide the JSON response.
+  `;
+
+  // 4. Call AI and parse response
+  try {
+    const rawResponse = await callMistralAI(promptContent);
+    if (!rawResponse) {
+      throw new Error("AI returned an empty or null response.");
+    }
+    const aiJson = JSON.parse(rawResponse);
+    
+    const safeParseInt = (val: any) => parseInt(String(val).match(/\d+/)?.[0] || '0') || 0;
+
+    return {
+        name: aiJson.name || "Unnamed Meal",
+        calories: safeParseInt(aiJson.calories),
+        protein: safeParseInt(aiJson.protein),
+        carbs: safeParseInt(aiJson.carbs),
+        fats: safeParseInt(aiJson.fats),
+        instructions: Array.isArray(aiJson.instructions) ? aiJson.instructions.join('\n') : aiJson.instructions || "",
+        ingredients: (aiJson.ingredients || []).map((ing: any) => ({ name: ing.name || ing, unused: false })),
+    };
+  } catch (e) {
+    // Better logging to see the exact error
+    console.error(`[CRITICAL] Failed to generate or parse AI response. Error: ${e.message}`);
+    return null;
+  }
 }
