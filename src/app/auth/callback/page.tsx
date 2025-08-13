@@ -1,20 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-
-// A helper hook to check if running in a mobile app context
-const useIsMobileApp = () => {
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const checkDevice = () => setIsMobile(window.innerWidth < 768);
-    checkDevice();
-    window.addEventListener('resize', checkDevice);
-    return () => window.removeEventListener('resize', checkDevice);
-  }, []);
-  return isMobile;
-};
+import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
