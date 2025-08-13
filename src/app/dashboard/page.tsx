@@ -256,16 +256,35 @@ useEffect(() => {
         .eq("user_id", userId)
         .maybeSingle();
 
+
       if (userError) {
         console.error("[ERROR] loading user data:", userError.message);
       } else if (userData) {
+        // User profile exists, load data as before
         setUserNickname(userData.user_nickname || "");
         setOnboardingComplete(!!userData.onboarding_complete);
         setSubscriptionStatus(userData.subscription_status || null);
         setTrialEndsAt(userData.trial_ends_at || null);
-        // Store the tour status from the database
         setHasSeenTour(!!userData.has_seen_tour);
         setUserLocation(userData.location);
+      } else if (userId) {
+    // No user profile found, create a new one...
+        const { data: newUserData, error: insertError } = await supabase
+            .from("users")
+            .upsert({ user_id: userId, email: session?.user?.email }, { onConflict: 'user_id' })
+            .select("user_nickname, onboarding_complete, subscription_status, trial_ends_at, has_seen_tour, location")
+            .maybeSingle();
+
+        if (insertError) {
+          console.error("Error creating new user profile:", insertError.message);
+        } else if (newUserData) {
+          setUserNickname(newUserData.user_nickname || "");
+          setOnboardingComplete(!!newUserData.onboarding_complete);
+          setSubscriptionStatus(newUserData.subscription_status || null);
+          setTrialEndsAt(newUserData.trial_ends_at || null);
+          setHasSeenTour(!!newUserData.has_seen_tour);
+          setUserLocation(newUserData.location);
+        }
       }
 
       const { data: experiencesData, error: experiencesError } = await supabase

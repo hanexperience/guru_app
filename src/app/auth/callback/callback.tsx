@@ -1,37 +1,43 @@
 'use client'
 
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabaseClient'
+import { useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { supabase } from '@/lib/supabaseClient';
+import { useIsMobileApp } from '@/hooks/useIsMobileApp';
+
 export default function AuthCallbackPage() {
   const router = useRouter();
-  const isMobileApp = useIsMobileApp(); // Get the mobile state
+  const searchParams = useSearchParams();
+  const isMobileApp = useIsMobileApp();
 
   useEffect(() => {
-    const handleRedirect = () => {
+    const handleAuthCallback = async () => {
+      const code = searchParams.get('code');
+      const next = searchParams.get('next');
       const redirectPath = isMobileApp ? '/smart_groceries' : '/dashboard';
-      router.replace(redirectPath);
-    };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session) {
-        handleRedirect();
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (!error) {
+          router.replace(redirectPath);
+        } else {
+          // You might want to handle errors more gracefully here
+          console.error("Error exchanging code:", error);
+          router.replace('/auth/login?error=Failed to sign in.');
+        }
+      } else {
+        // If no code is present, it's a normal login.
+        // We'll still check for a session to be safe.
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          router.replace(redirectPath);
+        }
       }
-    });
-
-    const checkSession = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
-        handleRedirect();
-      }
     };
+    
+    handleAuthCallback();
 
-    checkSession();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [router, isMobileApp]); // Add isMobileApp to the dependency array
+  }, [searchParams, router, isMobileApp]);
 
   return (
     <div className="min-h-screen flex items-center justify-center">
