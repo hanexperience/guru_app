@@ -3,7 +3,7 @@ export const dynamic = 'force-static';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { supabase } from '@/lib/supabaseClient'; 
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 
@@ -27,7 +27,6 @@ export default function LoginPage() {
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loginMethod, setLoginMethod] = useState('password');
-  const supabase = createSupabaseBrowserClient();
   
 const handleSocialLogin = async (provider) => {
   setLoading(true);

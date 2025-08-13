@@ -2,25 +2,23 @@
 'use client'
 
 import { useEffect } from 'react'
-// 1. Import the function to create the client
-import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+// 1. Change the import to use your single, shared browser client
+import { supabase } from '@/lib/supabaseClient'
 
-// 2. Make sure it uses a default export
 export default function SessionListener() {
-  // 3. Call the function here to create the client instance
-  const supabase = createSupabaseBrowserClient();
+  // 2. REMOVED: No need to create the client here, we import it directly.
 
   useEffect(() => {
     console.log('[SessionListener] mounted')
 
     const upsertUser = async (u: { id: string; email?: string | null }) => {
-        console.log('[SessionListener] upsertUser start →', u.id, u.email)
-        await supabase
-          .from('users')
-          .upsert(
-            { user_id: u.id, email: u.email },
-            { onConflict: 'user_id' }
-          )
+      console.log('[SessionListener] upsertUser start →', u.id, u.email)
+      await supabase
+        .from('users')
+        .upsert(
+          { user_id: u.id, email: u.email },
+          { onConflict: 'user_id' }
+        )
     }
 
     supabase.auth.getSession().then(({ data }) => {
@@ -43,7 +41,7 @@ export default function SessionListener() {
       console.log('[SessionListener] unsubscribing')
       subscription?.unsubscribe()
     }
-  }, [supabase]) // Add supabase to dependency array
+  }, []) // 3. The dependency array is now empty because the imported `supabase` object will never change.
 
   return null
 }

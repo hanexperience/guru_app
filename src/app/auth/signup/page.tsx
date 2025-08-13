@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+// 1. Correctly import the single, shared Supabase client
+import { supabase } from '@/lib/supabaseClient'; 
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 
@@ -21,18 +22,19 @@ const useIsMobileApp = () => {
 export default function SignUpPage() {
   const router = useRouter();
   const isMobileApp = useIsMobileApp();
-  const supabase = createSupabaseBrowserClient();
+  // 2. We no longer create the client here; it's imported directly.
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSocialLogin = async (provider) => {
+  const handleSocialLogin = async (provider: 'google' | 'facebook') => {
     setLoading(true);
     setMessage(null);
 
+    // 3. Social login must also redirect to the callback page
     const redirectUrl = isMobileApp 
-        ? 'com.covered.app://auth/callback'
+        ? 'com.covered.app://auth/callback' 
         : `${window.location.origin}/auth/callback`;
 
     await supabase.auth.signInWithOAuth({
@@ -45,29 +47,24 @@ export default function SignUpPage() {
 
 
 const handleSignUp = async () => {
-  setMessage(null);
-  setLoading(true);
+    setMessage(null);
+    setLoading(true);
 
-  // Hardcode the URL to match your browser for this test
-  const redirectUrl = 'http://127.0.0.1:3000/auth/callback';
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        // Change this to point directly to the dashboard
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
 
-  // THIS IS THE DEBUGGING LINE
-  console.log('Sending this redirect URL to Supabase:', redirectUrl);
-
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: redirectUrl,
-    },
-  });
-
-  setLoading(false);
-  if (error) {
-    setMessage(error.message);
-  } else {
-    setMessage('Check your email for a confirmation link.');
-  }
+    setLoading(false);
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Check your email for a confirmation link.');
+    }
 };
 
   return (
