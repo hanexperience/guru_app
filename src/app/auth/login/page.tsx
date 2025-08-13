@@ -61,12 +61,10 @@ const handleLogin = async () => {
       if (error) throw error;
       router.replace('/dashboard');
     } else { // Magic Link
-      const { error } = await supabase.auth.signInWithOtp({ 
-        email,
-        options: {
-          emailRedirectTo: redirectUrl, // Use the dynamic URL here
-        }
-      });
+    const { error } = await supabase.auth.signInWithOtp({ 
+      email,
+      options: { emailRedirectTo: redirectUrl }
+    });
       if (error) throw error;
       setMessage('Check your email for the magic link.');
     }

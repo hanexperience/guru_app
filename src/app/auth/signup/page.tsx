@@ -52,10 +52,10 @@ const handleSocialLogin = async (provider) => {
         ? 'com.covered.app://auth/callback'
         : `${window.location.origin}/auth/callback`;
 
-    const { error } = await supabase.auth.signUp(
-      { email, password },
-      { options: { emailRedirectTo: redirectUrl } }
-    );
+  const { error } = await supabase.auth.signUp(
+    { email, password },
+    { options: { emailRedirectTo: redirectUrl } }
+  );
 
     setLoading(false);
     if (error) {
