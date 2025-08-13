@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 // A helper hook to check if running in a mobile app context
 const useIsMobileApp = () => {
@@ -25,21 +25,26 @@ export default function CallbackClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isMobileApp = useIsMobileApp();
+  const supabase = createSupabaseBrowserClient();
 
   useEffect(() => {
     const handleAuthCallback = async () => {
       const code = searchParams.get('code');
       const redirectPath = isMobileApp ? '/smart_groceries' : '/dashboard';
 
-      if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (!error) {
-          router.replace(redirectPath);
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (!error) {
+            router.replace(redirectPath);
+          } else {
+            console.error('Error exchanging code:', error);
+            // OLD LINE:
+            // router.replace('/auth/login?error=Failed to sign in.');
+            
+            // NEW LINE:
+            router.replace(`/auth/login?error=${encodeURIComponent(error.message)}`);
+          }
         } else {
-          console.error('Error exchanging code:', error);
-          router.replace('/auth/login?error=Failed to sign in.');
-        }
-      } else {
         const { data } = await supabase.auth.getSession();
         if (data.session) {
           router.replace(redirectPath);

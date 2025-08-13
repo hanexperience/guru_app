@@ -46,33 +46,33 @@ const handleSocialLogin = async (provider) => {
   });
 };
 const handleLogin = async () => {
-  setMessage(null);
-  setLoading(true);
+    setMessage(null);
+    setLoading(true);
 
-  // Use the same dynamic URL for all auth methods
-  const redirectUrl = isMobileApp 
-      ? 'com.covered.app://auth/callback'
-      : `${window.location.origin}/auth/callback`;
+    const redirectUrl = isMobileApp 
+        ? 'com.covered.app://auth/callback'
+        : `${window.location.origin}/auth/callback`;
 
-  try {
-    if (loginMethod === 'password') {
-      // Password login doesn't need a redirect URL
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      router.replace('/dashboard');
-    } else { // Magic Link
-    const { error } = await supabase.auth.signInWithOtp({ 
-      email,
-      options: { emailRedirectTo: redirectUrl }
-    });
-      if (error) throw error;
-      setMessage('Check your email for the magic link.');
+    try {
+        if (loginMethod === 'password') {
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            router.replace('/dashboard');
+        } else { // Magic Link
+            const { error } = await supabase.auth.signInWithOtp({ 
+                email,
+                options: {
+                    emailRedirectTo: redirectUrl, // Use the dynamic URL here
+                }
+            });
+            if (error) throw error;
+            setMessage('Check your email for the magic link.');
+        }
+    } catch (err) {
+        setMessage(err.message || 'Login failed. Please try again.');
+    } finally {
+        setLoading(false);
     }
-  } catch (err) {
-    setMessage(err.message || 'Login failed. Please try again.');
-  } finally {
-    setLoading(false);
-  }
 };
 
   return (

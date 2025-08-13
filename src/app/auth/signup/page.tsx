@@ -2,15 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient'; 
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 
 // A helper hook to check if running in a mobile app context
 const useIsMobileApp = () => {
   const [isMobile, setIsMobile] = useState(false);
-  // In a real Capacitor app, you might use a more robust check,
-  // but for this context, we assume a mobile-width browser is the app.
   useEffect(() => {
     const checkDevice = () => setIsMobile(window.innerWidth < 768);
     checkDevice();
@@ -23,47 +21,54 @@ const useIsMobileApp = () => {
 export default function SignUpPage() {
   const router = useRouter();
   const isMobileApp = useIsMobileApp();
+  const supabase = createSupabaseBrowserClient();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(false);
 
-const handleSocialLogin = async (provider) => {
-  setLoading(true);
-  setMessage(null);
-
-  // Dynamically set the redirect URL based on the environment
-  const redirectUrl = isMobileApp 
-      ? 'com.covered.app://auth/callback' // This is the deep link for your app
-      : `${window.location.origin}/auth/callback`; // This is for the web
-
-  await supabase.auth.signInWithOAuth({
-    provider,
-    options: {
-      redirectTo: redirectUrl, // This correctly sends the right URL based on the platform
-    },
-  });
-};
-
-  const handleSignUp = async () => {
-    setMessage(null);
+  const handleSocialLogin = async (provider) => {
     setLoading(true);
+    setMessage(null);
+
     const redirectUrl = isMobileApp 
         ? 'com.covered.app://auth/callback'
         : `${window.location.origin}/auth/callback`;
 
-  const { error } = await supabase.auth.signUp(
-    { email, password },
-    { options: { emailRedirectTo: redirectUrl } }
-  );
-
-    setLoading(false);
-    if (error) {
-      setMessage(error.message);
-    } else {
-      setMessage('Check your email for a confirmation link.');
-    }
+    await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: redirectUrl,
+      },
+    });
   };
+
+
+const handleSignUp = async () => {
+  setMessage(null);
+  setLoading(true);
+
+  // Hardcode the URL to match your browser for this test
+  const redirectUrl = 'http://127.0.0.1:3000/auth/callback';
+
+  // THIS IS THE DEBUGGING LINE
+  console.log('Sending this redirect URL to Supabase:', redirectUrl);
+
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: redirectUrl,
+    },
+  });
+
+  setLoading(false);
+  if (error) {
+    setMessage(error.message);
+  } else {
+    setMessage('Check your email for a confirmation link.');
+  }
+};
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
