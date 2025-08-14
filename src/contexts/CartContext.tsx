@@ -114,6 +114,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     window.addEventListener("message", handleExtensionMessages);
     return () => { window.removeEventListener("message", handleExtensionMessages); };
   }, []);
+  
   useEffect(() => {
     const { data: authListener } = supabase.auth.onAuthStateChange( (event, session) => {
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
@@ -145,6 +146,14 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       else { if (type === 'session_total') { setTotalLifetimeSavings(prev => prev + amountSaved); } }
     } catch (e) { console.error("Exception logging saving event:", e); }
   }, [userId]);
+
+
+    useEffect(() => {
+    // DEBUG 4: This will run ONLY if the dynamicProducts state actually changes.
+    console.log('[CartContext] The dynamicProducts state has been updated to:', dynamicProducts);
+  }, [dynamicProducts]);
+
+  
   useEffect(() => {
     const fetchTotalSavings = async () => {
       if (!userId) return;
@@ -237,6 +246,9 @@ const sendToStore = useCallback(
   }, []);
 
   const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => { 
+    // DEBUG 2: Check what the context function receives
+    console.log('[CartContext] addDynamicProducts function received:', newProducts);
+
     if (!newProducts || newProducts.length === 0) return; 
     setDynamicProducts(current => { 
         const productMap = new Map(current.map(p => [p.id, p])); 

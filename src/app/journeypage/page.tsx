@@ -544,7 +544,7 @@ export default function JourneyPage() {
               transition={{ duration: 0.6 }}
             >
               <div className="mb-12">
-                <h1 className="text-5xl font-bold mb-4 text-gray-900 dark:text-gray-100">
+                <h1 className="text-5xl font-bold mb-4 text-gray-200 dark:text-gray-600">
                   My Journey
                 </h1>
                 <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl">
@@ -596,7 +596,7 @@ export default function JourneyPage() {
                         <Sparkles className="w-6 h-6 text-white" />
                       </div>
                       <div>
-                        <h2 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Wrap-ups</h2>
+                        <h2 className="text-3xl font-bold text-gray-800 dark:text-gray-600">Wrap-ups</h2>
                         <p className="text-gray-600 dark:text-gray-400">Your personalized spending insights</p>
                       </div>
                     </div>

@@ -87,16 +87,16 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How often does your household waste food?</label>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">how important is reducing food waste to you?</label>
           <select
             value={formData.food_waste_frequency}
             onChange={e => setFormData({ ...formData, food_waste_frequency: e.target.value })}
             className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
-            <option value="">Select frequency...</option>
-            <option value="Often">Often</option>
-            <option value="Sometimes">Sometimes</option>
-            <option value="Rarely">Rarely</option>
+            <option value="">Select Importance...</option>
+            <option value="Very">Very</option>
+            <option value="Kind of Important">Kind of Important</option>
+            <option value="Not Important">Not Important</option>
           </select>
         </div>
       </div>

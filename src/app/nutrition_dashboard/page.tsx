@@ -6,29 +6,8 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import EnhancedMealCard from "./EnhancedMealCard";
-import AnimatedLogo from "@/components/AnimatedLogo2";
 import {
-  Home,
-  LayoutDashboard,
-  ShoppingCart,
-  Receipt,
-  Calendar,
-  Bell,
-  User,
-  MessageCircle,
-  Send,
-  Loader,
-  X,
-  MoreHorizontal,
-  RefreshCw,
-  Heart,
-  Settings,
-  Flame,
-  AlertCircle,
-  Utensils,
-  Info,
-  Sun,
-  Moon,
+  Award, ShoppingBasket, CookingPot, Loader, Zap
 } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
@@ -40,7 +19,7 @@ import moment from "moment";
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
 import GoalsAndPreferencesModal from '../components/GoalsAndPreferencesModal'; // Import the new modal
-
+import { useUserData } from "@/contexts/UserDataContext";
 
 type UserGoals = {
   target_calories: number | null;
@@ -58,7 +37,20 @@ type Meal = {
 // Main component
 export default function HealthNutritionDashboard() {
   const router = useRouter();
-  const { session, userId, loading, sessionLoading } = useSupabaseSession('/auth/login')
+  const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
+
+  const { 
+    isLoading: isUserDataLoading,
+    userNickname,
+    onboardingComplete,
+    subscriptionStatus,
+    trialEndsAt,
+    theme,
+    toggleTheme,
+    // We can also get the full user profile if the context provides it
+    // For now, we'll manage the nutrition-specific parts here
+  } = useUserData();
+
   const [mealPlan, setMealPlan] = useState(null);
   const [isPlanLoading, setIsPlanLoading] = useState(true);
   const [isGoalsModalOpen, setIsGoalsModalOpen] = useState(false);
@@ -68,7 +60,6 @@ export default function HealthNutritionDashboard() {
   
   // Other states remain the same...
   const [pantryItems, setPantryItems] = useState([]);
-  const [theme, setTheme] = useState<"light" | "dark">("light")
   const [recentlyGeneratedMeals, setRecentlyGeneratedMeals] = useState<Meal[]>([]);
   const [days, setDays] = useState<number>(1);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
@@ -88,13 +79,13 @@ export default function HealthNutritionDashboard() {
 
   // Effect to fetch the user's full profile and check onboarding status
   useEffect(() => {
-    if (!userId || !session?.access_token) return;
+    if (!userId) return;
 
-    const fetchUserProfile = async () => {
+    const fetchNutritionProfile = async () => {
         try {
             const { data, error } = await supabase
                 .from('users')
-                .select('*')
+                .select('target_calories, target_protein, target_carbs, target_fats, nutrition_onboarding_complete, meal_preferences, food_allergies, cooking_time')
                 .eq('user_id', userId)
                 .single();
 
@@ -102,12 +93,6 @@ export default function HealthNutritionDashboard() {
 
             if (data) {
                 setUserProfile(data);
-                setUserGoals({
-                    target_calories: data.target_calories,
-                    target_protein: data.target_protein,
-                    target_carbs: data.target_carbs,
-                    target_fats: data.target_fats,
-                });
                 if (!data.nutrition_onboarding_complete) {
                     setIsGoalsModalOpen(true);
                 } else {
@@ -115,43 +100,32 @@ export default function HealthNutritionDashboard() {
                 }
             }
         } catch (err) {
-            console.error("Could not fetch user profile:", err);
-            setIsReadyForPlan(true);
+            console.error("Could not fetch user nutrition profile:", err);
+            setIsReadyForPlan(true); // Allow proceeding even if profile fetch fails
         }
     };
 
-    fetchUserProfile();
-  }, [userId, session]);
+    fetchNutritionProfile();
+  }, [userId]);
 
+  // Effect to fetch pantry items
   useEffect(() => {
-    if (!userId || !session?.access_token) return;
-
+    if (!userId) return;
     const fetchPantryItems = async () => {
         try {
-            // The query now matches our working examples.
-            // It selects the 'item_name' column and renames it to 'name'
-            // to match what the shopping list component expects.
             const { data, error } = await supabase
                 .from('predicted_groceries') 
                 .select('name:item_name')
                 .eq('user_id', userId);
-
-            if (error) {
-                // Throw the actual Supabase error for clearer debugging
-                throw error;
-            }
-
-            if (data) {
-                setPantryItems(data);
-            }
+            if (error) throw error;
+            if (data) setPantryItems(data);
         } catch (err) {
             console.error("Could not fetch pantry items:", err);
             toast.error("Could not load your pantry items.");
         }
     };
-
     fetchPantryItems();
-  }, [userId, session]);
+  }, [userId]);
 
   // Effect to fetch/generate meal plan, now depends on isReadyForPlan
   useEffect(() => {
@@ -388,47 +362,43 @@ export default function HealthNutritionDashboard() {
     };
 
   // FIX: Updated loading condition to wait for session and user profile.
-  if (sessionLoading || !userProfile) {
-    return <div className="flex items-center justify-center h-screen"><p>Loading Your Dashboard...</p></div>;
+  if (sessionLoading || isUserDataLoading || !userProfile) {
+    return <div className="flex items-center justify-center h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
   }
-
-  if (!session || !userId) {
-     return (
-        <div className="flex items-center justify-center h-screen">
-          <p>Please log in to view your dashboard.</p>
-        </div>
-     );
-  }
-
 
   return (
-  <div
-    className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"
-      } relative z-0 min-h-screen overflow-hidden`}
-  >
-    <NavBar
-      theme={theme}
-      toggleTheme={() => setTheme(t => (t === "light" ? "dark" : "light"))}
-    />
-
+    <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen`}>
+      <NavBar
+        theme={theme}
+        toggleTheme={toggleTheme}
+        subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
+      />
       <div className="flex h-screen pt-16">
-       <div className="hidden lg:block">
-        <Sidebar
-          theme={theme}
-          onOpenPreferences={() => setIsGoalsModalOpen(true)}
-        />
-       </div>
-
+        <div className="hidden lg:block">
+          <Sidebar
+            theme={theme}
+            userName={userNickname}
+            onboardingComplete={onboardingComplete}
+            stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }} // This can be updated if needed
+            subscriptionStatus={subscriptionStatus}
+            trialEndsAt={trialEndsAt}
+          />
+        </div>
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
-          {/* FIX: Show a specific loading message for the plan itself */}
           {isPlanLoading && isReadyForPlan ? (
              <div className="flex items-center justify-center h-full"><p>Generating your meal plan...</p></div>
           ) : (
             <PantryAndMealPlanner
               userId={userId}
               session={session}
-              userGoals={userGoals}
-              setUserGoals={setUserGoals}
+              userGoals={{
+                  target_calories: userProfile.target_calories,
+                  target_protein: userProfile.target_protein,
+                  target_carbs: userProfile.target_carbs,
+                  target_fats: userProfile.target_fats,
+              }}
+              setUserGoals={() => {}} // This can be handled within the modal or context now
               mealPlan={mealPlan}
               pantryItems={pantryItems} 
               setMealPlan={setMealPlan}
@@ -446,7 +416,11 @@ export default function HealthNutritionDashboard() {
       <GoalsAndPreferencesModal
         isOpen={isGoalsModalOpen}
         onClose={() => {
-            handleOnboardingComplete({ ...userProfile, nutrition_onboarding_complete: true });
+            if (userProfile && !userProfile.nutrition_onboarding_complete) {
+                handleOnboardingComplete({ ...userProfile, nutrition_onboarding_complete: true });
+            } else {
+                setIsGoalsModalOpen(false);
+            }
         }}
         session={session}
         currentUserProfile={userProfile}

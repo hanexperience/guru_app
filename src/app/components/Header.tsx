@@ -32,6 +32,8 @@ interface NavBarProps {
 }
 
 export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt }: NavBarProps) {
+  console.log("Header component received subscriptionStatus:", subscriptionStatus);
+
   const router = useRouter();
   const pathname = usePathname();
   const { toggleCart, selectedItems, currentSessionSavings } = useCart(); // MODIFIED
@@ -106,14 +108,16 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const isTrialing = subscriptionStatus === 'trialing';
   const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
 
-  const getPremiumTooltip = () => {
-    if (isTrialing && daysLeft !== null) {
-      return daysLeft > 0 ? `Trial ends in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}!` : "Trial ended. Subscribe now!";
-    } else if (isSubscribed) {
-      return "Premium Member - Manage Subscription";
-    }
-    return "Go Premium!";
-  };
+const getPremiumTooltip = () => {
+  // If the user has an active subscription, show "Premium User"
+  if (isSubscribed) {
+    return "Premium User";
+  }
+  
+
+  // For everyone else (trial ended or never subscribed), show "Go Premium!"
+  return "Go Premium!";
+};
 
  const handlePremiumClick = async () => {
     if (isSubscribed) {
@@ -228,47 +232,43 @@ const mobileNavItems = [
           <div className="lg:hidden flex-grow"></div>
 
           <div className="flex items-center space-x-2 sm:space-x-4">
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              onClick={handlePremiumClick}
-              // FIX: Padding is adjusted to look good with or without text
-              className={`relative flex items-center justify-center p-2 transition-colors group ${
-                isSubscribed ? "bg-purple-600 hover:bg-purple-700 rounded-full" 
-                : isTrialing ? "bg-emerald-500 hover:bg-emerald-600 rounded-full"
-                // When text is visible, add more horizontal padding
-                : "bg-emerald-500 hover:bg-emerald-600 rounded-full px-3" 
-              }`}
-              title={getPremiumTooltip()}
-            >
-              {/* This is the existing "days left" badge logic */}
-              {isTrialing && daysLeft !== null && daysLeft > 0 && (
-                <motion.span
-                  key={daysLeft}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                  className="absolute -top-6 text-xs font-bold bg-yellow-400 text-gray-900 rounded-full px-2 py-0.5 whitespace-nowrap"
-                >
-                  {daysLeft} day{daysLeft !== 1 ? 's' : ''} left
-                </motion.span>
-              )}
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                onClick={handlePremiumClick}
+                // FIX: Simplified class names to always account for text
+                className={`relative flex items-center justify-center p-2 px-3 transition-colors group rounded-full ${
+                  isSubscribed 
+                  ? "bg-purple-600 hover:bg-purple-700" // Style for active subscribers
+                  : "bg-emerald-500 hover:bg-emerald-600" // Style for trialing or inactive
+                }`}
+                title={getPremiumTooltip()}
+              >
+                {/* This "days left" badge logic remains correct and unchanged */}
+                {isTrialing && daysLeft !== null && daysLeft > 0 && (
+                    <motion.span
+                    key={daysLeft}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.3 }}
+                    className="absolute top-7 text-xs font-bold bg-yellow-400 text-gray-900 rounded-full px-2 py-0.5 whitespace-nowrap"
+                    >
+                    {daysLeft} day{daysLeft !== 1 ? 's' : ''} left
+                    </motion.span>
+                )}
 
-              <Zap size={20} className="text-white flex-shrink-0" />
-              
-              {/* NEW: Conditionally render the "Go Premium" text */}
-              {!isSubscribed && !isTrialing && (
+                <Zap size={20} className="text-white flex-shrink-0" />
+                
+                {/* FIX: Replaced the text logic to match your new requirements */}
                 <span className="ml-1.5 text-sm font-bold text-white whitespace-nowrap">
-                  Go Premium
+                  {isSubscribed ? "Premium User" : "Go Premium"}
                 </span>
-              )}
 
-              {/* This is the existing hover tooltip logic */}
-              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
-                {getPremiumTooltip()}
-              </div>
-            </motion.button>
-
+                {/* The tooltip can remain for hover information */}
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
+                  {getPremiumTooltip()}
+                </div>
+              </motion.button>
             {/* --- Desktop-Only Icons --- */}
             <div className="hidden lg:flex items-center space-x-2 sm:space-x-4">
               <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">

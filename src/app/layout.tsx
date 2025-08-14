@@ -10,7 +10,8 @@ import "./globals.css";
 import { Toaster } from 'react-hot-toast';
 
 import { CartProvider } from "@/contexts/CartContext";
-import { ChatProvider } from "@/contexts/ChatContext"; // 1. Import the new provider
+import { ChatProvider } from "@/contexts/ChatContext";
+import { UserDataProvider } from '@/contexts/UserDataContext'; // 1. Import the new provider
 import AppShell from "./AppShell";
 import SessionListener from "./components/SessionListener";
 
@@ -25,15 +26,17 @@ const geistMono = Geist_Mono({
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   return (
-    // 2. Wrap your CartProvider with the ChatProvider
-    <ChatProvider>
-      <CartProvider>
-        <AppShell>
-          <SessionListener />
-          {children}
-        </AppShell>
-      </CartProvider>
-    </ChatProvider>
+    // 2. Wrap your existing providers with the UserDataProvider
+    <UserDataProvider>
+      <ChatProvider>
+        <CartProvider>
+          <AppShell>
+            <SessionListener />
+            {children}
+          </AppShell>
+        </CartProvider>
+      </ChatProvider>
+    </UserDataProvider>
   );
 };
 

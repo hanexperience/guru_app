@@ -1,84 +1,68 @@
 "use client";
 import React, { useState, useEffect } from "react";
-
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
-import RewardsTabs from "../components/rewards/RewardsTabs";
+import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
 import { MapPin, Star, Loader, Users, TrendingUp, Award, Gift } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import WeAreExpanding from '../components/WeAreExpanding';
-import { RewardExperience } from "../components/rewards/RewardsTabs";
+
+// 1. Import the new useUserData hook
+import { useUserData } from "@/contexts/UserDataContext";
 
 export default function RewardsPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
-  const [userNickname, setUserNickname] = useState<string>("");
-  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
-  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
-  const [theme, setTheme] = useState("light");
+  
+  // 2. Get all shared data from the context
+  const {
+    isLoading: isUserDataLoading,
+    userNickname,
+    subscriptionStatus,
+    trialEndsAt,
+    theme,
+    toggleTheme,
+    onboardingComplete
+  } = useUserData();
+
+  // --- States specific to this page ---
   const [userLocation, setUserLocation] = useState<string | null>(null);
   const [experiences, setExperiences] = useState<RewardExperience[]>([]);
+  const [userPoints, setUserPoints] = useState(0);
+  const [isLoadingPageData, setIsLoadingPageData] = useState(true);
 
+  // 3. This useEffect now only fetches rewards-specific data
   useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else {
-      setTheme(window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    if (!userId) {
+      setIsLoadingPageData(false);
+      return;
     }
-  }, []);
 
-  useEffect(() => {
-    if (userId) {
-      const fetchUserData = async () => {
-        const { data, error } = await supabase
-          .from("users")
-          .select("user_nickname, subscription_status, trial_ends_at, location")
-          .eq("user_id", userId)
-          .single();
+    const fetchRewardsData = async () => {
+      try {
+        const [locationRes, experiencesRes, pointsRes] = await Promise.all([
+          supabase.from("users").select("location").eq("user_id", userId).single(),
+          supabase.from('experiences').select('*'),
+          supabase.from('rewards').select('points').eq('user_id', userId)
+        ]);
 
-        if (error) {
-          console.error("Error fetching user data:", error);
-        } else if (data) {
-          setUserNickname(data.user_nickname || "");
-          setSubscriptionStatus(data.subscription_status);
-          setTrialEndsAt(data.trial_ends_at);
-          setUserLocation(data.location); 
-        }
-      };
-      fetchUserData();
-    }
-  }, [userId]);
+        if (locationRes.data) { setUserLocation(locationRes.data.location); }
+        if (experiencesRes.data) { setExperiences(experiencesRes.data as RewardExperience[]); }
+        if (pointsRes.data) { setUserPoints(pointsRes.data.reduce((sum, r) => sum + r.points, 0)); }
 
-  useEffect(() => {
-    const fetchExperiences = async () => {
-      const { data, error } = await supabase
-        .from('experiences')
-        .select('*');
-
-      if (error) {
-        console.error("Error fetching experiences:", error);
-      } else if (data) {
-        setExperiences(data as RewardExperience[]);
+      } catch (error) {
+        console.error("Error fetching rewards page data:", error);
+      } finally {
+        setIsLoadingPageData(false);
       }
     };
-    fetchExperiences();
-  }, []);
 
-  useEffect(() => {
-    localStorage.setItem("theme", theme);
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }, [theme]);
+    fetchRewardsData();
+  }, [userId]);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "light" ? "dark" : "light"));
-  };
+  const userStats = { totalRedeemed: 12, pointsEarned: 1540, rank: 5, streakDays: 14 };
 
-  if (sessionLoading) {
+  if (sessionLoading || isUserDataLoading || isLoadingPageData) {
     return (
       <div className={`min-h-screen flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50"}`}>
         <Loader size={48} className="animate-spin text-emerald-500" />
@@ -86,8 +70,6 @@ export default function RewardsPage() {
     );
   }
 
-  const userPoints = 285;
-  const userStats = { totalRedeemed: 12, pointsEarned: 1540, rank: 5, streakDays: 14 };
 
  return (
     <div className={`min-h-screen ${theme === "light" ? "bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50" : "bg-gray-900"} text-gray-900`}>
@@ -105,6 +87,7 @@ export default function RewardsPage() {
               stats={{ totalItems: 0, totalPrice: 0, predictedSavings: 0 }}
               subscriptionStatus={subscriptionStatus}
               trialEndsAt={trialEndsAt}
+              onboardingComplete={onboardingComplete}
             />
           </div>
         
