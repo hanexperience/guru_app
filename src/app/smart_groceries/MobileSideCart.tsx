@@ -8,6 +8,7 @@ import { RecommendationsOverlay } from '../components/RecommendationsOverlay';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import type { GroceryItem, SelectedItem, SideCartProps as ExternalSideCartProps, Vendor } from './types'; // Adjust import paths
 import { useCart } from '@/contexts/CartContext'; 
+import { Settings } from 'lucide-react';
 
 // --- TYPE DEFINITIONS (from original SideCart) ---
 const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
@@ -71,6 +72,7 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
+  const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
 
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
@@ -559,19 +561,19 @@ async function onApplyAll() {
   };
 
   const AxisSelector = () => (
-    <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
-      <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
-      <div className="flex flex-wrap gap-2">
-        {allAxes.map((axis) => {
-          const active = selectedAxes.includes(axis);
-          const axisLabels: Record<Axis, string> = { diet: '🥗 Diet', budget: '💰 Budget', allergies: '⚠️ Allergies', sustainability: '🌱 Sustainability', protein: '💪 Protein', sugar: '🍯 Sugar' };
-          return (
-            <button key={axis} onClick={() => toggleAxis(axis)} className={`px-3 py-2 rounded-full text-xs font-medium transition-all duration-200 ${ active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'}` }>
-              {axisLabels[axis] || axis.charAt(0).toUpperCase() + axis.slice(1)}
-            </button>
-          );
-        })}
-      </div>
+    <div>
+        <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
+        <div className="flex flex-wrap gap-2">
+            {allAxes.map((axis) => {
+                const active = selectedAxes.includes(axis);
+                const axisLabels: Record<Axis, string> = { diet: '🥗 Diet', budget: '💰 Budget', allergies: '⚠️ Allergies', sustainability: '🌱 Sustainability', protein: '💪 Protein', sugar: '🍯 Sugar' };
+                return (
+                    <button key={axis} onClick={() => toggleAxis(axis)} className={`px-3 py-2 rounded-full text-xs font-medium transition-all duration-200 ${ active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'}` }>
+                        {axisLabels[axis] || axis.charAt(0).toUpperCase() + axis.slice(1)}
+                    </button>
+                );
+            })}
+        </div>
     </div>
   );
   
@@ -612,21 +614,41 @@ async function onApplyAll() {
               <main className="flex-1 overflow-y-auto space-y-3 p-4">
                 {filteredCartEntries.length > 0 ? filteredCartEntries.map(({ db_id, ...selData }) => <ProductCard key={db_id} id={db_id} sel={selData as SelectedItem} />) : <div className="text-center py-20 text-gray-500"><p>Your cart is empty.</p></div>}
               </main>
-              <AxisSelector />
               <footer className="p-4 border-t bg-white space-y-3">
-                {/* FIX: This button now has its own condition and will appear when needed */}
+
+                <AnimatePresence>
+                  {isAnalysisOptionsVisible && (
+                    <motion.div
+                        key="axis-selector"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                    >
+                        <AxisSelector />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
                 {analysis && !isRecsPanelVisible && (
                     <button onClick={() => setIsRecsPanelVisible(true)} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-blue-500 to-cyan-500">Show Recommendations</button>
                 )}
                 
-                {/* FIX: The Analyze button is now independent and always shows. The text changes for better UX. */}
-                <button 
-                  onClick={handleAnalyze} 
-                  disabled={analysisLoading} 
-                  className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:bg-gray-400"
-                >
-                  {analysisLoading ? 'Analyzing...' : (analysis ? 'Re-analyze Cart' : 'Get Smart Recommendations')}
-                </button>
+                <div className="flex items-center gap-2">
+                    <button 
+                      onClick={handleAnalyze} 
+                      disabled={analysisLoading} 
+                      className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:bg-gray-400"
+                    >
+                      {analysisLoading ? 'Analyzing...' : (analysis ? 'Re-analyze Cart' : 'Get Smart Recommendations')}
+                    </button>
+                    <button
+                        onClick={() => setIsAnalysisOptionsVisible(p => !p)}
+                        className={`flex-shrink-0 p-3 rounded-xl transition-colors ${isAnalysisOptionsVisible ? 'bg-indigo-100 text-indigo-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                        title="Analysis Options"
+                    >
+                        <Settings size={20} />
+                    </button>
+                </div>
 
                 <button 
                   onClick={handleSaveList} 

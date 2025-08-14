@@ -58,6 +58,57 @@ interface ShoppingListTabProps {
 }
 
 
+const DailyNutritionSummary = ({ dailyStats, userGoals }) => {
+    const stats = [
+        { label: "Calories", value: dailyStats.totalCalories, target: userGoals.target_calories, unit: "kcal", icon: <Flame size={18} />, color: "from-orange-400 to-red-500" },
+        { label: "Protein", value: dailyStats.totalProtein, target: userGoals.target_protein, unit: "g", icon: <Heart size={18} />, color: "from-sky-400 to-blue-500" },
+        { label: "Carbs", value: dailyStats.totalCarbs, target: userGoals.target_carbs, unit: "g", icon: <Utensils size={18} />, color: "from-emerald-400 to-green-500" },
+        { label: "Fats", value: dailyStats.totalFat, target: userGoals.target_fats, unit: "g", icon: <Zap size={18} />, color: "from-amber-400 to-yellow-500" },
+    ];
+
+    return (
+        <motion.div 
+            className="mx-4 mb-6 bg-white rounded-2xl shadow-lg p-4"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+        >
+            <h3 className="text-md font-bold text-gray-800 mb-3">Daily Nutrition Summary</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {stats.map(stat => {
+                    const targetValue = Number(stat.target) || 0;
+                    // Calculate progress, ensuring it doesn't exceed a visual maximum (e.g., 120%)
+                    const progress = targetValue > 0 ? Math.min((stat.value / targetValue) * 100, 120) : 0;
+                    
+                    // Determine color based on progress
+                    const progressBarColor = stat.value > targetValue ? "bg-red-400" : `bg-gradient-to-r ${stat.color}`;
+
+                    return (
+                        <div key={stat.label}>
+                            <div className="flex justify-between items-baseline mb-1">
+                                <span className="text-sm font-medium text-gray-600">{stat.label}</span>
+                                <span className="text-xs text-gray-400">{targetValue}{stat.unit}</span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2.5 mb-1">
+                                <motion.div 
+                                    className={`h-2.5 rounded-full ${progressBarColor}`}
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${progress}%` }}
+                                    transition={{ duration: 0.5, ease: "easeOut" }}
+                                />
+                            </div>
+                            <p className="text-right text-sm font-semibold text-gray-800">
+                                {Math.round(stat.value)}{stat.unit}
+                            </p>
+                        </div>
+                    );
+                })}
+            </div>
+        </motion.div>
+    );
+};
+
+
 const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
     <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -186,16 +237,23 @@ const nutritionStats = useMemo(() => {
     return { totalCalories: calories, totalProtein: protein, totalCarbs: carbs, totalFat: fats };
   }, [mealPlan]);
 
+
 const handleUpdateMealStatus = async (planItemId, status, mealType, dayIndex) => {
     const toastId = toast.loading('Updating meal...');
     try {
       const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/update-meal-status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-        body: JSON.stringify({ plan_item_id: planItemId, status })
+        // Add meal_type and day_index to the body
+        body: JSON.stringify({ 
+          plan_item_id: planItemId, 
+          status,
+          meal_type: mealType,
+          day_index: dayIndex
+        })
       });
       if (!res.ok) throw new Error('Failed to update status.');
-
+      
       const { updatedMeal } = await res.json();
 
       setMealPlan(currentPlan => {
@@ -337,7 +395,7 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
 // =================================================================
 // MAIN MEAL PLAN TAB - Receives planMode as a prop
 // =================================================================
-function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, mealRatings, setMealRatings, onMealSwap, nutritionStats, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal }) {
+function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, mealRatings, setMealRatings, onMealSwap, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal }) {  
   const dayNames = useMemo(() => {
     const todayIndex = new Date().getDay();
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -351,6 +409,28 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
     const todayAsBackendIndex = jsToBackendIndex[jsDayOfWeek];
     return [...backendWeek.slice(todayAsBackendIndex), ...backendWeek.slice(0, todayAsBackendIndex)];
   }, []);
+
+    const dailyNutritionStats = useMemo(() => {
+    const stats = { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 };
+    if (!mealPlan) return stats;
+
+    // Get the correct database index for the currently viewed day
+    const absoluteDayIndex = dayIndexMap[currentDayIndex];
+
+    // Loop through each meal type and add its stats for the selected day
+    ['Breakfast', 'Lunch', 'Dinner', 'Snacks'].forEach(mealType => {
+        const meal = mealPlan[mealType]?.[absoluteDayIndex];
+        if (meal) {
+            stats.totalCalories += meal.calories || 0;
+            stats.totalProtein += meal.protein || 0;
+            stats.totalCarbs += meal.carbs || 0;
+            stats.totalFat += meal.fats || 0;
+        }
+    });
+
+    return stats;
+  }, [mealPlan, currentDayIndex, dayIndexMap]);
+
 
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -424,6 +504,8 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
         <DesktopDaySelector dayNames={dayNames} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} />
       )}
 
+      <DailyNutritionSummary dailyStats={dailyNutritionStats} userGoals={userGoals} />
+
         {isMobileApp ? (
             <>
                 <MobileNutritionStats nutritionStats={nutritionStats} userGoals={userGoals} />
@@ -486,8 +568,6 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
                     Generate Full Week Plan
                 </button>
             </div>
-
-          <DesktopNutritionStats nutritionStats={nutritionStats} userGoals={userGoals} />
         </>
       )}
       <motion.div key={currentDayIndex} drag={isMobileApp ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.1} onDragEnd={handleDragEnd} className={isMobileApp ? "px-4 space-y-4" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6"}>
@@ -496,9 +576,9 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
                 {mobileMealTypes.map(({ name }, index) => {
                     const absoluteDayIndex = dayIndexMap[currentDayIndex];
                     const mealForThisCard = mealPlan?.[name]?.[absoluteDayIndex];
-
+                    
                     const handleGenerate = (mode: 'pantry' | 'preference') => {
-                    onMealSwap(mealForThisCard, name, absoluteDayIndex, mode);
+                        onMealSwap(mealForThisCard, name, absoluteDayIndex, mode);
                     };
 
                     return isMobileApp ? (
@@ -1050,10 +1130,12 @@ function ShoppingListTab({ shoppingList, isLoading }: ShoppingListTabProps) {
 function GoalsModal({ isOpen, onClose, currentGoals, onSave, session }) {
     const [goals, setGoals] = useState(currentGoals);
     useEffect(() => { setGoals(currentGoals); }, [currentGoals]);
+
     const handleInputChange = (e) => {
         const { name, value } = e.target;
         setGoals(prev => ({ ...prev, [name]: value === '' ? '' : Number(value) }));
     };
+
     const handleSave = async () => {
         const payload = { calories: goals.target_calories || null, protein: goals.target_protein || null, carbs: goals.target_carbs || null, fats: goals.target_fats || null };
         const toastId = toast.loading('Saving goals...');
@@ -1075,7 +1157,9 @@ function GoalsModal({ isOpen, onClose, currentGoals, onSave, session }) {
             {isOpen && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
                     <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-                        <h2 className="text-xl font-bold text-gray-800 mb-4">Set Your Daily Goals</h2>
+                        <h2 className="text-xl font-bold text-gray-800 mb-2">Set Your Daily Goals</h2>
+                        <p className="text-gray-500 text-sm mb-6">These targets will be used to track your nutritional intake for each day of your meal plan.</p>
+                        
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <label className="text-sm font-medium text-gray-600">Calories (kcal)</label>

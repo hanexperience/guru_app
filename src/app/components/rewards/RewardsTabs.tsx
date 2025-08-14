@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AvailableRewards from "./AvailableRewards";
-import { PointsProgress } from "./PointsProgress";
 import { RedemptionHistory } from "./RedemptionHistory";
 import BetaMessage from "./BetaMessage";
+import Leaderboard from '../Leaderboard'; // This now correctly points to the file from Step 1
 
 export interface RewardExperience {
   id: number;
@@ -14,8 +14,6 @@ export interface RewardExperience {
   points: number;
   savings: string;
   expires: string;
-  image: string;
-  // --- FIX 1: Change this field name back to 'postcode' to match your database table ---
   postcode: string; 
 }
 
@@ -35,22 +33,24 @@ export default function RewardsTabs({ availableExperiences, userPoints, userLoca
   const tabContent = () => {
     switch (activeTab) {
       case "available":
-        // To debug, you can log the list before and after filtering
-        // console.log("Experiences BEFORE filter:", availableExperiences);
         const filteredExperiences = availableExperiences.filter(exp => betaPostcodes.includes(exp.postcode));
-        // console.log("Experiences AFTER filter:", filteredExperiences);
-
         return isUserInBetaArea ? (
           <AvailableRewards 
-            // --- FIX 2: Filter by 'exp.postcode' to match the database field ---
             availableExperiences={filteredExperiences} 
             userPoints={userPoints} 
           />
         ) : (
           <BetaMessage />
         );
+      
       case "progress":
-        return <PointsProgress />;
+        return (
+            <div className="bg-white p-6 rounded-lg">
+                <Leaderboard limit={8} />
+                <p className="text-gray-500">Points Progress Coming Soon...</p>
+            </div>
+        );
+
       case "history":
         return <RedemptionHistory />;
       default:
@@ -60,7 +60,6 @@ export default function RewardsTabs({ availableExperiences, userPoints, userLoca
 
   return (
     <div className="mt-8">
-      {/* Your tab buttons and other JSX remain the same */}
       <div className="flex border-b border-gray-300 dark:border-gray-700 mb-4">
         {[
           { label: "Available Experiences", value: "available" },

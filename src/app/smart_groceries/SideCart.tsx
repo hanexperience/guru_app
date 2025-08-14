@@ -682,28 +682,28 @@ return (
                    <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
                   
                   {/* If there's a cached analysis and the panel is hidden, show the "re-open" button */}
-                  {analysis && !isRecsPanelVisible ? (
-                    <motion.button
-                      onClick={() => setIsRecsPanelVisible(true)}
-                      className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-lg hover:shadow-xl`}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      Show Recommendations
-                    </motion.button>
-                  ) : (
-                    // Otherwise, show the original "Get Recommendations" button
-                    <motion.button
-                      onClick={handleAnalyze}
-                      disabled={visibleEntries.length === 0 || analysisLoading}
-                      className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${ visibleEntries.length === 0 || analysisLoading ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed` : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl` }`}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      {analysisLoading ? 'Analyzing...' : 'Get Smart Recommendations'}
-                    </motion.button>
-                  )}
+                      {isMobileApp && analysis && !isRecsPanelVisible ? (
+                        <motion.button
+                          onClick={() => setIsRecsPanelVisible(true)}
+                          className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-lg hover:shadow-xl`}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          Show Recommendations
+                        </motion.button>
+                      ) : (
+                        // This button will now always show on desktop after an analysis.
+                        <motion.button
+                          onClick={handleAnalyze}
+                          disabled={visibleEntries.length === 0 || analysisLoading}
+                          className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${ visibleEntries.length === 0 || analysisLoading ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed` : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl` }`}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          {analysisLoading ? 'Analyzing...' : 'Get Smart Recommendations'}
+                        </motion.button>
+                      )}
 
-                  {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
-                </div>
+                      {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
+                    </div>
                 <div className={`p-4 border-t flex items-center justify-between ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
                     <button onClick={onClearAll} className="flex items-center space-x-2 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>

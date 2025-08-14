@@ -156,7 +156,7 @@ useEffect(() => {
                         <div className="space-y-8">
                             {/* Nutritional Goals */}
                             <div>
-                                <h3 className="text-xl font-semibold flex items-center gap-2 mb-4 text-gray-700"><Award size={22} /> Nutritional Goals</h3>
+                                <h3 className="text-xl font-semibold flex items-center gap-2 mb-4 text-gray-700"><Award size={22} /> Nutritional Goals (per day)</h3>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div>
                                         <label className="text-sm font-medium text-gray-600">Calories (kcal)</label>
