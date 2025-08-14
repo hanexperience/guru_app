@@ -21,7 +21,7 @@ export async function callMistralAI(promptContent: string) {
         body: JSON.stringify({
             model: MISTRAL_MODEL,
             messages: [{ role: 'user', content: promptContent }],
-            // Enforce JSON output from the model
+            max_tokens: 8192, // Increased max tokens for more detailed responses    
             response_format: { "type": "json_object" }
         }),
     });

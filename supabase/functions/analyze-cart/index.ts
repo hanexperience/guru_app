@@ -55,45 +55,45 @@ async function fetchUserPreferences(supabase: SupabaseClient, userId: string) {
 
 
 function buildInitialAnalysisPrompt(userId: string, items: any[], userPrefs: any, axes: string[]) {
-    // This new, more detailed prompt gives the AI a clear role and instructions.
-    return `
-      You are an expert grocery shopping assistant. Your goal is to analyze the user's shopping cart and find opportunities for improvement based on their stated preferences and the analysis axes provided. You must be critical and proactive in identifying potential swaps.
+  // This updated prompt encourages the AI to be more critical.
+  return `
+    You are an expert grocery shopping assistant, acting as a strict but helpful coach. Your primary goal is to analyze the user's shopping cart and find opportunities for improvement based on their stated preferences and the chosen analysis axes.
 
-      **Analysis Axes:** ${axes.join(', ')}
+    **Analysis Axes:** ${axes.join(', ')}
 
-      **User ID:** ${userId}
+    **User ID:** ${userId}
 
-      **User Preferences:**
-      ${JSON.stringify(userPrefs, null, 2)}
+    **User Preferences:**
+    ${JSON.stringify(userPrefs, null, 2)}
 
-      **Cart Items:**
-      ${JSON.stringify(items.map(i => ({ product_id: i.product_id, name: i.name, price: i.price, quantity: i.quantity, category_path: i.category_path })), null, 2)}
+    **Cart Items:**
+    ${JSON.stringify(items.map(i => ({ product_id: i.product_id, name: i.name, price: i.price, quantity: i.quantity, category_path: i.category_path })), null, 2)}
 
-      **Your Task:**
-      1.  Review each item in the "Cart Items" list against the "User Preferences" and "Analysis Axes".
-      2.  Identify **any and all** items that have poor alignment. An item has poor alignment if, for example:
-          - It's potentially too expensive for its category (for the 'budget' axis).
-          - It conflicts with the user's dietary goals, like being high in sugar or low in protein (for 'diet' or 'protein' axes).
-          - It contains a known or likely allergen (for the 'allergies' axis).
-          - A more sustainable option might be available (for the 'sustainability' axis).
-      3.  For each poorly aligned item you identify, create an entry in the "recommendations" array.
+    **Your Task:**
+    1.  Critically review each item in the "Cart Items" list against the "User Preferences" and "Analysis Axes".
+    2.  For each item, actively look for potential improvements. An item is a candidate for a swap if:
+        - It's potentially too expensive for its category (for the 'budget' axis).
+        - It conflicts with the user's dietary goals, like being high in sugar or low in protein (for 'diet', 'sugar', or 'protein' axes).
+        - It contains a known or likely allergen (for the 'allergies' axis).
+        - A more sustainable or healthier version might be available.
+    3.  Your goal is to find at least one item to improve, even if the improvement is minor. Do not return an empty recommendations array unless the cart is absolutely flawless, which is rare.
+    4.  For each item you identify as having room for improvement, create an entry in the "recommendations" array.
 
-      **Output Format:**
-      You MUST return ONLY a valid JSON object. Do not include any other text, greetings, or explanations. The JSON must follow this exact format:
-      {
-        "overall_alignment": <A score from 0 to 100 representing the overall quality of the cart>,
-        "alignment_breakdown": { "diet": <score>, "budget": <score>, "allergies": <score> },
-        "recommendations": [
-          {
-            "original_item": { "product_id": "PRODUCT_ID_OF_POOR_ITEM", "name": "PRODUCT_NAME_OF_POOR_ITEM" },
-            "reason_for_swap": "A brief but clear explanation of WHY this item is poorly aligned with the user's goals."
-          }
-        ]
-      }
-
-      If you find NO items that can be improved, and only in that case, return an empty "recommendations" array. Be thorough and critical in your analysis.
-    `;
+    **Output Format:**
+    You MUST return ONLY a valid JSON object. Do not include any other text, greetings, or explanations. The JSON must follow this exact format:
+    {
+      "overall_alignment": <A score from 0 to 100 representing the overall quality of the cart>,
+      "alignment_breakdown": { "diet": <score>, "budget": <score>, "allergies": <score> },
+      "recommendations": [
+        {
+          "original_item": { "product_id": "PRODUCT_ID_OF_POOR_ITEM", "name": "PRODUCT_NAME_OF_POOR_ITEM" },
+          "reason_for_swap": "A brief but clear explanation of WHY this item could be improved."
+        }
+      ]
+    }
+  `;
 }
+
 
 function buildCandidatePickingPrompt(originalItemName: string, originalProductId: string, originalPrice: number, originalVendor: string, department: string | null, candidates: any[], userPrefs: any, axes: string[]) {
     return `
@@ -141,14 +141,15 @@ async function callMistralAI(prompt: string, expectJson: boolean = true) {
 }
 
 function parseJsonResponse<T>(rawJson: string, context: string): T {
-    try {
-        return JSON.parse(rawJson) as T;
-    } catch (e) {
-        console.error(`[DEBUG] Failed to parse JSON for ${context}. Raw data:`, rawJson);
-        throw new Error(`AI response for ${context} was not valid JSON.`);
-    }
+  try {
+    // Clean the raw string by removing markdown code fences and trimming whitespace.
+    const cleanedJson = rawJson.replace(/```json/g, '').replace(/```/g, '').trim();
+    return JSON.parse(cleanedJson) as T;
+  } catch (e) {
+    console.error(`[DEBUG] Failed to parse JSON for ${context}. Raw data:`, rawJson);
+    throw new Error(`AI response for ${context} was not valid JSON.`);
+  }
 }
-
 // --- MAIN SERVER LOGIC ---
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -245,7 +246,11 @@ serve(async (req) => {
             const pickingPrompt = buildCandidatePickingPrompt(originalClientItem.name, originalClientItem.product_id, originalClientItem.price, originalClientItem.vendor, originalClientItem.category_path || null, candidates, userPrefs, axes);
             
             console.log(`[DEBUG] Sending candidate picking prompt for "${originalClientItem.name}"...`);
-            const picksRaw = await callMistralAI(pickingPrompt);
+            
+            // --- THIS IS THE FIX ---
+            // Pass `false` to allow the AI to return a JSON array as requested by the prompt.
+            const picksRaw = await callMistralAI(pickingPrompt, false);
+
             console.log("[DEBUG] Raw AI picks response:", picksRaw);
 
             const picks = parseJsonResponse<any[]>(picksRaw, 'candidate picks');
