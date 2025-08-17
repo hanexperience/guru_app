@@ -22,19 +22,18 @@ const mobileTabs = [
   { id: 'Shopping List', label: 'Shopping', icon: ShoppingBag, color: 'from-green-500 to-teal-600' },
   { id: 'Pantry Manager', label: 'Pantry', icon: ChefHat, color: 'from-orange-500 to-red-600' }
 ];
-
 const mobileMealTypes = [
   { name: 'Breakfast', icon: '🌅', color: 'from-yellow-400 to-orange-500' },
   { name: 'Lunch', icon: '☀️', color: 'from-blue-400 to-cyan-500' },
   { name: 'Dinner', icon: '🌙', color: 'from-purple-500 to-pink-600' },
   { name: 'Snacks', icon: '⭐', color: 'from-green-400 to-emerald-500' }
 ];
-
 const desktopTabs = ['Meal Plan', 'Shopping List', 'Pantry Manager'];
 
 // --- Type Definitions ---
 type PantryItem = { name: string; expiration_date: string | null; used?: boolean; };
 type UserGoals = { target_calories: number | string; target_protein: number | string; target_carbs: number | string; target_fats: number | string; };
+
 interface Props {
   userId: string;
   session: any;
@@ -46,17 +45,16 @@ interface Props {
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
   pantryItems: PantryItem[];
   onMealSwap: (originalMeal: any, mealType: string, dayIndex: number, mode: 'pantry' | 'preference') => void;
+  onGenerateRagMeal: (mealType: string, dayIndex: number, mode: 'pantry' | 'preference') => void;
   onMealDelete: (planItemId: string, mealType: string, dayIndex: number) => void;
   isGoalsModalOpen: boolean;
   setIsGoalsModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-// FIX: Define a specific interface for the ShoppingListTab's props
 interface ShoppingListTabProps {
   shoppingList: ShopProduct[];
   isLoading: boolean;
 }
-
 
 const DailyNutritionSummary = ({ dailyStats, userGoals }) => {
     const stats = [
@@ -134,14 +132,12 @@ const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
     </motion.div>
 );
 
-export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen }: Props) {
+export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
   const [isClient, setIsClient] = useState(false);
   const [currentDayIndex, setCurrentDayIndex] = useState(0);
-
-
   const [shoppingList, setShoppingList] = useState<ShopProduct[]>([]);
   const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
   const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('preference');
@@ -319,7 +315,7 @@ const handleUpdateMealStatus = async (planItemId, status, mealType, dayIndex) =>
           <StickyNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
           <div className="pt-4">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                  <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} planMode={planMode} setPlanMode={setPlanMode} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onOpenLeftoversModal={handleOpenLeftoversModal} />
+                  <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} userId={userId} session={session} melPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} planMode={planMode} setPlanMode={setPlanMode} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onGenerateRagMeal={onGenerateRagMeal} onOpenLeftoversModal={handleOpenLeftoversModal} />a
               </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                   <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} /></div>
@@ -336,7 +332,7 @@ const handleUpdateMealStatus = async (planItemId, status, mealType, dayIndex) =>
           <DesktopNav activeTab={activeTab} setActiveTab={setActiveTab} />
           <div className="px-4 sm:px-0">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                  <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} planMode={planMode} setPlanMode={setPlanMode} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onOpenLeftoversModal={handleOpenLeftoversModal} />
+                  <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} planMode={planMode} setPlanMode={setPlanMode} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} onGenerateRagMeal={onGenerateRagMeal} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onOpenLeftoversModal={handleOpenLeftoversModal} />
               </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                   <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} />
@@ -395,7 +391,7 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
 // =================================================================
 // MAIN MEAL PLAN TAB - Receives planMode as a prop
 // =================================================================
-function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, mealRatings, setMealRatings, onMealSwap, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal }) {  
+function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, onGenerateRagMeal, mealRatings, setMealRatings, onMealSwap, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal }) {  
   const dayNames = useMemo(() => {
     const todayIndex = new Date().getDay();
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -410,14 +406,10 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
     return [...backendWeek.slice(todayAsBackendIndex), ...backendWeek.slice(0, todayAsBackendIndex)];
   }, []);
 
-    const dailyNutritionStats = useMemo(() => {
+  const dailyNutritionStats = useMemo(() => {
     const stats = { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 };
     if (!mealPlan) return stats;
-
-    // Get the correct database index for the currently viewed day
     const absoluteDayIndex = dayIndexMap[currentDayIndex];
-
-    // Loop through each meal type and add its stats for the selected day
     ['Breakfast', 'Lunch', 'Dinner', 'Snacks'].forEach(mealType => {
         const meal = mealPlan[mealType]?.[absoluteDayIndex];
         if (meal) {
@@ -427,7 +419,6 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
             stats.totalFat += meal.fats || 0;
         }
     });
-
     return stats;
   }, [mealPlan, currentDayIndex, dayIndexMap]);
 
@@ -578,8 +569,8 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
                     const mealForThisCard = mealPlan?.[name]?.[absoluteDayIndex];
                     
                     const handleGenerate = (mode: 'pantry' | 'preference') => {
-                        onMealSwap(mealForThisCard, name, absoluteDayIndex, mode);
-                    };
+                            onGenerateRagMeal(name, absoluteDayIndex, mode);
+                        };
 
                     return isMobileApp ? (
                     <ModernMealCard

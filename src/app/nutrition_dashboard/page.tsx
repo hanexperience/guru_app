@@ -204,6 +204,64 @@ export default function HealthNutritionDashboard() {
       .catch(err => console.error("Could not fetch meal ratings:", err));
   }, [userId, session]);
 
+
+  const handleGenerateRagMeal = async (mealType, dayIndex, mode) => {
+    const toastId = toast.loading(`✨ Finding a new ${mealType.toLowerCase()}...`);
+    try {
+      // Ensure the user's session and profile are loaded before making the call
+      if (!session || !userProfile) {
+        throw new Error("User data is not available yet. Please wait a moment.");
+      }
+
+      const relevantPantryItems = mode === 'pantry' ? pantryItems.map(p => p.name) : [];
+      
+      // Get the Railway URL from your environment variables
+      // Make sure you have a .env.local file with NEXT_PUBLIC_RAILWAY_APP_URL
+      const railwayAppUrl = process.env.NEXT_PUBLIC_RAILWAY_APP_URL;
+
+      const response = await fetch(`${railwayAppUrl}/generate-rag-meal`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          userPreferences: {
+            diet: userProfile.dietary_needs?.join(', '),
+            calories: userGoals.target_calories,
+            protein: userGoals.target_protein,
+          },
+          pantryItems: relevantPantryItems,
+          mealType: mealType,
+        }),
+      });
+
+      const newMeal = await response.json();
+      if (!response.ok) {
+        throw new Error(newMeal.error || 'Failed to generate a new meal.');
+      }
+      
+      // Update the meal plan state with the newly generated meal
+      setMealPlan(currentPlan => {
+        const newPlan = JSON.parse(JSON.stringify(currentPlan));
+        
+        // Ensure the meal type array exists
+        if (!newPlan[mealType]) {
+            newPlan[mealType] = new Array(7).fill(null);
+        }
+        
+        newPlan[mealType][dayIndex] = newMeal;
+        return newPlan;
+      });
+      
+      toast.success('Generated a new meal!', { id: toastId });
+
+    } catch (error) {
+      console.error('Failed to generate RAG meal:', error);
+      toast.error(error.message || 'Could not generate a new meal.', { id: toastId });
+    }
+  };
+
   useEffect(() => {
     if (mealPlan) {
       let calories = 0, protein = 0, carbs = 0, fats = 0;
@@ -404,6 +462,7 @@ export default function HealthNutritionDashboard() {
               setMealPlan={setMealPlan}
               mealRatings={mealRatings}
               setMealRatings={setMealRatings}
+              onGenerateRagMeal={handleGenerateRagMeal} 
               onMealSwap={handleGenerateOrSwapMeal} 
               onMealDelete={handleMealDelete}
               isGoalsModalOpen={isGoalsModalOpen}
