@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown, Trash2, Pizza, Repeat, Sparkles, Zap } from 'lucide-react';
+import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown, Trash2, Pizza, Repeat, Sparkles, Zap, Star } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
 
@@ -30,7 +30,6 @@ interface Props {
   session: any;
   mealRatings: Record<string, 'liked' | 'disliked'>;
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
-  // This prop is updated to accept a 'mode'
   onGenerate: (mode: 'pantry' | 'preference') => void;
   onIngredientRemove: (ing: Ingredient) => void;
   onDelete: () => void;
@@ -38,12 +37,23 @@ interface Props {
   onOpenLeftoversModal: () => void;
 }
 
-export default function EnhancedMealCard({ meal, mealType, userId, session, mealRatings, setMealRatings, onGenerate, onIngredientRemove, onDelete, onUpdateMealStatus, onOpenLeftoversModal }: Props) {
+export default function EnhancedMealCard({ 
+  meal, 
+  mealType, 
+  userId, 
+  session, 
+  mealRatings, 
+  setMealRatings, 
+  onGenerate, 
+  onIngredientRemove, 
+  onDelete, 
+  onUpdateMealStatus, 
+  onOpenLeftoversModal 
+}: Props) {
 
   const [currentMeal, setCurrentMeal] = useState<Meal | null>(meal);
   const [isLoading, setIsLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  
   const [showSwapOptions, setShowSwapOptions] = useState(false);
   const swapOptionsRef = useRef(null);
 
@@ -74,7 +84,7 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
     }));
 
     try {
-      const res = await fetch(`${API_URL}/rate_meal`, { // Assuming API_URL is configured
+      const res = await fetch(`${API_URL}/rate_meal`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -102,44 +112,40 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
 
   const getGradient = () => {
     if (currentMeal?.status === 'EATEN_OUT') {
-        return 'from-gray-300 to-gray-400';
+      return 'from-slate-400 via-slate-500 to-slate-600';
     }
     switch (mealType.toLowerCase()) {
-      case 'breakfast': return 'from-yellow-200 to-pink-200';
-      case 'lunch':     return 'from-blue-200 to-green-200';
-      case 'dinner':    return 'from-purple-200 to-pink-200';
-      case 'snacks':    return 'from-green-200 to-yellow-200';
-      default:          return 'from-gray-200 to-gray-300';
+      case 'breakfast': return 'from-amber-300 via-orange-300 to-pink-300';
+      case 'lunch': return 'from-emerald-300 via-teal-300 to-cyan-300';
+      case 'dinner': return 'from-violet-300 via-purple-300 to-fuchsia-300';
+      case 'snacks': return 'from-lime-300 via-green-300 to-emerald-300';
+      default: return 'from-gray-300 via-gray-400 to-gray-500';
     }
   };
 
   const getMealIcon = () => {
     if (currentMeal?.status === 'EATEN_OUT') {
-        return <Pizza size={20} className="text-white" />;
+      return <Pizza size={20} className="text-white drop-shadow-sm" />;
     }
     switch (mealType.toLowerCase()) {
-      case 'breakfast': return <ChefHat size={20} className="text-yellow-500" />;
-      case 'lunch':     return <Utensils size={20} className="text-blue-500" />;
-      case 'dinner':    return <Utensils size={20} className="text-purple-500" />;
-      case 'snacks':    return <Clock size={20} className="text-green-500" />;
-      default:          return <Utensils size={20} className="text-gray-500" />;
+      case 'breakfast': return <ChefHat size={20} className="text-white drop-shadow-sm" />;
+      case 'lunch': return <Utensils size={20} className="text-white drop-shadow-sm" />;
+      case 'dinner': return <Star size={20} className="text-white drop-shadow-sm" />;
+      case 'snacks': return <Clock size={20} className="text-white drop-shadow-sm" />;
+      default: return <Utensils size={20} className="text-white drop-shadow-sm" />;
     }
   };
   
   const handleSwapMeal = async () => {
-    // This function's logic seems to be for a different feature ("revise meal")
-    // The main onGenerate prop is now used for regeneration.
-    // Keeping this function as is from your provided file.
     if (!currentMeal) return;
     setIsLoading(true);
-    onGenerate('preference'); // Defaulting to 'preference' for this specific button
+    onGenerate('preference');
     setIsLoading(false);
   };
 
   const removeIngredient = (ing: Ingredient) => {
-    console.log("Removing ingredient (not fully implemented):", ing);
+    onIngredientRemove(ing);
   };
-
 
   // --- RENDER LOGIC ---
 
@@ -149,40 +155,65 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden flex flex-col h-full relative"
+        className="group bg-gradient-to-br from-white to-gray-50/50 backdrop-blur-sm border border-gray-200/60 rounded-3xl shadow-lg hover:shadow-xl transition-all duration-500 overflow-hidden h-full relative"
       >
-        <div className={`h-48 bg-gradient-to-r ${getGradient()} flex items-center justify-center`}>
-          <div className="flex flex-col items-center gap-2 text-gray-600">
-            {getMealIcon()}
-            <span className="font-medium">{mealType}</span>
+        {/* Subtle animated background pattern */}
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-50/30 to-purple-50/30 opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
+        
+        {/* Header with gradient */}
+        <div className={`h-44 bg-gradient-to-br ${getGradient()} relative overflow-hidden`}>
+          {/* Animated background elements */}
+          <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent" />
+          <div className="absolute -top-24 -right-24 w-48 h-48 bg-white/10 rounded-full blur-xl" />
+          <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-white/10 rounded-full blur-lg" />
+          
+          <div className="relative z-10 h-full flex items-center justify-center">
+            <div className="text-center">
+              <div className="mb-3 p-4 bg-white/20 backdrop-blur-sm rounded-full inline-block border border-white/30">
+                {getMealIcon()}
+              </div>
+              <h3 className="font-semibold text-white text-lg drop-shadow-sm">{mealType}</h3>
+              <p className="text-white/80 text-sm mt-1 drop-shadow-sm">Ready to plan?</p>
+            </div>
           </div>
         </div>
-        <div className="p-4 flex-grow flex flex-col justify-center items-center text-center text-gray-500">
-            <p className="mb-4">This slot is empty.</p>
-            <div className="flex flex-col gap-2 w-full max-w-xs">
-                <button
-                    className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-teal-400 to-cyan-400 text-white rounded-lg shadow hover:shadow-md transition-shadow"
-                    onClick={() => onGenerate('pantry')}
-                >
-                    <Zap size={16} /> Use From Pantry
-                </button>
-                 <button
-                    className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white rounded-lg shadow hover:shadow-md transition-shadow"
-                    onClick={() => onGenerate('preference')}
-                >
-                    <Sparkles size={16} /> Generate Ideal Meal
-                </button>
-                <button
-                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                    onClick={() => onUpdateMealStatus('eaten_out')}
-                >
-                    Set as Dining Out
-                </button>
-            </div>
+
+        {/* Content */}
+        <div className="p-6 flex-grow flex flex-col justify-center">
+          <div className="text-center mb-6">
+            <h4 className="text-gray-600 font-medium mb-2">This slot is waiting for you</h4>
+            <p className="text-gray-500 text-sm">Choose how you'd like to fill it</p>
+          </div>
+          
+          <div className="space-y-3">
+            <button
+              className="w-full flex items-center justify-center gap-3 px-5 py-4 bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 text-white rounded-2xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 group"
+              onClick={() => onGenerate('pantry')}
+            >
+              <Zap size={18} className="group-hover:rotate-12 transition-transform duration-300" />
+              <span className="font-medium">Use From Pantry</span>
+            </button>
+            
+            <button
+              className="w-full flex items-center justify-center gap-3 px-5 py-4 bg-gradient-to-r from-violet-500 to-purple-500 hover:from-violet-600 hover:to-purple-600 text-white rounded-2xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 group"
+              onClick={() => onGenerate('preference')}
+            >
+              <Sparkles size={18} className="group-hover:rotate-12 transition-transform duration-300" />
+              <span className="font-medium">Generate Ideal Meal</span>
+            </button>
+            
+            <button
+              className="w-full flex items-center justify-center gap-3 px-5 py-4 bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-gray-800 rounded-2xl border-2 border-gray-200 hover:border-gray-300 transition-all duration-300 group"
+              onClick={() => onUpdateMealStatus('eaten_out')}
+            >
+              <Pizza size={18} className="group-hover:rotate-12 transition-transform duration-300" />
+              <span className="font-medium">Set as Dining Out</span>
+            </button>
+          </div>
         </div>
-        </motion.div>
-  );
-}
+      </motion.div>
+    );
+  }
 
   // --- Standard Meal Card ---
   const unusedCount = currentMeal?.ingredients?.filter(i => i.unused).length || 0;
@@ -192,170 +223,233 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden flex flex-col h-full relative"
+      className="group bg-white/80 backdrop-blur-sm border border-gray-200/60 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden h-full relative"
     >
       {isLoading && (
-        <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-10">
+        <div className="absolute inset-0 bg-white/90 backdrop-blur-sm flex items-center justify-center z-50 rounded-3xl">
           <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500 mb-2"></div>
-            <p className="text-gray-700">Updating…</p>
+            <div className="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mb-4" />
+            <p className="text-gray-700 font-medium">Creating magic...</p>
           </div>
         </div>
       )}
 
-      {/* Header */}
-      <div className={`h-48 bg-gradient-to-r ${getGradient()} relative`}>
-        {currentMeal.image && currentMeal.status !== 'EATEN_OUT' && (
-          <img
-            src={currentMeal.image}
-            alt={currentMeal.name}
-            className="object-cover w-full h-full"
-          />
+      {/* Header with Image */}
+      <div className="relative h-52 overflow-hidden">
+        {currentMeal.image && currentMeal.status !== 'EATEN_OUT' ? (
+          <>
+            <img
+              src={currentMeal.image}
+              alt={currentMeal.name}
+              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/20 to-transparent" />
+          </>
+        ) : (
+          <>
+            <div className={`w-full h-full bg-gradient-to-br ${getGradient()} relative`}>
+              <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent" />
+              <div className="absolute -top-24 -right-24 w-48 h-48 bg-white/10 rounded-full blur-xl" />
+              <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-white/10 rounded-full blur-lg" />
+            </div>
+          </>
         )}
-        <div className="absolute inset-0 bg-black/20" />
-        <div className="absolute top-0 left-0 w-full p-4 flex justify-between items-center z-10">
-          <div className="flex items-center gap-2 text-white">
+        
+        {/* Floating Header Elements */}
+        <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-start z-20">
+          <div className="flex items-center gap-2 px-3 py-2 bg-white/20 backdrop-blur-md rounded-full border border-white/30">
             {getMealIcon()}
-            <span className="font-medium">{mealType}</span>
+            <span className="font-medium text-white text-sm">{mealType}</span>
           </div>
-          <div className="flex items-center gap-2 relative" ref={swapOptionsRef}>
-            <button
-              onClick={() => setShowSwapOptions(prev => !prev)}
-              className="bg-white/80 p-2 rounded-full text-gray-700 shadow hover:bg-white transition"
-              title="Regenerate"
-            >
-              <RefreshCw size={16} />
-            </button>
-            {showSwapOptions && (
-              <motion.div 
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 10 }}
-                className="absolute top-full right-0 mt-2 w-48 bg-white rounded-lg shadow-xl border z-20"
+          
+          <div className="flex items-center gap-2" ref={swapOptionsRef}>
+            <div className="relative">
+              <button
+                onClick={() => setShowSwapOptions(prev => !prev)}
+                className="p-3 bg-white/20 backdrop-blur-md rounded-full text-white border border-white/30 hover:bg-white/30 transition-all duration-300 transform hover:scale-110"
+                title="Regenerate"
               >
-                <button onClick={() => { onGenerate('pantry'); setShowSwapOptions(false); }} className="w-full text-left flex items-center gap-2 p-3 hover:bg-gray-50 text-sm">
-                  <Zap size={14} /> Use From Pantry
-                </button>
-                <button onClick={() => { onGenerate('preference'); setShowSwapOptions(false); }} className="w-full text-left flex items-center gap-2 p-3 hover:bg-gray-50 text-sm">
-                  <Sparkles size={14} /> Generate Ideal Meal
-                </button>
-              </motion.div>
-            )}
+                <RefreshCw size={16} />
+              </button>
+              
+              {showSwapOptions && (
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 10 }}
+                  className="absolute top-full right-0 mt-3 w-56 bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-gray-200/60 z-30 overflow-hidden"
+                >
+                  <button 
+                    onClick={() => { onGenerate('pantry'); setShowSwapOptions(false); }} 
+                    className="w-full text-left flex items-center gap-3 p-4 hover:bg-gray-50 transition-colors border-b border-gray-100/50"
+                  >
+                    <div className="p-2 bg-teal-100 rounded-lg">
+                      <Zap size={14} className="text-teal-600" />
+                    </div>
+                    <span className="font-medium text-gray-700">Use From Pantry</span>
+                  </button>
+                  <button 
+                    onClick={() => { onGenerate('preference'); setShowSwapOptions(false); }} 
+                    className="w-full text-left flex items-center gap-3 p-4 hover:bg-gray-50 transition-colors"
+                  >
+                    <div className="p-2 bg-purple-100 rounded-lg">
+                      <Sparkles size={14} className="text-purple-600" />
+                    </div>
+                    <span className="font-medium text-gray-700">Generate Ideal Meal</span>
+                  </button>
+                </motion.div>
+              )}
+            </div>
+            
             <button
               onClick={onDelete}
-              className="bg-red-500/80 p-2 rounded-full text-white shadow hover:bg-red-500 transition"
+              className="p-3 bg-red-500/80 backdrop-blur-md rounded-full text-white border border-red-400/30 hover:bg-red-500 transition-all duration-300 transform hover:scale-110"
               title="Delete Meal"
             >
               <Trash2 size={16} />
             </button>
           </div>
         </div>
+        
+        {/* Meal Status Badges */}
+        {currentMeal.status === 'LEFTOVER' && (
+          <div className="absolute bottom-4 left-4 px-3 py-1.5 bg-blue-500/90 backdrop-blur-md rounded-full border border-blue-400/30">
+            <div className="flex items-center gap-2">
+              <Repeat size={14} className="text-white" />
+              <span className="text-white text-sm font-medium">Leftover</span>
+            </div>
+          </div>
+        )}
       </div>
       
-      <div className="p-4 flex-grow flex flex-col">
-        <h3 className="font-bold text-gray-800 mb-2 text-lg">{currentMeal.name}</h3>
+      {/* Content */}
+      <div className="p-6">
+        <h3 className="font-bold text-gray-800 mb-3 text-xl leading-tight">{currentMeal.name}</h3>
         
         {currentMeal.status === 'EATEN_OUT' ? (
-            <div className="text-center text-gray-500 my-auto">
-                <Pizza size={32} className="mx-auto mb-2" />
-                <p>You've marked this meal as 'Dining Out'.</p>
+          <div className="text-center text-gray-500 py-8">
+            <div className="p-4 bg-gray-100 rounded-2xl inline-block mb-3">
+              <Pizza size={32} className="text-gray-400" />
             </div>
+            <p className="font-medium">Dining Out</p>
+            <p className="text-sm text-gray-400 mt-1">Enjoy your meal!</p>
+          </div>
         ) : (
-        <>
-            <div className="flex items-center gap-3 mb-2 text-sm">
-              <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
-                <Flame size={14} className="text-orange-400" />
-                <span className="text-gray-600">{currentMeal.calories} kcal</span>
-              </span>
-              <span className="flex items-center gap-1 bg-gray-100 border border-gray-200 px-2 py-1 rounded-lg">
-                <Heart size={14} className="text-red-400" />
-                <span className="text-gray-600">{currentMeal.protein}g protein</span>
-              </span>
+          <>
+            {/* Nutrition Info */}
+            <div className="flex flex-wrap gap-2 mb-4">
+              <div className="flex items-center gap-2 bg-gradient-to-r from-orange-100 to-red-100 border border-orange-200 px-3 py-2 rounded-xl">
+                <Flame size={14} className="text-orange-500" />
+                <span className="text-gray-700 font-medium text-sm">{currentMeal.calories} kcal</span>
+              </div>
+              <div className="flex items-center gap-2 bg-gradient-to-r from-red-100 to-pink-100 border border-red-200 px-3 py-2 rounded-xl">
+                <Heart size={14} className="text-red-500" />
+                <span className="text-gray-700 font-medium text-sm">{currentMeal.protein}g protein</span>
+              </div>
+              {currentMeal.carbs && (
+                <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-100 to-amber-100 border border-yellow-200 px-3 py-2 rounded-xl">
+                  <span className="text-gray-700 font-medium text-sm">{currentMeal.carbs}g carbs</span>
+                </div>
+              )}
+              {currentMeal.fats && (
+                <div className="flex items-center gap-2 bg-gradient-to-r from-purple-100 to-blue-100 border border-purple-200 px-3 py-2 rounded-xl">
+                  <span className="text-gray-700 font-medium text-sm">{currentMeal.fats}g fats</span>
+                </div>
+              )}
               {currentMeal.status === 'LEFTOVER' && (
-                  <span className="flex items-center gap-1 bg-blue-100 border border-blue-200 px-2 py-1 rounded-lg text-blue-700">
-                    <Repeat size={14} />
-                    <span>Leftover</span>
-                  </span>
+                <div className="flex items-center gap-2 bg-blue-100 border border-blue-200 px-3 py-2 rounded-xl text-blue-700">
+                  <Repeat size={14} />
+                  <span className="font-medium text-sm">Leftover</span>
+                </div>
               )}
             </div>
 
-            <div className="mt-3">
-              <h4 className="text-sm font-semibold text-gray-700 mb-2">Ingredients:</h4>
-              <div className="flex flex-wrap gap-2 mb-4">
+            {/* Ingredients */}
+            <div className="mb-4">
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Fresh Ingredients:</h4>
+              <div className="flex flex-wrap gap-2">
                 {Array.isArray(currentMeal.ingredients) && currentMeal.ingredients
                   .filter(i => !i.unused)
-                  .map(i => (
+                  .map((i, index) => (
                     <div
-                      key={i.name}
-                      className="flex items-center bg-gray-100 border border-gray-200 rounded-full pl-3 pr-1 py-1"
+                      key={`${i.name}-${index}`}
+                      className="group/ingredient flex items-center bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200 rounded-full pl-3 pr-1 py-1.5 hover:from-red-50 hover:to-red-100 hover:border-red-200 transition-all duration-300"
                     >
-                      <span className="text-xs text-gray-700 mr-1">{i.name}</span>
+                      <span className="text-sm text-gray-700 mr-2 font-medium">{i.name}</span>
                       <button
                         onClick={() => removeIngredient(i)}
-                        className="w-5 h-5 bg-red-100 rounded-full flex items-center justify-center hover:bg-red-200 transition"
+                        className="w-6 h-6 bg-gray-200 group-hover/ingredient:bg-red-200 rounded-full flex items-center justify-center transition-colors duration-300"
                       >
-                        <X size={12} className="text-red-500" />
+                        <X size={12} className="text-gray-500 group-hover/ingredient:text-red-500" />
                       </button>
                     </div>
                   ))}
               </div>
             </div>
 
-            <div className="mt-auto">
-              {unusedCount > 0 && (
-                <div className="mb-3 p-2 bg-yellow-100 border border-yellow-200 rounded-lg text-xs text-yellow-800">
+            {/* Unused Ingredients Warning */}
+            {unusedCount > 0 && (
+              <div className="mb-4 p-4 bg-gradient-to-r from-yellow-50 to-amber-50 border border-yellow-200 rounded-2xl">
+                <p className="text-yellow-800 text-sm font-medium">
                   {unusedCount} ingredient{unusedCount > 1 ? 's' : ''} removed.
                   <button
                     onClick={handleSwapMeal}
-                    className="ml-1 underline hover:text-yellow-600 transition"
+                    className="ml-2 text-yellow-700 underline hover:text-yellow-600 font-semibold transition-colors"
                   >
                     Regenerate meal
                   </button>
-                </div>
-              )}
+                </p>
+              </div>
+            )}
 
-              <div className="border-t border-gray-200 pt-3 flex justify-between items-center">
+            {/* Bottom Actions */}
+            <div className="border-t border-gray-100 pt-4 space-y-4">
+              <div className="flex justify-between items-center">
                 <button
                   onClick={() => setIsExpanded(!isExpanded)}
-                  className="text-sm text-teal-600 hover:text-teal-500 transition"
+                  className="text-sm font-medium text-teal-600 hover:text-teal-500 transition-colors px-3 py-2 rounded-lg hover:bg-teal-50"
                 >
-                  {isExpanded ? 'Hide' : 'Show'} details
+                  {isExpanded ? 'Hide' : 'View'} cooking instructions
                 </button>
 
-               <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
                   <motion.button
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={onOpenLeftoversModal}
-                    className="p-2 rounded-full text-gray-400 hover:text-blue-500 hover:bg-blue-100 transition-colors"
+                    className="p-2.5 rounded-xl text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-all duration-300"
                     title="Use as Leftovers"
                   >
-                    <Repeat size={16} />
+                    <Repeat size={18} />
                   </motion.button>
                   <motion.button
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={() => handleRateMeal('liked')}
                     disabled={!session}
-                    className={`p-2 rounded-full transition-colors ${
-                      rating === 'liked' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-500 hover:bg-green-100'
+                    className={`p-2.5 rounded-xl transition-all duration-300 ${
+                      rating === 'liked' 
+                        ? 'bg-green-100 text-green-600' 
+                        : 'text-gray-400 hover:text-green-500 hover:bg-green-50'
                     } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    title="I like this"
+                    title="I love this!"
                   >
-                    <ThumbsUp size={16} className={rating === 'liked' ? 'fill-current' : ''} />
+                    <ThumbsUp size={18} className={rating === 'liked' ? 'fill-current' : ''} />
                   </motion.button>
                   <motion.button
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={() => handleRateMeal('disliked')}
                     disabled={!session}
-                    className={`p-2 rounded-full transition-colors ${
-                      rating === 'disliked' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-500 hover:bg-red-100'
+                    className={`p-2.5 rounded-xl transition-all duration-300 ${
+                      rating === 'disliked' 
+                        ? 'bg-red-100 text-red-600' 
+                        : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
                     } ${!session ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    title="I dislike this"
+                    title="Not for me"
                   >
-                    <ThumbsDown size={16} className={rating === 'disliked' ? 'fill-current' : ''} />
-                  </motion.button>            
+                    <ThumbsDown size={18} className={rating === 'disliked' ? 'fill-current' : ''} />
+                  </motion.button>
                 </div>
               </div>
               
@@ -363,13 +457,16 @@ export default function EnhancedMealCard({ meal, mealType, userId, session, meal
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
-                  className="mt-2 text-sm text-gray-700 bg-gray-50 p-3 rounded-lg"
+                  className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-2xl border border-gray-200"
                 >
-                  {currentMeal.instructions || 'No instructions available.'}
+                  <h5 className="font-semibold text-gray-700 mb-2 text-sm">Cooking Instructions:</h5>
+                  <p className="text-sm text-gray-700 leading-relaxed">
+                    {currentMeal.instructions || 'No instructions available.'}
+                  </p>
                 </motion.div>
               )}
             </div>
-        </>
+          </>
         )}
       </div>
     </motion.div>

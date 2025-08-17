@@ -533,31 +533,66 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
                 </div>
             </div>
 
-            <div className="mb-4 p-1 bg-white border border-gray-200 rounded-xl flex max-w-lg mx-auto shadow-sm">
-                <button
-                    onClick={() => setPlanMode('pantry')}
-                    className={`w-1/2 px-4 py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
-                >
-                    <Zap size={16} /> Use Up My Pantry
-                </button>
-                <button
-                    onClick={() => setPlanMode('preference')}
-                    className={`w-1/2 px-4 py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
-                >
-                    <Sparkles size={16} /> Plan My Ideal Week
-                </button>
-            </div>
+           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
+                
+                {/* Left side: Toggles */}
+                <div className="flex flex-wrap items-center gap-3">
+                    {/* Plan Mode Toggle */}
+                    <div className="p-1 bg-white border border-gray-200 rounded-xl flex shadow-sm">
+                        <button
+                            onClick={() => setPlanMode('pantry')}
+                            className={`px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
+                        >
+                            <Zap size={16} /> Use Pantry
+                        </button>
+                        <button
+                            onClick={() => setPlanMode('preference')}
+                            className={`px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
+                        >
+                            <Sparkles size={16} /> Ideal Week
+                        </button>
+                    </div>
 
-            {planMode === 'preference' && (
-             <div className="mb-6">
-                <StorePreferenceToggle preferredStore={preferredStore} setPreferredStore={setPreferredStore} />
-             </div>
-            )}
+                    {/* Store Preference Toggle */}
+                    <AnimatePresence>
+                    {planMode === 'preference' && (
+                        <motion.div
+                            initial={{ opacity: 0, width: 0 }}
+                            animate={{ opacity: 1, width: 'auto' }}
+                            exit={{ opacity: 0, width: 0 }}
+                            transition={{ duration: 0.3 }}
+                            className="overflow-hidden"
+                        >
+                            <div className="bg-white rounded-xl p-1 shadow-sm flex border border-gray-200">
+                                <motion.button
+                                    onClick={() => setPreferredStore('woolworths')}
+                                    className={`px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow' : 'text-gray-600'}`}
+                                    whileTap={{ scale: 0.95 }}
+                                >
+                                    <Image src={WoolLogo} alt="Woolworths" width={18} height={18} /> Woolworths
+                                </motion.button>
+                                <motion.button
+                                    onClick={() => setPreferredStore('coles')}
+                                    className={`px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'coles' ? 'bg-red-600 text-white shadow' : 'text-gray-600'}`}
+                                    whileTap={{ scale: 0.95 }}
+                                >
+                                    <Image src={ColesLogo} alt="Coles" width={18} height={18} /> Coles
+                                </motion.button>
+                            </div>
+                        </motion.div>
+                    )}
+                    </AnimatePresence>
+                </div>
 
-            <div className="text-center mb-8">
-                <button onClick={handleOpenGenerateModal} className="bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-8 py-3 rounded-lg shadow-lg hover:shadow-xl transition-all">
-                    Generate Full Week Plan
-                </button>
+                {/* Right side: Generate Button */}
+                <div className="flex-shrink-0">
+                    <button 
+                        onClick={handleOpenGenerateModal} 
+                        className="bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                    >
+                        <RefreshCw size={16} /> Generate Plan
+                    </button>
+                </div>
             </div>
         </>
       )}
