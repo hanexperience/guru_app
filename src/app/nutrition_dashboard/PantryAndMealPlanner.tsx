@@ -3,9 +3,10 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PantryManager from '../components/PantryManager';
 import EnhancedMealCard from './EnhancedMealCard';
+import Cookbook from '../components/Cookbook'; // Import the new Cookbook component
 import {
     RefreshCw, ChevronLeft, ChevronRight, FileText, Check, Award, ShoppingBag,
-    Calendar, Utensils, Zap, ChefHat, Sparkles, Heart, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2, Pizza, Repeat
+    Calendar, Utensils, Zap, ChefHat, Sparkles, Heart, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2, Pizza, Repeat, BookOpen // Import BookOpen icon
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { ShopProduct } from '../smart_groceries/ShopProductsSection';
@@ -21,7 +22,9 @@ import CookingModal from '../components/CookingModal';
 const mobileTabs = [
   { id: 'Meal Plan', label: 'Meal Plan', icon: Calendar, color: 'from-blue-500 to-purple-600' },
   { id: 'Shopping List', label: 'Shopping', icon: ShoppingBag, color: 'from-green-500 to-teal-600' },
+    { id: 'My Cook Book', label: 'Cook Book', icon: BookOpen, color: 'from-rose-400 to-pink-500' },
   { id: 'Pantry Manager', label: 'Pantry', icon: ChefHat, color: 'from-orange-500 to-red-600' }
+
 ];
 const mobileMealTypes = [
   { name: 'Breakfast', icon: '🌅', color: 'from-yellow-400 to-orange-500' },
@@ -29,11 +32,25 @@ const mobileMealTypes = [
   { name: 'Dinner', icon: '🌙', color: 'from-purple-500 to-pink-600' },
   { name: 'Snacks', icon: '⭐', color: 'from-green-400 to-emerald-500' }
 ];
-const desktopTabs = ['Meal Plan', 'Shopping List', 'Pantry Manager'];
+const desktopTabs = ['Meal Plan', 'Shopping List', 'My Cook Book', 'Pantry Manager'];
 
 // --- Type Definitions ---
 type PantryItem = { name: string; expiration_date: string | null; used?: boolean; };
 type UserGoals = { target_calories: number | string; target_protein: number | string; target_carbs: number | string; target_fats: number | string; };
+
+// Re-using the Meal interface from EnhancedMealCard
+interface Meal {
+  id: string;
+  name: string;
+  image?: string;
+  calories: number;
+  protein: number;
+  carbs?: number;
+  fats?: number;
+  instructions?: string;
+  ingredients: { name: string }[];
+  plan_item_id?: string;
+}
 
 interface Props {
   userId: string;
@@ -50,6 +67,7 @@ interface Props {
   onMealDelete: (planItemId: string, mealType: string, dayIndex: number) => void;
   isGoalsModalOpen: boolean;
   setIsGoalsModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  cookbookMeals: Meal[]; // Add new prop for cookbook meals
 }
 
 interface ShoppingListTabProps {
@@ -133,7 +151,7 @@ const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
     </motion.div>
 );
 
-export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen }: Props) {
+export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
@@ -353,6 +371,9 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
               <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
                   <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
               </div>
+              <div style={{ display: activeTab === 'My Cook Book' ? 'block' : 'none' }}>
+                  <div className="p-4"><Cookbook meals={cookbookMeals} onOpenCookingModal={handleOpenCookingModal} /></div>
+              </div>
           </div>
       </div>
   );
@@ -369,6 +390,9 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
               </div>
               <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
                   <PantryManager isActive={activeTab === 'Pantry Manager'} />
+              </div>
+              <div style={{ display: activeTab === 'My Cook Book' ? 'block' : 'none' }}>
+                  <Cookbook meals={cookbookMeals} onOpenCookingModal={handleOpenCookingModal} />
               </div>
           </div>
       </div>
@@ -425,7 +449,10 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
     <div className="flex gap-3 justify-center mb-8">
         {desktopTabs.map(tab => (
             <motion.button key={tab} onClick={() => setActiveTab(tab)} className={`px-6 py-2 rounded-xl transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-gradient-to-r from-green-400 to-teal-400 text-white shadow' : 'bg-white text-gray-700 border border-gray-200 hover:shadow-sm'}`}>
-                {tab === 'Pantry Manager' ? <ShoppingBag size={16} /> : tab === 'Meal Plan' ? <Calendar size={16} /> : <FileText size={16} />}
+                {tab === 'Pantry Manager' ? <ShoppingBag size={16} /> : 
+                 tab === 'Meal Plan' ? <Calendar size={16} /> : 
+                 tab === 'Shopping List' ? <FileText size={16} /> :
+                 <BookOpen size={16} />}
                 {tab}
             </motion.button>
         ))}

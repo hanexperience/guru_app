@@ -96,7 +96,7 @@ export default function Dashboard() {
   const [experiences, setExperiences] = useState<RewardExperience[]>([]);
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
-
+  const [userLocation, setUserLocation] = useState<string | null>(null);  
   const setupCompleted = isMobileApp
     ? onboardingComplete
     : extensionInstalled && totalInvoices > 0 && onboardingComplete;
@@ -111,30 +111,38 @@ export default function Dashboard() {
       return;
     }
 
-    const loadDashboardSpecificData = async () => {
-      setIsSetupLoading(true);
-      try {
-        const [userDataRes, invoicesRes, rewardsRes, groceryCountRes] = await Promise.all([
-          supabase.from("users").select("has_seen_tour").eq("user_id", userId).single(),
-          supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
-          supabase.from("rewards").select("*").eq("user_id", userId),
-          supabase.from("grocery_items").select("id", { count: "exact", head: true }).eq("user_id", userId)
-        ]);
+  const loadDashboardSpecificData = async () => {
+    setIsSetupLoading(true);
+    try {
+      // We add experiences and fetch 'location' from the users table
+      const [userDataRes, invoicesRes, rewardsRes, groceryCountRes, experiencesRes] = await Promise.all([
+        supabase.from("users").select("has_seen_tour, location").eq("user_id", userId).single(), // <-- MODIFIED
+        supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
+        supabase.from("rewards").select("*").eq("user_id", userId),
+        supabase.from("grocery_items").select("id", { count: "exact", head: true }).eq("user_id", userId),
+        supabase.from('experiences').select('*') // <-- ADDED
+      ]);
 
-        if (userDataRes.data) { setHasSeenTour(userDataRes.data.has_seen_tour || false); }
-        if (invoicesRes.data) { setTotalInvoices(invoicesRes.data.length); }
-        if (rewardsRes.data) { setRewardPoints(rewardsRes.data.reduce((sum, r) => sum + r.points, 0)); setLoadingPoints(false); } else { setLoadingPoints(false); }
-        if (groceryCountRes.count !== null) { setTotalGroceryItems(groceryCountRes.count); }
-
-      } catch (err) {
-        console.error("Failed to load dashboard data:", err);
-      } finally {
-        setIsSetupLoading(false);
+      if (userDataRes.data) {
+        setHasSeenTour(userDataRes.data.has_seen_tour || false);
+        setUserLocation(userDataRes.data.location); // <-- ADDED
       }
-    };
+      if (invoicesRes.data) { setTotalInvoices(invoicesRes.data.length); }
+      if (rewardsRes.data) { setRewardPoints(rewardsRes.data.reduce((sum, r) => sum + r.points, 0)); }
+      if (groceryCountRes.count !== null) { setTotalGroceryItems(groceryCountRes.count); }
+      if (experiencesRes.data) { setExperiences(experiencesRes.data as RewardExperience[]); } // <-- ADDED
 
-    loadDashboardSpecificData();
-  }, [userId, sessionLoading]);
+    } catch (err) {
+      console.error("Failed to load dashboard data:", err);
+    } finally {
+      setLoadingPoints(false); // Make sure to turn off points loading
+      setIsSetupLoading(false);
+    }
+  };
+
+  loadDashboardSpecificData();
+}, [userId, sessionLoading]);
+
 
   // Effect to decide when to show the guided tour
   useEffect(() => {
@@ -166,7 +174,7 @@ export default function Dashboard() {
                 const { data: { session: currentSession } } = await supabase.auth.getSession();
                 if (!currentSession) throw new Error("User session not found.");
 
-                await fetch(`/api/activate-free-trial`, {
+                await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/activate-free-trial`, {
                     method: "POST",
                     headers: { 'Authorization': `Bearer ${currentSession.access_token}` },
                 });
@@ -351,7 +359,12 @@ export default function Dashboard() {
                         </motion.div>
                       </div>
                     </div>
-                    <RewardsTabs userPoints={rewardPoints ?? 0} availableExperiences={experiences} theme={theme} userLocation={null} />
+                    <RewardsTabs 
+                      userPoints={rewardPoints ?? 0} 
+                      availableExperiences={experiences} 
+                      theme={theme} 
+                      userLocation={userLocation} 
+                    />
                   </section>
                 </motion.div>
               )}

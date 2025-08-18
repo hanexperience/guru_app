@@ -30,8 +30,16 @@ type UserGoals = {
 
 
 type Meal = {
+  id: string;
   name: string;
+  image?: string;
+  calories: number;
+  protein: number;
+  carbs?: number;
+  fats?: number;
+  instructions?: string[]; // Instructions should be an array of strings
   ingredients: { name: string }[];
+  plan_item_id?: string;
 };
 
 // Main component
@@ -47,15 +55,12 @@ export default function HealthNutritionDashboard() {
     trialEndsAt,
     theme,
     toggleTheme,
-    // We can also get the full user profile if the context provides it
-    // For now, we'll manage the nutrition-specific parts here
   } = useUserData();
 
   const [mealPlan, setMealPlan] = useState({});
   const [isPlanLoading, setIsPlanLoading] = useState(true);
   const [isGoalsModalOpen, setIsGoalsModalOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
-  
   const [isReadyForPlan, setIsReadyForPlan] = useState(false);
   
   // Other states remain the same...
@@ -63,6 +68,7 @@ export default function HealthNutritionDashboard() {
   const [recentlyGeneratedMeals, setRecentlyGeneratedMeals] = useState<string[]>([]);
   const [days, setDays] = useState<number>(1);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
+  const [cookbookMeals, setCookbookMeals] = useState<Meal[]>([]); // State for cookbook meals
   const [nutritionStats, setNutritionStats] = useState({
     totalCalories: 0,
     totalProtein: 0,
@@ -177,6 +183,91 @@ const fetchMealPlan = async () => {
     hasFetched.current = true;
   }, [session, userId, sessionLoading, isReadyForPlan]);  
 
+  // Effect to fetch cookbook meals
+  useEffect(() => {
+    if (!userId) return;
+  
+    const fetchCookbookMeals = async () => {
+      try {
+        // Step 1: Fetch liked meal IDs from the feedback table
+        const { data: feedbackData, error: feedbackError } = await supabase
+          .from('user_meal_feedback')
+          .select('meal_id')
+          .eq('user_id', userId)
+          .eq('rating', 'liked');
+  
+        if (feedbackError) throw feedbackError;
+  
+        const likedMealIds = feedbackData.map(item => item.meal_id);
+  
+        if (likedMealIds.length === 0) {
+          setCookbookMeals([]);
+          return;
+        }
+  
+        // Step 2: Fetch the full meal details for the liked meal IDs
+        const { data: mealsData, error: mealsError } = await supabase
+          .from('meals')
+          .select('*')
+          .in('id', likedMealIds);
+  
+        if (mealsError) throw mealsError;
+  
+        if (mealsData) {
+          const formattedMeals = mealsData.map(meal => {
+            let parsedInstructions: string[] = [];
+            let parsedIngredients = [];
+    
+            try {
+              // Safely parse instructions from JSONB or a JSON string
+              if (meal.instructions) {
+                const instructionsArray = typeof meal.instructions === 'string' 
+                  ? JSON.parse(meal.instructions) 
+                  : meal.instructions;
+
+                if (Array.isArray(instructionsArray)) {
+                  // Keep instructions as an array of strings
+                  parsedInstructions = instructionsArray;
+                }
+              }
+            } catch (e) {
+              console.error(`Failed to parse instructions for meal ID ${meal.id}:`, e);
+              parsedInstructions = ['Instructions could not be loaded.'];
+            }
+    
+            try {
+              // Safely parse ingredients from JSONB or a JSON string
+              if (meal.ingredients) {
+                 parsedIngredients = typeof meal.ingredients === 'string'
+                  ? JSON.parse(meal.ingredients)
+                  : meal.ingredients;
+              }
+            } catch (e) {
+              console.error(`Failed to parse ingredients for meal ID ${meal.id}:`, e);
+            }
+    
+            return {
+              id: meal.id,
+              name: meal.name,
+              image: meal.image_url,
+              calories: meal.calories,
+              protein: meal.protein,
+              carbs: meal.carbs,
+              fats: meal.fats,
+              instructions: parsedInstructions,
+              ingredients: Array.isArray(parsedIngredients) ? parsedIngredients : [],
+            };
+          });
+          setCookbookMeals(formattedMeals);
+        }
+      } catch (err) {
+        console.error("Could not fetch cookbook meals:", err);
+        toast.error("Could not load your Cook Book.");
+      }
+    };
+  
+    fetchCookbookMeals();
+  }, [userId]);
   
   useEffect(() => {
     if (!userId || !session || !session.access_token) return;
@@ -447,6 +538,7 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
               onMealDelete={handleMealDelete}
               isGoalsModalOpen={isGoalsModalOpen}
               setIsGoalsModalOpen={setIsGoalsModalOpen}
+              cookbookMeals={cookbookMeals} // Pass cookbook meals down
             />
           )}
         </main>

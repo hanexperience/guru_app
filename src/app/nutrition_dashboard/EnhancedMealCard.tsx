@@ -17,7 +17,7 @@ interface Meal {
   protein: number;
   carbs?: number;
   fats?: number;
-  instructions?: string;
+  instructions?: string[] | string; // Allow for array of strings
   ingredients: Ingredient[];
   plan_item_id?: string;
   status?: 'EATEN_OUT' | 'LEFTOVER';
@@ -459,9 +459,17 @@ return (
                   className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-2xl border border-gray-200"
                 >
                   <h5 className="font-semibold text-gray-700 mb-2 text-sm">Cooking Instructions:</h5>
-                  <p className="text-sm text-gray-700 leading-relaxed">
-                    {meal.instructions || 'No instructions available.'}
-                  </p>
+                   {meal.instructions && Array.isArray(meal.instructions) ? (
+                    <ol className="list-decimal list-inside space-y-2 text-sm text-gray-700 leading-relaxed">
+                      {meal.instructions.map((step, index) => (
+                        <li key={index}>{step}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      {meal.instructions || 'No instructions available.'}
+                    </p>
+                  )}
                 </motion.div>
               )}
             </div>
