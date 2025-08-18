@@ -62,7 +62,8 @@ export default function HealthNutritionDashboard() {
   const [isGoalsModalOpen, setIsGoalsModalOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [isReadyForPlan, setIsReadyForPlan] = useState(false);
-  
+  const [communityMeals, setCommunityMeals] = useState<Meal[]>([]);
+
   // Other states remain the same...
   const [pantryItems, setPantryItems] = useState([]);
   const [recentlyGeneratedMeals, setRecentlyGeneratedMeals] = useState<string[]>([]);
@@ -268,6 +269,7 @@ const fetchMealPlan = async () => {
   
     fetchCookbookMeals();
   }, [userId]);
+
   
   useEffect(() => {
     if (!userId || !session || !session.access_token) return;
@@ -283,6 +285,47 @@ const fetchMealPlan = async () => {
       .catch(err => console.error("Could not fetch meal ratings:", err));
   }, [userId, session]);
 
+useEffect(() => {
+    if (!userId) return;
+
+    const fetchCommunityMeals = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('meals')
+          .select('*, user_meal_feedback(rating)')
+          .limit(20);
+
+        if (error) throw error;
+        
+        // --- ADD THIS LOG ---
+        console.log("RAW community data from Supabase (before filtering):", data);
+
+        if (data) {
+          const formattedMeals = data
+            .filter(meal => meal.user_meal_feedback.some(f => f.rating === 'liked'))
+            .map(meal => {
+                // ... your mapping logic
+                return {
+                    id: meal.id,
+                    name: meal.name,
+                    image: meal.image_url,
+                    calories: meal.calories,
+                    protein: meal.protein,
+                    carbs: meal.carbs,
+                    fats: meal.fats,
+                    instructions: meal.instructions || [],
+                    ingredients: meal.ingredients || [],
+                };
+          });
+          setCommunityMeals(formattedMeals);
+        }
+      } catch (err) {
+        console.error("Could not fetch community meals:", err);
+      }
+    };
+
+    fetchCommunityMeals();
+}, [userId]);
 
   const handleGenerateRagMeal = async (mealType, dayIndex, mode) => {
     const toastId = toast.loading(`✨ Finding a new ${mealType.toLowerCase()}...`);
@@ -540,6 +583,7 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
               isGoalsModalOpen={isGoalsModalOpen}
               setIsGoalsModalOpen={setIsGoalsModalOpen}
               cookbookMeals={cookbookMeals}
+              communityMeals={communityMeals}
               nutritionStats={nutritionStats} // Pass nutritionStats as a prop
             />
           )}

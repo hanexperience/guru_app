@@ -69,6 +69,7 @@ interface Props {
   isGoalsModalOpen: boolean;
   setIsGoalsModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   cookbookMeals: Meal[];
+  communityMeals: Meal[];
   nutritionStats: NutritionStats;
 }
 
@@ -153,7 +154,7 @@ const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
     </motion.div>
 );
 
-export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, nutritionStats }: Props) {
+export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, communityMeals, nutritionStats }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
@@ -286,14 +287,14 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
 
     // --- FIX: Calculate the exact target date to send to the backend ---
     const today = new Date();
-    const startOfWeek = new Date(today);
-    const dayOfWeek = today.getDay(); // 0=Sun, 1=Mon...
+    const dayOfWeek = today.getDay();
     const offsetToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+
+    const startOfWeek = new Date(today);
     startOfWeek.setDate(today.getDate() - offsetToMonday);
-    
+
     const targetDate = new Date(startOfWeek);
-    targetDate.setDate(startOfWeek.getDate() + targetDayIndex);
-    const targetDateString = targetDate.toISOString().split('T')[0];
+    targetDate.setDate(targetDate.getDate() + absoluteDayIndex);
     // --- End of FIX ---
 
     const toastId = toast.loading('Copying leftovers...');
@@ -354,7 +355,16 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
                   <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
               </div>
               <div style={{ display: activeTab === 'My Cook Book' ? 'block' : 'none' }}>
-                  <div className="p-4"><Cookbook meals={cookbookMeals} onOpenCookingModal={handleOpenCookingModal} /></div>
+                  <div className="p-4">        
+                    <Cookbook 
+                            meals={cookbookMeals} 
+                            communityMeals={communityMeals}
+                            onOpenCookingModal={handleOpenCookingModal}
+                            session={session}
+                            mealRatings={mealRatings}
+                            setMealRatings={setMealRatings}
+                        />
+                </div>
               </div>
           </div>
       </div>
@@ -374,7 +384,14 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
                   <PantryManager isActive={activeTab === 'Pantry Manager'} />
               </div>
               <div style={{ display: activeTab === 'My Cook Book' ? 'block' : 'none' }}>
-                  <Cookbook meals={cookbookMeals} onOpenCookingModal={handleOpenCookingModal} />
+                <Cookbook 
+                        meals={cookbookMeals} 
+                        communityMeals={communityMeals}
+                        onOpenCookingModal={handleOpenCookingModal}
+                        session={session}
+                        mealRatings={mealRatings}
+                        setMealRatings={setMealRatings}
+                    />
               </div>
           </div>
       </div>
@@ -476,28 +493,51 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
 // MAIN MEAL PLAN TAB - Receives planMode as a prop
 // =================================================================
 function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, onGenerateRagMeal, mealRatings, setMealRatings, onMealSwap, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal, onClearPlan, onOpenCookingModal, nutritionStats }) {  
-  const dayNames = useMemo(() => {
-    const todayIndex = new Date().getDay();
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const backendTodayIndex = [6, 0, 1, 2, 3, 4, 5][todayIndex];
-    const orderedDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const finalDayNames = [...orderedDays.slice(backendTodayIndex), ...orderedDays.slice(0, backendTodayIndex)];
-    finalDayNames[0] = 'Today';
-    return finalDayNames;
-  }, []);
 
-  const dayIndexMap = useMemo(() => {
-    const jsDayOfWeek = new Date().getDay();
-    const jsToBackendIndex = [6, 0, 1, 2, 3, 4, 5];
-    const backendWeek = [0, 1, 2, 3, 4, 5, 6];
-    const todayAsBackendIndex = jsToBackendIndex[jsDayOfWeek];
-    return [...backendWeek.slice(todayAsBackendIndex), ...backendWeek.slice(0, todayAsBackendIndex)];
-  }, []);
+    const weekData = useMemo(() => {
+    // This logic robustly calculates the start of the week (Monday)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Normalize time to prevent timezone edge cases
+    const dayOfWeek = today.getDay(); // 0=Sun, 1=Mon
+    const offsetToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() - offsetToMonday);
 
-  const dailyNutritionStats = useMemo(() => {
+    const backendWeekIndices = [0, 1, 2, 3, 4, 5, 6]; // Mon=0, Sun=6
+
+    // Create a master array of objects for the entire week
+    return backendWeekIndices.map(index => {
+        const date = new Date(startOfWeek);
+        date.setDate(startOfWeek.getDate() + index);
+        return {
+            backendIndex: index, // The index we send to the server (0-6)
+            date: date,          // The full Date object for that day
+        };
+    });
+}, []);
+
+const dayNames = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayDateString = today.toISOString().split('T')[0];
+
+    return weekData.map(dayInfo => {
+        if (dayInfo.date.toISOString().split('T')[0] === todayDateString) {
+            return 'Today';
+        }
+        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        return days[dayInfo.backendIndex];
+    });
+}, [weekData]);
+
+
+const dailyNutritionStats = useMemo(() => {
     const stats = { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 };
-    if (!mealPlan) return stats;
-    const absoluteDayIndex = dayIndexMap[currentDayIndex];
+    if (!mealPlan || !weekData[currentDayIndex]) return stats;
+
+    // FIX: Get the correct day index from our new 'weekData' master list
+    const absoluteDayIndex = weekData[currentDayIndex].backendIndex;
+
     ['Breakfast', 'Lunch', 'Dinner', 'Snacks'].forEach(mealType => {
         const meal = mealPlan[mealType]?.[absoluteDayIndex];
         if (meal) {
@@ -508,7 +548,8 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
         }
     });
     return stats;
-  }, [mealPlan, currentDayIndex, dayIndexMap]);
+    // FIX: Update the dependency array to use 'weekData'
+}, [mealPlan, currentDayIndex, weekData]);
 
 
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
@@ -533,7 +574,10 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
           startOfWeek.setDate(today.getDate() - offsetToMonday);
           const targetDate = new Date(startOfWeek);
           targetDate.setDate(startOfWeek.getDate() + dayIndex);
-          const dateString = targetDate.toISOString().split('T')[0];
+            const year = targetDate.getFullYear();
+            const month = String(targetDate.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+            const day = String(targetDate.getDate()).padStart(2, '0');
+            const dateString = `${year}-${month}-${day}`;
           await onMealSwap(null, mealType, dateString, dayIndex, planMode);
         }
       }
@@ -625,13 +669,18 @@ function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, 
         <AnimatePresence mode="wait">
           <motion.div key={currentDayIndex} initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={{ duration: 0.3 }} className={isMobileApp ? "space-y-4" : "contents"}>
             {mobileMealTypes.map(({ name }, index) => {
-              const absoluteDayIndex = dayIndexMap[currentDayIndex];
-              const mealForThisCard = mealPlan?.[name]?.[absoluteDayIndex];
-              const today = new Date();
-              const startOfWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() === 0 ? 6 : today.getDay() - 1));
-              const targetDate = new Date(startOfWeek);
-              targetDate.setDate(targetDate.getDate() + dayIndexMap.indexOf(absoluteDayIndex));
-              const dateString = targetDate.toISOString().split('T')[0];
+                // Get all info for the currently viewed day from our master list
+                const currentDayData = weekData[currentDayIndex];
+                const absoluteDayIndex = currentDayData.backendIndex;
+                const targetDate = currentDayData.date;
+
+                const mealForThisCard = mealPlan?.[name]?.[absoluteDayIndex];
+
+                // Use the timezone-safe formatting on the correct date object
+                const year = targetDate.getFullYear();
+                const month = String(targetDate.getMonth() + 1).padStart(2, '0');
+                const day = String(targetDate.getDate()).padStart(2, '0');
+                const dateString = `${year}-${month}-${day}`;
 
               return isMobileApp ? (
                 <ModernMealCard key={`${name}-${absoluteDayIndex}`} meal={mealForThisCard} mealType={name} index={index} onGenerate={(mode) => onMealSwap(mealForThisCard, name, dateString, absoluteDayIndex, mode)} session={session} mealRatings={mealRatings} setMealRatings={setMealRatings} onDelete={() => onMealDelete(mealForThisCard?.plan_item_id, name, absoluteDayIndex)} onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard?.plan_item_id, status, name, absoluteDayIndex)} onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)} onOpenCookingModal={onOpenCookingModal} />
