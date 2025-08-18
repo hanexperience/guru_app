@@ -51,7 +51,7 @@ export default function HealthNutritionDashboard() {
     // For now, we'll manage the nutrition-specific parts here
   } = useUserData();
 
-  const [mealPlan, setMealPlan] = useState(null);
+  const [mealPlan, setMealPlan] = useState({});
   const [isPlanLoading, setIsPlanLoading] = useState(true);
   const [isGoalsModalOpen, setIsGoalsModalOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
@@ -60,7 +60,7 @@ export default function HealthNutritionDashboard() {
   
   // Other states remain the same...
   const [pantryItems, setPantryItems] = useState([]);
-  const [recentlyGeneratedMeals, setRecentlyGeneratedMeals] = useState<Meal[]>([]);
+  const [recentlyGeneratedMeals, setRecentlyGeneratedMeals] = useState<string[]>([]);
   const [days, setDays] = useState<number>(1);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
   const [nutritionStats, setNutritionStats] = useState({
@@ -93,6 +93,14 @@ export default function HealthNutritionDashboard() {
 
             if (data) {
                 setUserProfile(data);
+                // --- FIX: Update the userGoals state with the fetched data ---
+                setUserGoals({
+                    target_calories: data.target_calories,
+                    target_protein: data.target_protein,
+                    target_carbs: data.target_carbs,
+                    target_fats: data.target_fats,
+                });
+
                 if (!data.nutrition_onboarding_complete) {
                     setIsGoalsModalOpen(true);
                 } else {
@@ -135,30 +143,7 @@ export default function HealthNutritionDashboard() {
       return;
     }
 
-    const generateDraftPlan = async () => {
-        toast.loading('Creating a draft plan for your week...', { id: 'draft-toast' });
-        try {
-            const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate_custom_plan`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ 
-                    meal_types: ['Breakfast', 'Lunch', 'Dinner'], 
-                    days: [0, 1, 2, 3, 4, 5, 6], 
-                    mode: 'preference'
-                })
-            });
-            if (!res.ok) throw new Error('Failed to generate draft plan.');
-            const data = await res.json();
-            setMealPlan(standardizeMealData(data.meals));
-            toast.success('Your draft plan is ready!', { id: 'draft-toast' });
-        } catch (error) {
-            toast.error('Could not create draft plan.', { id: 'draft-toast' });
-            console.error("Error generating draft plan:", error);
-            setMealPlan({ Breakfast: [], Lunch: [], Dinner: [], Snacks: [] });
-        }
-    };
-
-    const fetchMealPlan = async () => {
+const fetchMealPlan = async () => {
       setIsPlanLoading(true);
       try {
         const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
@@ -170,16 +155,19 @@ export default function HealthNutritionDashboard() {
         }
         
         const data = await response.json();
-        const mealsExist = data.meals && Object.values(data.meals).some(day => Array.isArray(day) && day.some(meal => meal !== null));
-
-        if (mealsExist) {
-          setMealPlan(standardizeMealData(data.meals));
+        
+        // The backend `get_meal_plan` function already creates the perfect 7-day,
+        // Monday-Sunday structure. We just need to use it directly.
+        if (data && data.meals) {
+          setMealPlan(data.meals);
         } else {
-          await generateDraftPlan();
+          setMealPlan({}); // Set an empty plan if no meals are returned
         }
+
       } catch (error) {
-        console.error("Error fetching saved meal plan, attempting to generate a new one:", error);
-        await generateDraftPlan();
+        console.error("Error fetching saved meal plan:", error);
+        toast.error("Could not load your meal plan.");
+        setMealPlan({});
       } finally {
         setIsPlanLoading(false);
       }
@@ -187,8 +175,8 @@ export default function HealthNutritionDashboard() {
 
     fetchMealPlan();
     hasFetched.current = true;
-  }, [session, userId, sessionLoading, isReadyForPlan]);
-  
+  }, [session, userId, sessionLoading, isReadyForPlan]);  
+
   
   useEffect(() => {
     if (!userId || !session || !session.access_token) return;
@@ -286,26 +274,6 @@ export default function HealthNutritionDashboard() {
     }
   }, [mealPlan]);
 
-    const standardizeMealData = (meals) => {
-        if (!meals) return null;
-        const standardized = {};
-        Object.entries(meals).forEach(([category, mealList]) => {
-            if (!Array.isArray(mealList)) {
-                standardized[category] = [];
-                return;
-            }
-            standardized[category] = mealList.map(meal => {
-                if (!meal) return null;
-                const mealId = meal.id ? meal.id : `meal-${Math.random().toString(36).substr(2, 9)}`;
-                let ingredients = [];
-                if (meal.ingredients) {
-                    ingredients = meal.ingredients.map(ing => (typeof ing === 'object' && ing !== null && 'name' in ing) ? ing : { name: ing, unused: false });
-                }
-                return { ...meal, id: mealId, ingredients: ingredients };
-            });
-        });
-        return standardized;
-    };
 
     const handleMealDelete = async (planItemId, mealType, dayIndex) => {
         if (!planItemId) {
@@ -336,60 +304,73 @@ export default function HealthNutritionDashboard() {
         }
     };
     
-    const handleGenerateOrSwapMeal = async (originalMeal, mealType, dayIndex, mode: 'pantry' | 'preference') => {
-        const toastId = toast.loading(`Generating a new ${mealType}...`);
-        try {
-            // This block handles creating a meal in an EMPTY slot
-            if (!originalMeal) {
-                const createResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create_meal_item`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                    body: JSON.stringify({ 
-                        meal_type: mealType, 
-                        day_index: dayIndex, 
-                        // FIX: Send only the names of recent meals, not the full objects.
-                        recently_generated_meals: recentlyGeneratedMeals.map(m => m.name),
-                        mode: mode 
-                    })
-                });
-                if (!createResponse.ok) throw new Error("Failed to create the new meal.");
-                const data = await createResponse.json();
-                const newMeal = data.meal;
-                setMealPlan(currentPlan => {
-                    const newPlan = { ...currentPlan };
-                    newPlan[mealType][dayIndex] = newMeal;
-                    return newPlan;
-                });
-                if (newMeal?.name) setRecentlyGeneratedMeals(prev => [...prev, newMeal]);
-                toast.success(`${mealType} created!`, { id: toastId });
-                return;
-            }
-
-            // This block handles SWAPPING an existing meal
-            const newMealSuggestion = await generateSingleMeal(mealType, recentlyGeneratedMeals, mode);
-            if (!newMealSuggestion) throw new Error(`Failed to generate a replacement ${mealType}.`);
+const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, mode: 'pantry' | 'preference') => {
+      const toastId = toast.loading(`✨ Finding your ideal ${mealType}...`);
+      try {
+            // Step 1: Generate the new meal data using the RAG service
+            if (!session || !userProfile) throw new Error("User data is not available yet.");
             
-            const updateResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/update_meal_plan_item`, {
+            const relevantPantryItems = mode === 'pantry' ? pantryItems.map(p => p.name) : [];
+            const railwayAppUrl = process.env.NEXT_PUBLIC_RAILWAY_APP_URL;
+
+            const response = await fetch(`${railwayAppUrl}/generate-rag-meal`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ plan_item_id: originalMeal.plan_item_id, new_meal_data: newMealSuggestion })
+                body: JSON.stringify({
+                    userPreferences: {
+                        diet: userProfile.dietary_needs?.join(', '),
+                        calories: userGoals.target_calories,
+                        protein: userGoals.target_protein,
+                    },
+                    pantryItems: relevantPantryItems,
+                    mealType: mealType,
+                }),
             });
 
-            if (!updateResponse.ok) throw new Error("Failed to save the updated meal.");
-            
-            const updatedMeal = { ...newMealSuggestion, plan_item_id: originalMeal.plan_item_id };
+            const newMealData = await response.json();
+            if (!response.ok) throw new Error(newMealData.error || 'Failed to generate a new meal.');
+
+            // Step 2: Call the backend to "upsert" the new meal data
+            const upsertResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create-meal-item-with-data`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ 
+                    meal_type: mealType, 
+                    date: date,
+                    meal_data: newMealData
+                })
+            });
+
+            if (!upsertResponse.ok) throw new Error("Failed to save the new meal to the database.");
+
+            const data = await upsertResponse.json();
+            const newSavedMeal = data.meal;
+
+            // --- FIX: This block is updated for a proper immutable state update ---
             setMealPlan(currentPlan => {
                 const newPlan = { ...currentPlan };
-                newPlan[mealType][dayIndex] = updatedMeal;
+                
+                // 1. Create a *new* array for the specific meal type we are updating
+                const newMealsForType = [...(currentPlan[mealType] || new Array(7).fill(null))];
+                
+                // 2. Update the meal at the correct index in the new array
+                newMealsForType[dayIndex] = newSavedMeal;
+                
+                // 3. Assign the new array back to our new plan object
+                newPlan[mealType] = newMealsForType;
+                
                 return newPlan;
             });
-            if (updatedMeal?.name) setRecentlyGeneratedMeals(prev => [...prev, updatedMeal]);
+
+            if (newSavedMeal?.name) setRecentlyGeneratedMeals(prev => [...prev, newSavedMeal]);
             toast.success(`${mealType} updated!`, { id: toastId });
+            
         } catch (error) {
             console.error("Error in handleGenerateOrSwapMeal:", error);
             toast.error(error.message || `Could not process ${mealType}.`, { id: toastId });
         }
     };
+
     
     const generateSingleMeal = async (mealType: string, recentMeals: any[]) => {
         try {
@@ -462,7 +443,6 @@ export default function HealthNutritionDashboard() {
               setMealPlan={setMealPlan}
               mealRatings={mealRatings}
               setMealRatings={setMealRatings}
-              onGenerateRagMeal={handleGenerateRagMeal} 
               onMealSwap={handleGenerateOrSwapMeal} 
               onMealDelete={handleMealDelete}
               isGoalsModalOpen={isGoalsModalOpen}

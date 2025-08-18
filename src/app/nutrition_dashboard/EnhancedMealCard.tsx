@@ -31,10 +31,10 @@ interface Props {
   mealRatings: Record<string, 'liked' | 'disliked'>;
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
   onGenerate: (mode: 'pantry' | 'preference') => void;
-  onIngredientRemove: (ing: Ingredient) => void;
   onDelete: () => void;
   onUpdateMealStatus: (status: 'eaten_out') => void;
   onOpenLeftoversModal: () => void;
+  onOpenCookingModal: (meal: Meal) => void;
 }
 
 export default function EnhancedMealCard({ 
@@ -45,21 +45,21 @@ export default function EnhancedMealCard({
   mealRatings, 
   setMealRatings, 
   onGenerate, 
-  onIngredientRemove, 
   onDelete, 
   onUpdateMealStatus, 
-  onOpenLeftoversModal 
+  onOpenLeftoversModal,
+  onOpenCookingModal 
 }: Props) {
 
-  const [currentMeal, setCurrentMeal] = useState<Meal | null>(meal);
+    console.log(`ENHANCED MEAL CARD (${mealType}) - Received meal prop:`, meal);
+
+
   const [isLoading, setIsLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [showSwapOptions, setShowSwapOptions] = useState(false);
   const swapOptionsRef = useRef(null);
 
-  useEffect(() => {
-    setCurrentMeal(meal);
-  }, [meal]);
+
 
   // Closes the swap options popover if clicked outside
   useEffect(() => {
@@ -73,14 +73,19 @@ export default function EnhancedMealCard({
   }, [swapOptionsRef]);
 
   const handleRateMeal = async (rating: 'liked' | 'disliked') => {
-    if (!currentMeal || !session) return;
+    // ADD THIS CHECK
+    if (!meal|| !session || !meal.id) {
+      toast.error("This meal must be saved before it can be rated.");
+      return;
+    }
 
-    const currentRating = mealRatings[currentMeal.id];
+
+    const currentRating = mealRatings[meal.id];
     const newRating = currentRating === rating ? null : rating;
 
     setMealRatings(prev => ({
       ...prev,
-      [currentMeal.id]: newRating,
+      [meal.id]: newRating,
     }));
 
     try {
@@ -91,27 +96,27 @@ export default function EnhancedMealCard({
           'Authorization': `Bearer ${session.access_token}`
         },
         body: JSON.stringify({
-          meal_id: currentMeal.id,
-          meal_name: currentMeal.name,
+          meal_id: meal.id,
+          meal_name: meal.name,
           rating: newRating
         })
       });
 
       if (!res.ok) {
-        setMealRatings(prev => ({ ...prev, [currentMeal.id]: currentRating }));
+        setMealRatings(prev => ({ ...prev, [meal.id]: currentRating }));
         toast.error('Could not save feedback.');
       } else {
         toast.success('Feedback saved!');
       }
     } catch (error) {
-      setMealRatings(prev => ({ ...prev, [currentMeal.id]: currentRating }));
+      setMealRatings(prev => ({ ...prev, [meal.id]: currentRating }));
       toast.error('Could not save feedback.');
       console.error(error);
     }
   };
 
   const getGradient = () => {
-    if (currentMeal?.status === 'EATEN_OUT') {
+    if (meal?.status === 'EATEN_OUT') {
       return 'from-slate-400 via-slate-500 to-slate-600';
     }
     switch (mealType.toLowerCase()) {
@@ -124,7 +129,7 @@ export default function EnhancedMealCard({
   };
 
   const getMealIcon = () => {
-    if (currentMeal?.status === 'EATEN_OUT') {
+    if (meal?.status === 'EATEN_OUT') {
       return <Pizza size={20} className="text-white drop-shadow-sm" />;
     }
     switch (mealType.toLowerCase()) {
@@ -137,20 +142,17 @@ export default function EnhancedMealCard({
   };
   
   const handleSwapMeal = async () => {
-    if (!currentMeal) return;
+    if (!meal) return;
     setIsLoading(true);
     onGenerate('preference');
     setIsLoading(false);
   };
 
-  const removeIngredient = (ing: Ingredient) => {
-    onIngredientRemove(ing);
-  };
 
   // --- RENDER LOGIC ---
 
   // 1. Empty Slot Card
-  if (!currentMeal || !currentMeal.name) {
+  if (!meal || !meal.name) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -206,6 +208,7 @@ export default function EnhancedMealCard({
               className="w-full flex items-center justify-center gap-3 px-5 py-4 bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-gray-800 rounded-2xl border-2 border-gray-200 hover:border-gray-300 transition-all duration-300 group"
               onClick={() => onUpdateMealStatus('eaten_out')}
             >
+              
               <Pizza size={18} className="group-hover:rotate-12 transition-transform duration-300" />
               <span className="font-medium">Set as Dining Out</span>
             </button>
@@ -216,15 +219,16 @@ export default function EnhancedMealCard({
   }
 
   // --- Standard Meal Card ---
-  const unusedCount = currentMeal?.ingredients?.filter(i => i.unused).length || 0;
-  const rating = currentMeal ? mealRatings[currentMeal.id] : null;
+  const unusedCount = meal?.ingredients?.filter(i => i.unused).length || 0;
+  const rating = meal ? mealRatings[meal.id] : null;
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="group bg-white/80 backdrop-blur-sm border border-gray-200/60 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden h-full relative"
-    >
+return (
+  <motion.div
+    initial={{ opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    onClick={() => onOpenCookingModal(meal)}
+    className="cursor-pointer group bg-white/80 backdrop-blur-sm border border-gray-200/60 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden h-full relative"
+  >
       {isLoading && (
         <div className="absolute inset-0 bg-white/90 backdrop-blur-sm flex items-center justify-center z-50 rounded-3xl">
           <div className="text-center">
@@ -236,11 +240,11 @@ export default function EnhancedMealCard({
 
       {/* Header with Image */}
       <div className="relative h-52 overflow-hidden">
-        {currentMeal.image && currentMeal.status !== 'EATEN_OUT' ? (
+        {meal.image && meal.status !== 'EATEN_OUT' ? (
           <>
             <img
-              src={currentMeal.image}
-              alt={currentMeal.name}
+              src={meal.image}
+              alt={meal.name}
               className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/20 to-transparent" />
@@ -262,8 +266,8 @@ export default function EnhancedMealCard({
             <span className="font-medium text-white text-sm">{mealType}</span>
           </div>
           
-          <div className="flex items-center gap-2" ref={swapOptionsRef}>
-            <div className="relative">
+        <div className="flex items-center gap-2" ref={swapOptionsRef} onClick={(e) => e.stopPropagation()}>
+              <div className="relative">
               <button
                 onClick={() => setShowSwapOptions(prev => !prev)}
                 className="p-3 bg-white/20 backdrop-blur-md rounded-full text-white border border-white/30 hover:bg-white/30 transition-all duration-300 transform hover:scale-110"
@@ -303,8 +307,9 @@ export default function EnhancedMealCard({
             
             <button
               onClick={onDelete}
-              className="p-3 bg-red-500/80 backdrop-blur-md rounded-full text-white border border-red-400/30 hover:bg-red-500 transition-all duration-300 transform hover:scale-110"
-              title="Delete Meal"
+              disabled={!meal.plan_item_id} // Add this line
+              className="p-3 bg-red-500/80 backdrop-blur-md rounded-full text-white border border-red-400/30 hover:bg-red-500 transition-all duration-300 transform hover:scale-110 disabled:opacity-50 disabled:cursor-not-allowed" // Add disabled classes
+              title={meal.plan_item_id ? "Delete Meal" : "Cannot delete an unsaved meal"} // Update title for clarity
             >
               <Trash2 size={16} />
             </button>
@@ -312,7 +317,7 @@ export default function EnhancedMealCard({
         </div>
         
         {/* Meal Status Badges */}
-        {currentMeal.status === 'LEFTOVER' && (
+        {meal.status === 'LEFTOVER' && (
           <div className="absolute bottom-4 left-4 px-3 py-1.5 bg-blue-500/90 backdrop-blur-md rounded-full border border-blue-400/30">
             <div className="flex items-center gap-2">
               <Repeat size={14} className="text-white" />
@@ -324,9 +329,8 @@ export default function EnhancedMealCard({
       
       {/* Content */}
       <div className="p-6">
-        <h3 className="font-bold text-gray-800 mb-3 text-xl leading-tight">{currentMeal.name}</h3>
-        
-        {currentMeal.status === 'EATEN_OUT' ? (
+        <h3 className="font-bold text-gray-800 mb-3 text-xl leading-tight">{meal.name}</h3>
+        {meal.status === 'EATEN_OUT' ? (
           <div className="text-center text-gray-500 py-8">
             <div className="p-4 bg-gray-100 rounded-2xl inline-block mb-3">
               <Pizza size={32} className="text-gray-400" />
@@ -340,23 +344,23 @@ export default function EnhancedMealCard({
             <div className="flex flex-wrap gap-2 mb-4">
               <div className="flex items-center gap-2 bg-gradient-to-r from-orange-100 to-red-100 border border-orange-200 px-3 py-2 rounded-xl">
                 <Flame size={14} className="text-orange-500" />
-                <span className="text-gray-700 font-medium text-sm">{currentMeal.calories} kcal</span>
+                <span className="text-gray-700 font-medium text-sm">{meal.calories} kcal</span>
               </div>
               <div className="flex items-center gap-2 bg-gradient-to-r from-red-100 to-pink-100 border border-red-200 px-3 py-2 rounded-xl">
                 <Heart size={14} className="text-red-500" />
-                <span className="text-gray-700 font-medium text-sm">{currentMeal.protein}g protein</span>
+                <span className="text-gray-700 font-medium text-sm">{meal.protein}g protein</span>
               </div>
-              {currentMeal.carbs && (
+              {meal.carbs && (
                 <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-100 to-amber-100 border border-yellow-200 px-3 py-2 rounded-xl">
-                  <span className="text-gray-700 font-medium text-sm">{currentMeal.carbs}g carbs</span>
+                  <span className="text-gray-700 font-medium text-sm">{meal.carbs}g carbs</span>
                 </div>
               )}
-              {currentMeal.fats && (
+              {meal.fats && (
                 <div className="flex items-center gap-2 bg-gradient-to-r from-purple-100 to-blue-100 border border-purple-200 px-3 py-2 rounded-xl">
-                  <span className="text-gray-700 font-medium text-sm">{currentMeal.fats}g fats</span>
+                  <span className="text-gray-700 font-medium text-sm">{meal.fats}g fats</span>
                 </div>
               )}
-              {currentMeal.status === 'LEFTOVER' && (
+              {meal.status === 'LEFTOVER' && (
                 <div className="flex items-center gap-2 bg-blue-100 border border-blue-200 px-3 py-2 rounded-xl text-blue-700">
                   <Repeat size={14} />
                   <span className="font-medium text-sm">Leftover</span>
@@ -368,20 +372,14 @@ export default function EnhancedMealCard({
             <div className="mb-4">
               <h4 className="text-sm font-semibold text-gray-700 mb-3">Fresh Ingredients:</h4>
               <div className="flex flex-wrap gap-2">
-                {Array.isArray(currentMeal.ingredients) && currentMeal.ingredients
+                {Array.isArray(meal.ingredients) && meal.ingredients
                   .filter(i => !i.unused)
-                  .map((i, index) => (
+                 .map((i, index) => (
                     <div
                       key={`${i.name}-${index}`}
-                      className="group/ingredient flex items-center bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200 rounded-full pl-3 pr-1 py-1.5 hover:from-red-50 hover:to-red-100 hover:border-red-200 transition-all duration-300"
+                      className="flex items-center bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200 rounded-full px-3 py-1.5"
                     >
-                      <span className="text-sm text-gray-700 mr-2 font-medium">{i.name}</span>
-                      <button
-                        onClick={() => removeIngredient(i)}
-                        className="w-6 h-6 bg-gray-200 group-hover/ingredient:bg-red-200 rounded-full flex items-center justify-center transition-colors duration-300"
-                      >
-                        <X size={12} className="text-gray-500 group-hover/ingredient:text-red-500" />
-                      </button>
+                      <span className="text-sm text-gray-700 font-medium">{i.name}</span>
                     </div>
                   ))}
               </div>
@@ -412,13 +410,14 @@ export default function EnhancedMealCard({
                   {isExpanded ? 'Hide' : 'View'} cooking instructions
                 </button>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                   <motion.button
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={onOpenLeftoversModal}
-                    className="p-2.5 rounded-xl text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-all duration-300"
-                    title="Use as Leftovers"
+                    disabled={!meal.plan_item_id} // Add this line
+                    className="p-2.5 rounded-xl text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed" // Add disabled classes
+                    title={meal.plan_item_id ? "Use as Leftovers" : "Cannot use an unsaved meal as leftovers"} // Update title
                   >
                     <Repeat size={18} />
                   </motion.button>
@@ -461,7 +460,7 @@ export default function EnhancedMealCard({
                 >
                   <h5 className="font-semibold text-gray-700 mb-2 text-sm">Cooking Instructions:</h5>
                   <p className="text-sm text-gray-700 leading-relaxed">
-                    {currentMeal.instructions || 'No instructions available.'}
+                    {meal.instructions || 'No instructions available.'}
                   </p>
                 </motion.div>
               )}
