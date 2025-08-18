@@ -290,21 +290,47 @@ useEffect(() => {
 
     const fetchCommunityMeals = async () => {
       try {
+        // Correct Supabase query using a count and a join
         const { data, error } = await supabase
           .from('meals')
-          .select('*, user_meal_feedback(rating)')
-          .limit(20);
+          .select('*, liked_count:user_meal_feedback(count)')
+          .filter('user_meal_feedback.rating', 'eq', 'liked');
 
         if (error) throw error;
         
-        // --- ADD THIS LOG ---
         console.log("RAW community data from Supabase (before filtering):", data);
 
         if (data) {
           const formattedMeals = data
-            .filter(meal => meal.user_meal_feedback.some(f => f.rating === 'liked'))
             .map(meal => {
-                // ... your mapping logic
+                let parsedInstructions: string[] = [];
+                let parsedIngredients = [];
+        
+                try {
+                  if (meal.instructions) {
+                    const instructionsArray = typeof meal.instructions === 'string' 
+                      ? JSON.parse(meal.instructions) 
+                      : meal.instructions;
+
+                    if (Array.isArray(instructionsArray)) {
+                      parsedInstructions = instructionsArray;
+                    }
+                  }
+                } catch (e) {
+                  console.error(`Failed to parse instructions for meal ID ${meal.id}:`, e);
+                  parsedInstructions = ['Instructions could not be loaded.'];
+                }
+        
+                try {
+                  if (meal.ingredients) {
+                     parsedIngredients = typeof meal.ingredients === 'string'
+                      ? JSON.parse(meal.ingredients)
+                      : meal.ingredients;
+                  }
+                } catch (e) {
+                  console.error(`Failed to parse ingredients for meal ID ${meal.id}:`, e);
+                }
+
                 return {
                     id: meal.id,
                     name: meal.name,
@@ -313,8 +339,8 @@ useEffect(() => {
                     protein: meal.protein,
                     carbs: meal.carbs,
                     fats: meal.fats,
-                    instructions: meal.instructions || [],
-                    ingredients: meal.ingredients || [],
+                    instructions: parsedInstructions,
+                    ingredients: Array.isArray(parsedIngredients) ? parsedIngredients : [],
                 };
           });
           setCommunityMeals(formattedMeals);
@@ -326,6 +352,25 @@ useEffect(() => {
 
     fetchCommunityMeals();
 }, [userId]);
+
+const handleMealImageUpdate = (mealId, newImageUrl) => {
+    setMealPlan(currentPlan => {
+        const newPlan = { ...currentPlan };
+        // We'll have to iterate through the nested structure to find the right meal
+        for (const mealType in newPlan) {
+            if (newPlan[mealType] && Array.isArray(newPlan[mealType])) {
+                const updatedMeals = newPlan[mealType].map(meal => {
+                    if (meal?.id === mealId) {
+                        return { ...meal, image: newImageUrl };
+                    }
+                    return meal;
+                });
+                newPlan[mealType] = updatedMeals;
+            }
+        }
+        return newPlan;
+    });
+};
 
   const handleGenerateRagMeal = async (mealType, dayIndex, mode) => {
     const toastId = toast.loading(`✨ Finding a new ${mealType.toLowerCase()}...`);
@@ -572,7 +617,7 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
                   target_carbs: userProfile.target_carbs,
                   target_fats: userProfile.target_fats,
               }}
-              setUserGoals={() => {}} // This can be handled within the modal or context now
+              setUserGoals={() => {}}
               mealPlan={mealPlan}
               pantryItems={pantryItems} 
               setMealPlan={setMealPlan}
@@ -584,7 +629,8 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
               setIsGoalsModalOpen={setIsGoalsModalOpen}
               cookbookMeals={cookbookMeals}
               communityMeals={communityMeals}
-              nutritionStats={nutritionStats} // Pass nutritionStats as a prop
+              nutritionStats={nutritionStats} 
+              onMealImageUpdate={handleMealImageUpdate}
             />
           )}
         </main>

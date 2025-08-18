@@ -142,11 +142,12 @@ interface CookbookProps {
   onOpenCookingModal: (meal: Meal) => void;
   session: any;
   mealRatings: Record<string, 'liked' | 'disliked'>;
-  setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
-}
-
-const Cookbook: React.FC<CookbookProps> = ({ meals, communityMeals, onOpenCookingModal, session, mealRatings, setMealRatings }) => {
-  const [activeView, setActiveView] = useState<'personal' | 'community'>('personal');
+  setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;  
+  activeView: 'personal' | 'community';  
+  setActiveView: React.Dispatch<React.SetStateAction<'personal' | 'community'>>;
+ }
+ 
+  const Cookbook: React.FC<CookbookProps> = ({ meals, communityMeals, onOpenCookingModal, session, mealRatings, setMealRatings, activeView, setActiveView }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterTag, setFilterTag] = useState('');
 

@@ -3,10 +3,10 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PantryManager from '../components/PantryManager';
 import EnhancedMealCard from './EnhancedMealCard';
-import Cookbook from '../components/Cookbook'; // Import the new Cookbook component
+import Cookbook from '../components/Cookbook';
 import {
     RefreshCw, ChevronLeft, ChevronRight, FileText, Check, Award, ShoppingBag,
-    Calendar, Utensils, Zap, ChefHat, Sparkles, Heart, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2, Pizza, Repeat, BookOpen // Import BookOpen icon
+    Calendar, Utensils, Zap, ChefHat, Sparkles, Heart, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2, Pizza, Repeat, BookOpen
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { ShopProduct } from '../smart_groceries/ShopProductsSection';
@@ -71,6 +71,8 @@ interface Props {
   cookbookMeals: Meal[];
   communityMeals: Meal[];
   nutritionStats: NutritionStats;
+  // ADD THIS PROP
+  onMealImageUpdate: (mealId: string, newImageUrl: string) => void;
 }
 
 interface ShoppingListTabProps {
@@ -154,7 +156,7 @@ const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
     </motion.div>
 );
 
-export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, communityMeals, nutritionStats }: Props) {
+export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, communityMeals, nutritionStats, onMealImageUpdate }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
@@ -166,7 +168,8 @@ export default function PantryAndMealPlanner({ userId, session, userGoals, setUs
   const [isLeftoversModalOpen, setIsLeftoversModalOpen] = useState(false);
   const [leftoverSourceMeal, setLeftoverSourceMeal] = useState(null);
   const [cookingModeMeal, setCookingModeMeal] = useState(null);
-  
+  const [cookbookView, setCookbookView] = useState<'personal' | 'community'>('personal');
+
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -346,8 +349,34 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
           <StickyNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
           <div className="pt-4">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                  <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} planMode={planMode} setPlanMode={setPlanMode} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onGenerateRagMeal={onGenerateRagMeal} onOpenLeftoversModal={handleOpenLeftoversModal} onOpenCookingModal={handleOpenCookingModal} />
-              </div>
+                <MealPlanTab 
+                    key="meal-plan-tab" 
+                    isMobileApp={isMobileApp} 
+                    mobileMealTypes={mobileMealTypes} 
+                    userId={userId} 
+                    session={session} 
+                    mealPlan={mealPlan} 
+                    setMealPlan={setMealPlan} 
+                    onOpenGoalsModal={() => setIsGoalsModalOpen(true)} 
+                    planMode={planMode} 
+                    setPlanMode={setPlanMode} 
+                    mealRatings={mealRatings} 
+                    setMealRatings={setMealRatings} 
+                    onMealSwap={onMealSwap} 
+                    nutritionStats={nutritionStats} 
+                    userGoals={userGoals} 
+                    currentDayIndex={currentDayIndex} 
+                    setCurrentDayIndex={setCurrentDayIndex} 
+                    onMealDelete={onMealDelete} 
+                    preferredStore={preferredStore} 
+                    setPreferredStore={setPreferredStore} 
+                    onUpdateMealStatus={handleUpdateMealStatus} 
+                    onGenerateRagMeal={onGenerateRagMeal} 
+                    onOpenLeftoversModal={handleOpenLeftoversModal} 
+                    onOpenCookingModal={handleOpenCookingModal} 
+                    onMealImageUpdate={onMealImageUpdate} 
+                />              
+                </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                   <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} /></div>
               </div>
@@ -363,6 +392,8 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
                             session={session}
                             mealRatings={mealRatings}
                             setMealRatings={setMealRatings}
+                            activeView={cookbookView}
+                            setActiveView={setCookbookView}
                         />
                 </div>
               </div>
@@ -375,8 +406,35 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
           <DesktopNav activeTab={activeTab} setActiveTab={setActiveTab} />
           <div className="px-4 sm:px-0">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                  <MealPlanTab key="meal-plan-tab" isMobileApp={isMobileApp} mobileMealTypes={mobileMealTypes} userId={userId} session={session} mealPlan={mealPlan} setMealPlan={setMealPlan} onOpenGoalsModal={() => setIsGoalsModalOpen(true)} planMode={planMode} setPlanMode={setPlanMode} mealRatings={mealRatings} setMealRatings={setMealRatings} onMealSwap={onMealSwap} onGenerateRagMeal={onGenerateRagMeal} nutritionStats={nutritionStats} userGoals={userGoals} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} onMealDelete={onMealDelete} preferredStore={preferredStore} setPreferredStore={setPreferredStore} onUpdateMealStatus={handleUpdateMealStatus} onOpenLeftoversModal={handleOpenLeftoversModal} onClearPlan={handleClearPlan} onOpenCookingModal={handleOpenCookingModal} />
-              </div>
+                <MealPlanTab 
+                    key="meal-plan-tab" 
+                    isMobileApp={isMobileApp} 
+                    mobileMealTypes={mobileMealTypes} 
+                    userId={userId} 
+                    session={session} 
+                    mealPlan={mealPlan} 
+                    setMealPlan={setMealPlan} 
+                    onOpenGoalsModal={() => setIsGoalsModalOpen(true)} 
+                    planMode={planMode} 
+                    setPlanMode={setPlanMode} 
+                    mealRatings={mealRatings} 
+                    setMealRatings={setMealRatings} 
+                    onMealSwap={onMealSwap} 
+                    onGenerateRagMeal={onGenerateRagMeal} 
+                    nutritionStats={nutritionStats} 
+                    userGoals={userGoals} 
+                    currentDayIndex={currentDayIndex} 
+                    setCurrentDayIndex={setCurrentDayIndex} 
+                    onMealDelete={onMealDelete} 
+                    preferredStore={preferredStore} 
+                    setPreferredStore={setPreferredStore} 
+                    onUpdateMealStatus={handleUpdateMealStatus} 
+                    onOpenLeftoversModal={handleOpenLeftoversModal} 
+                    onClearPlan={handleClearPlan} 
+                    onOpenCookingModal={handleOpenCookingModal} 
+                    onMealImageUpdate={onMealImageUpdate}
+                />              
+                </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                   <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} />
               </div>
@@ -391,6 +449,8 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
                         session={session}
                         mealRatings={mealRatings}
                         setMealRatings={setMealRatings}
+                        activeView={cookbookView}
+                        setActiveView={setCookbookView}
                     />
               </div>
           </div>
@@ -492,7 +552,7 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
 // =================================================================
 // MAIN MEAL PLAN TAB - Receives planMode as a prop
 // =================================================================
-function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, onGenerateRagMeal, mealRatings, setMealRatings, onMealSwap, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal, onClearPlan, onOpenCookingModal, nutritionStats }) {  
+function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, onGenerateRagMeal, mealRatings, setMealRatings, onMealSwap, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal, onClearPlan, onOpenCookingModal, nutritionStats, onMealImageUpdate }) {  
 
     const weekData = useMemo(() => {
     // This logic robustly calculates the start of the week (Monday)
@@ -669,28 +729,53 @@ const dailyNutritionStats = useMemo(() => {
         <AnimatePresence mode="wait">
           <motion.div key={currentDayIndex} initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={{ duration: 0.3 }} className={isMobileApp ? "space-y-4" : "contents"}>
             {mobileMealTypes.map(({ name }, index) => {
-                // Get all info for the currently viewed day from our master list
                 const currentDayData = weekData[currentDayIndex];
                 const absoluteDayIndex = currentDayData.backendIndex;
                 const targetDate = currentDayData.date;
-
                 const mealForThisCard = mealPlan?.[name]?.[absoluteDayIndex];
-
-                // Use the timezone-safe formatting on the correct date object
                 const year = targetDate.getFullYear();
                 const month = String(targetDate.getMonth() + 1).padStart(2, '0');
                 const day = String(targetDate.getDate()).padStart(2, '0');
                 const dateString = `${year}-${month}-${day}`;
 
               return isMobileApp ? (
-                <ModernMealCard key={`${name}-${absoluteDayIndex}`} meal={mealForThisCard} mealType={name} index={index} onGenerate={(mode) => onMealSwap(mealForThisCard, name, dateString, absoluteDayIndex, mode)} session={session} mealRatings={mealRatings} setMealRatings={setMealRatings} onDelete={() => onMealDelete(mealForThisCard?.plan_item_id, name, absoluteDayIndex)} onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard?.plan_item_id, status, name, absoluteDayIndex)} onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)} onOpenCookingModal={onOpenCookingModal} />
+                <ModernMealCard 
+                  key={`${name}-${absoluteDayIndex}`} 
+                  meal={mealForThisCard} 
+                  mealType={name} 
+                  index={index} 
+                  onGenerate={(mode) => onMealSwap(mealForThisCard, name, dateString, absoluteDayIndex, mode)} 
+                  session={session} 
+                  mealRatings={mealRatings} 
+                  setMealRatings={setMealRatings} 
+                  onDelete={() => onMealDelete(mealForThisCard?.plan_item_id, name, absoluteDayIndex)} 
+                  onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard?.plan_item_id, status, name, absoluteDayIndex)} 
+                  onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)} 
+                  onOpenCookingModal={onOpenCookingModal} 
+                  onMealImageUpdate={onMealImageUpdate}
+                />
               ) : (
-                <EnhancedMealCard key={name} meal={mealForThisCard} mealType={name} userId={userId} session={session} mealRatings={mealRatings} setMealRatings={setMealRatings} onGenerate={(mode) => onMealSwap(mealForThisCard, name, dateString, absoluteDayIndex, mode)} onDelete={() => onMealDelete(mealForThisCard?.plan_item_id, name, absoluteDayIndex)} onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard?.plan_item_id, status, name, absoluteDayIndex)} onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)} onOpenCookingModal={onOpenCookingModal} />
+                <EnhancedMealCard 
+                  key={name} 
+                  meal={mealForThisCard} 
+                  mealType={name} 
+                  userId={userId} 
+                  session={session} 
+                  mealRatings={mealRatings} 
+                  setMealRatings={setMealRatings} 
+                  onGenerate={(mode) => onMealSwap(mealForThisCard, name, dateString, absoluteDayIndex, mode)} 
+                  onDelete={() => onMealDelete(mealForThisCard?.plan_item_id, name, absoluteDayIndex)} 
+                  onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard?.plan_item_id, status, name, absoluteDayIndex)} 
+                  onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)} 
+                  onOpenCookingModal={onOpenCookingModal} 
+                  onMealImageUpdate={onMealImageUpdate} 
+                />
               );
             })}
           </motion.div>
         </AnimatePresence>
-      </motion.div>
+      </motion.div>   
+ 
       
       {/* ✅ CHANGE: Conditionally render the summary so it's hidden on mobile */}
       {!isMobileApp && <DailyNutritionSummary dailyStats={dailyNutritionStats} userGoals={userGoals} />}
@@ -809,7 +894,7 @@ const ActionButtons = ({ onOpenGoalsModal, onOpenGenerateModal }) => (
   </motion.div>
 );
 
-const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRatings, setMealRatings, onDelete, onUpdateMealStatus, onOpenLeftoversModal, onOpenCookingModal }) => {    const [isExpanded, setIsExpanded] = useState(false);
+const ModernMealCard = ({ meal, mealType, index, onGenerate, session, mealRatings, setMealRatings, onDelete, onUpdateMealStatus, onOpenLeftoversModal, onOpenCookingModal, onMealImageUpdate }) => {    const [isExpanded, setIsExpanded] = useState(false);
     const [showSwapOptions, setShowSwapOptions] = useState(false);
     const swapOptionsRef = useRef(null);
     const handleRateMeal = async (rating) => {
