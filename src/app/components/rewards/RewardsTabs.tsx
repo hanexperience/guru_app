@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AvailableRewards from "./AvailableRewards";
 import { RedemptionHistory } from "./RedemptionHistory";
 import BetaMessage from "./BetaMessage";
-import Leaderboard from '../Leaderboard'; // This now correctly points to the file from Step 1
+import Leaderboard from '../Leaderboard';
 
+// Ensure this interface includes the 'category' property
 export interface RewardExperience {
   id: number;
   title: string;
@@ -14,6 +15,7 @@ export interface RewardExperience {
   points: number;
   savings: string;
   expires: string;
+  category: string;
   postcode: string; 
 }
 
@@ -23,24 +25,76 @@ interface RewardsTabsProps {
   userLocation: string | null; 
 }
 
-const betaPostcodes = ['3195', '3196', '3197'];
+const betaPostcodes = ['3195', '3196', '3197', '3173', '3201', '3198'];
 
 export default function RewardsTabs({ availableExperiences, userPoints, userLocation }: RewardsTabsProps) {
   const [activeTab, setActiveTab] = useState<"available" | "progress" | "history">("available");
+  
+  // New state for category filter and expand/collapse functionality
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const isUserInBetaArea = userLocation ? betaPostcodes.includes(userLocation.trim()) : false;
   
+  // Memoize the list of unique categories
+  const categories = useMemo(() => {
+    const uniqueCategories = [...new Set(availableExperiences.map(exp => exp.category))];
+    return ["All", ...uniqueCategories];
+  }, [availableExperiences]);
+
   const tabContent = () => {
     switch (activeTab) {
       case "available":
-        const filteredExperiences = availableExperiences.filter(exp => betaPostcodes.includes(exp.postcode));
-        return isUserInBetaArea ? (
-          <AvailableRewards 
-            availableExperiences={filteredExperiences} 
-            userPoints={userPoints} 
-          />
-        ) : (
-          <BetaMessage />
+        // Filter experiences first by beta postcodes, then by the selected category
+        const betaExperiences = availableExperiences.filter(exp => betaPostcodes.includes(exp.postcode));
+        
+        const filteredByCategory = selectedCategory === "All"
+          ? betaExperiences
+          : betaExperiences.filter(exp => exp.category === selectedCategory);
+
+        // Determine which experiences to show based on the expanded state
+        const experiencesToShow = isExpanded ? filteredByCategory : filteredByCategory.slice(0, 6);
+
+        if (!isUserInBetaArea) {
+          return <BetaMessage />;
+        }
+
+        return (
+          <div>
+            {/* Category Filter Buttons */}
+            <div className="flex flex-wrap gap-2 mb-6">
+              {categories.map(category => (
+                <button
+                  key={category}
+                  onClick={() => setSelectedCategory(category)}
+                  className={`px-4 py-2 text-sm font-medium rounded-full transition ${
+                    selectedCategory === category
+                      ? 'bg-emerald-500 text-white'
+                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+
+            <AvailableRewards 
+              availableExperiences={experiencesToShow} 
+              userPoints={userPoints} 
+            />
+
+            {/* Show More/Less Button */}
+            {filteredByCategory.length > 6 && (
+              <div className="text-center mt-6">
+                <button
+                  onClick={() => setIsExpanded(!isExpanded)}
+                  className="px-6 py-2 font-semibold text-emerald-600 bg-white border-2 border-emerald-500 rounded-full hover:bg-emerald-50 transition"
+                >
+                  {isExpanded ? 'Show Less' : 'Show More'}
+                </button>
+              </div>
+            )}
+          </div>
         );
       
       case "progress":
@@ -82,7 +136,7 @@ export default function RewardsTabs({ availableExperiences, userPoints, userLoca
       <div className="min-h-[200px]">
         <AnimatePresence mode="wait">
           <motion.div
-            key={activeTab}
+            key={activeTab + selectedCategory} // Add selectedCategory to key to re-trigger animation on filter change
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}

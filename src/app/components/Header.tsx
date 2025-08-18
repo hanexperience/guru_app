@@ -176,7 +176,7 @@ const getPremiumTooltip = () => {
         'Authorization': `Bearer ${session.access_token}`, // <-- This is the critical fix
       };
 
-      const response = await fetch(`${API_URL}/create-checkout-session`, {
+      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create-checkout-session`, {
         method: 'POST',
         headers: headers, // <-- Use the new headers object
         // NOTE: The body is no longer needed because your function now gets the user from the token
@@ -213,6 +213,7 @@ const mobileNavItems = [
   { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
   { action: toggleChat, label: "Assistant", icon: MessageSquare },
   { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
+  { href: "/nutrition_dashboard", label: "Prep", icon: Award },
   { href: "/rewards", label: "Rewards", icon: Award },
 ];
   return (

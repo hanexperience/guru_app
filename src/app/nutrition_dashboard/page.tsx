@@ -297,6 +297,7 @@ const fetchMealPlan = async () => {
       // Get the Railway URL from your environment variables
       // Make sure you have a .env.local file with NEXT_PUBLIC_RAILWAY_APP_URL
       const railwayAppUrl = process.env.NEXT_PUBLIC_RAILWAY_APP_URL;
+      console.log("Attempting to fetch from:", railwayAppUrl); // Add this line
 
       const response = await fetch(`${railwayAppUrl}/generate-rag-meal`, {
         method: 'POST',
@@ -538,7 +539,8 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
               onMealDelete={handleMealDelete}
               isGoalsModalOpen={isGoalsModalOpen}
               setIsGoalsModalOpen={setIsGoalsModalOpen}
-              cookbookMeals={cookbookMeals} // Pass cookbook meals down
+              cookbookMeals={cookbookMeals}
+              nutritionStats={nutritionStats} // Pass nutritionStats as a prop
             />
           )}
         </main>
