@@ -73,11 +73,13 @@ interface Props {
   nutritionStats: NutritionStats;
   // ADD THIS PROP
   onMealImageUpdate: (mealId: string, newImageUrl: string) => void;
+  onShowHistory: (id: number, name: string) => void;
 }
 
 interface ShoppingListTabProps {
   shoppingList: ShopProduct[];
   isLoading: boolean;
+  onShowHistory: (id: number, name: string) => void;
 }
 
 const DailyNutritionSummary = ({ dailyStats, userGoals }) => {
@@ -156,7 +158,7 @@ const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
     </motion.div>
 );
 
-export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, communityMeals, nutritionStats, onMealImageUpdate }: Props) {
+export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, communityMeals, nutritionStats, onMealImageUpdate, onShowHistory }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
@@ -378,7 +380,7 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
                 />              
                 </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
-                  <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} /></div>
+                  <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={onShowHistory} /></div>
               </div>
               <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
                   <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
@@ -436,7 +438,7 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
                 />              
                 </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
-                  <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} />
+                  <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={onShowHistory} />
               </div>
               <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
                   <PantryManager isActive={activeTab === 'Pantry Manager'} />
@@ -1218,7 +1220,7 @@ const DesktopNutritionStats = ({ nutritionStats, userGoals }) => (
 );
 
 // FIX: Update the function signature to use the correct props interface
-function ShoppingListTab({ shoppingList, isLoading }: ShoppingListTabProps) {
+function ShoppingListTab({ shoppingList, isLoading, onShowHistory }: ShoppingListTabProps) {
   const { selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
 
   useEffect(() => {
@@ -1283,6 +1285,7 @@ function ShoppingListTab({ shoppingList, isLoading }: ShoppingListTabProps) {
                       selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
                       onQuantityChange={handleQuantityChange}
                       theme="light"
+                      onShowHistory={onShowHistory}
                       woolworths={p.vendor === 'woolworths'}
                       coles={p.vendor === 'coles'}
                   />

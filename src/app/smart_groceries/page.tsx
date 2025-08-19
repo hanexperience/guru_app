@@ -28,6 +28,7 @@ import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt';
 import { SpecialsFilterType } from "../components/EnhancedControls"; // <-- Import the type
 import RelatedSpecials from '../components/RelatedSpecials'; // Import the new component
 import { useUserData } from "@/contexts/UserDataContext";
+import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
 
 
 // --- NEW: Define the updated, more specific tour steps ---
@@ -194,6 +195,13 @@ export default function SmartGroceries() {
 
   const effectiveCompleteSetup = (extensionInstalled || isMobileApp) && onboardingComplete && totalInvoices > 0;
 
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [historyData, setHistoryData] = useState<PriceHistoryEntry[]>([]);
+  const [selectedProductForHistory, setSelectedProductForHistory] = useState<{ id: number; name: string } | null>(null);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+
+
+  
   // This useEffect is simplified. It no longer needs to fetch onboarding status.
   useEffect(() => {
     if (!userId) return;
@@ -687,6 +695,35 @@ const handleQuantityChange = useCallback(
     });
   };
 
+  const handleShowPriceHistory = useCallback(async (productId: number, productName: string) => {
+    console.log("1. Click handler fired! Setting modal to open."); // <-- ADD THIS
+
+    setSelectedProductForHistory({ id: productId, name: productName });
+    setIsHistoryModalOpen(true);
+    setIsHistoryLoading(true);
+    setHistoryData([]); // Clear old data
+
+    try {
+      // Use the URL of your deployed Supabase function
+      const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/get-price-history`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify({ productId }),
+      });
+      if (!response.ok) throw new Error("Failed to fetch price history");
+      const data = await response.json();
+      setHistoryData(data.history || []);
+    } catch (error) {
+      console.error("Error fetching price history:", error);
+      setHistoryData([]); // Ensure data is cleared on error
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  }, []);
+
   const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
     const allItems = Object.values(sourceData ?? {})
       .flat()
@@ -810,21 +847,22 @@ const handleQuantityChange = useCallback(
                     <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
                         {items.map((item) => {
                             return (
-                                <ShopProductCard
-                                    key={item.id}
-                                    {...item}
-                                    id={item.id}
-                                    price={item.price || 0}
-                                    product_name={item.item_name}
-                                    onQuantityChange={handleQuantityChange}
-                                    selectedQuantity={selectedItems[item.id]?.quantity || 0}
-                                    theme={theme}
-                                    woolworths={!!item.woolworths_product_id}
-                                    coles={!!item.coles_product_id}
-                                    was_price={item.was_price}
-                                    save_amount={item.save_amount}
-                                    predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
-                                />
+                              <ShopProductCard
+                                  key={item.id}
+                                  {...item}
+                                  id={item.id}
+                                  price={item.price || 0}
+                                  product_name={item.item_name}
+                                  onQuantityChange={handleQuantityChange}
+                                  onShowHistory={handleShowPriceHistory} // <-- ADD THIS LINE
+                                  selectedQuantity={selectedItems[item.id]?.quantity || 0}
+                                  theme={theme}
+                                  woolworths={!!item.woolworths_product_id}
+                                  coles={!!item.coles_product_id}
+                                  was_price={item.was_price}
+                                  save_amount={item.save_amount}
+                                  predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
+                              />
                             );
                         })}
                     </motion.div>
@@ -834,32 +872,33 @@ const handleQuantityChange = useCallback(
     );
 };
 
-  const renderShopView = () => (
-    <ShopProductsSection
-      products={shopProducts}
-      isLoading={isShopLoading}
-      theme={theme}
-      selectedItems={selectedItems}
-      onQuantityChange={handleQuantityChange} 
-      currentPage={shopCurrentPage}
-      totalPages={shopTotalPages}
-      onPageChange={setShopCurrentPage}
-    />
-  );
+    const renderShopView = () => (
+      <ShopProductsSection
+        products={shopProducts}
+        isLoading={isShopLoading}
+        theme={theme}
+        selectedItems={selectedItems}
+        onQuantityChange={handleQuantityChange}
+        onShowHistory={handleShowPriceHistory} // <-- ADD THIS LINE
+        currentPage={shopCurrentPage}
+        totalPages={shopTotalPages}
+        onPageChange={setShopCurrentPage}
+      />
+    );
 
-    const renderSpecialsView = () => (
-    <ShopProductsSection
-      products={specialsProducts}
-      isLoading={isSpecialsLoading}
-      theme={theme}
-      selectedItems={selectedItems}
-      onQuantityChange={handleQuantityChange}
-      currentPage={1} // For simplicity, we'll start with no pagination on this tab
-      totalPages={1}
-      onPageChange={() => {}}
-    />
-  );
-
+  const renderSpecialsView = () => (
+      <ShopProductsSection
+        products={specialsProducts}
+        isLoading={isSpecialsLoading}
+        theme={theme}
+        selectedItems={selectedItems}
+        onQuantityChange={handleQuantityChange}
+        onShowHistory={handleShowPriceHistory} // <-- ADD THIS LINE
+        currentPage={1}
+        totalPages={1}
+        onPageChange={() => {}}
+      />
+    );
   const renderPriceComparisonView = () => {
     if (loadingAlternatives) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
@@ -909,6 +948,14 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
         toggleTheme={toggleTheme}
         subscriptionStatus={subscriptionStatus}
         trialEndsAt={trialEndsAt}
+      />
+            <PriceHistoryModal
+        isOpen={isHistoryModalOpen}
+        onClose={() => setIsHistoryModalOpen(false)}
+        productName={selectedProductForHistory?.name || ''}
+        history={historyData}
+        isLoading={isHistoryLoading}
+        theme={theme}
       />
       <div className="flex h-[calc(100vh-4rem)] pt-16">
         <div className="hidden lg:block">
@@ -969,6 +1016,7 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                     products={relatedSpecials}
                     selectedItems={selectedItems}
                     onQuantityChange={handleQuantityChange}
+                    onShowHistory={handleShowPriceHistory} // <-- ADD THIS LINE
                     theme={theme}
                   />
                 )}

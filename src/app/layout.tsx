@@ -11,7 +11,7 @@ import { Toaster } from 'react-hot-toast';
 
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider } from "@/contexts/ChatContext";
-import { UserDataProvider } from '@/contexts/UserDataContext'; // 1. Import the new provider
+import { UserDataProvider } from '@/contexts/UserDataContext';
 import AppShell from "./AppShell";
 import SessionListener from "./components/SessionListener";
 
@@ -26,7 +26,6 @@ const geistMono = Geist_Mono({
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   return (
-    // 2. Wrap your existing providers with the UserDataProvider
     <UserDataProvider>
       <ChatProvider>
         <CartProvider>
@@ -89,6 +88,8 @@ export default function RootLayout({
                     <AppLayout>{children}</AppLayout>
                 )}
                 <Toaster position="top-right" />
+                {/* --- ADD THIS DIV FOR THE MODAL PORTAL --- */}
+                <div id="modal-root"></div>
             </body>
         </html>
     );

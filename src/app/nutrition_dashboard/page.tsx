@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef,useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
@@ -19,11 +19,14 @@ import moment from "moment";
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
 import GoalsAndPreferencesModal from '../components/GoalsAndPreferencesModal'; // Import the new modal
+
 import { useUserData } from "@/contexts/UserDataContext";
+import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
 
 type UserGoals = {
   target_calories: number | null;
   target_protein: number | null;
+
   target_carbs: number | null;
   target_fats: number | null;
 };
@@ -64,6 +67,10 @@ export default function HealthNutritionDashboard() {
   const [isReadyForPlan, setIsReadyForPlan] = useState(false);
   const [communityMeals, setCommunityMeals] = useState<Meal[]>([]);
 
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [historyData, setHistoryData] = useState<PriceHistoryEntry[]>([]);
+  const [selectedProductForHistory, setSelectedProductForHistory] = useState<{ id: number; name: string } | null>(null);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   // Other states remain the same...
   const [pantryItems, setPantryItems] = useState([]);
   const [recentlyGeneratedMeals, setRecentlyGeneratedMeals] = useState<string[]>([]);
@@ -466,6 +473,30 @@ const handleMealImageUpdate = (mealId, newImageUrl) => {
     }
   }, [mealPlan]);
 
+  const handleShowPriceHistory = useCallback(async (productId: number, productName: string) => {
+    setSelectedProductForHistory({ id: productId, name: productName });
+    setIsHistoryModalOpen(true);
+    setIsHistoryLoading(true);
+    setHistoryData([]);
+
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/get-price-history`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify({ productId }),
+      });
+      if (!response.ok) throw new Error("Failed to fetch price history");
+      const data = await response.json();
+      setHistoryData(data.history || []);
+    } catch (error) {
+      console.error("Error fetching price history:", error);
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  }, []);
 
     const handleMealDelete = async (planItemId, mealType, dayIndex) => {
         if (!planItemId) {
@@ -642,6 +673,7 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
               cookbookMeals={cookbookMeals}
               communityMeals={communityMeals}
               nutritionStats={nutritionStats} 
+              onShowHistory={handleShowPriceHistory}
               onMealImageUpdate={(mealId, newImageUrl) => {
                 handleMealImageUpdate(mealId, newImageUrl);
               }}
@@ -649,6 +681,14 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
             />
           )}
         </main>
+              <PriceHistoryModal
+        isOpen={isHistoryModalOpen}
+        onClose={() => setIsHistoryModalOpen(false)}
+        productName={selectedProductForHistory?.name || ''}
+        history={historyData}
+        isLoading={isHistoryLoading}
+        theme={theme as 'light' | 'dark'}
+      />
       </div>
       
       <GoalsAndPreferencesModal

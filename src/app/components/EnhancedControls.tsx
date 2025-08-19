@@ -3,7 +3,7 @@ import React, { useState, FC, ReactNode } from "react";
 import Image from 'next/image';
 import { Filter, Star, Sparkles, CheckSquare, XSquare, ChevronDown, Percent, Zap, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
 import GrocerySearch from "../components/groceries/GrocerySearch";
-import { ApiCategory, Vendor } from "./ShopProductsSection";
+import { ApiCategory, Vendor } from "../smart_groceries/ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { DesktopSpecialsSection, MobileSpecialsSection } from './SpecialsFilterControls';
 import { motion } from "framer-motion";

@@ -2,7 +2,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
-import { Minus, Plus, Zap } from 'lucide-react';
+// --- 1. Import the new icon ---
+import { Minus, Plus, Zap, BarChart2 } from 'lucide-react';
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 
@@ -18,6 +19,8 @@ export interface ShopProductCardProps {
   category: string;
   selectedQuantity: number;
   onQuantityChange: (id: number, delta: number, price?: number, wasPrice?: number) => void;
+  // --- 2. Add the new prop for the click handler ---
+  onShowHistory: (id: number, name: string) => void;
   theme: 'light' | 'dark';
   woolworths?: boolean;
   coles?: boolean;
@@ -27,6 +30,7 @@ export interface ShopProductCardProps {
 }
 
 const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = ({ store, className }) => {
+  // ... (This component remains unchanged)
   const src = store === "woolworths" ? WoolLogo : ColesLogo;
   return (
     <motion.div
@@ -42,6 +46,7 @@ const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = (
 };
 
 const StorePrice: React.FC<{ store: 'woolworths' | 'coles'; price?: number }> = ({ store, price }) => {
+  // ... (This component remains unchanged)
   if (price === undefined) return null;
   return (
     <div className="flex items-center gap-1">
@@ -64,6 +69,8 @@ function ShopProductCard({
   category,
   selectedQuantity,
   onQuantityChange,
+  // --- 3. Destructure the new prop ---
+  onShowHistory,
   theme,
   woolworths,
   coles,
@@ -81,16 +88,17 @@ function ShopProductCard({
   const isRecommended = predicted_quantity && predicted_quantity > 0;
 
   const renderSpecialBadge = () => {
+    // ... (This function remains unchanged)
     if (special_tier === 'half_price') {
       return (
-        <div className="absolute top-2 left-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
+        <div className="absolute top-2 left-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 z-10">
           <Zap size={14} /> HALF PRICE
         </div>
       );
     }
     if (special_tier === 'big_discount') {
       return (
-        <div className="absolute top-2 left-2 bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
+        <div className="absolute top-2 left-2 bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 z-10">
           <Zap size={14} /> BIG SAVE
         </div>
       );
@@ -111,13 +119,27 @@ function ShopProductCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
     >
-      {renderSpecialBadge()}
-      {/* Store Badges */}
-      <div className="absolute top-2 left-2 flex space-x-1.5 z-10">
-        {woolworths && <Badge store="woolworths" />}
-        {coles && <Badge store="coles" />}
-      </div>
+      {/* --- 4. Add the new clickable icon button --- */}
+      <button
+        onClick={() => onShowHistory(id, product_name)}
+        className="absolute top-2 right-2 z-20 p-1.5 bg-gray-500/30 backdrop-blur-sm rounded-full text-white hover:bg-emerald-500/80 transition-colors"
+        aria-label="Show price history"
+      >
+        <BarChart2 size={16} />
+      </button>
 
+      {renderSpecialBadge()}
+      
+      {/* Store Badges - Adjusted z-index if no special badge */}
+      {!special_tier || special_tier === 'none' ? (
+          <div className="absolute top-2 left-2 flex space-x-1.5 z-10">
+            {woolworths && <Badge store="woolworths" />}
+            {coles && <Badge store="coles" />}
+          </div>
+      ) : null}
+
+      {/* ... (The rest of the component remains the same) ... */}
+      
       {/* Product Image */}
       <div className="relative mb-2 flex items-center justify-center h-24 w-full">
         {image_url ? (
@@ -147,7 +169,6 @@ function ShopProductCard({
             <span className={`text-base font-bold ${isOnSale ? 'text-red-500' : (isDark ? 'text-white' : 'text-black')}`}>
               ${price.toFixed(2)}
             </span>
-            {/* ✅ FIX: Use the 'isOnSale' boolean to decide whether to show the crossed-out price */}
             {isOnSale && parsedWasPrice && (
               <span className="text-xs line-through text-gray-400">
                 ${parsedWasPrice.toFixed(2)}

@@ -21,13 +21,15 @@ export interface ShopProduct {
   coles_product_id?: string;    
 }
 
-// --- NEW, SIMPLIFIED PROPS ---
+// --- PROPS INTERFACE ---
 export interface ShopProductsSectionProps {
   products: ShopProduct[];
   isLoading: boolean;
   theme: "light" | "dark";
   selectedItems: Record<number, { quantity: number; price: number }>;
   onQuantityChange: (db_id: number, delta: number, price: number, wasPrice?: number) => void;
+  // --- 1. ADD THIS NEW PROP ---
+  onShowHistory: (id: number, name: string) => void;
   canonical_department?: string; 
   currentPage: number;
   totalPages: number;
@@ -40,6 +42,8 @@ export default function ShopProductsSection({
   theme,
   selectedItems,
   onQuantityChange,
+  // --- 2. DESTRUCTURE THE NEW PROP ---
+  onShowHistory,
   currentPage,
   totalPages,
   onPageChange,
@@ -57,7 +61,6 @@ export default function ShopProductsSection({
     return <div className="flex justify-center items-center py-16"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
   }
 
-  // ✅ FIX: Enhanced empty state message
   if (products.length === 0) {
     return (
         <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
@@ -75,7 +78,6 @@ return (
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
           <ShopProductCard
-
             key={`${p.vendor}-${p.id}`}
             id={p.db_id}
             was_price={p.was_price ?? undefined}
@@ -83,10 +85,10 @@ return (
             image_url={p.image_url ?? undefined}
             product_name={p.product_name}
             price={p.price ?? 0}
-            category={p.category_path ?? p.canonical_department ?? "Uncategorized"}
+            category={p.category_path ?? "Uncategorized"}
             selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
             onQuantityChange={onQuantityChange}
-            
+            onShowHistory={onShowHistory}
             theme={theme}
             woolworths={p.vendor === 'woolworths'}
             coles={p.vendor === 'coles'}
