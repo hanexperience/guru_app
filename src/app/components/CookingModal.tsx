@@ -112,11 +112,11 @@ export default function CookingModal({ meal, onClose, session, onMealImageUpdate
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
         transition={{ type: "spring", damping: 30, stiffness: 300 }}
-        className={`bg-white/95 backdrop-blur-md w-full ${
-          isMobileApp 
-            ? 'h-full max-h-screen rounded-none' // Full screen on mobile
-            : 'max-w-2xl max-h-[90vh] rounded-3xl' // Windowed on desktop
-        } shadow-2xl overflow-hidden border border-white/50 flex flex-col`}
+    className={`bg-white/95 backdrop-blur-md w-full ${
+    isMobileApp 
+        ? 'h-[100dvh] rounded-none' // Use dynamic viewport height
+        : 'max-w-2xl max-h-[90vh] rounded-3xl'
+    } shadow-2xl overflow-hidden border border-white/50 flex flex-col`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile-Optimized Header */}
@@ -370,7 +370,7 @@ export default function CookingModal({ meal, onClose, session, onMealImageUpdate
                     </div>
                   </div>
 
-                  <div className={`flex gap-3 ${isMobileApp ? 'pb-2' : ''}`}>
+                <div className={`flex gap-3 ${isMobileApp ? 'pb-[calc(0.5rem+env(safe-area-inset-bottom))]' : ''}`}>
                     <button
                       onClick={prevStep}
                       disabled={currentStep === 0}
