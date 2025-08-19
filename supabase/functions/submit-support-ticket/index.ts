@@ -1,12 +1,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 import { serve } from 'https://deno.land/std@0.178.0/http/server.ts';
 
-// FIX: Define a list of websites that are allowed to access this function
-const allowedOrigins = [
-  'http://localhost:3000',
-  'http://127.0.0.1:3000', // Add this line
-  // Add your production URL here, e.g., 'https://your-app.com'
-];
+  const allowedOrigins = [
+    'http://127.0.0.1:3000',
+    'http://localhost:3000',
+    'http://localhost',
+    'capacitor://localhost',
+    'https://enjoycovered.com' // <-- IMPORTANT: Add your production URL here!
+  ];
 
 serve(async (req) => {
   // This block dynamically sets the correct CORS headers based on the request
