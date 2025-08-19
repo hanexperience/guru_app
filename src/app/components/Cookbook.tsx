@@ -174,6 +174,7 @@ interface CookbookProps {
     }
   };
   
+  
   const personalCookbookMeals = meals.filter(meal => mealRatings[meal.id] === 'liked');
   const allTags = Array.from(new Set(meals.flatMap(meal => meal.tags || [])));
   const mealsToDisplay = activeView === 'personal' ? personalCookbookMeals : communityMeals;

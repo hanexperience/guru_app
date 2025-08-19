@@ -215,6 +215,7 @@ export default function EnhancedMealCard({
       </motion.div>
     );
   }
+  const hasImage = !!meal.image;
 
   const unusedCount = meal?.ingredients?.filter(i => i.unused).length || 0;
   const rating = meal ? mealRatings[meal.id] : null;
@@ -236,7 +237,7 @@ export default function EnhancedMealCard({
       )}
 
       <div className="relative h-52 overflow-hidden">
-        {meal.image && meal.status !== 'EATEN_OUT' ? (
+        {hasImage && meal.status !== 'EATEN_OUT' ? (
           <>
             <img
               src={meal.image}
@@ -256,7 +257,7 @@ export default function EnhancedMealCard({
         )}
         
         <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-start z-20">
-          <div className="flex items-center gap-2 px-3 py-2 bg-white/20 backdrop-blur-md rounded-full border border-white/30">
+          <div className="flex items-center gap-2 px-3 py-2 bg-white/20 backdrop-blur-md rounded-full border border-white/30 mr-1">
             {getMealIcon()}
             <span className="font-medium text-white text-sm">{mealType}</span>
           </div>
@@ -328,7 +329,7 @@ export default function EnhancedMealCard({
           </div>
         )}
         <div className="absolute bottom-0 left-0 right-0 p-4">
-            <h1 className="text-white font-bold text-2xl md:text-3xl leading-tight drop-shadow-lg mb-1">
+          <h1 className="text-white font-bold text-2xl leading-tight drop-shadow-lg mb-1">
             {meal.name}
           </h1>
         </div>

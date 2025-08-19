@@ -9,9 +9,10 @@ interface ImageUploadButtonProps {
   onUploadSuccess: (newImageUrl: string) => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
+  variant?: 'card' | 'modal'; // New optional prop
 }
 
-export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, setIsLoading }: ImageUploadButtonProps) {
+export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, setIsLoading, variant = 'card' }: ImageUploadButtonProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleButtonClick = () => {
@@ -50,7 +51,6 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
 
       const publicUrl = publicUrlData.publicUrl;
 
-      // Now, update the meal record in the 'meals' table
       const { error: updateError } = await supabase
         .from('meals')
         .update({ image: publicUrl })
@@ -69,6 +69,20 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
     }
   };
 
+  // Define styles based on the variant prop
+  const buttonStyles = {
+    card: {
+      buttonClasses: 'p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-all shadow-md',
+      iconClasses: 'text-white size-18',
+    },
+    modal: {
+      buttonClasses: 'w-16 h-16 rounded-full bg-transparent hover:bg-gray-100 text-black shadow-lg disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center transition-all',
+      iconClasses: 'text-gray-700 size-36',
+    },
+  };
+  
+  const currentStyles = buttonStyles[variant];
+
   return (
     <motion.div>
       <input
@@ -83,10 +97,14 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         disabled={isLoading}
-        className="p-2.5 rounded-full text-white bg-blue-500 hover:bg-blue-600 transition-all shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed"
+        className={currentStyles.buttonClasses}
         title="Upload a photo"
       >
-        {isLoading ? <Loader size={18} className="animate-spin" /> : <Camera size={18} />}
+        {isLoading ? (
+          <Loader size={variant === 'modal' ? 36 : 18} className={`animate-spin ${currentStyles.iconClasses}`} />
+        ) : (
+          <Camera size={variant === 'modal' ? 36 : 18} className={currentStyles.iconClasses} />
+        )}
       </motion.button>
     </motion.div>
   );

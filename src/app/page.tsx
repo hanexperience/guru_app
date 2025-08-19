@@ -330,7 +330,10 @@ const MarketingPageContent = () => {
                                 </span>
                             </motion.button>
                         </Link>
-                    </motion.div>
+                   </motion.div>
+                   <motion.div className="mt-8 text-center text-slate-500" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
+                        <Link href="/privacy" className="text-sm hover:text-[#00ff9f] transition-colors">Privacy Policy</Link>
+                   </motion.div>
                 </div>
             </section>
         </div>

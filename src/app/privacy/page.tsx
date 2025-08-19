@@ -1,102 +1,201 @@
+// /app/privacy/page.tsx
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { X, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import AnimatedLogo from "../../components/AnimatedLogo";
 
-const PrivacyPolicyPage: React.FC = () => {
-  return (
-    <div style={{ padding: '2rem', maxWidth: '800px', margin: '0 auto', lineHeight: '1.6', fontFamily: 'Arial, sans-serif', color: 'white' }}>
-      <h1>Privacy Policy</h1>
-      <p><strong>Last updated:</strong> 03/05/2025</p>
+const PrivacyPolicy = () => {
+    // This hook is used to animate the header
+    const [showNav, setShowNav] = useState(false);
+    useEffect(() => {
+        const handleScroll = () => { setShowNav(window.scrollY > 100); };
+        window.addEventListener("scroll", handleScroll);
+        return () => window.removeEventListener("scroll", handleScroll);
+    }, []);
 
-      <h2>1. Introduction</h2>
-      <p>
-        Covered (“Extension”) is designed to streamline your online grocery shopping experience by automating cart additions and invoice retrieval on specific vendor websites (Woolworths and Coles). This Privacy Policy explains how the Extension collects, uses, and protects your information while you use our service.
-      </p>
+    const Header = ({ isVisible }) => (
+        <motion.header
+            className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-slate-200/50 shadow-sm"
+            initial={{ y: -100, opacity: 0 }}
+            animate={isVisible ? { y: 0, opacity: 1 } : { y: -100, opacity: 0 }}
+            transition={{ duration: 0.5, ease: "easeInOut" }}
+        >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex justify-between items-center h-20">
+                    <Link href="/">
+                        <motion.button 
+                            className="flex items-center gap-2 text-slate-700 hover:text-[#00ff9f] transition-colors font-medium"
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                        >
+                            <ArrowLeft className="w-5 h-5" />
+                            <span className="text-md">Back to Home</span>
+                        </motion.button>
+                    </Link>
+                    <div className="flex items-center gap-2">
+                       <div className="w-10 h-10">
+                            <AnimatedLogo />
+                        </div>
+                        <span className="font-bold text-xl text-slate-800">Covered</span>
+                    </div>
+                </div>
+            </div>
+        </motion.header>
+    );
 
-      <h2>2. Information Collection and Use</h2>
-      <h3>a. Data Collected Through Permissions</h3>
-      <ul>
-        <li>
-          <strong>Cookies:</strong> The Extension accesses cookies only from the domains <code>woolworths.com.au</code> and related vendor URLs. These cookies are used solely for authenticating your session when retrieving invoices and processing cart requests. Cookies are neither stored long-term nor shared with third parties outside of this purpose.
-        </li>
-        <li>
-          <strong>Invoice Data:</strong> When you request invoice processing, the Extension retrieves invoice identifiers and downloads invoice PDFs. These PDFs are converted to Base64 format and transmitted to a designated API endpoint for processing. The transmitted invoice data is used solely to extract relevant information (such as invoice IDs or payment details) and is not stored permanently or used for any other purpose.
-        </li>
-        <li>
-          <strong>Local Storage:</strong> The Extension uses local storage to save user preferences and product mapping data. This information enhances your experience by retaining settings between sessions and is not shared externally.
-        </li>
-      </ul>
-      <h3>b. How Information Is Used</h3>
-      <ul>
-        <li>
-          <strong>Automated Cart Actions:</strong> The Extension uses collected cookies and active session data to authenticate and add items to your cart on permitted vendor websites.
-        </li>
-        <li>
-          <strong>Invoice Retrieval and Processing:</strong> Invoice data, including the PDF content, is sent for processing to help you retrieve your past receipts. This processing occurs only when you actively request it.
-        </li>
-        <li>
-          <strong>User Interaction:</strong> Data from the active tab (via the “activeTab” and “tabs” permissions) is used solely to facilitate actions initiated by you (e.g., opening vendor pages and injecting scripts).
-        </li>
-      </ul>
+    const HeroHeader = () => (
+        <div className="relative py-32 md:py-48 bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 text-center">
+            <div className="absolute inset-0 opacity-20">
+                <div className="w-64 h-64 bg-[#00ff9f] rounded-full blur-[100px] absolute top-10 left-10"></div>
+                <div className="w-64 h-64 bg-purple-300 rounded-full blur-[100px] absolute bottom-10 right-10"></div>
+            </div>
+            <div className="relative z-10 max-w-4xl mx-auto px-6">
+                <motion.h1 
+                    className="text-5xl md:text-7xl font-black tracking-tighter text-slate-800 mb-4"
+                    initial={{ opacity: 0, y: 50 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.8 }}
+                >
+                    Privacy Policy
+                </motion.h1>
+                <motion.p 
+                    className="text-lg text-slate-600 max-w-2xl mx-auto"
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.8, delay: 0.2 }}
+                >
+                    Effective Date: 08/08/2025
+                </motion.p>
+            </div>
+        </div>
+    );
+    
+    const PrivacySection = ({ title, children }) => (
+        <div className="mb-12">
+            <h2 className="text-3xl font-black text-slate-800 mb-4 tracking-tight">{title}</h2>
+            <div className="text-slate-600 space-y-4">
+                {children}
+            </div>
+        </div>
+    );
 
-      <h2>3. Data Transmission and Storage</h2>
-      <p>
-        All data transmitted by the Extension, including invoice data and cookies, is sent over secure HTTPS connections to the designated endpoints (e.g., vendor APIs and our processing API). We ensure that only the minimum necessary data is transmitted.
-      </p>
-      <p>
-        Any data stored locally (such as product mappings and user preferences) remains on your device and is not uploaded to external servers.
-      </p>
+    return (
+        <div className="relative overflow-hidden">
+            <Header isVisible={showNav} />
+            <HeroHeader />
+            <section className="relative z-10 max-w-4xl mx-auto px-6 py-16 md:py-24 bg-white rounded-3xl shadow-2xl -mt-20">
+                <PrivacySection title="1. What We Collect">
+                    <p>
+                        Covered ("we", "our", or "us") respects your privacy and is committed to protecting your personal information. This Privacy Policy outlines how we collect, use, store, and share information when you use our app, services, and website (collectively, the "Platform").
+                    </p>
+                    <h3 className="text-xl font-bold text-slate-700 mt-8 mb-2">Personal Information</h3>
+                    <ul className="list-disc list-inside space-y-1 ml-4">
+                        <li>Name, email address, and password when you sign up</li>
+                        <li>Preferences such as dietary needs, household size, and shopping habits</li>
+                    </ul>
+                    <h3 className="text-xl font-bold text-slate-700 mt-8 mb-2">Usage & Device Data</h3>
+                    <ul className="list-disc list-inside space-y-1 ml-4">
+                        <li>App usage statistics, device type, and technical diagnostics</li>
+                    </ul>
+                    <h3 className="text-xl font-bold text-slate-700 mt-8 mb-2">Retail & Loyalty Integrations</h3>
+                    <p>With your permission, we may collect:</p>
+                    <ul className="list-disc list-inside space-y-1 ml-4">
+                        <li>Store loyalty card numbers (e.g. Flybuys, Everyday Rewards)</li>
+                        <li>Shopping data from connected accounts (e.g. Woolworths, Coles)</li>
+                    </ul>
+                </PrivacySection>
 
-      <h2>4. Security</h2>
-      <p>
-        We take your privacy and security seriously. The Extension’s code is fully authored, transparent, and does not include obfuscated or remotely loaded code. Access to sensitive data (cookies, invoice PDFs) is limited to what is required to perform the extension’s functions. All network communications are secured, and the extension’s code is structured to ensure that data is used only for its intended purposes.
-      </p>
+                <PrivacySection title="2. How We Use Your Information">
+                    <p>
+                        We never sell your personal information. Your trust is our priority.
+                        We use your information to:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1 ml-4">
+                        <li>Help you track your groceries, expiry dates, and meal plans</li>
+                        <li>Provide recipe suggestions and personalised offers</li>
+                        <li>Compare prices and build smarter shopping lists</li>
+                        <li>Improve the Covered platform and overall customer experience</li>
+                        <li>Send optional reminders, tips, or product updates</li>
+                    </ul>
+                    <h3 className="text-xl font-bold text-slate-700 mt-8 mb-2">Anonymised Data: What It Is & Why It Benefits You</h3>
+                    <p>
+                        To make Covered even better, we sometimes use anonymised data — this means any information that personally identifies you (like your name, email, or address) is removed or scrambled so it can’t be traced back to you.
+                        We may share this anonymised data with trusted third parties (like food brands, local grocers, or researchers) to:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1 ml-4">
+                        <li>Understand trends in grocery shopping, food waste, or dietary preferences</li>
+                        <li>Improve product offerings, deals, and rewards that matter to you</li>
+                        <li>Help local businesses design better experiences and offers for your community</li>
+                        <li>Inform sustainability efforts, such as reducing food waste or packaging use</li>
+                    </ul>
+                    <p>
+                        By sharing anonymised insights, you help shape a smarter, more rewarding shopping experience—without compromising your privacy.
+                    </p>
+                </PrivacySection>
 
-      <h2>5. Data Sharing and Third Parties</h2>
-      <ul>
-        <li>
-          <strong>No Third-Party Sharing:</strong> The Extension does not sell, rent, or share your personal data with third parties for marketing or other purposes.
-        </li>
-        <li>
-          <strong>API Processing:</strong> Invoice data is sent to our API endpoint solely for processing and extracting necessary invoice details. This data is not stored permanently and is not shared with any external service providers beyond this scope.
-        </li>
-      </ul>
+                <PrivacySection title="3. Sharing and Disclosure">
+                    <p>
+                        We do not sell or rent your personal information to third parties.
+                        We may share:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1 ml-4">
+                        <li>Anonymised, aggregated insights with trusted partners (e.g. grocery retailers) to help improve their services and user experiences</li>
+                        <li>Loyalty and rewards data with selected retailers only if you connect your membership account</li>
+                    </ul>
+                    <p>
+                        We only share data that is required to deliver a feature you've opted into, and only with providers who comply with strict data protection standards.
+                    </p>
+                </PrivacySection>
 
-      <h2>6. User Choices and Control</h2>
-      <ul>
-        <li>
-          <strong>Permissions:</strong> You grant permissions (such as cookies, tabs, and scripting) only when you install and actively use the Extension. These permissions are strictly limited to the domains and functionalities described in this Privacy Policy.
-        </li>
-        <li>
-          <strong>Local Data:</strong> You can clear locally stored preferences and product mappings by clearing your browser’s local storage.
-        </li>
-        <li>
-          <strong>Disabling the Extension:</strong> You may disable or uninstall the Extension at any time via your browser settings, which will cease all data collection and processing.
-        </li>
-      </ul>
+                <PrivacySection title="4. Data Security and Storage">
+                    <p>
+                        We store your data securely using encrypted services. Access is limited to authorised team members and partners who are bound by confidentiality obligations.
+                        You can request access to your data, correct any inaccuracies, or request deletion by contacting us at support@enjoycovered.com.
+                    </p>
+                </PrivacySection>
 
-      <h2>7. Remote Code</h2>
-      <p>
-        Our Extension does <strong>not</strong> use remote code. All scripts (background, content, and popup) are bundled within the Extension package and are fully available for review. This ensures that no external or dynamically loaded code is executed, thereby reducing security vulnerabilities.
-      </p>
+                <PrivacySection title="5. Your Rights">
+                    <p>
+                        As an Australian resident (and where applicable under GDPR), you have the right to:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1 ml-4">
+                        <li>Access your personal information</li>
+                        <li>Request correction or deletion</li>
+                        <li>Withdraw consent or unsubscribe from communications</li>
+                        <li>File a complaint with the Office of the Australian Information Commissioner (OAIC)</li>
+                    </ul>
+                </PrivacySection>
 
-      <h2>8. Changes to This Privacy Policy</h2>
-      <p>
-        We may update this Privacy Policy from time to time. Any changes will be posted in this section along with the “Last updated” date. We encourage you to review this policy periodically to stay informed about how we are protecting your information.
-      </p>
+                <PrivacySection title="6. Data Retention">
+                    <p>
+                        We retain your information only as long as necessary to provide you with Covered’s services or to comply with legal obligations. You can request deletion of your data at any time.
+                    </p>
+                </PrivacySection>
 
-      <h2>9. Contact Information</h2>
-      <p>
-        If you have any questions or concerns about this Privacy Policy or our data practices, please contact us at:
-      </p>
-      <p>
-        <strong>Email:</strong> [beets.michael@gmail.com] <br />
-      </p>
-      <p>
-        By using Covered, you agree to the collection and use of your data as described in this Privacy Policy.
-      </p>
-    </div>
-  );
+                <PrivacySection title="7. Children’s Privacy">
+                    <p>
+                        Covered is not designed for children under 18. We do not knowingly collect personal information from children.
+                    </p>
+                </PrivacySection>
+
+                <PrivacySection title="8. Policy Updates">
+                    <p>
+                        We may update this policy from time to time. You will be notified via the app or email of any material changes.
+                    </p>
+                </PrivacySection>
+                
+                <PrivacySection title="9. Contact Us">
+                    <p>
+                        If you have any questions or concerns about this Privacy Policy or your personal data, please contact us at:
+                        <br/><span className="font-semibold text-slate-800">support@enjoycovered.com</span>
+                    </p>
+                </PrivacySection>
+            </section>
+        </div>
+    );
 };
 
-export default PrivacyPolicyPage;
+export default PrivacyPolicy;

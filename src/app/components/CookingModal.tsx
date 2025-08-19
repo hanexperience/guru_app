@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Timer, Clock, Users, ChefHat } from 'lucide-react';
+import { X, Check, Timer, Clock, Users, ChefHat, Camera, Loader } from 'lucide-react';
+import ImageUploadButton from '../nutrition_dashboard/ImageUploadButton'; // Import the ImageUploadButton
+import toast from 'react-hot-toast';
 
 interface Meal {
+  id?: string; // Add the meal ID to the interface
   name: string;
   ingredients: { name: string; amount?: string }[];
   instructions: string[]; 
@@ -14,14 +17,17 @@ interface Meal {
 interface Props {
   meal: Meal | null;
   onClose: () => void;
+  session: any; // Add the session prop
+  onMealImageUpdate: (mealId: string, newImageUrl: string) => void; // Add the handler prop
 }
 
-export default function CookingModal({ meal, onClose }: Props) {
+export default function CookingModal({ meal, onClose, session, onMealImageUpdate }: Props) {
   const [activeTab, setActiveTab] = useState('overview');
   const [currentStep, setCurrentStep] = useState(0);
   const [checkedIngredients, setCheckedIngredients] = useState(new Set<number>());
   const [cookingTimer, setCookingTimer] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [isUploading, setIsUploading] = useState(false); // New state for the upload button
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -57,7 +63,7 @@ export default function CookingModal({ meal, onClose }: Props) {
   };
 
   const nextStep = () => {
-    if (currentStep < meal!.instructions.length - 1) {
+    if (currentStep < (meal?.instructions?.length || 0) - 1) {
       setCurrentStep(prev => prev + 1);
     } else {
       setActiveTab('complete');
@@ -345,7 +351,7 @@ export default function CookingModal({ meal, onClose }: Props) {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="text-center py-16"
+                className="p-8 flex flex-col items-center justify-center text-center"
               >
                 <div className="w-20 h-20 mx-auto mb-6 bg-green-100 rounded-full flex items-center justify-center">
                   <Check size={32} className="text-green-600" />
@@ -354,15 +360,37 @@ export default function CookingModal({ meal, onClose }: Props) {
                 <p className="text-slate-600 mb-8 max-w-md mx-auto leading-relaxed">
                   You've created something wonderful. Take a moment to appreciate your culinary creation.
                 </p>
-                <button
-                  onClick={onClose}
-                  className="px-8 py-3 bg-slate-800 text-white rounded-2xl hover:bg-slate-700 transition-colors font-light"
-                >
-                  Close recipe
-                </button>
-              </motion.div>
+                
+                    {meal?.id && session && (
+                    <div className="space-y-6 mt-4">
+                        <p className="text-xl text-slate-500 font-medium">
+                        Got a photo of your masterpiece? Show it off!
+                        </p>
+                        <div className="flex justify-center">
+                            <ImageUploadButton
+                            mealId={meal.id}
+                            onUploadSuccess={(newImageUrl) => {
+                                onMealImageUpdate(meal.id, newImageUrl);
+                                toast.success("Photo uploaded successfully!");
+                                onClose();
+                            }}
+                            isLoading={isUploading}
+                            setIsLoading={setIsUploading}
+                            variant="modal" // <-- Add this prop
+                            />
+                        </div>
+                    </div>
+                    )}
+
+              <button
+                onClick={onClose}
+                className="mt-12 px-8 py-3 bg-slate-800 text-white rounded-2xl hover:bg-slate-700 transition-colors font-light"
+                >                    
+                Close recipe
+                    </button>
+                </motion.div>
             )}
-          </AnimatePresence>
+         </AnimatePresence>
         </div>
       </motion.div>
     </motion.div>

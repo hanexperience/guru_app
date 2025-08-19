@@ -349,7 +349,7 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
           <StickyNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
           <div className="pt-4">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                <MealPlanTab 
+            <MealPlanTab key={`meal-plan-tab-${JSON.stringify(mealPlan)}`}
                     key="meal-plan-tab" 
                     isMobileApp={isMobileApp} 
                     mobileMealTypes={mobileMealTypes} 
@@ -406,7 +406,7 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
           <DesktopNav activeTab={activeTab} setActiveTab={setActiveTab} />
           <div className="px-4 sm:px-0">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                <MealPlanTab 
+                <MealPlanTab key={`meal-plan-tab-${JSON.stringify(mealPlan)}`}
                     key="meal-plan-tab" 
                     isMobileApp={isMobileApp} 
                     mobileMealTypes={mobileMealTypes} 
@@ -470,10 +470,12 @@ return (
         sourceMeal={leftoverSourceMeal}
       />
 
-            <CookingModal 
-        meal={cookingModeMeal}
-        onClose={() => setCookingModeMeal(null)}
-      />
+        <CookingModal 
+            meal={cookingModeMeal}
+            onClose={() => setCookingModeMeal(null)}
+            session={session} // Pass the user session
+            onMealImageUpdate={onMealImageUpdate} // Pass the update function
+        />
     </>
   );
 }
