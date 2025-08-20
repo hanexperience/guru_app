@@ -8,13 +8,11 @@ import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import WeAreExpanding from '../components/WeAreExpanding';
 
-// 1. Import the new useUserData hook
 import { useUserData } from "@/contexts/UserDataContext";
 
 export default function RewardsPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   
-  // 2. Get all shared data from the context
   const {
     isLoading: isUserDataLoading,
     userNickname,
@@ -25,13 +23,11 @@ export default function RewardsPage() {
     onboardingComplete
   } = useUserData();
 
-  // --- States specific to this page ---
   const [userLocation, setUserLocation] = useState<string | null>(null);
   const [experiences, setExperiences] = useState<RewardExperience[]>([]);
   const [userPoints, setUserPoints] = useState(0);
   const [isLoadingPageData, setIsLoadingPageData] = useState(true);
 
-  // 3. This useEffect now only fetches rewards-specific data
   useEffect(() => {
     if (!userId) {
       setIsLoadingPageData(false);
@@ -70,7 +66,6 @@ export default function RewardsPage() {
     );
   }
 
-
  return (
     <div className={`min-h-screen ${theme === "light" ? "bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50" : "bg-gray-900"} text-gray-900`}>
         <NavBar 
@@ -91,7 +86,7 @@ export default function RewardsPage() {
             />
           </div>
         
-          <main className="flex-1 p-4 md:p-6 pb-24 lg:pb-6">
+          <main className="flex-1 p-4 md:p-6 pb-24 lg:pb-6 overflow-y-auto">
             <div className="max-w-7xl mx-auto space-y-6">
               <WeAreExpanding />     
               {/* Hero Section */}
@@ -155,8 +150,11 @@ export default function RewardsPage() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="col-span-1 lg:col-span-3">
+              {/* --- CORRECTED LAYOUT SECTION --- */}
+              <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
+                
+                {/* Main Content: Rewards Tabs */}
+                <div className="lg:col-span-2">
                   <RewardsTabs 
                     availableExperiences={experiences} 
                     userPoints={userPoints}
@@ -164,37 +162,9 @@ export default function RewardsPage() {
                   />
                 </div>
               </div>
-                     
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-              <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-                <Star className="w-5 h-5 text-yellow-500" />
-                Community Spotlight
-              </h3>
-              <div className="space-y-3">
-                <div className="flex items-center gap-3 p-3 bg-yellow-50 rounded-lg">
-                  <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center shrink-0">
-                    <Gift className="w-5 h-5 text-yellow-600" />
-                  </div>
-                  <div>
-                    <div className="font-medium text-gray-800">New Partner Alert!</div>
-                    <div className="text-sm text-gray-600">Mountain View Yoga just joined</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg">
-                  <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center shrink-0">
-                    <TrendingUp className="w-5 h-5 text-blue-600" />
-                  </div>
-                  <div>
-                    <div className="font-medium text-gray-800">Double Points Weekend</div>
-                    <div className="text-sm text-gray-600">Earn 2x points this Saturday</div>
-                  </div>
-                </div>
-              </div>
             </div>
-
-          </div>
-        </main>
-      </div>
+          </main>
+        </div>
     </div>
   );
 }
