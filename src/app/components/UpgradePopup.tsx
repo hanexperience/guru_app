@@ -67,7 +67,7 @@ export default function UpgradePopup({ isOpen, onClose, onUpgradeClick, isTrialE
                 <span className="text-green-500 mr-2">✓</span> Priority Support
               </div>
               <div className="flex items-center text-gray-800 dark:text-gray-200">
-                <span className="text-green-500 mr-2">✓</span> Ad-Free Experience
+                <span className="text-green-500 mr-2">✓</span> Unlimited Smart Recommendations
               </div>
               <div className="flex items-center text-gray-800 dark:text-gray-200">
                 <span className="text-green-500 mr-2">✓</span> Full Historical Data Access

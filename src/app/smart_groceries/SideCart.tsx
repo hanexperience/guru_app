@@ -14,6 +14,9 @@ import { RecommendationsOverlay } from '../components/RecommendationsOverlay';
 import { ArrowLeft, RefreshCw, ShoppingCart } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import { useCart } from '@/contexts/CartContext'; // NEW
+import { useCredits } from '@/contexts/CreditsContext'; // Import useCredits
+import CreditsDisplay from '../components/CreditsDisplay'; // Import CreditsDisplay
+import toast from 'react-hot-toast';
 
 // ... (all type definitions remain the same)
 type SelectedItem = CartSelectedItemLocal;
@@ -77,6 +80,9 @@ export default function SideCart(props: ExternalSideCartProps) {
     onSwap,
     startGuidedSearch, // Now TypeScript knows this function exists
   } = props;
+  
+  const { recommendationCredits, decrementRecommendationCredits, isTrialUser } = useCredits();
+
 
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
 
@@ -192,6 +198,11 @@ export default function SideCart(props: ExternalSideCartProps) {
 
 
 async function handleAnalyze() {
+    if (isTrialUser && recommendationCredits < 1) {
+        toast.error("You are out of recommendation credits for today.");
+        return;
+    }
+
     setAnalysisLoading(true);
     setAnalysisError(null);
     setAnalysis(null);
@@ -233,6 +244,10 @@ async function handleAnalyze() {
         if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
 
         setAnalysis(resultData);
+
+        if (isTrialUser) {
+            await decrementRecommendationCredits(1);
+        }
 
         if (resultData.recommendations && resultData.recommendations.length > 0) {
             setIsRecsPanelVisible(true);
@@ -543,6 +558,7 @@ async function onApplyAll() {
   const AxisSelector = () => (
     <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
       <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
+      {isTrialUser && <CreditsDisplay creditCount={recommendationCredits} featureName="Smart Recommendations" icon="recommendation" />}
       <div className="flex flex-wrap gap-2">
         {allAxes.map((axis) => {
           const active = selectedAxes.includes(axis);

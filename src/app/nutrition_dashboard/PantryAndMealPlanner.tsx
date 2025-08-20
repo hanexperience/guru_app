@@ -17,6 +17,8 @@ import Image from 'next/image';
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 import CookingModal from '../components/CookingModal';
+import { useCredits } from '@/contexts/CreditsContext'; // Import useCredits
+import CreditsDisplay from '../components/CreditsDisplay'; // Import CreditsDisplay
 
 // --- UI Constants ---
 const mobileTabs = [
@@ -63,7 +65,7 @@ interface Props {
   mealRatings: Record<string, 'liked' | 'disliked'>;
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
   pantryItems: PantryItem[];
-  onMealSwap: (originalMeal: any, mealType: string, dayIndex: number, mode: 'pantry' | 'preference') => void;
+  onMealSwap: (originalMeal: any, mealType: string, dayIndex: number, mode: 'pantry' | 'preference') => Promise<boolean>; // Make it return a promise
   onGenerateRagMeal: (mealType: string, dayIndex: number, mode: 'pantry' | 'preference') => void;
   onMealDelete: (planItemId: string, mealType: string, dayIndex: number) => void;
   isGoalsModalOpen: boolean;
@@ -557,6 +559,7 @@ const DesktopNav = ({ activeTab, setActiveTab }) => (
 // MAIN MEAL PLAN TAB - Receives planMode as a prop
 // =================================================================
 function MealPlanTab({ isMobileApp, mobileMealTypes, userId, session, mealPlan, setMealPlan, onOpenGoalsModal, planMode, setPlanMode, onGenerateRagMeal, mealRatings, setMealRatings, onMealSwap, userGoals, currentDayIndex, setCurrentDayIndex, onMealDelete, preferredStore, setPreferredStore, onUpdateMealStatus, onOpenLeftoversModal, onClearPlan, onOpenCookingModal, nutritionStats, onMealImageUpdate }) {  
+    const { mealPlannerCredits, decrementMealCredits, isTrialUser } = useCredits();
 
     const weekData = useMemo(() => {
     // This logic robustly calculates the start of the week (Monday)
@@ -619,14 +622,41 @@ const dailyNutritionStats = useMemo(() => {
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleOpenGenerateModal = () => setIsGenerateModalOpen(true);
+  const handleOpenGenerateModal = () => {
+      if (isTrialUser && mealPlannerCredits === 0) {
+          toast.error("You're out of meal planning credits for today.");
+          return;
+      }
+      setIsGenerateModalOpen(true);
+  };
+
+  const handleSingleMealGeneration = async (originalMeal, mealType, date, dayIndex, mode) => {
+      if (isTrialUser && mealPlannerCredits < 1) {
+          toast.error("You don't have enough credits to generate a meal.");
+          return;
+      }
+      
+      const success = await onMealSwap(originalMeal, mealType, date, dayIndex, mode);
+
+      if (success && isTrialUser) {
+          await decrementMealCredits(1);
+      }
+  };
 
   const handleGeneratePlan = async (options) => {
+    const creditsNeeded = options.mealTypes.length * options.days.length;
+    if (isTrialUser && mealPlannerCredits < creditsNeeded) {
+        toast.error(`You need ${creditsNeeded} credits, but you only have ${mealPlannerCredits}.`);
+        return;
+    }
+
     setLoading(true);
     const toastMessage = planMode === 'pantry'
       ? 'Generating plan from your pantry...'
       : 'Generating your ideal plan...';
     toast.loading(toastMessage, { id: 'generate-toast' });
+
+    let generatedCount = 0;
 
     try {
       for (const mealType of options.mealTypes) {
@@ -642,8 +672,13 @@ const dailyNutritionStats = useMemo(() => {
             const month = String(targetDate.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
             const day = String(targetDate.getDate()).padStart(2, '0');
             const dateString = `${year}-${month}-${day}`;
-          await onMealSwap(null, mealType, dateString, dayIndex, planMode);
+          const success = await onMealSwap(null, mealType, dateString, dayIndex, planMode);
+          if(success) generatedCount++;
         }
+      }
+      
+      if (isTrialUser && generatedCount > 0) {
+          await decrementMealCredits(generatedCount);
       }
       toast.success('Your plan has been updated!', { id: 'generate-toast' });
     } catch (error) {
@@ -675,6 +710,7 @@ const dailyNutritionStats = useMemo(() => {
             onOpenGoalsModal={onOpenGoalsModal}
             handleOpenGenerateModal={handleOpenGenerateModal}
           />
+          {isTrialUser && <CreditsDisplay creditCount={mealPlannerCredits} featureName="Meal Plan" icon="meal" />}
           {planMode === 'preference' && <StorePreferenceToggle preferredStore={preferredStore} setPreferredStore={setPreferredStore} />}
           <EnhancedDaySelector dayNames={dayNames} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} />
         </>
@@ -691,6 +727,7 @@ const dailyNutritionStats = useMemo(() => {
               </button>
             </div>
           </div>
+          {isTrialUser && <CreditsDisplay creditCount={mealPlannerCredits} featureName="Meal Plan" icon="meal" />}
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
             <div className="flex flex-wrap items-center gap-3">
               <div className="p-1 bg-white border border-gray-200 rounded-xl flex shadow-sm">
@@ -748,7 +785,7 @@ const dailyNutritionStats = useMemo(() => {
                   meal={mealForThisCard} 
                   mealType={name} 
                   index={index} 
-                  onGenerate={(mode) => onMealSwap(mealForThisCard, name, dateString, absoluteDayIndex, mode)} 
+                  onGenerate={(mode) => handleSingleMealGeneration(mealForThisCard, name, dateString, absoluteDayIndex, mode)} 
                   session={session} 
                   mealRatings={mealRatings} 
                   setMealRatings={setMealRatings} 
@@ -767,7 +804,7 @@ const dailyNutritionStats = useMemo(() => {
                   session={session} 
                   mealRatings={mealRatings} 
                   setMealRatings={setMealRatings} 
-                  onGenerate={(mode) => onMealSwap(mealForThisCard, name, dateString, absoluteDayIndex, mode)} 
+                  onGenerate={(mode) => handleSingleMealGeneration(mealForThisCard, name, dateString, absoluteDayIndex, mode)} 
                   onDelete={() => onMealDelete(mealForThisCard?.plan_item_id, name, absoluteDayIndex)} 
                   onUpdateMealStatus={(status) => onUpdateMealStatus(mealForThisCard?.plan_item_id, status, name, absoluteDayIndex)} 
                   onOpenLeftoversModal={() => onOpenLeftoversModal(mealForThisCard)} 

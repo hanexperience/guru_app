@@ -21,6 +21,7 @@ import toast from 'react-hot-toast';
 import GoalsAndPreferencesModal from '../components/GoalsAndPreferencesModal'; // Import the new modal
 
 import { useUserData } from "@/contexts/UserDataContext";
+import { CreditsProvider } from "@/contexts/CreditsContext"; // Import CreditsProvider
 import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
 
 type UserGoals = {
@@ -46,7 +47,7 @@ type Meal = {
 };
 
 // Main component
-export default function HealthNutritionDashboard() {
+function HealthNutritionDashboard() {
   const router = useRouter();
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
 
@@ -587,10 +588,12 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
 
             if (newSavedMeal?.name) setRecentlyGeneratedMeals(prev => [...prev, newSavedMeal]);
             toast.success(`${mealType} updated!`, { id: toastId });
+            return true; // Indicate success
             
         } catch (error) {
             console.error("Error in handleGenerateOrSwapMeal:", error);
             toast.error(error.message || `Could not process ${mealType}.`, { id: toastId });
+            return false; // Indicate failure
         }
     };
 
@@ -705,5 +708,14 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
         onSave={handleOnboardingComplete}
       />
     </div>
+  );
+}
+
+// Wrap the export with the CreditsProvider
+export default function HealthNutritionDashboardPage() {
+  return (
+    <CreditsProvider>
+      <HealthNutritionDashboard />
+    </CreditsProvider>
   );
 }

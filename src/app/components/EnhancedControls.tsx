@@ -676,7 +676,7 @@ export default function EnhancedControls({
 
   return (
     <div className="mb-6">
-      <div className={`rounded-2xl shadow-xl border overflow-hidden ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
+    <div className={`rounded-2xl shadow-xl border ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
         
         {/* Enhanced Desktop Tab Cards */}
         <div className="p-6 border-b">
@@ -818,7 +818,7 @@ export default function EnhancedControls({
                     handleSelectNone={handleSelectNone}
                     isPastOrdersView={isPastOrdersView}
                 />
-                <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 ${isDark ? 'border-gray-600' : 'bg-gray-50'}`}>
+          <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 min-h-[58px] ${isDark ? 'border-gray-600' : 'bg-gray-50'}`}>
                     <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
                         {departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}
                     </select>
@@ -857,7 +857,7 @@ export default function EnhancedControls({
                     setSpecialsFilter={setSpecialsFilter}
                     isDark={isDark}
                 />
-                <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 ${isDark ? 'border-gray-600 bg-gray-700/50' : 'bg-gray-50 border-gray-200'}`}>
+                <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 min-h-[58px] ${isDark ? 'border-gray-600 bg-gray-700/50' : 'bg-gray-50 border-gray-200'}`}>
                     <select value={selectedSpecialsDepartmentId ?? ""} onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
                         {specialsDepartments.map(dept => (<option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>))}
                     </select>

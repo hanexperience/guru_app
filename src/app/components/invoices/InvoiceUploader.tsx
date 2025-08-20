@@ -164,9 +164,10 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     }
   }, [colesProcessed, colesTotal, router, onSuccess]);
 
-  useEffect(() => {
+useEffect(() => {
 
     const handleMessage = async (event: MessageEvent) => {
+      // ✅ FIX: Added destructuring for 'processed' and 'text' in their respective cases.
       if (event.source !== window || !event.data.action) return;
       const { action, total, invoice_id, base64Pdf, site, loginUrl } = event.data;
       
@@ -215,7 +216,6 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
                     const enqueueData = await enqueueRes.json();
                     const enqueuedCount = enqueueData.enqueued_count || 0;
 
-                    // ✅ FIX: Add a check to ensure invoices were actually enqueued
                     if (enqueuedCount === 0) {
                         toast.error("No new invoices were found to process.");
                         setUploading(false);
@@ -274,7 +274,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
           });
           break;
 
-      case "startWoolworthsBatch":
+        case "startWoolworthsBatch":
             setUploading(true);
             setUploadingStore("woolworths");
             totalInvoices.current = total;
@@ -284,6 +284,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
             break;
 
         case "updateWoolworthsProgress":
+            const { processed } = event.data; // <-- FIX 1: Define 'processed'
             processedInvoices.current = processed;
             if (totalInvoices.current > 0) {
               const scrapingProgress = (processed / totalInvoices.current) * 75;
@@ -292,6 +293,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
             break;
 
         case "setWoolworthsStatus":
+            const { text } = event.data; // <-- FIX 2: Define 'text'
             setStatusText(text);
             setProgress(75);
             break;
@@ -345,11 +347,10 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [onSuccess, router, authToken]);
-  
-  // (The rest of your component's JSX remains the same)
-  // ...
-  const isDark = theme === "dark";
+}, [onSuccess, router, authToken]);
+
+
+const isDark = theme === "dark";
 
   return (
     <div className={`flex flex-col items-center justify-center w-full p-8 ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>

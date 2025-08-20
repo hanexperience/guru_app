@@ -54,16 +54,16 @@ export default function GrocerySearch({
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // FIX: `fetchResults` is now wrapped in `useCallback`.
-  // It only gets re-created when the `session` object changes, ensuring it always has the latest token.
   const fetchResults = useCallback(async (q: string, categoryIdToFilter?: number | null) => {
     if (!q) {
       setResults([]);
       setSuggestions([]);
       onResults?.([]);
+      setIsOpen(false); // Close dropdown if query is cleared
       return;
     }
     setLoading(true);
+    setIsOpen(true); // Open the dropdown immediately to show the loader
 
     try {
       const params = new URLSearchParams();
@@ -82,7 +82,6 @@ export default function GrocerySearch({
       if (session?.access_token) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
       } else {
-        // This log will tell us if a search is attempted before the session is ready.
         console.warn("Search fetch initiated without an access token.");
       }
 
@@ -99,17 +98,17 @@ export default function GrocerySearch({
       setResults(fetchedResults);
       setSuggestions(fetchedSuggestions);
       onResults?.(fetchedResults);
-      setIsOpen(true);
       setHighlighted(-1);
     } catch (error) {
       console.error("Search error", error);
       setResults([]);
       setSuggestions([]);
+      setIsOpen(false); // Close dropdown on error
     } finally {
       setLoading(false);
     }
-  }, [session, mode, onResults]); // Add dependencies
-
+  }, [session, mode, onResults]);
+  
   // FIX: The debounced function is now created with `useMemo` and depends on our stable `fetchResults` function.
   const debouncedFetch = useMemo(() => debounce(fetchResults, 300), [fetchResults]);
 
@@ -205,93 +204,98 @@ export default function GrocerySearch({
         }
       />
 
-      {loading && <LoadingSkeleton />}
-
-
-      {isOpen && suggestions.length > 0 && (
-        <div className={`suggestions p-2 border shadow-sm ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
-          {suggestions.map((sug, idx) => (
-                  <button
-                  key={sug}
-                  className={`px-2 py-1 m-1 rounded text-sm ${
-                    idx === highlightedSug 
-                      ? (theme === 'dark' ? 'bg-blue-600 text-white' : 'bg-blue-200 text-blue-800') 
-                      : (theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-700')
-                  }`}
-                  onMouseEnter={() => setHighlightedSug(idx)}
-                  onClick={() => {
-                    if (onShowAll) {
-                      onShowAll(sug, results);
-                    }
-                    setQuery(sug); 
-                    setIsOpen(false);
-                  }}
-                >
-                  {sug}
-                </button>
-          ))}
-        </div>
-      )}
-
-      {isOpen && results.length > 0 && (
-        <ul
-          id="groceries-listbox"
-          role="listbox"
-          className={`absolute top-full left-0 right-0 shadow-lg max-h-[400px] overflow-y-auto z-10 mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}
-        >
-          <li
-            id="opt-show-all"
-            role="option"
-            aria-selected={highlighted === -1}
-            className={`p-2 flex justify-between items-center cursor-pointer ${
-              highlighted === -1 
-                ? (theme === 'dark' ? 'bg-gray-700' : 'bg-gray-100') 
-                : (theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100')
-            } border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}
-            onMouseEnter={() => setHighlighted(-1)}
-            onClick={() => {
-              onShowAll?.(query, results);
-              setQuery("");
-              setIsOpen(false);
-            }}
-          >
-            <span>Display all “{query}” products</span>
-            <Check size={16} />
-          </li>
-
-          {results.map((item, idx) => (
-            <li
-              key={item.id}
-              id={`opt-${item.id}`}
-              role="option"
-              aria-selected={highlighted === idx}
-              className={`p-2 flex gap-2 items-center cursor-pointer ${
-                highlighted === idx 
-                  ? (theme === 'dark' ? 'bg-gray-700' : 'bg-gray-100') 
-                  : (theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100')
-              }`}
-              onMouseEnter={() => setHighlighted(idx)}
-              onClick={() => selectItem(item)}
-            >
-              {item.image_url && (
-                <Image
-                  src={item.image_url}
-                  alt=""
-                  width={40}
-                  height={40}
-                  className="rounded bg-white"
-                />
+      {isOpen && (
+        <div className={`absolute top-full left-0 right-0 shadow-lg max-h-[450px] overflow-y-auto z-50 mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+          {loading ? (
+            <LoadingSkeleton />
+          ) : (
+            <>
+              {suggestions.length > 0 && (
+                <div className={`suggestions p-2 border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
+                  {suggestions.map((sug, idx) => (
+                          <button
+                          key={sug}
+                          className={`px-2 py-1 m-1 rounded text-sm ${
+                            idx === highlightedSug 
+                              ? (theme === 'dark' ? 'bg-blue-600 text-white' : 'bg-blue-200 text-blue-800') 
+                              : (theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-700')
+                          }`}
+                          onMouseEnter={() => setHighlightedSug(idx)}
+                          onClick={() => {
+                            if (onShowAll) {
+                              onShowAll(sug, results);
+                            }
+                            setQuery(sug); 
+                            setIsOpen(false);
+                          }}
+                        >
+                          {sug}
+                        </button>
+                  ))}
+                </div>
               )}
-              <div className="flex-1">
-                <p className="font-medium line-clamp-2">{item.product_name}</p>
-                <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>{item.sap_department}</p>
-              </div>
-              <p className="font-semibold text-green-500">
-                {item.price != null ? `$${item.price.toFixed(2)}` : ""}
-              </p>
-            </li>
-          ))}
-        </ul>
+
+              {results.length > 0 ? (
+                <ul id="groceries-listbox" role="listbox">
+                  <li
+                    id="opt-show-all"
+                    role="option"
+                    aria-selected={highlighted === -1}
+                    className={`p-2 flex justify-between items-center cursor-pointer ${
+                      highlighted === -1 
+                        ? (theme === 'dark' ? 'bg-gray-700' : 'bg-gray-100') 
+                        : (theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100')
+                    } border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}
+                    onMouseEnter={() => setHighlighted(-1)}
+                    onClick={() => {
+                      onShowAll?.(query, results);
+                      setQuery("");
+                      setIsOpen(false);
+                    }}
+                  >
+                    <span>Display all “{query}” products</span>
+                    <Check size={16} />
+                  </li>
+
+                  {results.map((item, idx) => (
+                    <li
+                      key={item.id}
+                      id={`opt-${item.id}`}
+                      role="option"
+                      aria-selected={highlighted === idx}
+                      className={`p-2 flex gap-2 items-center cursor-pointer ${
+                        highlighted === idx 
+                          ? (theme === 'dark' ? 'bg-gray-700' : 'bg-gray-100') 
+                          : (theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100')
+                      }`}
+                      onMouseEnter={() => setHighlighted(idx)}
+                      onClick={() => selectItem(item)}
+                    >
+                      {item.image_url && (
+                        <Image
+                          src={item.image_url}
+                          alt=""
+                          width={40}
+                          height={40}
+                          className="rounded bg-white"
+                        />
+                      )}
+                      <div className="flex-1">
+                        <p className="font-medium line-clamp-2">{item.product_name}</p>
+                        <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>{item.sap_department}</p>
+                      </div>
+                      <p className="font-semibold text-green-500">
+                        {item.price != null ? `$${item.price.toFixed(2)}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                 !loading && <div className="p-4 text-center text-sm text-gray-500">No results found for "{query}"</div>
+              )}
+            </>
+          )}
+        </div>
       )}
     </div>
   );

@@ -8,7 +8,7 @@ import SplashScreen from "../components/SplashScreen";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from 'react-hot-toast';
-
+import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
@@ -27,14 +27,16 @@ const geistMono = Geist_Mono({
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   return (
     <UserDataProvider>
-      <ChatProvider>
-        <CartProvider>
-          <AppShell>
-            <SessionListener />
-            {children}
-          </AppShell>
-        </CartProvider>
-      </ChatProvider>
+      <CreditsProvider> {/* <-- Add it here */}
+        <ChatProvider>
+          <CartProvider>
+            <AppShell>
+              <SessionListener />
+              {children}
+            </AppShell>
+          </CartProvider>
+        </ChatProvider>
+      </CreditsProvider>
     </UserDataProvider>
   );
 };

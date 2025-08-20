@@ -9,6 +9,10 @@ import { CompactRecommendationCard } from '../components/CompactRecommendationCa
 import type { GroceryItem, SelectedItem, SideCartProps as ExternalSideCartProps, Vendor } from './types'; // Adjust import paths
 import { useCart } from '@/contexts/CartContext'; 
 import { Settings } from 'lucide-react';
+import { useCredits } from '@/contexts/CreditsContext'; // Import useCredits
+import CreditsDisplay from '../components/CreditsDisplay'; // Import CreditsDisplay
+import toast from 'react-hot-toast';
+
 
 // --- TYPE DEFINITIONS (from original SideCart) ---
 const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
@@ -65,6 +69,8 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     onAddDynamicProducts,
     onSwap,
   } = props;
+
+  const { recommendationCredits, decrementRecommendationCredits, isTrialUser } = useCredits();
 
   const isDark = false; // Assuming a light theme for mobile cart for now
 
@@ -156,6 +162,11 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   
 
 async function handleAnalyze() {
+    if (isTrialUser && recommendationCredits < 1) {
+        toast.error("You're out of recommendation credits for today.");
+        return;
+    }
+
     setAnalysisLoading(true);
     setAnalysisError(null);
     setAnalysis(null);
@@ -197,6 +208,10 @@ async function handleAnalyze() {
         if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
 
         setAnalysis(resultData);
+
+        if (isTrialUser) {
+            await decrementRecommendationCredits(1);
+        }
 
         if (resultData.recommendations && resultData.recommendations.length > 0) {
             setIsRecsPanelVisible(true);
@@ -563,6 +578,7 @@ async function onApplyAll() {
   const AxisSelector = () => (
     <div>
         <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
+        {isTrialUser && <CreditsDisplay creditCount={recommendationCredits} featureName="Smart Recommendations" icon="recommendation" />}
         <div className="flex flex-wrap gap-2">
             {allAxes.map((axis) => {
                 const active = selectedAxes.includes(axis);

@@ -6,54 +6,39 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Define an interface for the category data
-interface ApiCategory {
-  id: number;
-  name: string;
-  level: number;
-  parent_id: number | null;
-}
-
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
   try {
+    const authHeader = req.headers.get('Authorization');
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '' // Public endpoint, use anon key
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: authHeader! } } }
     );
 
     const { searchParams } = new URL(req.url);
-    const level_filter = searchParams.get('level');
-    const parent_id_filter = searchParams.get('parent_id');
+    const level = searchParams.get('level');
+    const parent_id = searchParams.get('parent_id');
+    const store = searchParams.get('store');
 
-    // 1. Start with the base query
-    let queryBuilder = supabase
-      .from('categories') // Your categories table
-      .select('id, name, level, parent_id');
-
-    // 2. Add filters based on query parameters, matching your Python logic
-    if (level_filter !== null) {
-      queryBuilder = queryBuilder.eq('level', parseInt(level_filter));
-      if (parseInt(level_filter) === 0) {
-        queryBuilder = queryBuilder.is('parent_id', null);
-      }
+    if (!store || !level) {
+      return new Response(JSON.stringify({ error: "Parameters 'store' and 'level' are required." }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    if (parent_id_filter !== null) {
-      queryBuilder = queryBuilder.eq('parent_id', parseInt(parent_id_filter));
-    }
-    
-    // 3. Add the ORDER BY clause
-    queryBuilder = queryBuilder.order('name');
-
-    // 4. Execute the query
-    const { data: categories, error } = await queryBuilder;
+    const { data: categories, error } = await supabase.rpc('get_store_categories', {
+      p_level: parseInt(level),
+      p_parent_id: parent_id ? parseInt(parent_id) : null,
+      p_store_vendor: store,
+    });
 
     if (error) {
-      console.error('Supabase categories query error:', error);
+      console.error('Supabase RPC error:', error);
       return new Response(JSON.stringify({ error: error.message }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

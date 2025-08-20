@@ -288,35 +288,46 @@ useEffect(() => {
   }, []); 
 
      useEffect(() => {
-    if (viewMode !== 'specials') return;
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${specialsStore}`)
-      .then(res => res.json())
-      .then(data => {
-        setSpecialsDepartments([{ id: null, name: "All Departments" }, ...(data || [])] as ApiCategory[]);
-      });
-  }, [specialsStore, viewMode]);
+        if (viewMode !== 'specials' || !session?.access_token) return;
+        const headers = { 'Authorization': `Bearer ${session.access_token}` };
 
-  // Fetch categories for Specials tab
-  useEffect(() => {
-    if (!selectedSpecialsDepartmentId) {
-      setSpecialsCategories([]);
-      return;
-    }
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`)
-      .then(res => res.json())
-      .then(data => setSpecialsCategories(data || []));
-  }, [selectedSpecialsDepartmentId, specialsStore]);
+        fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${specialsStore}`, { headers })
+          .then(res => res.ok ? res.json() : Promise.reject(res))
+          .then(data => {
+            if (Array.isArray(data)) {
+                setSpecialsDepartments([{ id: null, name: "All Departments" }, ...data] as ApiCategory[]);
+            }
+          })
+          .catch(err => console.error("Error fetching specials departments:", err));
+      }, [specialsStore, viewMode, session]);
 
-  // Fetch sub-categories for Specials tab
-  useEffect(() => {
-    if (!selectedSpecialsCategoryId) {
-      setSpecialsSubCategories([]);
-      return;
-    }
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`)
-      .then(res => res.json())
-      .then(data => setSpecialsSubCategories(data || []));
-  }, [selectedSpecialsCategoryId, specialsStore]);
+      // Fetch categories for Specials tab
+      useEffect(() => {
+        if (!selectedSpecialsDepartmentId || !session?.access_token) {
+          setSpecialsCategories([]);
+          return;
+        }
+        const headers = { 'Authorization': `Bearer ${session.access_token}` };
+
+        fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers })
+          .then(res => res.ok ? res.json() : Promise.reject(res))
+          .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
+          .catch(err => console.error("Error fetching specials categories:", err));
+      }, [selectedSpecialsDepartmentId, specialsStore, session]);
+
+      // Fetch sub-categories for Specials tab
+      useEffect(() => {
+        if (!selectedSpecialsCategoryId || !session?.access_token) {
+          setSpecialsSubCategories([]);
+          return;
+        }
+        const headers = { 'Authorization': `Bearer ${session.access_token}` };
+
+        fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`, { headers })
+          .then(res => res.ok ? res.json() : Promise.reject(res))
+          .then(data => setSpecialsSubCategories(Array.isArray(data) ? data : []))
+          .catch(err => console.error("Error fetching specials sub-categories:", err));
+      }, [selectedSpecialsCategoryId, specialsStore, session]);
 
   // --- ✅ ADD: useEffect to calculate the active specials category ID ---
   useEffect(() => {
@@ -400,21 +411,44 @@ useEffect(() => {
     ]);
 
   useEffect(() => {
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${shopVendor}`).then(res => res.json()).then(data => {
-      setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...(data || [])]);
-    });
-  }, [shopVendor]);
+    if (!session?.access_token) return;
+    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${shopVendor}`, { headers })
+        .then(res => res.ok ? res.json() : Promise.reject(res))
+        .then(data => {
+            if (Array.isArray(data)) {
+                setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...data]);
+            }
+        })
+        .catch(err => console.error("Error fetching shop departments:", err));
+  }, [shopVendor, session]);
 
   useEffect(() => {
-    if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID) { setCategories([]); return; }
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`).then(res => res.json()).then(data => setCategories(data || []));
-  }, [selectedDepartmentId, shopVendor]);
+    if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID || !session?.access_token) {
+        setCategories([]);
+        return;
+    }
+    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`, { headers })
+        .then(res => res.ok ? res.json() : Promise.reject(res))
+        .then(data => setCategories(Array.isArray(data) ? data : []))
+        .catch(err => console.error("Error fetching shop categories:", err));
+  }, [selectedDepartmentId, shopVendor, session]);
 
   useEffect(() => {
-    if (selectedCategoryId === null) { setSubCategories([]); return; }
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedCategoryId}&store=${shopVendor}`).then(res => res.json()).then(data => setSubCategories(data || []));
-  }, [selectedCategoryId, shopVendor]);
+    if (selectedCategoryId === null || !session?.access_token) {
+        setSubCategories([]);
+        return;
+    }
+    const headers = { 'Authorization': `Bearer ${session.access_token}` };
 
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers })
+        .then(res => res.ok ? res.json() : Promise.reject(res))
+        .then(data => setSubCategories(Array.isArray(data) ? data : []))
+        .catch(err => console.error("Error fetching shop sub-categories:", err));
+  }, [selectedCategoryId, shopVendor, session]);
   useEffect(() => {
     let activeId = null;
     if (selectedDepartmentId !== SPECIALS_DEPARTMENT_ID) {
