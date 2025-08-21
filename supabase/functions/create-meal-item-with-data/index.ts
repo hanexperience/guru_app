@@ -8,12 +8,9 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// --- FIX: Add a helper function to sanitize nutrition strings ---
 const parseNumericValue = (value: any): number | null => {
   if (typeof value === 'number') return value;
   if (typeof value !== 'string') return null;
-  
-  // Use a regular expression to find the first sequence of digits
   const match = value.match(/\d+/);
   return match ? parseInt(match[0], 10) : null;
 };
@@ -36,7 +33,6 @@ serve(async (req) => {
     const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(req.headers.get('Authorization')!.replace('Bearer ', ''));
     if (userError || !user) throw new Error("User not found.");
 
-    // --- FIX: Sanitize the incoming meal_data before saving ---
     const sanitizedMealData = {
       ...meal_data,
       calories: parseNumericValue(meal_data.calories),
@@ -45,29 +41,40 @@ serve(async (req) => {
       fats: parseNumericValue(meal_data.fats),
     };
 
-    // Step 1: Upsert the sanitized recipe into the 'meals' table
-    const { data: meal, error: mealError } = await supabaseAdmin
+    // --- START OF FIX ---
+    // We will no longer use a single 'upsert'. Instead, we'll check for an
+    // existing meal first to preserve the original author.
+
+    let mealId: number;
+
+    // Step 1: Check if a meal with this name already exists.
+    const { data: existingMeal } = await supabaseAdmin
       .from('meals')
-      .upsert({
-        name: sanitizedMealData.name,
-        calories: sanitizedMealData.calories,
-        protein: sanitizedMealData.protein,
-        carbs: sanitizedMealData.carbs,
-        fats: sanitizedMealData.fats,
-        ingredients: sanitizedMealData.ingredients,
-        instructions: sanitizedMealData.instructions,
-        image: sanitizedMealData.image,
-        tags: sanitizedMealData.tags
-      }, {
-        onConflict: 'name'
-      })
       .select('id')
+      .eq('name', sanitizedMealData.name)
       .single();
 
-    if (mealError) throw mealError;
-    const mealId = meal.id;
+    if (existingMeal) {
+      // If the meal exists, just use its ID.
+      mealId = existingMeal.id;
+    } else {
+      // If the meal does NOT exist, create it and include the user's ID as the author.
+      const { data: newMeal, error: mealError } = await supabaseAdmin
+        .from('meals')
+        .insert({
+          ...sanitizedMealData,
+          user_id: user.id // <-- This is the crucial addition
+        })
+        .select('id')
+        .single();
 
-    // Step 2: Upsert the entry into the 'meal_plan_items' table
+      if (mealError) throw mealError;
+      mealId = newMeal.id;
+    }
+    // --- END OF FIX ---
+
+
+    // Step 2: Upsert the entry into the 'meal_plan_items' table using the correct mealId
     const { data: planItem, error: planItemError } = await supabaseAdmin
       .from('meal_plan_items')
       .upsert({
@@ -75,7 +82,7 @@ serve(async (req) => {
         date: date,
         meal_type: meal_type,
         meal_id: mealId,
-        meal_data: sanitizedMealData // Use the sanitized data here as well
+        meal_data: sanitizedMealData
       }, {
         onConflict: 'user_id,date,meal_type'
       })

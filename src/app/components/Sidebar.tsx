@@ -12,6 +12,8 @@ import {
   Zap,
   Clock,
   X,
+  Calendar,
+  Salad,
   ChevronRight,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
@@ -41,9 +43,10 @@ interface SidebarProps {
 const navItems = [
   { icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
   { icon: <ShoppingCart size={24} />, label: 'My Grocery Hub', href: '/smart_groceries', description: 'Smart shopping lists' },
-  { icon: <Heart size={24} />, label: 'Prep & Plate', href: '/nutrition_dashboard', description: 'Meal planning & nutrition' },
+  { icon: <Calendar size={24} />, label: 'Prep & Plate', href: '/nutrition_dashboard', description: 'Meal planning & nutrition' },
+  { icon: <Salad size={24} />, label: 'My Cookbook', href: '/cookbook', description: 'A social cooking experience' },
   { icon: <Gift size={24} />, label: 'Rewards', href: '/rewards', description: 'Earn points & rewards' },
-  { icon: <Receipt size={24} />, label: 'Insights', href: '/journeypage', description: 'Track your journey' },
+  { icon: <Receipt size={24} />, label: 'Insights', href: '/journeypage', description: 'Track your journey' }
 ];
 
 export default function Sidebar({
