@@ -73,11 +73,16 @@ interface ShoppingListTabProps {
 // =================================================================
 // MAIN MEAL PLAN TAB
 // =================================================================
-function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, planMode, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex }) {    const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
+function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex }) {
+    // --- FIX STARTS HERE ---
+    const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('preference');
+    const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
+    // --- FIX ENDS HERE ---
+    
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
     const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
     const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
-
+    
     const userGoals = useMemo(() => ({
         target_calories: userProfile?.target_calories || 0,
         target_protein: userProfile?.target_protein || 0,
