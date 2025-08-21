@@ -19,10 +19,13 @@ import moment from "moment";
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
 import GoalsAndPreferencesModal from '../components/GoalsAndPreferencesModal'; // Import the new modal
+import UserProfileModal from '../components/UserProfileModal'; // Import the new modal
 
 import { useUserData } from "@/contexts/UserDataContext";
 import { CreditsProvider } from "@/contexts/CreditsContext"; // Import CreditsProvider
 import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
+import { toggleFollowUser } from '@/lib/userActions';
+
 
 type UserGoals = {
   target_calories: number | null;
@@ -44,6 +47,12 @@ type Meal = {
   instructions?: string[]; // Instructions should be an array of strings
   ingredients: { name: string }[];
   plan_item_id?: string;
+  tags?: string[];
+  author?: { // Add this author object
+    id: string;
+    nickname: string;
+    avatar_url: string;
+  };
 };
 
 // Main component
@@ -67,7 +76,7 @@ function HealthNutritionDashboard() {
   const [userProfile, setUserProfile] = useState(null);
   const [isReadyForPlan, setIsReadyForPlan] = useState(false);
   const [communityMeals, setCommunityMeals] = useState<Meal[]>([]);
-
+  const [followingList, setFollowingList] = useState<string[]>([]);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [historyData, setHistoryData] = useState<PriceHistoryEntry[]>([]);
   const [selectedProductForHistory, setSelectedProductForHistory] = useState<{ id: number; name: string } | null>(null);
@@ -91,6 +100,13 @@ function HealthNutritionDashboard() {
     target_fats: null,
   });
   const hasFetched = useRef(false);
+  const [recommendedUsers, setRecommendedUsers] = useState([]); 
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [authorMeals, setAuthorMeals] = useState([]);
+  const [isAuthorDetailsLoading, setIsAuthorDetailsLoading] = useState(false);
+  const [followingMeals, setFollowingMeals] = useState<Meal[]>([]);
+  const [followingUsers, setFollowingUsers] = useState([]);
 
   // Effect to fetch the user's full profile and check onboarding status
   useEffect(() => {
@@ -192,86 +208,186 @@ const fetchMealPlan = async () => {
     hasFetched.current = true;
   }, [session, userId, sessionLoading, isReadyForPlan]);  
 
-useEffect(() => {
-    if (!userId) return;
 
-    const fetchCookbookMeals = async () => {
-        try {
-            const { data: feedbackData, error: feedbackError } = await supabase
-                .from('user_meal_feedback')
-                .select('meal_id')
-                .eq('user_id', userId)
-                .eq('rating', 'liked');
+  const fetchAllData = useCallback(async () => {
+    if (!userId) return; 
 
-            if (feedbackError) throw feedbackError;
+  try {
+    // Run all data requests in parallel and wait for them to complete
+    const [
+      cookbookResult,
+      recommendedUsersResult,
+      communityMealsResult,
+      followingMealsResult,
+      followingUsersResult // Added the new request for the user list
+    ] = await Promise.allSettled([
+      // 1. Fetch liked meal IDs for the personal cookbook
+      supabase.from('meals')
+        .select('id, name, image, calories, protein, carbs, fats, instructions, ingredients, tags')
+        .eq('author_id', userId),
+      
+      // 2. Fetch recommended users to follow
+      supabase.rpc('get_recommended_users', { current_user_id: userId }),
+      
+      // 3. Fetch top-liked community meals
+      supabase.rpc('get_top_liked_meals', { limit_count: 20 }),
+      
+      // 4. Fetch meals from users you follow
+      supabase.rpc('get_following_meals', { follower_id_param: userId }),
+      
+      // 5. Fetch the profiles of users you follow
+      supabase.rpc('get_following_list', { current_user_id: userId })
+    ]);
 
-            const likedMealIds = feedbackData.map(item => item.meal_id);
+    // --- Process 1: Cookbook Meals ---
+    if (cookbookResult.status === 'fulfilled') {
+      // This is the list of meals CREATED by the user
+      const { data: createdMealsData, error: createdMealsError } = cookbookResult.value;
+        // --- START DEBUGGING LOGS ---
+      console.log("--- DEBUG STEP 3 ---");
+      console.log("Fetching created meals for user:", userId);
+      console.log("Data received for created meals:", createdMealsData);
+      console.log("Error during fetch:", createdMealsError);
+      if (createdMealsError) throw createdMealsError;
 
-            if (likedMealIds.length === 0) {
-                setCookbookMeals([]);
-                return;
-            }
+      // Now, let's fetch the meals LIKED by the user
+      const { data: feedbackData, error: feedbackError } = await supabase
+        .from('user_meal_feedback')
+        .select('meal_id')
+        .eq('user_id', userId)
+        .eq('rating', 'liked');
 
-            const { data: mealsData, error: mealsError } = await supabase
-                .from('meals')
-                .select('id, name, image, calories, protein, carbs, fats, instructions, ingredients, tags')
-                .in('id', likedMealIds);
+      if (feedbackError) throw feedbackError;
 
-            if (mealsError) throw mealsError;
+      const likedMealIds = feedbackData.map(item => item.meal_id);
+      let likedMealsData = [];
 
-            if (mealsData) {
-                const formattedMeals = mealsData.map(meal => {
-                    let parsedInstructions = [];
-                    let parsedIngredients = [];
+      if (likedMealIds.length > 0) {
+        const { data: meals, error: mealsError } = await supabase
+          .from('meals')
+          .select('id, name, image, calories, protein, carbs, fats, instructions, ingredients, tags')
+          .in('id', likedMealIds);
+        if (mealsError) throw mealsError;
+        likedMealsData = meals;
+      }
 
-                    try {
-                        if (meal.instructions) {
-                            const instructionsArray = typeof meal.instructions === 'string'
-                                ? JSON.parse(meal.instructions)
-                                : meal.instructions;
-                            if (Array.isArray(instructionsArray)) {
-                                parsedInstructions = instructionsArray;
-                            }
-                        }
-                    } catch (e) {
-                        console.error(`Failed to parse instructions for meal ID ${meal.id}:`, e);
-                        parsedInstructions = ['Instructions could not be loaded.'];
-                    }
+      // Merge and de-duplicate the two lists
+      const allMealsMap = new Map();
+      
+      // Add created meals to the map
+      (createdMealsData || []).forEach(meal => allMealsMap.set(meal.id, meal));
+      
+      // Add liked meals to the map (this automatically handles duplicates)
+      (likedMealsData || []).forEach(meal => allMealsMap.set(meal.id, meal));
 
-                    try {
-                        if (meal.ingredients) {
-                            parsedIngredients = typeof meal.ingredients === 'string'
-                                ? JSON.parse(meal.ingredients)
-                                : meal.ingredients;
-                        }
-                    } catch (e) {
-                        console.error(`Failed to parse ingredients for meal ID ${meal.id}:`, e);
-                    }
+      const uniqueMeals = Array.from(allMealsMap.values());
 
-                    return {
-                        id: meal.id,
-                        name: meal.name,
-                        image: meal.image,
-                        calories: meal.calories,
-                        protein: meal.protein,
-                        carbs: meal.carbs,
-                        fats: meal.fats,
-                        instructions: parsedInstructions,
-                        ingredients: Array.isArray(parsedIngredients) ? parsedIngredients : [],
-                        tags: meal.tags
-                    };
-                });
-                setCookbookMeals(formattedMeals);
-            }
-        } catch (err) {
-            console.error("Could not fetch cookbook meals:", err);
-            toast.error("Could not load your Cook Book.");
-        }
-    };
+      // Format the final, unique list for display
+      const formattedMeals = uniqueMeals.map(meal => {
+        const instructions = typeof meal.instructions === 'string' ? JSON.parse(meal.instructions) : (meal.instructions || []);
+        const ingredients = typeof meal.ingredients === 'string' ? JSON.parse(meal.ingredients) : (meal.ingredients || []);
+        return { ...meal, instructions, ingredients };
+      });
+      
+      setCookbookMeals(formattedMeals);
 
-    fetchCookbookMeals();
-}, [userId]);
-  
+    } else {
+      console.error("Cookbook (created) fetch failed:", cookbookResult.reason);
+      toast.error("Could not load your created recipes.");
+    }
+    
+    // --- Process 2: Recommended Users ---
+    if (recommendedUsersResult.status === 'fulfilled') {
+      const { data, error } = recommendedUsersResult.value;
+      if (error) {
+        console.error("Supabase RPC Error (Recommended Users):", error);
+      } else {
+        setRecommendedUsers(data || []);
+      }
+    } else {
+      console.error("Recommended users fetch failed:", recommendedUsersResult.reason);
+    }
+    
+    // --- Process 3: Community Meals ---
+    if (communityMealsResult.status === 'fulfilled') {
+      const { data, error } = communityMealsResult.value;
+      if (error) {
+        console.error("Supabase RPC Error (Community Meals):", error);
+      } else if (data) {
+        const formattedMeals = data.map(meal => {
+            let parsedInstructions = [];
+            let parsedIngredients = [];
+            try {
+              parsedInstructions = typeof meal.instructions === 'string' ? JSON.parse(meal.instructions) : (meal.instructions || []);
+            } catch (e) { console.error(`Failed to parse instructions for community meal ID ${meal.id}`); }
+             try {
+              parsedIngredients = typeof meal.ingredients === 'string' ? JSON.parse(meal.ingredients) : (meal.ingredients || []);
+            } catch (e) { console.error(`Failed to parse ingredients for community meal ID ${meal.id}`); }
+
+            return {
+              id: meal.id,
+              name: meal.name,
+              image: meal.image_url,
+              calories: meal.calories,
+              protein: meal.protein,
+              carbs: meal.carbs,
+              fats: meal.fats,
+              instructions: parsedInstructions,
+              ingredients: Array.isArray(parsedIngredients) ? parsedIngredients : [],
+              author: {
+                id: meal.author_id,
+                nickname: meal.author_nickname,
+                avatar_url: meal.author_avatar_url,
+              }
+            };
+        });
+        setCommunityMeals(formattedMeals);
+      }
+    } else {
+      console.error("Community meals fetch failed:", communityMealsResult.reason);
+      toast.error("Could not load Community Cook Book.");
+    }
+
+    // --- Process 4: Following Meals Feed ---
+    if (followingMealsResult.status === 'fulfilled') {
+      const { data, error } = followingMealsResult.value;
+      if (error) {
+        console.error("Supabase RPC Error (Following Meals):", error);
+      } else {
+        setFollowingMeals(data || []);
+      }
+    } else {
+      console.error("Following feed fetch failed:", followingMealsResult.reason);
+      toast.error("Could not load your Following feed.");
+    }
+    
+    // --- Process 5: Following Users List ---
+    if (followingUsersResult.status === 'fulfilled') {
+      const { data, error } = followingUsersResult.value;
+      if (error) {
+        console.error("Supabase RPC Error (Following Users List):", error);
+      } else {
+        setFollowingUsers(data || []);
+      }
+    } else {
+      console.error("Following users list fetch failed:", followingUsersResult.reason);
+    }
+
+  } catch (err) {
+    console.error("A critical error occurred while fetching data:", err);
+    toast.error("Could not load all required data.");
+  } finally {
+    // You can turn off a loading spinner here
+    // setIsLoading(false);
+    }
+  }, [userId]);
+
+
+  useEffect(() => {
+    fetchAllData();
+  }, [fetchAllData]);
+
+
   useEffect(() => {
     if (!userId || !session || !session.access_token) return;
     fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_all_meal_ratings`, {
@@ -286,73 +402,6 @@ useEffect(() => {
       .catch(err => console.error("Could not fetch meal ratings:", err));
   }, [userId, session]);
 
-useEffect(() => {
-    if (!userId) return;
-
-    const fetchCommunityMeals = async () => {
-      try {
-        // Correct Supabase query using a count and a join
-        const { data, error } = await supabase
-          .from('meals')
-          .select('*, liked_count:user_meal_feedback(count)')
-          .filter('user_meal_feedback.rating', 'eq', 'liked');
-
-        if (error) throw error;
-        
-        console.log("RAW community data from Supabase (before filtering):", data);
-
-        if (data) {
-          const formattedMeals = data
-            .map(meal => {
-                let parsedInstructions: string[] = [];
-                let parsedIngredients = [];
-        
-                try {
-                  if (meal.instructions) {
-                    const instructionsArray = typeof meal.instructions === 'string' 
-                      ? JSON.parse(meal.instructions) 
-                      : meal.instructions;
-
-                    if (Array.isArray(instructionsArray)) {
-                      parsedInstructions = instructionsArray;
-                    }
-                  }
-                } catch (e) {
-                  console.error(`Failed to parse instructions for meal ID ${meal.id}:`, e);
-                  parsedInstructions = ['Instructions could not be loaded.'];
-                }
-        
-                try {
-                  if (meal.ingredients) {
-                     parsedIngredients = typeof meal.ingredients === 'string'
-                      ? JSON.parse(meal.ingredients)
-                      : meal.ingredients;
-                  }
-                } catch (e) {
-                  console.error(`Failed to parse ingredients for meal ID ${meal.id}:`, e);
-                }
-
-                return {
-                    id: meal.id,
-                    name: meal.name,
-                    image: meal.image,
-                    calories: meal.calories,
-                    protein: meal.protein,
-                    carbs: meal.carbs,
-                    fats: meal.fats,
-                    instructions: parsedInstructions,
-                    ingredients: Array.isArray(parsedIngredients) ? parsedIngredients : [],
-                };
-          });
-          setCommunityMeals(formattedMeals);
-        }
-      } catch (err) {
-        console.error("Could not fetch community meals:", err);
-      }
-    };
-
-    fetchCommunityMeals();
-}, [userId]);
 
 
 const handleMealImageUpdate = (mealId, newImageUrl) => {
@@ -597,7 +646,74 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
         }
     };
 
+const handleAuthorClick = async (author) => {
+    if (!author) return;
+
+    setIsProfileModalOpen(true);
+    setIsAuthorDetailsLoading(true);
+    setSelectedUser(author); // Set basic info immediately
+    setAuthorMeals([]); // Clear previous meals
+
+    try {
+        // Fetch full profile stats and recent meals in parallel
+        const [statsResult, mealsResult] = await Promise.all([
+            supabase.rpc('get_user_profile_stats', { user_id_param: author.id }),
+            supabase.rpc('get_meals_by_author', { author_id_param: author.id, limit_count: 4 })
+        ]);
+
+        if (statsResult.error) throw statsResult.error;
+        if (mealsResult.error) throw mealsResult.error;
+
+        // Combine the basic author info with the detailed stats
+        setSelectedUser(prev => ({ ...prev, ...statsResult.data }));
+        setAuthorMeals(mealsResult.data || []);
+
+    } catch (error) {
+        console.error("Failed to fetch author's full profile:", error);
+        toast.error("Could not load this user's profile.");
+    } finally {
+        setIsAuthorDetailsLoading(false);
+    }
+};
+
+const handleGoToAuthorPage = () => {
+    // This function closes the modal. You can expand it later to navigate
+    // to a dedicated user profile page if you build one.
+    setIsProfileModalOpen(false);
+    toast('Explore the Community tab to see more from this user!');
+};
+
+const handleModalFollowToggle = async () => {
+    if (!session?.user?.id || !selectedUser?.id) {
+        toast.error("You must be logged in to follow users.");
+        return;
+    }
+    // Prevent following yourself
+    if (session.user.id === selectedUser.id) return;
+
+    const wasFollowing = followingList.includes(selectedUser.id);
+
+    // Optimistically update the UI for a snappy experience
+    setFollowingList(prev => 
+        wasFollowing 
+            ? prev.filter(id => id !== selectedUser.id) 
+            : [...prev, selectedUser.id]
+    );
     
+    // Call the backend function to update the database
+    const success = await toggleFollowUser(selectedUser.id, session.user.id, wasFollowing);
+
+    // If the backend call fails, revert the UI change and show an error
+    if (!success) {
+        toast.error("Failed to update follow status.");
+        setFollowingList(prev => 
+            wasFollowing 
+                ? [...prev, selectedUser.id] 
+                : prev.filter(id => id !== selectedUser.id)
+        );
+    }
+};
+
     const generateSingleMeal = async (mealType: string, recentMeals: any[]) => {
         try {
             const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate_meal`, {
@@ -675,11 +791,18 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
               setIsGoalsModalOpen={setIsGoalsModalOpen}
               cookbookMeals={cookbookMeals}
               communityMeals={communityMeals}
+              recommendedUsers={recommendedUsers} 
+              followingList={followingList} // Add this
+              setFollowingList={setFollowingList}
               nutritionStats={nutritionStats} 
               onShowHistory={handleShowPriceHistory}
+              followingMeals={followingMeals}
+              followingUsers={followingUsers}
+              onAuthorClick={handleAuthorClick}
               onMealImageUpdate={(mealId, newImageUrl) => {
                 handleMealImageUpdate(mealId, newImageUrl);
               }}
+              onDataRefresh={fetchAllData} 
               
             />
           )}
@@ -692,6 +815,19 @@ const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, 
         isLoading={isHistoryLoading}
         theme={theme as 'light' | 'dark'}
       />
+        <UserProfileModal
+            isOpen={isProfileModalOpen}
+            onClose={() => setIsProfileModalOpen(false)}
+            author={selectedUser}
+            recentMeals={authorMeals}
+            isFollowLoading={isAuthorDetailsLoading}
+            
+            // --- FILLED IN PROPS ---
+            isFollowing={selectedUser ? followingList.includes(selectedUser.id) : false}
+            onFollowToggle={handleModalFollowToggle}
+            onGoToAuthorPage={handleGoToAuthorPage}
+            currentUserId={userId}
+        />
       </div>
       
       <GoalsAndPreferencesModal

@@ -72,10 +72,17 @@ interface Props {
   setIsGoalsModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   cookbookMeals: Meal[];
   communityMeals: Meal[];
+  followingList: string[]; 
+  followingUsers: any[];
+  recommendedUsers: any[];
+  setFollowingList: React.Dispatch<React.SetStateAction<string[]>>;
   nutritionStats: NutritionStats;
   // ADD THIS PROP
   onMealImageUpdate: (mealId: string, newImageUrl: string) => void;
+  followingMeals: Meal[];
+  onAuthorClick: (author: any) => void;
   onShowHistory: (id: number, name: string) => void;
+  onDataRefresh: () => void;
 }
 
 interface ShoppingListTabProps {
@@ -160,7 +167,7 @@ const StorePreferenceToggle = ({ preferredStore, setPreferredStore }) => (
     </motion.div>
 );
 
-export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, communityMeals, nutritionStats, onMealImageUpdate, onShowHistory }: Props) {
+export default function PantryAndMealPlanner({ userId, session, userGoals, setUserGoals, mealPlan, setMealPlan, mealRatings, pantryItems, setMealRatings, onMealSwap, onGenerateRagMeal, onMealDelete, isGoalsModalOpen, setIsGoalsModalOpen, cookbookMeals, communityMeals, followingList, setFollowingList, followingMeals, followingUsers, nutritionStats, onMealImageUpdate, onAuthorClick, recommendedUsers, onShowHistory, onDataRefresh }: Props) {
   const [activeTab, setActiveTab] = useState('Meal Plan');
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
@@ -173,7 +180,7 @@ export default function PantryAndMealPlanner({ userId, session, userGoals, setUs
   const [leftoverSourceMeal, setLeftoverSourceMeal] = useState(null);
   const [cookingModeMeal, setCookingModeMeal] = useState(null);
   const [cookbookView, setCookbookView] = useState<'personal' | 'community'>('personal');
-
+  const [activeCookbookView, setActiveCookbookView] = useState<'personal' | 'community'>('personal');
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -390,15 +397,22 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
               <div style={{ display: activeTab === 'My Cook Book' ? 'block' : 'none' }}>
                   <div className="p-4">        
                     <Cookbook 
-                            meals={cookbookMeals} 
-                            communityMeals={communityMeals}
-                            onOpenCookingModal={handleOpenCookingModal}
-                            session={session}
-                            mealRatings={mealRatings}
-                            setMealRatings={setMealRatings}
-                            activeView={cookbookView}
-                            setActiveView={setCookbookView}
-                        />
+                        myMeals={cookbookMeals} // <-- FIX: Changed 'meals' to 'myMeals'
+                        communityMeals={communityMeals}
+                        followingMeals={followingMeals}
+                        followingUsers={followingUsers}
+                        onOpenCookingModal={handleOpenCookingModal}
+                        session={session}
+                        mealRatings={mealRatings}
+                        setMealRatings={setMealRatings}
+                        activeView={activeCookbookView} // Ensure this prop is being passed
+                        setActiveView={setActiveCookbookView} // Ensure this prop is being passed
+                        followingList={followingList}
+                        setFollowingList={setFollowingList}   
+                        recommendedUsers={recommendedUsers}
+                        onAuthorClick={onAuthorClick}  
+                        onDataRefresh={onDataRefresh}                    
+                    />
                 </div>
               </div>
           </div>
@@ -446,15 +460,22 @@ const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
                   <PantryManager isActive={activeTab === 'Pantry Manager'} />
               </div>
               <div style={{ display: activeTab === 'My Cook Book' ? 'block' : 'none' }}>
-                <Cookbook 
-                        meals={cookbookMeals} 
+                    <Cookbook 
+                        myMeals={cookbookMeals} // <-- FIX: Changed 'meals' to 'myMeals'
                         communityMeals={communityMeals}
+                        followingMeals={followingMeals}
+                        followingUsers={followingUsers}
                         onOpenCookingModal={handleOpenCookingModal}
                         session={session}
                         mealRatings={mealRatings}
                         setMealRatings={setMealRatings}
-                        activeView={cookbookView}
-                        setActiveView={setCookbookView}
+                        activeView={activeCookbookView} // Ensure this prop is being passed
+                        setActiveView={setActiveCookbookView} // Ensure this prop is being passed
+                        followingList={followingList}
+                        setFollowingList={setFollowingList}   
+                        recommendedUsers={recommendedUsers}
+                        onAuthorClick={onAuthorClick}       
+                        onDataRefresh={onDataRefresh}               
                     />
               </div>
           </div>

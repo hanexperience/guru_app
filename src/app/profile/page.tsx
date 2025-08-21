@@ -20,7 +20,7 @@ import NavBar from "../components/Header";
 import { supabase } from "@/lib/supabaseClient";
 import useSupabaseSession from "@/lib/useSupabaseSession";
 import { API_URL } from "@/lib/config";
-
+import AvatarUploader from '../components/AvatarUploader'; 
 // --- Helper Components ---
 
 const SettingsCard = ({ icon, title, description, children }) => (
@@ -115,6 +115,7 @@ export default function ProfilePage() {
   const [formData, setFormData] = useState({
     user_nickname: "",
     location: "",
+    avatar_url: "",
     specials_importance: "",
     usual_shops: [] as string[],
     food_waste_frequency: "",
@@ -145,13 +146,15 @@ export default function ProfilePage() {
         setLoading(true);
         const { data, error } = await supabase
           .from("users")
-          .select("user_nickname, location, specials_importance, usual_shops, food_waste_frequency, subscription_status, trial_ends_at")
+          
+          .select("user_nickname, avatar_url, location, specials_importance, usual_shops, food_waste_frequency, subscription_status, trial_ends_at")
           .eq("user_id", userId)
           .single();
 
         if (data) {
           setFormData({
             user_nickname: data.user_nickname || "",
+            avatar_url: data.avatar_url || "",
             location: data.location || "",
             specials_importance: data.specials_importance || "",
             usual_shops: data.usual_shops || [],
@@ -282,6 +285,17 @@ if (loading) {
               title="Profile Information"
               description="Update your public profile and preferences."
             >
+              <div className="flex items-center gap-6 mb-6">
+                <AvatarUploader
+                  userId={userId}
+                  currentAvatarUrl={formData.avatar_url}
+                  onUploadSuccess={(newUrl) => setFormData(prev => ({ ...prev, avatar_url: newUrl }))}
+                />
+                <div className="flex-1">
+                  <label htmlFor="nickname" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nickname</label>
+                  <input id="nickname" type="text" value={formData.user_nickname} onChange={e => handleChange("user_nickname", e.target.value)} className="w-full ..."/>
+                </div>
+              </div>
               <div className="space-y-4">
                 {/* Basic profile fields */}
                 <div>
