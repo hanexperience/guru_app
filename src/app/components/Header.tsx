@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
-  ListChecks, // 1. Import the new icon
+  ListChecks, Salad, Backpack
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -201,7 +201,6 @@ const getPremiumTooltip = () => {
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
     { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
-    { href: "/nutrition_dashboard", label: "Plate", icon: CookingPot },
     { href: "/nutrition_dashboard", label: "Prep", icon: CookingPot },
     { href: "/rewards", label: "Rewards", icon: Award },
     { href: "/journeypage", label: "Insights", icon: BarChart2 },
@@ -209,12 +208,12 @@ const getPremiumTooltip = () => {
 
   // 2. Create a new array for mobile navigation
 const mobileNavItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
   { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
-  { action: toggleChat, label: "Assistant", icon: MessageSquare },
+  { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Award },
+   { href: "/cooking", label: "Cookbook", icon: Salad },
   { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
-  { href: "/nutrition_dashboard", label: "Prep", icon: Award },
-  { href: "/rewards", label: "Rewards", icon: Award },
+    { action: toggleChat, label: "Assistant", icon: MessageSquare }
+
 ];
   return (
     <>
@@ -280,6 +279,25 @@ const mobileNavItems = [
               </motion.button>
             </div>
             
+                        {isMobileApp && (
+              <motion.button
+              whileHover={{ scale: 1.05 }}
+              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+              onClick={() => router.push("/dashboard")}
+              >
+              <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+              </motion.button>
+            )}
+
+                        {isMobileApp && (
+              <motion.button
+              whileHover={{ scale: 1.05 }}
+              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+              onClick={() => router.push("/journeypage")}
+              >
+              <Backpack size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+              </motion.button>
+            )}
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={toggleCart}
@@ -299,6 +317,7 @@ const mobileNavItems = [
                   {cartCount}
                 </motion.span>
               )}
+              
               {/* NEW: Display current session savings next to cart count on mobile */}
               {isMobileApp && currentSessionSavings > 0 && (
                 <motion.span
@@ -319,9 +338,6 @@ const mobileNavItems = [
               title="AI Assistant"
             >
               <MessageSquare size={20} className="text-emerald-500" />
-            </motion.button>
-            <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
-              <Settings size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
             </motion.button>
 
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-700" onClick={handleSignOut} title="Sign Out">
