@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
 import { Loader } from 'lucide-react';
+import { API_URL } from '@/lib/config';
 
 // Import your existing components
 import Sidebar from '../components/Sidebar';
@@ -62,6 +63,8 @@ export default function CookbookPage() {
     setIsLoading(true);
 
     try {
+      console.log("Attempting to call RPC: get_my_cookbook");
+      console.log("With arguments:", { p_user_id: userId });
       const [
         cookbookResult,
         communityMealsResult,
@@ -72,7 +75,7 @@ export default function CookbookPage() {
         followingListResult,
       ] = await Promise.allSettled([
         // 1. Fetch user's created and liked meals
-        supabase.rpc('get_user_cookbook_meals', { p_user_id: userId }),
+        supabase.rpc('get_my_cookbook', { p_user_id: userId }),
         // 2. Fetch top-liked community meals
         supabase.rpc('get_top_liked_meals', { limit_count: 20 }),
         // 3. Fetch meals from users you follow
@@ -130,11 +133,15 @@ export default function CookbookPage() {
   }, [userId, fetchAllCookbookData]);
 
   // --- Handlers for Modals and Actions ---
-  const handleOpenCookingModal = (meal: Meal) => {
+    const handleOpenCookingModal = (meal: Meal) => {
     setSelectedMeal(meal);
     setIsCookingModalOpen(true);
-  };
-  
+    };
+
+    const handleCloseCookingModal = () => {
+    setIsCookingModalOpen(false);
+    setSelectedMeal(null); // This is the crucial missing line
+    };
   const handleAuthorClick = async (author) => {
     if (!author) return;
     setIsProfileModalOpen(true);
@@ -160,22 +167,41 @@ export default function CookbookPage() {
     }
   };
 
-  const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
-    if (!session) { toast.error("You need to be signed in to rate meals."); return; }
+const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
+    if (!session) {
+      toast.error("You need to be signed in to rate meals.");
+      return;
+    }
 
     const currentRating = mealRatings[mealId];
-    setMealRatings(prev => ({ ...prev, [mealId]: newRating })); // Optimistic update
+    setMealRatings(prev => ({ ...prev, [mealId]: newRating }));
 
     try {
-        const res = await fetch(`${API_URL}/rate_meal`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` }, body: JSON.stringify({ meal_id: mealId, meal_name: mealName, rating: newRating }) });
-        if (!res.ok) throw new Error("Server error");
-        fetchAllCookbookData(); // Refresh data on success
-    } catch (error) {
-        setMealRatings(prev => ({ ...prev, [mealId]: currentRating })); // Revert on failure
-        toast.error('Could not save feedback.');
-    }
-  };
+      const res = await fetch(`${API_URL}/rate_meal`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ meal_id: mealId, meal_name: mealName, rating: newRating })
+      });
 
+      if (!res.ok) {
+        // This new code logs the real error message from the server
+        const errorBody = await res.json();
+        console.error("API Error when rating meal:", errorBody);
+        throw new Error(errorBody.message || `Server responded with status ${res.status}`);
+      }
+
+      fetchAllCookbookData();
+
+    } catch (error) {
+      setMealRatings(prev => ({ ...prev, [mealId]: currentRating }));
+      toast.error('Could not save feedback.');
+      console.error(error); // Also log the error here
+    }
+};
+  
   const handleFollowToggle = async (userIdToToggle: string) => {
     if (!userId || isFollowLoading) return;
 
@@ -221,6 +247,7 @@ export default function CookbookPage() {
               setMealRatings={setMealRatings}
               followingList={followingList}
               setFollowingList={setFollowingList}
+              onRateMeal={handleRateMeal}
               onDataRefresh={fetchAllCookbookData}
               onFollowToggle={handleFollowToggle} 
               isFollowLoading={isFollowLoading} 
@@ -231,12 +258,12 @@ export default function CookbookPage() {
       </div>
 
       {/* Modals */}
-      <CookingModal
+        <CookingModal
         meal={selectedMeal}
-        onClose={() => setIsCookingModalOpen(false)}
+        onClose={handleCloseCookingModal} // Pass the new function here
         session={session}
-        onMealImageUpdate={() => fetchAllCookbookData()} // Refresh data on image update
-      />
+        onMealImageUpdate={() => fetchAllCookbookData()}
+        />
       <UserProfileModal
         author={selectedUser}
         isOpen={isProfileModalOpen}

@@ -123,21 +123,25 @@ export default function CookingModal({ meal, onClose, session, onMealImageUpdate
         <ShareableMealCard ref={shareCardRef} meal={meal} />
       </div>
 
-      <motion.div
+        <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="fixed inset-0 bg-black/20 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-        onClick={onClose}
-      >
-        <motion.div
-          initial={{ scale: 0.95, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.95, opacity: 0 }}
-          transition={{ type: "spring", damping: 30, stiffness: 300 }}
-          className={`bg-white/95 backdrop-blur-md w-full ${isMobileApp ? 'h-[100dvh] rounded-none' : 'max-w-2xl max-h-[90vh] rounded-3xl'} shadow-2xl overflow-hidden border border-white/50 flex flex-col`}
-          onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+            if (e.target === e.currentTarget) {
+            console.log('Backdrop clicked, onClose should be called!');
+            onClose();
+            }
+        }}
         >
+            <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            transition={{ type: "spring", damping: 30, stiffness: 300 }}
+            className={`bg-white/95 backdrop-blur-md w-full ${isMobileApp ? 'h-[100dvh] rounded-none' : 'max-w-2xl max-h-[90vh] rounded-3xl'} shadow-2xl overflow-hidden border border-white/50 flex flex-col`}
+            >
           {/* Header */}
           <div className={`relative ${isMobileApp ? 'p-4 pt-6' : 'p-8'} bg-gradient-to-br from-slate-50 to-white border-b border-slate-100 flex-shrink-0`}>
             <button onClick={onClose} className={`absolute ${isMobileApp ? 'top-4 right-4' : 'top-6 right-6'} p-2 rounded-full hover:bg-slate-100 transition-colors`}>

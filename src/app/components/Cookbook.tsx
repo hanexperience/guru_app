@@ -54,6 +54,7 @@ interface CookbookProps {
     isFollowLoading: boolean;
     onDataRefresh: () => void;
     onAuthorClick: (author: any) => void;
+    
 }
 
 interface CookbookCardProps {
@@ -80,7 +81,7 @@ const gradientBackgrounds = [
 
 const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, 
      currentUserId, isFollowing, onFollowToggle, isFollowLoading, onAuthorClick, isCommunityView }) => {
-    
+    console.log("Data for meal card:", meal);
 
     const handleRatingClick = (e: React.MouseEvent, newRatingValue: 'liked' | 'disliked') => {
         e.stopPropagation();
@@ -118,7 +119,7 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
                 </div>
             </div>
             <div className="p-4 space-y-3 flex-grow flex flex-col">
-                {isCommunityView && meal.author && (
+                {meal.author && (
                     <div className="flex items-center justify-between border-b pb-3 mb-2">
                         <div className="flex items-center gap-3 cursor-pointer group/author" onClick={(e) => { e.stopPropagation(); onAuthorClick(meal.author); }}>
                             <div className="relative">
@@ -189,7 +190,8 @@ const Cookbook: React.FC<CookbookProps> = ({
     onRateMeal, 
     onFollowToggle, 
     isFollowLoading,
-    onAuthorClick
+    onAuthorClick,
+    onDataRefresh
 }) => {
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -206,6 +208,7 @@ const Cookbook: React.FC<CookbookProps> = ({
         toast.success("Recipe created! Refreshing your cookbook.");
         onDataRefresh(); // <-- This will now reload everything
     };
+
 
     let mealsToDisplay: Meal[] = [];
     let currentTitle = "My Cookbook";
