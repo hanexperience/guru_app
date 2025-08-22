@@ -1,9 +1,9 @@
 import React from 'react';
 
-// Define the Meal type to match what you pass from the CookingModal
+// 1. Updated interface to include the 'image' property
 interface Meal {
   name: string;
-  ingredients: { name: string }[];
+  image?: string; // The meal's image URL
 }
 
 interface Props {
@@ -14,32 +14,44 @@ const ShareableMealCard = React.forwardRef<HTMLDivElement, Props>(({ meal }, ref
   if (!meal) return null;
 
   return (
-    // This div is the target for our html-to-image library
-    // Style it to look great on Instagram, TikTok, etc.
-    <div ref={ref} className="w-[375px] h-[667px] bg-gradient-to-br from-orange-400 via-red-500 to-pink-600 p-8 flex flex-col text-white font-sans">
-      <div className="mb-4">
-        <p className="text-sm uppercase tracking-widest opacity-80">NEW RECIPE</p>
-      </div>
-      <h1 className="text-5xl font-bold leading-tight mb-6 flex-grow">{meal.name}</h1>
-      
-      <div className="bg-white/20 backdrop-blur-md p-4 rounded-xl mb-6">
-        <h2 className="font-semibold mb-2 text-lg">Key Ingredients:</h2>
-        <ul className="list-disc list-inside text-sm space-y-1">
-          {meal.ingredients.slice(0, 6).map((ing, index) => (
-            <li key={index}>{ing.name}</li>
-          ))}
-        </ul>
-      </div>
+    // 2. New container, designed as a 512x512px square for social media
+    <div
+      ref={ref}
+      className="relative w-[512px] h-[512px] bg-gray-800 overflow-hidden text-white font-sans shadow-2xl"
+    >
+      {/* 3. Background image of the meal */}
+      {meal.image ? (
+        <img
+          src={meal.image}
+          alt={meal.name}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      ) : (
+        // Fallback gradient if the meal has no image
+        <div className="absolute inset-0 bg-gradient-to-br from-purple-600 to-orange-500"></div>
+      )}
 
-      <div className="mt-auto text-center border-t border-white/30 pt-4">
-        <p className="font-bold text-xl">Covered</p>
-        <p className="text-sm opacity-80">Find the full recipe in the app!</p>
+      {/* 4. Gradient overlay to make the text readable */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+
+      {/* 5. Content container */}
+      <div className="relative z-10 h-full flex flex-col p-10">
+        <div className="mt-auto">
+          {/* 6. The large, prominent meal name */}
+          <h1 className="text-5xl font-extrabold leading-tight drop-shadow-lg mb-4">
+            {meal.name}
+          </h1>
+
+          {/* 7. The "Created on Covered" branding footer */}
+          <p className="font-semibold text-lg opacity-90 drop-shadow-md">
+            Powered by Covered
+          </p>
+        </div>
       </div>
     </div>
   );
 });
 
-// Add a display name for React DevTools
 ShareableMealCard.displayName = 'ShareableMealCard';
 
 export default ShareableMealCard;

@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
 import { Loader } from 'lucide-react';
 import { API_URL } from '@/lib/config';
+import ShareableMealCard from '../components/ShareableMealCard'; // Adjust path if needed
+import { toPng } from 'html-to-image';
+import SharePreviewModal from '../components/SharePreviewModal';
 
 // Import your existing components
 import Sidebar from '../components/Sidebar';
@@ -45,10 +48,12 @@ export default function CookbookPage() {
   const [followingMeals, setFollowingMeals] = useState<Meal[]>([]);
   const [followingUsers, setFollowingUsers] = useState([]);
   const [recommendedUsers, setRecommendedUsers] = useState([]);
-  const [followingList, setFollowingList] = useState<string[]>([]);
-  const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
   const [isFollowLoading, setIsFollowLoading] = useState(false); 
-  // State for modals
+  const [followingList, setFollowingList] = useState<string[]>([]);
+  const shareCardRef = useRef<HTMLDivElement>(null);
+  const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+  const [mealToShare, setMealToShare] = useState<Meal | null>(null);
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
@@ -167,6 +172,23 @@ export default function CookbookPage() {
     }
   };
 
+async function getFontEmbedCss() {
+  try {
+    // Replace this URL with the one for your specific Google Font
+    const response = await fetch('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap');
+    if (!response.ok) return '';
+    return await response.text();
+  } catch (error) {
+    console.error('Failed to fetch font CSS:', error);
+    return '';
+  }
+}
+
+  const handleOpenSharePreview = (meal: Meal) => {
+    setMealToShare(meal);
+    setIsPreviewModalOpen(true);
+  };
+
 const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
     if (!session) {
       toast.error("You need to be signed in to rate meals.");
@@ -252,9 +274,13 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
               onFollowToggle={handleFollowToggle} 
               isFollowLoading={isFollowLoading} 
               onAuthorClick={handleAuthorClick}
+              onShareMeal={handleOpenSharePreview}
             />
           )}
         </main>
+         <div className="fixed -left-[9999px] top-0">
+        {mealToShare && <ShareableMealCard ref={shareCardRef} meal={mealToShare} />}
+      </div>
       </div>
 
       {/* Modals */}
@@ -275,6 +301,11 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
         onFollowToggle={() => selectedUser && handleFollowToggle(selectedUser.id)}
         isFollowLoading={isAuthorDetailsLoading || isFollowLoading}        
       />
+        <SharePreviewModal
+            isOpen={isPreviewModalOpen}
+            onClose={() => setIsPreviewModalOpen(false)}
+            meal={mealToShare}
+        />
     </div>
   );
 }

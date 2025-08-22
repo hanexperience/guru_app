@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
     BookOpen, Flame, Heart, Clock, Users, Sparkles, Search, ThumbsUp, 
-    ThumbsDown, UserPlus, UserCheck, X, CheckCircle, ArrowLeft, Loader2, Eye 
+    ThumbsDown, UserPlus, UserCheck, X, CheckCircle, ArrowLeft, Loader2, Eye, Share2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -54,7 +54,7 @@ interface CookbookProps {
     isFollowLoading: boolean;
     onDataRefresh: () => void;
     onAuthorClick: (author: any) => void;
-    
+    onShareMeal: (meal: any) => void;   
 }
 
 interface CookbookCardProps {
@@ -70,6 +70,7 @@ interface CookbookCardProps {
     onRateMeal: (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => void;
     onFollowToggle: (authorId: string) => void;
     isFollowLoading: boolean;
+    onShareMeal: (meal: any) => void;
 }
 
 // --- 2. HELPER COMPONENTS ---
@@ -80,7 +81,7 @@ const gradientBackgrounds = [
 ];
 
 const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, 
-     currentUserId, isFollowing, onFollowToggle, isFollowLoading, onAuthorClick, isCommunityView }) => {
+     currentUserId, isFollowing, onFollowToggle, isFollowLoading, onAuthorClick, isCommunityView, onShareMeal  }) => {
     console.log("Data for meal card:", meal);
 
     const handleRatingClick = (e: React.MouseEvent, newRatingValue: 'liked' | 'disliked') => {
@@ -150,6 +151,17 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
                     {meal.cookingTime && (<div className="flex items-center gap-2 text-sm text-gray-600"><Clock size={16} className="text-blue-500" /><span className="font-semibold">{meal.cookingTime}m</span></div>)}
                 </div>
                 <div className="border-t border-gray-100 pt-3 flex justify-end items-center gap-2">
+                    <motion.button 
+                    whileTap={{ scale: 0.9 }} 
+                    whileHover={{ scale: 1.1 }} 
+                    onClick={(e) => {
+                        e.stopPropagation(); // Prevents the modal from opening
+                        onShareMeal(meal);
+                    }}
+                    className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-all"
+                >
+                    <Share2 size={16} />
+                </motion.button>
                     <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => handleRatingClick(e, 'liked')} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100'}`}><ThumbsUp size={16} /></motion.button>
                     <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => handleRatingClick(e, 'disliked')} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 hover:bg-red-100'}`}><ThumbsDown size={16} /></motion.button>
                 </div>
@@ -191,7 +203,8 @@ const Cookbook: React.FC<CookbookProps> = ({
     onFollowToggle, 
     isFollowLoading,
     onAuthorClick,
-    onDataRefresh
+    onShareMeal,
+    onDataRefresh,
 }) => {
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -273,6 +286,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                         isFollowLoading={isFollowLoading} // <-- Pass down the prop
                         onAuthorClick={onAuthorClick}
                         isCommunityView={activeView !== 'personal'} 
+                        onShareMeal={onShareMeal}
                     />
                     ))}
                 </motion.div>

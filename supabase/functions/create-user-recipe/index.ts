@@ -45,8 +45,7 @@ serve(async (req) => {
         cookingTime: recipeData.cookingTime,
         servings: recipeData.servings,
         difficulty: recipeData.difficulty,
-        author_id: user.id,
-        user_id: user.id, // <-- ADD THIS LINE
+        user_id: user.id, 
       })
       .select()
       .single();
