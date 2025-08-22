@@ -46,7 +46,7 @@ export default function CookbookPage() {
   const [recommendedUsers, setRecommendedUsers] = useState([]);
   const [followingList, setFollowingList] = useState<string[]>([]);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
-
+  const [isFollowLoading, setIsFollowLoading] = useState(false); 
   // State for modals
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
@@ -159,16 +159,40 @@ export default function CookbookPage() {
         setIsAuthorDetailsLoading(false);
     }
   };
-  
-  const handleModalFollowToggle = async () => {
-      if (!session?.user?.id || !selectedUser?.id) return;
-      const wasFollowing = followingList.includes(selectedUser.id);
-      const success = await toggleFollowUser(selectedUser.id, session.user.id, wasFollowing);
-      if (success) {
-          // Refresh the following list to be sure
-          fetchAllCookbookData();
-      }
+
+  const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
+    if (!session) { toast.error("You need to be signed in to rate meals."); return; }
+
+    const currentRating = mealRatings[mealId];
+    setMealRatings(prev => ({ ...prev, [mealId]: newRating })); // Optimistic update
+
+    try {
+        const res = await fetch(`${API_URL}/rate_meal`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` }, body: JSON.stringify({ meal_id: mealId, meal_name: mealName, rating: newRating }) });
+        if (!res.ok) throw new Error("Server error");
+        fetchAllCookbookData(); // Refresh data on success
+    } catch (error) {
+        setMealRatings(prev => ({ ...prev, [mealId]: currentRating })); // Revert on failure
+        toast.error('Could not save feedback.');
+    }
   };
+
+  const handleFollowToggle = async (userIdToToggle: string) => {
+    if (!userId || isFollowLoading) return;
+
+    setIsFollowLoading(true);
+    const wasFollowing = followingList.includes(userIdToToggle);
+
+    setFollowingList(prev => wasFollowing ? prev.filter(id => id !== userIdToToggle) : [...prev, userIdToToggle]); // Optimistic update
+
+    const success = await toggleFollowUser(userIdToToggle, userId, wasFollowing);
+
+    if (success) {
+        await fetchAllCookbookData(); // Refresh all data on success
+    } else {
+        setFollowingList(prev => wasFollowing ? [...prev, userIdToToggle] : prev.filter(id => id !== userIdToToggle)); // Revert on failure
+    }
+    setIsFollowLoading(false);
+  };  
 
   if (sessionLoading || !userId) {
     return <div className="flex items-center justify-center h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
@@ -197,7 +221,10 @@ export default function CookbookPage() {
               setMealRatings={setMealRatings}
               followingList={followingList}
               setFollowingList={setFollowingList}
-              onDataRefresh={fetchAllCookbookData} // Pass the refresh function
+              onDataRefresh={fetchAllCookbookData}
+              onFollowToggle={handleFollowToggle} 
+              isFollowLoading={isFollowLoading} 
+              onAuthorClick={handleAuthorClick}
             />
           )}
         </main>
@@ -215,11 +242,11 @@ export default function CookbookPage() {
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
         currentUserId={userId}
-        isFollowing={selectedUser ? followingList.includes(selectedUser.id) : false}
-        onFollowToggle={handleModalFollowToggle}
-        isFollowLoading={isAuthorDetailsLoading}
         recentMeals={authorMeals}
         onGoToAuthorPage={() => setIsProfileModalOpen(false)}
+        isFollowing={selectedUser ? followingList.includes(selectedUser.id) : false}
+        onFollowToggle={() => selectedUser && handleFollowToggle(selectedUser.id)}
+        isFollowLoading={isAuthorDetailsLoading || isFollowLoading}        
       />
     </div>
   );

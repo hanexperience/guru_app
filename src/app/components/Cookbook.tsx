@@ -49,7 +49,11 @@ interface CookbookProps {
     setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
     followingList: string[];
     setFollowingList: React.Dispatch<React.SetStateAction<string[]>>;
+    onRateMeal: (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => void;
+    onFollowToggle: (userId: string) => void;
+    isFollowLoading: boolean;
     onDataRefresh: () => void;
+    onAuthorClick: (author: any) => void;
 }
 
 interface CookbookCardProps {
@@ -57,12 +61,14 @@ interface CookbookCardProps {
     onSelectMeal: (meal: any) => void;
     session: any;
     rating: 'liked' | 'disliked' | null;
-    onRateMeal: (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => void;
     currentUserId: string | undefined;
     isFollowing: boolean;
     setFollowingList: React.Dispatch<React.SetStateAction<string[]>>;
     onAuthorClick: (author: any) => void;
     isCommunityView: boolean;
+    onRateMeal: (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => void;
+    onFollowToggle: (authorId: string) => void;
+    isFollowLoading: boolean;
 }
 
 // --- 2. HELPER COMPONENTS ---
@@ -72,41 +78,22 @@ const gradientBackgrounds = [
     'bg-gradient-to-br from-green-400 via-blue-400 to-purple-400',
 ];
 
-const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, isFollowing, setFollowingList, onAuthorClick, isCommunityView }) => {
-    const [isFollowLoading, setIsFollowLoading] = useState(false);
+const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, 
+     currentUserId, isFollowing, onFollowToggle, isFollowLoading, onAuthorClick, isCommunityView }) => {
     
+
     const handleRatingClick = (e: React.MouseEvent, newRatingValue: 'liked' | 'disliked') => {
         e.stopPropagation();
         onRateMeal(meal.id, meal.name, rating === newRatingValue ? null : newRatingValue);
     };
 
-    const handleFollowClick = async (e: React.MouseEvent) => {
+    const handleFollowClick = (e: React.MouseEvent) => {
         e.stopPropagation(); 
-
-        if (!currentUserId || !meal.author?.id || isFollowLoading) return;
-        
-        setIsFollowLoading(true);
-        const wasFollowing = isFollowing;
-        
-        // Optimistically update the UI
-        setFollowingList(prev => wasFollowing 
-            ? prev.filter(id => id !== meal.author.id) 
-            : [...prev, meal.author.id]
-        );
-        
-        const success = await toggleFollowUser(meal.author.id, currentUserId, wasFollowing);
-
-        // If the API call fails, revert the UI change
-        if (!success) {
-            toast.error("Could not update follow status.");
-            setFollowingList(prev => wasFollowing 
-                ? [...prev, meal.author.id] 
-                : prev.filter(id => id !== meal.author.id)
-            );
-        }
-        setIsFollowLoading(false);
+        if (!currentUserId || !meal.author?.id) return;
+        onFollowToggle(meal.author.id);
     };
 
+    
     return (
          <motion.div 
              layout 
@@ -199,6 +186,10 @@ const Cookbook: React.FC<CookbookProps> = ({
     setMealRatings,
     followingList,
     setFollowingList,
+    onRateMeal, 
+    onFollowToggle, 
+    isFollowLoading,
+    onAuthorClick
 }) => {
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -206,64 +197,14 @@ const Cookbook: React.FC<CookbookProps> = ({
     const [followingView, setFollowingView] = useState<'recipes' | 'people'>('recipes');
     const [selectedAuthor, setSelectedAuthor] = useState<Meal['author'] | null>(null);
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-    const [isFollowLoading, setIsFollowLoading] = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
     // All handler functions now have access to the correct props (session, setMealRatings, etc.)
-    const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
-        if (!session) { toast.error("You need to be signed in to rate meals."); return; }
-        const currentRating = mealRatings[mealId];
-        setMealRatings(prev => ({ ...prev, [mealId]: newRating }));
-        try {
-            const res = await fetch(`${API_URL}/rate_meal`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` }, body: JSON.stringify({ meal_id: mealId, meal_name: mealName, rating: newRating }) });
-            if (!res.ok) throw new Error("Server error");
-        } catch (error) {
-            setMealRatings(prev => ({ ...prev, [mealId]: currentRating }));
-            toast.error('Could not save feedback.');
-        }
-    };
-
-    const handleAuthorClick = (author: any) => {
-        setSelectedAuthor(author);
-        setIsProfileModalOpen(true);
-    };
-    
-    const handleGoToAuthorPage = () => {
-        if (selectedAuthor) {
-            setIsProfileModalOpen(false);
-            setActiveView('author');
-        }
-    };
-
-    const handleProfileFollowToggle = async () => {
-        if (!session?.user?.id || !selectedAuthor?.id) return;
-        const wasFollowing = followingList.includes(selectedAuthor.id);
-        setFollowingList(prev => wasFollowing ? prev.filter(id => id !== selectedAuthor.id) : [...prev, selectedAuthor.id]);
-        const success = await toggleFollowUser(selectedAuthor.id, session.user.id, wasFollowing);
-        if (!success) setFollowingList(prev => wasFollowing ? [...prev, selectedAuthor.id] : prev.filter(id => id !== selectedAuthor.id));
-    };
-
-    const handleFollowRecommendedUser = async (userIdToFollow: string) => {
-        if (!session?.user?.id) { toast.error("You must be logged in."); return; }
-        setFollowingList(prev => [...prev, userIdToFollow]);
-        const success = await toggleFollowUser(userIdToFollow, session.user.id, false);
-        if (!success) { setFollowingList(prev => prev.filter(id => id !== userIdToFollow)); toast.error('Failed to follow user.'); } 
-        else { toast.success('User followed!'); }
-    };
-
-    const handleUnfollow = async (userIdToUnfollow: string) => {
-        setFollowingList(prev => prev.filter(id => id !== userIdToUnfollow));
-        const success = await toggleFollowUser(userIdToUnfollow, session.user.id, true);
-        if (!success) { setFollowingList(prev => [...prev, userIdToUnfollow]); toast.error('Failed to unfollow user.'); } 
-        else { toast.success("Unfollowed user."); }
-    };
 
     const handleRecipeCreated = () => {
-        // Ideally, this would trigger a refetch of `myMeals` from the parent component.
-        // For now, we'll just close the modal.
         setIsCreateModalOpen(false);
-        // In your `Nutrition_page.tsx`, you'll want to pass a function that re-runs `fetchAllData`.
         toast.success("Recipe created! Refreshing your cookbook.");
+        onDataRefresh(); // <-- This will now reload everything
     };
 
     let mealsToDisplay: Meal[] = [];
@@ -308,13 +249,29 @@ const Cookbook: React.FC<CookbookProps> = ({
                 <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => setActiveView('community')} className="px-4 py-2 text-sm text-gray-600 rounded-lg flex items-center gap-2 hover:bg-gray-100"><ArrowLeft size={16} /> Back to Community</motion.button>
             )}
 
-            {activeView === 'following' && recommendedUsers.length > 0 && (<RecommendedUsers users={recommendedUsers} onFollowToggle={handleFollowRecommendedUser} />)}
+            {activeView === 'following' && recommendedUsers.length > 0 && (<RecommendedUsers users={recommendedUsers} onFollowToggle={onFollowToggle} />)}
             
             {activeView === 'following' && (<div className="flex justify-center"><div className="p-1 bg-gray-100 rounded-xl flex items-center gap-1"><button onClick={() => setFollowingView('recipes')} className={`px-5 py-2 rounded-lg text-sm font-medium ${followingView === 'recipes' ? 'bg-white shadow' : 'text-gray-500'}`}>Recipes</button><button onClick={() => setFollowingView('people')} className={`px-5 py-2 rounded-lg text-sm font-medium ${followingView === 'people' ? 'bg-white shadow' : 'text-gray-500'}`}>People ({followingUsers.length})</button></div></div>)}
 
-            {activeView === 'following' && followingView === 'people' ? (<FollowingUserList users={followingUsers} onUnfollow={handleUnfollow} />) : filteredMeals.length > 0 ? (
+            {activeView === 'following' && followingView === 'people' ? (<FollowingUserList users={followingUsers} onUnfollow={onFollowToggle} />) : filteredMeals.length > 0 ? (
                 <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                    {filteredMeals.map(meal => (<CookbookCard key={meal.id} meal={meal} onSelectMeal={onOpenCookingModal} session={session} rating={mealRatings[meal.id] || null} onRateMeal={handleRateMeal} currentUserId={session?.user?.id} isFollowing={meal.author ? followingList.includes(meal.author.id) : false} setFollowingList={setFollowingList} onAuthorClick={handleAuthorClick} isCommunityView={activeView !== 'personal'} />))}
+                    {filteredMeals.map(meal => (
+                        
+                    <CookbookCard 
+                        key={meal.id} 
+                        meal={meal} 
+                        onSelectMeal={onOpenCookingModal} 
+                        session={session} 
+                        rating={mealRatings[meal.id] || null} 
+                        onRateMeal={onRateMeal} // <-- Pass down the prop
+                        currentUserId={session?.user?.id} 
+                        isFollowing={meal.author ? followingList.includes(meal.author.id) : false}
+                        onFollowToggle={onFollowToggle} // <-- Pass down the prop
+                        isFollowLoading={isFollowLoading} // <-- Pass down the prop
+                        onAuthorClick={onAuthorClick}
+                        isCommunityView={activeView !== 'personal'} 
+                    />
+                    ))}
                 </motion.div>
             ) : (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-20">
