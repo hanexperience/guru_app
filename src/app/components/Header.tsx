@@ -210,7 +210,7 @@ const getPremiumTooltip = () => {
 const mobileNavItems = [
   { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
   { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Award },
-   { href: "/cooking", label: "Cookbook", icon: Salad },
+   { href: "/cookbook", label: "Cookbook", icon: Salad },
   { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
     { action: toggleChat, label: "Assistant", icon: MessageSquare }
 
