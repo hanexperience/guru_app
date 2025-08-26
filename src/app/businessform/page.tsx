@@ -1,28 +1,26 @@
+
 "use client";
 
 import React, { useState } from 'react';
 // We'll import createClient from a CDN to resolve the path issue
 import { createClient } from '@supabase/supabase-js';
+import AnimatedLogo from '@/components/AnimatedLogo';
 
 // --- SUPABASE CLIENT SETUP ---
 // Accessing environment variables for Supabase credentials.
-// Make sure you have a .env.local file with these variables defined.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+// **VALIDATION:** This check ensures the environment variables are loaded correctly.
+// If they are missing, it throws an error, preventing the app from crashing.
+// This also satisfies TypeScript/your editor that the variables are strings.
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error("Supabase URL and Anon Key are not defined. Please check your .env.local file.");
+}
 
 // Initialize the Supabase client
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-
-// Placeholder for your AnimatedLogo component.
-// In your actual project, you would import this from '@/components/AnimatedLogo'
-const AnimatedLogo = () => (
-    <div className="w-full h-full rounded-full bg-white/20 flex items-center justify-center animate-pulse">
-        <div className="w-2/3 h-2/3 rounded-full bg-white/30 flex items-center justify-center">
-             <div className="w-1/2 h-1/2 rounded-full bg-white/40"></div>
-        </div>
-    </div>
-);
 
 
 function BusinessSignUpPage() {
@@ -85,12 +83,6 @@ function BusinessSignUpPage() {
     setLoading(true);
     setMessage('');
     setError('');
-
-    if (!supabaseUrl || !supabaseAnonKey) {
-        setError("Supabase is not configured. Please check your environment variables.");
-        setLoading(false);
-        return;
-    }
 
     try {
       let imageUrl = '';
