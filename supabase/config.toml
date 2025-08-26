@@ -548,3 +548,102 @@ entrypoint = "./functions/optimize-product-image/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/optimize-product-image/*.html" ]
+
+[functions.get-subcategories-by-store]
+enabled = true
+verify_jwt = true
+import_map = "./functions/get-subcategories-by-store/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/get-subcategories-by-store/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/get-subcategories-by-store/*.html" ]
+
+[functions.blacklist-category]
+enabled = true
+verify_jwt = true
+import_map = "./functions/blacklist-category/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/blacklist-category/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/blacklist-category/*.html" ]
+
+[functions.set-admin-claim]
+enabled = true
+verify_jwt = true
+import_map = "./functions/set-admin-claim/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/set-admin-claim/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/set-admin-claim/*.html" ]
+
+[functions.get-categories-by-level]
+enabled = true
+verify_jwt = true
+import_map = "./functions/get-categories-by-level/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/get-categories-by-level/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/get-categories-by-level/*.html" ]
+
+[functions.nblacklist-category]
+enabled = true
+verify_jwt = true
+import_map = "./functions/nblacklist-category/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/nblacklist-category/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/nblacklist-category/*.html" ]
+
+[functions.unblacklist-category]
+enabled = true
+verify_jwt = true
+import_map = "./functions/unblacklist-category/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/unblacklist-category/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/unblacklist-category/*.html" ]
+
+[functions.restore-category]
+enabled = true
+verify_jwt = true
+import_map = "./functions/restore-category/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/restore-category/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/restore-category/*.html" ]
+
+[functions.get-products-in-category]
+enabled = true
+verify_jwt = true
+import_map = "./functions/get-products-in-category/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/get-products-in-category/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/get-products-in-category/*.html" ]
+
+[functions.get-products-in-category-direct]
+enabled = true
+verify_jwt = true
+import_map = "./functions/get-products-in-category-direct/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/get-products-in-category-direct/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/get-products-in-category-direct/*.html" ]

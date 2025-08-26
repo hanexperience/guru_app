@@ -56,6 +56,7 @@ interface EnhancedControlsProps {
   specialsDepartments: ApiCategory[];
   specialsCategories: ApiCategory[];
   specialsSubCategories: ApiCategory[];
+  selectedSegmentId: number | null; 
   selectedSpecialsDepartmentId: number | null;
   selectedSpecialsCategoryId: number | null;
   selectedSpecialsSubCategoryId: number | null;
@@ -489,12 +490,13 @@ export default function EnhancedControls({
                             </div>
                           </div>
                           
-                          {/* Category navigation */}
+                          {/* Category navigation with all three levels */}
                           <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
                               Browse Categories
                             </h4>
                             <div className="space-y-3">
+                              {/* Dropdown 1: Departments */}
                               <select 
                                 value={selectedDepartmentId ?? ""} 
                                 onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
@@ -508,6 +510,8 @@ export default function EnhancedControls({
                                   <option key={dept.id} value={dept.id}>{dept.name}</option>
                                 ))}
                               </select>
+                              
+                              {/* Dropdown 2: Categories */}
                               {categories.length > 0 && (
                                 <select 
                                   value={selectedCategoryId ?? ""} 
@@ -524,6 +528,8 @@ export default function EnhancedControls({
                                   ))}
                                 </select>
                               )}
+
+                              {/* Dropdown 3: Sub-Categories */}
                               {subCategories.length > 0 && (
                                 <select 
                                   value={selectedSubCategoryId ?? ""} 
@@ -560,6 +566,8 @@ export default function EnhancedControls({
                           </div>
                         </div>
                       );
+
+
                     case "specials":
                       return (
                         <div className="space-y-6">
@@ -818,33 +826,45 @@ export default function EnhancedControls({
                     handleSelectNone={handleSelectNone}
                     isPastOrdersView={isPastOrdersView}
                 />
-          <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 min-h-[58px] ${isDark ? 'border-gray-600' : 'bg-gray-50'}`}>
-                    <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
-                        {departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}
-                    </select>
-                    {isShowingSpecials ? (
-                        <select value={specialsSubFilter} onChange={e => onSpecialsSubFilterChange(e.target.value)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
-                            <option value="all_current_specials">All Specials</option>
-                            <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
-                            {loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}
-                            </option>
-                        </select>
-                    ) : categories.length > 0 ? (
-                        <select value={selectedCategoryId ?? ""} onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
-                            <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
-                            {categories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
-                        </select>
-                    ) : null}
-                    {!isShowingSpecials && subCategories.length > 0 && (
-                        <select value={selectedSubCategoryId ?? ""} onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
-                            <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
-                            {subCategories.map(subCat => (<option key={subCat.id} value={subCat.id}>{subCat.name}</option>))}
-                        </select>
-                    )}
-                    <div className="flex-grow w-full md:w-auto min-w-[250px]">
-                        <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} categoryId={activeShopCategoryId} />
-                    </div>
-                </div>
+<div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 min-h-[58px] ${isDark ? 'border-gray-600' : 'bg-gray-50'}`}>
+            {/* Dropdown 1: Departments (Level 0) */}
+            <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
+                {departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}
+            </select>
+
+            {/* Conditionally show either Specials filter or Category dropdown */}
+            {isShowingSpecials ? (
+                <select value={specialsSubFilter} onChange={e => onSpecialsSubFilterChange(e.target.value)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
+                    <option value="all_current_specials">All Specials</option>
+                    <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
+                    {loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}
+                    </option>
+                </select>
+            ) : categories.length > 0 ? (
+                // Dropdown 2: Categories (Level 1)
+                <select value={selectedCategoryId ?? ""} onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
+                    <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
+                    {categories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}
+                </select>
+            ) : null}
+
+            {/* Dropdown 3: Sub-Categories (Level 2) */}
+            {!isShowingSpecials && subCategories.length > 0 && (
+                <select value={selectedSubCategoryId ?? ""} onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
+                    <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
+                    {subCategories.map(subCat => (
+                      <option key={subCat.id} value={subCat.id}>
+                        &nbsp;&nbsp;— {subCat.name} 
+                      </option>
+                    ))}
+                </select>
+            )}
+
+            {/* The search bar remains at the end */}
+            <div className="flex-grow w-full md:w-auto min-w-[250px]">
+                <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} categoryId={activeShopCategoryId} />
+            </div>
+          </div>
              </>
           )}
 

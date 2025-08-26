@@ -164,6 +164,7 @@ export default function SmartGroceries() {
   const [departments, setDepartments] = useState<ApiCategory[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [subCategories, setSubCategories] = useState<ApiCategory[]>([]);
+  const [selectedSegmentId, setSelectedSegmentId] = useState<number | null>(null); // <-- ADD THIS
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(SPECIALS_DEPARTMENT_ID);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
@@ -182,7 +183,8 @@ export default function SmartGroceries() {
   const [comparisonVariants, setComparisonVariants] = useState<Record<number, CatalogEntry[]>>({});
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
-  
+  const [shopCategoryTitle, setShopCategoryTitle] = useState<string>("");
+
   const [comparisonStoreFilter, setComparisonStoreFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
   // --- ✅ ADD: State for Specials Category Filters ---
   const [specialsDepartments, setSpecialsDepartments] = useState<ApiCategory[]>([]);
@@ -424,6 +426,9 @@ useEffect(() => {
         .catch(err => console.error("Error fetching shop departments:", err));
   }, [shopVendor, session]);
 
+// In smart_groceries/page.tsx
+
+  // ... (this is your existing useEffect for fetching categories)
   useEffect(() => {
     if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID || !session?.access_token) {
         setCategories([]);
@@ -437,26 +442,42 @@ useEffect(() => {
         .catch(err => console.error("Error fetching shop categories:", err));
   }, [selectedDepartmentId, shopVendor, session]);
 
+  // Fetch sub-categories for Shop tab
   useEffect(() => {
     if (selectedCategoryId === null || !session?.access_token) {
-        setSubCategories([]);
-        return;
+      setSubCategories([]); // Clear sub-categories if no category is selected
+      return;
     }
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
 
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers })
-        .then(res => res.ok ? res.json() : Promise.reject(res))
-        .then(data => setSubCategories(Array.isArray(data) ? data : []))
-        .catch(err => console.error("Error fetching shop sub-categories:", err));
-  }, [selectedCategoryId, shopVendor, session]);
-  useEffect(() => {
+    // Fetch children of the selected category (level 2)
+    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=2&parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers })
+      .then(res => res.ok ? res.json() : Promise.reject(res))
+      .then(data => setSubCategories(Array.isArray(data) ? data : []))
+      .catch(err => console.error("Error fetching shop sub-categories:", err));
+  }, [selectedCategoryId, shopVendor, session]); // This hook runs when a category is selected
+
+// Fetch segments for Shop tab
+useEffect(() => {
+  if (selectedSubCategoryId === null || !session?.access_token) {
+    return;
+  }
+  const headers = { 'Authorization': `Bearer ${session.access_token}` };
+
+  //                                                                        VVV ADD THIS PART VVV
+  fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=3&parent_id=${selectedSubCategoryId}&store=${shopVendor}`, { headers })
+    .then(res => res.ok ? res.json() : Promise.reject(res))
+    .catch(err => console.error("Error fetching shop segments:", err));
+}, [selectedSubCategoryId, shopVendor, session]);
+
+useEffect(() => {
     let activeId = null;
     if (selectedDepartmentId !== SPECIALS_DEPARTMENT_ID) {
-      activeId = selectedSubCategoryId ?? selectedCategoryId ?? selectedDepartmentId;
+        activeId = selectedSubCategoryId ?? selectedCategoryId ?? selectedDepartmentId;
     }
     setActiveShopCategoryId(activeId);
     setShopCurrentPage(1);
-  }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
+}, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]); // <-- Remove selectedSegmentId
 
   useEffect(() => {
     if (!userId) return;
@@ -560,12 +581,16 @@ useEffect(() => {
             }
             return res.json();
         })
-        .then(data => {
-          const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
-          setShopProducts(results);
-          handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
-          setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
-        })
+          .then(data => {
+            const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
+            setShopProducts(results);
+
+            // --- USE THE RELIABLE TITLE FROM THE API ---
+            setShopCategoryTitle(data.category_name || "Products");
+
+            handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
+            setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
+          })
         .catch(err => setError(err.message))
         .finally(() => setIsShopLoading(false));
     };
@@ -683,13 +708,21 @@ const handleQuantityChange = useCallback(
     }
   }, []);
 
-  const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
-    setShopSearchQuery("");
-    if (level === 0) setSelectedDepartmentId(id);
-    else if (level === 1) setSelectedCategoryId(id);
-    else if (level === 2) setSelectedSubCategoryId(id);
-  }, []);
 
+const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
+    setShopSearchQuery("");
+    if (level === 0) {
+        setSelectedDepartmentId(id);
+        setSelectedCategoryId(null);
+        setSelectedSubCategoryId(null);
+    } else if (level === 1) {
+        setSelectedCategoryId(id);
+        setSelectedSubCategoryId(null);
+    } else if (level === 2) {
+        setSelectedSubCategoryId(id);
+    }
+}, []);
+  
   const handleSearchSubmit = useCallback((query: string) => {
     setShopSearchQuery(query);
     setSelectedDepartmentId(null);

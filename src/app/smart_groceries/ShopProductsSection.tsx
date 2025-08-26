@@ -6,7 +6,7 @@ import ShopProductCard from '../components/ShopProductCard';
 
 // --- TYPE EXPORTS ---
 export type Vendor = "woolworths" | "coles";
-export interface ApiCategory { id: number; name: string; level: number; parent_id: number | null; }
+export interface ApiCategory { id: number | null; name: string; level: number; parent_id: number | null; }
 export interface ShopProduct {
   db_id: number;        
   id: string; 
@@ -18,7 +18,8 @@ export interface ShopProduct {
   was_price?: number | null;
   save_amount?: number | null;
   woolworths_product_id?: string; 
-  coles_product_id?: string;    
+  coles_product_id?: string;
+  canonical_department?: string; // Ensure this is part of the type
 }
 
 // --- PROPS INTERFACE ---
@@ -28,9 +29,9 @@ export interface ShopProductsSectionProps {
   theme: "light" | "dark";
   selectedItems: Record<number, { quantity: number; price: number }>;
   onQuantityChange: (db_id: number, delta: number, price: number, wasPrice?: number) => void;
-  // --- 1. ADD THIS NEW PROP ---
   onShowHistory: (id: number, name: string) => void;
-  canonical_department?: string; 
+  // --- REVISED: Add a title prop ---
+  title?: string; 
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
@@ -42,8 +43,9 @@ export default function ShopProductsSection({
   theme,
   selectedItems,
   onQuantityChange,
-  // --- 2. DESTRUCTURE THE NEW PROP ---
   onShowHistory,
+  // --- REVISED: Destructure the new title prop ---
+  title,
   currentPage,
   totalPages,
   onPageChange,
@@ -72,9 +74,14 @@ export default function ShopProductsSection({
     );
   }
 
+  // --- REVISED: Use the new title prop for the heading ---
+  const displayTitle = title || (products[0]?.canonical_department) || "Products";
 
-return (
-    <div className="w-full">
+  return (
+    <div className="w-full space-y-6">
+      <h2 className={`text-2xl font-bold mb-4 pl-2 border-l-4 ${theme === 'dark' ? 'border-emerald-500 text-gray-100' : 'border-emerald-500 text-gray-800'}`}>
+        {displayTitle}
+      </h2>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
           <ShopProductCard
@@ -97,5 +104,5 @@ return (
       </div>
       {totalPages > 1 && <Pagination />}
     </div>
-);
+  );
 }
