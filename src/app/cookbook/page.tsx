@@ -301,7 +301,7 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
         onFollowToggle={() => selectedUser && handleFollowToggle(selectedUser.id)}
         isFollowLoading={isAuthorDetailsLoading || isFollowLoading}        
       />
-        <SharePreviewModal
+        <sharePreviewModal
             isOpen={isPreviewModalOpen}
             onClose={() => setIsPreviewModalOpen(false)}
             meal={mealToShare}
