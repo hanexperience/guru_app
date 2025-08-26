@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useState } from 'react';
+// We'll import createClient from a CDN to resolve the path issue
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = 'SUPABASE_URL'; 
-const supabaseAnonKey = 'SUPABASE_ANON_KEY';
+// --- SUPABASE CLIENT SETUP ---
+// Accessing environment variables for Supabase credentials.
+// Make sure you have a .env.local file with these variables defined.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 // Initialize the Supabase client
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
@@ -82,8 +86,8 @@ function BusinessSignUpPage() {
     setMessage('');
     setError('');
 
-    if (supabaseUrl === 'YOUR_SUPABASE_URL' || supabaseAnonKey === 'YOUR_SUPABASE_ANON_KEY') {
-        setError("Supabase is not configured. Please add your URL and Anon Key.");
+    if (!supabaseUrl || !supabaseAnonKey) {
+        setError("Supabase is not configured. Please check your environment variables.");
         setLoading(false);
         return;
     }
