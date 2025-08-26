@@ -110,7 +110,7 @@ function BusinessSignUpPage() {
         available: true,
       };
 
-      const { error: insertError } = await supabase.from('rewards').insert([businessData]);
+      const { error: insertError } = await supabase.from('experiences').insert([businessData]);
 
       if (insertError) {
         console.error('Supabase insert error:', insertError);
