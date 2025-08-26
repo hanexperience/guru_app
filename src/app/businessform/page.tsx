@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
-// We'll import createClient from a CDN to resolve the path issue
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+"use client";
 
-// --- SUPABASE CLIENT SETUP ---
-// IMPORTANT: Replace with your actual Supabase URL and Anon Key
-// It's best to use environment variables for this in a real project
-const supabaseUrl = 'SUPABASE_URL'; // e.g., 'https://xyz.supabase.co'
-const supabaseAnonKey = 'SUPABASE_ANON_KEY'; // e.g., 'ey...'
+import React, { useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = 'SUPABASE_URL'; 
+const supabaseAnonKey = 'SUPABASE_ANON_KEY';
 
 // Initialize the Supabase client
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
