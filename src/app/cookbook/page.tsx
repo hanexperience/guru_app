@@ -8,7 +8,7 @@ import { Loader } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import ShareableMealCard from '../components/ShareableMealCard'; // Adjust path if needed
 import { toPng } from 'html-to-image';
-import SharePreviewModal from '../components/SharePreviewModal';
+import sharePreviewModal from '@/components/sharePreviewModal';
 
 // Import your existing components
 import Sidebar from '../components/Sidebar';
