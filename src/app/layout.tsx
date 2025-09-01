@@ -1,7 +1,7 @@
 // /app/layout.tsx
 "use client";
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
@@ -27,7 +27,7 @@ const geistMono = Geist_Mono({
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   return (
     <UserDataProvider>
-      <CreditsProvider> {/* <-- Add it here */}
+      <CreditsProvider>
         <ChatProvider>
           <CartProvider>
             <AppShell>
@@ -47,15 +47,30 @@ export default function RootLayout({
     children: React.ReactNode;
 }) {
     const router = useRouter();
+    const pathname = usePathname();
     const isMobileApp = useIsMobileApp();
     const [isLoading, setIsLoading] = useState(true);
     const [isRedirecting, setIsRedirecting] = useState(false);
 
     useEffect(() => {
+        const isHomePage = pathname === '/';
+        
+        console.log(`Layout - Current Pathname: ${pathname}`);
+        console.log(`Layout - isMobileApp: ${isMobileApp}`);
+        console.log(`Layout - Is Home Page: ${isHomePage}`);
+
         if (isMobileApp === true) {
+            if (isHomePage) {
+                console.log("Layout - On home page, skipping auth check.");
+                setIsLoading(false);
+                return;
+            }
+
             const performAuthCheckAndRedirect = async () => {
                 const { data: { session } } = await supabase.auth.getSession();
+                console.log("Layout - Auth check initiated.");
                 if (session) {
+                    console.log("Layout - Session found.", session);
                     const { data: userProfile } = await supabase
                         .from('users')
                         .select('onboarding_complete')
@@ -68,6 +83,9 @@ export default function RootLayout({
                     } else {
                         router.replace('/dashboard');
                     }
+                } else {
+                    console.log("Layout - No session found. Stopping loading.");
+                    setIsLoading(false);
                 }
             };
             const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2500));
@@ -76,10 +94,11 @@ export default function RootLayout({
                     setIsLoading(false);
                 }
             });
-        } else if (isMobileApp === false) {
+        } else {
+            console.log("Layout - Not a mobile app, stopping loading.");
             setIsLoading(false);
         }
-    }, [isMobileApp, router, isRedirecting]);
+    }, [isMobileApp, router, isRedirecting, pathname]);
 
     return (
         <html lang="en">
@@ -90,7 +109,6 @@ export default function RootLayout({
                     <AppLayout>{children}</AppLayout>
                 )}
                 <Toaster position="top-right" />
-                {/* --- ADD THIS DIV FOR THE MODAL PORTAL --- */}
                 <div id="modal-root"></div>
             </body>
         </html>

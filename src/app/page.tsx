@@ -1,6 +1,9 @@
-// /app/page.tsx
+// page.tsx
+
 "use client";
-import React, { useState, useEffect, useMemo, useRef } from "react";
+
+import React, { useMemo, useRef, useState, useEffect } from "react";
+import { useRouter } from 'next/navigation';
 import {
     motion,
     useScroll,
@@ -9,7 +12,6 @@ import {
     useInView,
 } from "framer-motion";
 import {
-    ShoppingCart,
     Zap,
     ArrowRight,
     Rocket,
@@ -19,13 +21,14 @@ import Link from "next/link";
 import AnimatedLogo from "../components/AnimatedLogo";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 
-// --- MAIN PAGE COMPONENT (Now just renders the marketing content) ---
+
+// --- MAIN PAGE COMPONENT ---
 export default function Home() {
     return <MarketingPageContent />;
 }
 
 // --- MARKETING PAGE COMPONENT ---
-// Contains all the state and JSX for the marketing website.
+// This contains the full marketing page content.
 const MarketingPageContent = () => {
     // Helper components are defined here
     const Header = ({ isVisible }) => {
@@ -50,7 +53,7 @@ const MarketingPageContent = () => {
                             <a href="#" className="hover:text-[#00ff9f] transition-colors">About</a>
                             <div className="flex items-center gap-4 text-slate-600">
                                <a href="https://www.facebook.com/people/Enjoy-Covered/61577642515594/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-                                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
+                                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="currentColor"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
                                </a>
                                 <a href="https://www.instagram.com/enjoycovered/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.5" y1="6.5" y2="6.5"/></svg>
@@ -58,13 +61,13 @@ const MarketingPageContent = () => {
                        </div>
                         </div>
                         <div>
-                            <Link href="/auth/signup">
+                            <Link href="/auth/login">
                                 <motion.button
                                     className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40"
                                     whileHover={{ scale: 1.05 }}
                                     whileTap={{ scale: 0.95 }}
                                 >
-                                    Free Trial
+                                    Log in
                                 </motion.button>
                             </Link>
                         </div>
@@ -147,13 +150,13 @@ const MarketingPageContent = () => {
         window.addEventListener("scroll", handleScroll);
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
-    const heroBackgroundImages = useMemo(() => ["images/landingimage.png", "images/landingimage6.png", "images/landingimage3.png", "images/shop_mobile.png", "images/landingimage4.png"], []);
+    const heroBackgroundImages = useMemo(() => ["/images/landingimage.png", "/images/landingimage6.png", "/images/landingimage3.png", "/images/shop_mobile.png", "/images/landingimage4.png"], []);
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const infoFeatures = useMemo(() => [
-        { title: "Save Money, Every Week", description: "Covered tracks what you have, builds smart shopping lists, and helps you only buy what you need — saving you real money.", imageUrl: "images/screenshots/shop_mobile.png" },
-        { title: "Cut Food Waste Without Thinking", description: "Use what you buy with expiry reminders and meal suggestions based on what’s in your pantry.", imageUrl: "images/screenshots/compare.png" },
-        { title: "Enjoy More of What Matters", description: "Covered takes the stress out of meal planning and shopping, so you can spend more time doing what you love.", imageUrl: "images/screenshots/dash.png" },
-        { title: "Local Rewards That Give Back", description: "The more you save and reduce waste, the more rewards you unlock from local businesses in your community.", imageUrl: "images/screenshots/rewards.png" },
+        { title: "Save Money, Every Week", description: "Covered tracks what you have, builds smart shopping lists, and helps you only buy what you need — saving you real money.", imageUrl: "/images/screenshots/shop_mobile.png" },
+        { title: "Cut Food Waste Without Thinking", description: "Use what you buy with expiry reminders and meal suggestions based on what’s in your pantry.", imageUrl: "/images/screenshots/compare.png" },
+        { title: "Enjoy More of What Matters", description: "Covered takes the stress out of meal planning and shopping, so you can spend more time doing what you love.", imageUrl: "/images/screenshots/dash.png" },
+        { title: "Local Rewards That Give Back", description: "The more you save and reduce waste, the more rewards you unlock from local businesses in your community.", imageUrl: "/images/screenshots/rewards.png" },
     ], []);
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
     const [showAppButtons, setShowAppButtons] = useState(false);
@@ -346,4 +349,4 @@ const MarketingPageContent = () => {
             </section>
         </div>
     );
-}
+};
