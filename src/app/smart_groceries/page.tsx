@@ -98,6 +98,7 @@ export type GroceryItem = {
   image_url?: string;
   was_price?: number; 
   save_amount?: number; // ADDED for consistency
+  size?: string;
 };
 
 export type GroceriesData = Record<string, GroceryItem[]>;
@@ -500,11 +501,10 @@ useEffect(() => {
 
     const fetchProducts = async () => {
       setIsShopLoading(true);
-      setShopProducts([]); // <-- ✅ ADD THIS LINE to fix the flashing/stale data issue
+      setShopProducts([]); 
 
       const limit = 20;
 
-      // This logic for the special 'past orders' filter remains the same
       if (
         selectedDepartmentId === SPECIALS_DEPARTMENT_ID &&
         specialsSubFilter === 'on_my_past_orders' &&
@@ -521,7 +521,8 @@ useEffect(() => {
 
           const { data, error } = await supabase
             .from('grocery_products')
-            .select('id, product_id, product_name, price, was_price, save_amount, image_url, store, availability, canonical_department')
+            //               VVVVVVVVVVVVVVVV ADD 'size' to the select query
+            .select('id, product_id, product_name, price, size, was_price, save_amount, image_url, store, availability, canonical_department')
             .eq('special', true)
             .in('product_id', ids)
             .eq('store', shopVendor);
@@ -539,6 +540,7 @@ useEffect(() => {
             image_url: p.image_url ?? undefined,
             availability: p.availability ?? null,
             category_path: p.canonical_department,
+            size: p.size, // <-- ADD 'size' to the mapped object
             woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
             coles_product_id: p.store === 'coles' ? p.product_id : undefined,
           }))
@@ -585,7 +587,6 @@ useEffect(() => {
             const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
             setShopProducts(results);
 
-            // --- USE THE RELIABLE TITLE FROM THE API ---
             setShopCategoryTitle(data.category_name || "Products");
 
             handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
@@ -597,7 +598,8 @@ useEffect(() => {
 
     fetchProducts();
   }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate]);
-
+  
+  
   useEffect(() => {
     if (viewMode === 'compare' && itemsForComparison.length > 0) {
       setLoadingAlternatives(true);

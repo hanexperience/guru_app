@@ -19,7 +19,8 @@ export interface ShopProduct {
   save_amount?: number | null;
   woolworths_product_id?: string; 
   coles_product_id?: string;
-  canonical_department?: string; // Ensure this is part of the type
+  canonical_department?: string; 
+  size?: string; // <-- ADD THIS FIELD
 }
 
 // --- PROPS INTERFACE ---
@@ -30,7 +31,6 @@ export interface ShopProductsSectionProps {
   selectedItems: Record<number, { quantity: number; price: number }>;
   onQuantityChange: (db_id: number, delta: number, price: number, wasPrice?: number) => void;
   onShowHistory: (id: number, name: string) => void;
-  // --- REVISED: Add a title prop ---
   title?: string; 
   currentPage: number;
   totalPages: number;
@@ -44,7 +44,6 @@ export default function ShopProductsSection({
   selectedItems,
   onQuantityChange,
   onShowHistory,
-  // --- REVISED: Destructure the new title prop ---
   title,
   currentPage,
   totalPages,
@@ -74,7 +73,6 @@ export default function ShopProductsSection({
     );
   }
 
-  // --- REVISED: Use the new title prop for the heading ---
   const displayTitle = title || (products[0]?.canonical_department) || "Products";
 
   return (
@@ -99,6 +97,7 @@ export default function ShopProductsSection({
             theme={theme}
             woolworths={p.vendor === 'woolworths'}
             coles={p.vendor === 'coles'}
+            size={p.size} // <-- PASS THE PROP HERE
           />
         ))}
       </div>

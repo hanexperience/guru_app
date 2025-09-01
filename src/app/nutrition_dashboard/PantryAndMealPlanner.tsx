@@ -124,7 +124,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             if (!session || !userProfile) throw new Error("User data is not available yet.");
             const relevantPantryItems = mode === 'pantry' ? pantryItems.map(p => p.name) : [];
             const railwayAppUrl = process.env.NEXT_PUBLIC_RAILWAY_APP_URL;
-            const response = await fetch(`${railwayAppUrl}/generate-rag-meal`, {
+            const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-rag-meal`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
                 body: JSON.stringify({

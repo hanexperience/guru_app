@@ -2,7 +2,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
-// --- 1. Import the new icon ---
 import { Minus, Plus, Zap, BarChart2 } from 'lucide-react';
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
@@ -19,7 +18,6 @@ export interface ShopProductCardProps {
   category: string;
   selectedQuantity: number;
   onQuantityChange: (id: number, delta: number, price?: number, wasPrice?: number) => void;
-  // --- 2. Add the new prop for the click handler ---
   onShowHistory: (id: number, name: string) => void;
   theme: 'light' | 'dark';
   woolworths?: boolean;
@@ -27,6 +25,7 @@ export interface ShopProductCardProps {
   estimated_next_purchase?: string;
   predicted_quantity?: number;
   special_tier?: 'half_price' | 'big_discount' | 'none';
+  size?: string; // <-- ADD THIS PROP
 }
 
 const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = ({ store, className }) => {
@@ -69,7 +68,6 @@ function ShopProductCard({
   category,
   selectedQuantity,
   onQuantityChange,
-  // --- 3. Destructure the new prop ---
   onShowHistory,
   theme,
   woolworths,
@@ -77,6 +75,7 @@ function ShopProductCard({
   estimated_next_purchase,
   predicted_quantity,
   special_tier,
+  size, // <-- DESTRUCTURE THE PROP
 }: ShopProductCardProps) {
 
   const isDark = theme === 'dark';
@@ -119,7 +118,6 @@ function ShopProductCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
     >
-      {/* --- 4. Add the new clickable icon button --- */}
       <button
         onClick={() => onShowHistory(id, product_name)}
         className="absolute top-2 right-2 z-20 p-1.5 bg-gray-500/30 backdrop-blur-sm rounded-full text-white hover:bg-emerald-500/80 transition-colors"
@@ -130,15 +128,12 @@ function ShopProductCard({
 
       {renderSpecialBadge()}
       
-      {/* Store Badges - Adjusted z-index if no special badge */}
       {!special_tier || special_tier === 'none' ? (
           <div className="absolute top-2 left-2 flex space-x-1.5 z-10">
             {woolworths && <Badge store="woolworths" />}
             {coles && <Badge store="coles" />}
           </div>
       ) : null}
-
-      {/* ... (The rest of the component remains the same) ... */}
       
       {/* Product Image */}
       <div className="relative mb-2 flex items-center justify-center h-24 w-full">
@@ -163,6 +158,13 @@ function ShopProductCard({
         <h3 className="text-xs font-semibold break-words line-clamp-2 leading-tight min-h-[2.1rem]">
           {product_name}
         </h3>
+
+        {/* NEW: Display the product size if available */}
+        {size && (
+          <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+            {size}
+          </p>
+        )}
 
         <div className="flex-grow space-y-1">
           <div className="flex items-baseline gap-1.5">
