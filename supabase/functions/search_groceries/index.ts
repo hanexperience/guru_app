@@ -55,7 +55,7 @@ serve(async (req) => {
             .from('grocery_products')
             .select(`
                 id, product_id, product_name, brand, price, image_url,
-                canonical_department, unit_price, special, was_price, save_amount
+                canonical_department, unit_price, special, was_price, save_amount, size
             `, { count: 'exact' });
 
         if (storeFilter && storeFilter !== 'all') {
@@ -107,6 +107,7 @@ serve(async (req) => {
             special: p.special,
             was_price: p.was_price,
             save_amount: p.save_amount,
+            size: p.size,
         }));
         
         const suggestionsSet = new Set<string>();

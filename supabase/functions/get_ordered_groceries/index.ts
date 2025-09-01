@@ -35,11 +35,11 @@ serve(async (req) => {
       });
     }
 
-    // --- REPLICATE PYTHON PAGINATION LOGIC ---
     let allRows = [];
     let offset = 0;
     const limit = 500;
     while (true) {
+      // FIX 1: Remove `size` from this query to prevent it from breaking.
       const { data, error } = await supabaseAdmin
         .from('grocery_items')
         .select(`
@@ -56,14 +56,32 @@ serve(async (req) => {
       offset += limit;
     }
 
-    // --- REPLICATE PYTHON DATA PROCESSING LOGIC ---
     const productIds = new Set<string>();
     allRows.forEach(row => {
         if (row.woolworths_product_id) productIds.add(row.woolworths_product_id);
         if (row.coles_product_id) productIds.add(row.coles_product_id);
     });
+    
+    const productIdsArray = Array.from(productIds);
+    const latestPrices = await getProductPrices(productIdsArray);
 
-    const latestPrices = await getProductPrices(Array.from(productIds));
+    // FIX 2: Fetch the latest size information from the main products table.
+    const { data: productDetails, error: detailsError } = await supabaseAdmin
+      .from('grocery_products')
+      .select('product_id, size')
+      .in('product_id', productIdsArray);
+
+    if (detailsError) throw detailsError;
+
+    const sizeMap = new Map<string, string>();
+    if (productDetails) {
+      for (const detail of productDetails) {
+        if (detail.product_id && detail.size) {
+          sizeMap.set(detail.product_id, detail.size);
+        }
+      }
+    }
+
     const grouped = {};
     allRows.forEach(row => {
         try {
@@ -83,6 +101,8 @@ serve(async (req) => {
             const itemData = {
                 ...row,
                 price: currentPrice,
+                // FIX 3: Add the correct, up-to-date size to the item data.
+                size: sizeMap.get(wooliesPid) || sizeMap.get(colesPid) || null,
                 prices: {
                     woolworths: latestPrices[wooliesPid] || [],
                     coles: latestPrices[colesPid] || []
@@ -108,3 +128,4 @@ serve(async (req) => {
     });
   }
 });
+
