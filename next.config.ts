@@ -30,6 +30,12 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "cdn0.woolworths.media" },
       { protocol: "https", hostname: "cdn.productimages.coles.com.au" },
       { protocol: "https", hostname: "placehold.co" },
+      {
+        protocol: 'https',
+        hostname: 'buzwriwmcanlaqjtdqzi.supabase.co',
+        port: '',
+        pathname: '/storage/v1/object/public/groceries/**',
+      },
     ],
     // For 'output: export' to work with images, you must disable image optimization.
     unoptimized: true,
