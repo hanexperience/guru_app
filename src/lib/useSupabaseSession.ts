@@ -13,28 +13,45 @@ export default function useSupabaseSession(
   const [loading, setLoading]   = useState(true)
 
   useEffect(() => {
-    // If the user is on the home page, do not perform a redirection.
-    if (pathname === '/') {
-      setLoading(false)
-      return
-    }
-    
-    supabase.auth.getSession().then(({ data }) => {
-      const sess = data.session
-      if (!sess) {
-        router.replace(redirectTo)
-      } else {
-        setSession(sess)
-        setUserId(sess.user.id)
-      }
-      setLoading(false)
-    })
+    const handleSession = async () => {
+        const { data: { session: sess } } = await supabase.auth.getSession();
+        
+        // Scenario 1: User is signed in
+        if (sess) {
+            setSession(sess);
+            setUserId(sess.user.id);
+            setLoading(false);
+            
+            // New logic: If signed in on the home page, redirect to smart_groceries
+            if (pathname === '/') {
+                router.replace('/smart_groceries');
+            }
+        } 
+        // Scenario 2: User is not signed in
+        else {
+            setSession(null);
+            setUserId(null);
+            setLoading(false);
 
+            // If not on the home page, redirect to login
+            if (pathname !== '/') {
+                router.replace(redirectTo);
+            }
+        }
+    };
+    
+    handleSession();
+    
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, sess) => {
         setSession(sess)
         setUserId(sess?.user?.id ?? null)
-        if (!sess) router.replace(redirectTo)
+        
+        // This listener ensures that a sign-out event also redirects to login
+        if (!sess && pathname !== '/') router.replace(redirectTo)
+        
+        // New logic for a signed-in event on the home page
+        if (sess && pathname === '/') router.replace('/smart_groceries')
       }
     )
     return () => listener.subscription.unsubscribe()
