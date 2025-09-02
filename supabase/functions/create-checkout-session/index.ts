@@ -20,9 +20,9 @@ serve(async (req) => {
   const allowedOrigins = [
     'http://127.0.0.1:3000',
     'http://localhost:3000',
-    'http://localhost',
+    'http://localhost:3000',
     'capacitor://localhost',
-    'https://enjoycovered.com' // <-- IMPORTANT: Add your production URL here!
+    'https://enjoycovered.com'
   ];
   const origin = req.headers.get('Origin') || '';
   const corsHeaders = {
