@@ -19,6 +19,7 @@ import UserProfileModal from '../components/UserProfileModal';
 import CookingModal from '../components/CookingModal';
 import { toggleFollowUser } from '@/lib/userActions';
 import { useUserData } from "@/contexts/UserDataContext";
+import { useChat } from "@/contexts/ChatContext";
 
 interface Meal {
   id: string;
@@ -59,7 +60,7 @@ export default function CookbookPage() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [authorMeals, setAuthorMeals] = useState([]);
   const [isAuthorDetailsLoading, setIsAuthorDetailsLoading] = useState(false);
-
+  const { setRefreshCookbook } = useChat(); 
 
   const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
@@ -120,6 +121,11 @@ export default function CookbookPage() {
     }
   }, [userId]);
 
+    useEffect(() => {
+    setRefreshCookbook(() => fetchAllCookbookData);
+  }, [fetchAllCookbookData, setRefreshCookbook]);
+
+  
   useEffect(() => {
     if (userId) {
       fetchAllCookbookData();

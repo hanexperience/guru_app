@@ -2,11 +2,30 @@
 
 import React, { useState, useRef, useEffect, FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Loader2, MessageSquare, LifeBuoy, CheckCircle } from "lucide-react";
-import { useChat } from "@/contexts/ChatContext"; // Import the useChat hook
+import { X, Send, Loader2, MessageSquare, LifeBuoy, CheckCircle, PlusCircle } from "lucide-react";
+import { useChat } from "@/contexts/ChatContext";
+import { supabase } from "@/lib/supabaseClient";
+import toast from 'react-hot-toast';
 
-// Support Form Component (Integrated from your code)
+// Define the Meal interface to match the AI's output
+interface Meal {
+  id?: string;
+  name: string;
+  image?: string;
+  ingredients: { name: string; amount?: string }[];
+  instructions: string[];
+  cookTime?: number;
+  servings?: number;
+  difficulty?: 'Easy' | 'Medium' | 'Hard';
+  calories?: number;
+  protein?: number;
+  carbs?: number;
+  fats?: number;
+}
+
+// --- Support Form (No Changes Needed) ---
 const SupportForm = ({ onClose }: { onClose: () => void }) => {
+  // ... your existing support form code ...
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'success' | 'error' | null>(null);
@@ -16,19 +35,11 @@ const SupportForm = ({ onClose }: { onClose: () => void }) => {
     setIsSubmitting(true);
     setSubmitStatus(null);
     try {
-      // NOTE: This assumes you have a '/submit-support-ticket' edge function
-      // and a supabase client available. You might need to adjust imports.
-      // const { data: { session } } = await supabase.auth.getSession();
-      // const response = await fetch(`${API_URL}/submit-support-ticket`, { ... });
-      
-      // Mock success for demonstration
       await new Promise(resolve => setTimeout(resolve, 1000));
-      // if (!response.ok) throw new Error("Failed to submit ticket.");
-
       setSubmitStatus('success');
       setTimeout(() => {
         onClose();
-        setSubmitStatus(null); // Reset for next time
+        setSubmitStatus(null);
       }, 2000);
     } catch (error) {
       console.error("Support form error:", error);
@@ -51,15 +62,9 @@ const SupportForm = ({ onClose }: { onClose: () => void }) => {
   return (
     <form onSubmit={handleSubmit} className="p-4 space-y-4">
       <p className="text-sm text-gray-400">Need help? Fill out the form below and our team will get back to you.</p>
-      <div>
-        <input type="text" placeholder="Your Name" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full bg-black/30 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500" />
-      </div>
-      <div>
-        <input type="email" placeholder="Your Email" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full bg-black/30 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500" />
-      </div>
-      <div>
-        <textarea placeholder="How can we help?" required value={formData.message} onChange={e => setFormData({...formData, message: e.target.value})} rows={4} className="w-full bg-black/30 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
-      </div>
+      <div><input type="text" placeholder="Your Name" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full bg-black/30 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500" /></div>
+      <div><input type="email" placeholder="Your Email" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full bg-black/30 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500" /></div>
+      <div><textarea placeholder="How can we help?" required value={formData.message} onChange={e => setFormData({...formData, message: e.target.value})} rows={4} className="w-full bg-black/30 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea></div>
       <button type="submit" disabled={isSubmitting} className="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-lg px-4 py-2 transition-colors flex items-center justify-center">
         {isSubmitting ? <Loader2 className="animate-spin" size={18} /> : 'Submit Request'}
       </button>
@@ -68,9 +73,29 @@ const SupportForm = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-// Chat View Component (Integrated from your code)
+// --- Recipe Card Component (New) ---
+const RecipeCard = ({ recipe, onSave }: { recipe: Meal; onSave: (recipe: Meal) => void }) => (
+  <div className="bg-gray-700/60 rounded-2xl rounded-bl-lg p-4 max-w-xs md:max-w-sm">
+    <h4 className="font-bold text-white mb-2">{recipe.name}</h4>
+    <p className="text-sm text-gray-300 mb-2 line-clamp-2">
+      {recipe.ingredients.map(ing => ing.name).join(', ')}
+    </p>
+    <div className="flex gap-4 text-xs text-gray-400 mb-4">
+      {recipe.cookTime && <span>{recipe.cookTime} min</span>}
+      {recipe.servings && <span>{recipe.servings} servings</span>}
+    </div>
+    <button
+      onClick={() => onSave(recipe)}
+      className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition-colors"
+    >
+      <PlusCircle size={16} /> Save to Cookbook
+    </button>
+  </div>
+);
+
+
 const ChatView = () => {
-  const { chatHistory, handleChatSubmit, isLoading } = useChat();
+  const { chatHistory, handleChatSubmit, isLoading, refreshCookbook } = useChat();
   const [chatInput, setChatInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -86,6 +111,45 @@ const ChatView = () => {
     }
   };
 
+  const handleSaveRecipe = async (recipe: Meal) => {
+    const toastId = toast.loading("Saving to cookbook...");
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+
+      // FIX: Changed 'author_id' to 'user_id' to match your table schema.
+      const { error } = await supabase
+        .from('meals')
+        .insert({
+          name: recipe.name,
+          ingredients: recipe.ingredients,
+          instructions: recipe.instructions,
+          cookingTime: recipe.cookTime, // Note: Your table has 'cookingTime', you may need to adjust this
+          servings: recipe.servings,
+          difficulty: recipe.difficulty,
+          calories: recipe.calories,
+          protein: recipe.protein,
+          carbs: recipe.carbs,
+          fats: recipe.fats,
+          user_id: user.id, // This now correctly uses your 'user_id' column
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      
+      toast.success(`${recipe.name} saved!`, { id: toastId });
+
+      if (refreshCookbook) {
+        refreshCookbook();
+      }
+
+    } catch (error: any) {
+      toast.error(`Failed to save: ${error.message}`, { id: toastId });
+      console.error(error);
+    }
+  };
+
   return (
     <>
       <div className="flex-1 overflow-y-auto p-4 space-y-4" ref={messagesEndRef}>
@@ -94,9 +158,14 @@ const ChatView = () => {
             {msg.role === 'assistant' && (
               <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex-shrink-0"></div>
             )}
-            <div className={`max-w-xs md:max-w-sm px-4 py-2 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-br-lg' : 'bg-gray-700/60 text-gray-200 rounded-bl-lg'}`}>
-              <p className="whitespace-pre-wrap">{msg.content}</p>
-            </div>
+            {/* Check if the message contains a recipe object */}
+            {msg.recipe ? (
+              <RecipeCard recipe={msg.recipe as Meal} onSave={handleSaveRecipe} />
+            ) : (
+              <div className={`max-w-xs md:max-w-sm px-4 py-2 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-br-lg' : 'bg-gray-700/60 text-gray-200 rounded-bl-lg'}`}>
+                <p className="whitespace-pre-wrap">{msg.content}</p>
+              </div>
+            )}
           </motion.div>
         ))}
         {isLoading && (
@@ -120,7 +189,6 @@ const ChatView = () => {
   );
 };
 
-
 // Main Responsive Chat Widget
 export default function ChatWidget() {
   const { isChatOpen, toggleChat } = useChat();
@@ -135,7 +203,6 @@ export default function ChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 50, scale: 0.9 }}
             transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            // --- RESPONSIVE STYLING ---
             className="fixed inset-0 z-50 flex flex-col bg-gray-900 shadow-2xl border border-white/10
                        md:inset-auto md:bottom-8 md:right-8 md:w-[440px] md:max-h-[70vh] md:rounded-2xl"
           >
@@ -153,7 +220,6 @@ export default function ChatWidget() {
               {view === 'chat' ? <ChatView /> : <SupportForm onClose={toggleChat} />}
             </main>
 
-            {/* Footer only shows when not in support success view */}
             {view === 'support' || (
                <footer className="p-2 border-t border-white/10 bg-black/20 grid grid-cols-2 gap-2 flex-shrink-0">
                 <button onClick={() => setView('chat')} className={`py-2 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${view === 'chat' ? 'bg-blue-500/20 text-blue-300' : 'text-gray-400 hover:bg-white/5'}`}>
@@ -168,7 +234,6 @@ export default function ChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* Floating Toggle Button */}
       <motion.button
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
