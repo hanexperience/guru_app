@@ -18,6 +18,7 @@ import { API_URL } from '@/lib/config';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { MessageSquare } from 'lucide-react';
 import { useChat } from "@/contexts/ChatContext";
+import { Browser } from '@capacitor/browser';
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -44,6 +45,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
   const [listCount, setListCount] = useState(0);
   const { toggleChat } = useChat();
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
     useEffect(() => {
     const fetchListCount = async () => {
@@ -154,50 +156,50 @@ const getPremiumTooltip = () => {
     // (Implementation unchanged)
   };
 
-  // Function to handle the upgrade button click from the popup
-  const handleUpgradeNowClick = async () => {
-    setShowUpgradePopup(false); // Close the popup immediately
+const handleUpgradeNowClick = async () => {
+    setShowUpgradePopup(false);
+    setIsRedirecting(true);
 
     try {
-      // 1. Get the current user's session to access their auth token
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !session) {
-        throw new Error("User not authenticated. Please log in again.");
-      }
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session) {
+            throw new Error("User not authenticated. Please log in again.");
+        }
+        
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.access_token}`,
+        };
 
-      const stripe = await stripePromise;
-      if (!stripe) {
-        throw new Error("Payment service is not ready. Please try again in a moment.");
-      }
+        const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create-checkout-session`, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify({}), 
+        });
+
+        const data = await response.json();
       
-      // 2. Prepare the headers, including the Authorization token
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${session.access_token}`, // <-- This is the critical fix
-      };
+        if (response.ok && data.url) {
+            // 2. Check if the app is running on a native mobile platform
+            if (Capacitor.isNativePlatform()) {
+                // Mobile-specific logic
+                await Browser.open({ url: data.url });
+            } else {
+                // Web-specific logic for desktop browsers
+                window.location.href = data.url;
+            }
+            setIsRedirecting(false);
 
-      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create-checkout-session`, {
-        method: 'POST',
-        headers: headers, // <-- Use the new headers object
-        // NOTE: The body is no longer needed because your function now gets the user from the token
-        body: JSON.stringify({}), 
-      });
-
-      const data = await response.json();
-      
-      if (response.ok && data.sessionId) {
-        stripe.redirectToCheckout({ sessionId: data.sessionId });
-      } else {
-        // Throw the error message from the server if it exists
-        throw new Error(data.error || 'Failed to create a checkout session.');
-      }
+        } else {
+            throw new Error(data.error || 'Failed to create a checkout session.');
+        }
     } catch (error: any) {
-      console.error("Error creating Stripe checkout session:", error);
-      alert(`Failed to start subscription: ${error.message}`);
+        console.error("Error creating Stripe checkout session:", error);
+        alert(`Failed to start subscription: ${error.message}`);
+        setIsRedirecting(false);
     }
-  };
+};
 
-  
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
     { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
@@ -332,14 +334,7 @@ const mobileNavItems = [
                 </motion.span>
               )}
             </motion.button>
-            <motion.button 
-              whileHover={{ scale: 1.05 }} 
-              onClick={toggleChat} 
-              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
-              title="AI Assistant"
-            >
-              <MessageSquare size={20} className="text-emerald-500" />
-            </motion.button>
+
 
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-700" onClick={handleSignOut} title="Sign Out">
               <LogOut size={20} className={theme === "dark" ? "text-red-400" : "text-red-600"} />
@@ -399,6 +394,7 @@ const mobileNavItems = [
         onClose={() => setShowUpgradePopup(false)}
         onUpgradeClick={handleUpgradeNowClick}
         isTrialEnded={isTrialEnded}
+        isRedirecting={isRedirecting}
       />
     </>
   );

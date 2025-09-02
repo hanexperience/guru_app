@@ -23,13 +23,21 @@ const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onCompl
 
   // Function to go to the next step or complete the tour
   const handleNext = () => {
+    console.log("Tour button clicked!"); 
+    // ADD THIS LINE to see the state
+    console.log(`Current Step: ${currentStep}, Total Steps: ${steps.length}`);
+
     if (currentStep < steps.length - 1) {
+      // ADD THIS LINE
+      console.log("Action: Advancing to next step.");
       setCurrentStep(currentStep + 1);
     } else {
+      // ADD THIS LINE
+      console.log("Action: This is the last step. Calling onComplete...");
       onComplete();
     }
   };
-
+  
   // This effect handles scrolling the target element into view
   useEffect(() => {
     if (isOpen) {

@@ -1,4 +1,5 @@
 // page.tsx (Dashboard file)
+// FIX 1: Import useCallback from React
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,15 +24,14 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
 
-// 1. Import the new useUserData hook
 import { useUserData } from "@/contexts/UserDataContext";
 
 const dashboardTourSteps: TourStep[] = [
   { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-  { emoji: "🥗", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
+  { emoji: "✨", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
   { emoji: "📊", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
-  { emoji: "💰", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
-  { emoji: "🚀", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
+  { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
+  { emoji: "🎉", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
 ];
 
 const features = [
@@ -74,7 +74,6 @@ export default function Dashboard() {
   const isMobileApp = useIsMobileApp();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
 
-  // Get all shared data directly from the context
   const {
     isLoading: isUserDataLoading,
     userNickname,
@@ -85,7 +84,6 @@ export default function Dashboard() {
     toggleTheme
   } = useUserData();
 
-  // --- States specific to this page ---
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
   const [totalInvoices, setTotalInvoices] = useState(0);
@@ -101,10 +99,8 @@ export default function Dashboard() {
     ? onboardingComplete
     : extensionInstalled && totalInvoices > 0 && onboardingComplete;
 
-  // FIX: Destructure the required values from the cart context
   const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
 
-  // Refactored data loading to only fetch dashboard-specific data
   useEffect(() => {
     if (sessionLoading || !userId) {
       setIsSetupLoading(true);
@@ -114,28 +110,27 @@ export default function Dashboard() {
   const loadDashboardSpecificData = async () => {
     setIsSetupLoading(true);
     try {
-      // We add experiences and fetch 'location' from the users table
       const [userDataRes, invoicesRes, rewardsRes, groceryCountRes, experiencesRes] = await Promise.all([
-        supabase.from("users").select("has_seen_tour, location").eq("user_id", userId).single(), // <-- MODIFIED
+        supabase.from("users").select("has_seen_tour, location").eq("user_id", userId).single(),
         supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
         supabase.from("rewards").select("*").eq("user_id", userId),
         supabase.from("grocery_items").select("id", { count: "exact", head: true }).eq("user_id", userId),
-        supabase.from('experiences').select('*') // <-- ADDED
+        supabase.from('experiences').select('*')
       ]);
 
       if (userDataRes.data) {
         setHasSeenTour(userDataRes.data.has_seen_tour || false);
-        setUserLocation(userDataRes.data.location); // <-- ADDED
+        setUserLocation(userDataRes.data.location);
       }
       if (invoicesRes.data) { setTotalInvoices(invoicesRes.data.length); }
       if (rewardsRes.data) { setRewardPoints(rewardsRes.data.reduce((sum, r) => sum + r.points, 0)); }
       if (groceryCountRes.count !== null) { setTotalGroceryItems(groceryCountRes.count); }
-      if (experiencesRes.data) { setExperiences(experiencesRes.data as RewardExperience[]); } // <-- ADDED
+      if (experiencesRes.data) { setExperiences(experiencesRes.data as RewardExperience[]); }
 
     } catch (err) {
       console.error("Failed to load dashboard data:", err);
     } finally {
-      setLoadingPoints(false); // Make sure to turn off points loading
+      setLoadingPoints(false);
       setIsSetupLoading(false);
     }
   };
@@ -144,31 +139,44 @@ export default function Dashboard() {
 }, [userId, sessionLoading]);
 
 
-  // Effect to decide when to show the guided tour
   useEffect(() => {
     if (setupCompleted && !hasSeenTour && !isSetupLoading) {
         setShowGuidedTour(true);
     }
   }, [setupCompleted, hasSeenTour, isSetupLoading]);
 
-  // Function to mark the tour as complete
-  const handleTourComplete = async () => {
-    setShowGuidedTour(false);
-    if (!userId) return;
-    try {
-        await supabase.from('users').update({ has_seen_tour: true }).eq('user_id', userId);
-        setHasSeenTour(true);
-    } catch (error) {
-        console.error('An error occurred while updating tour status:', error);
-    }
-  };
+  // FIX 2: Wrap the function in useCallback to ensure it's stable
+  const handleTourComplete = useCallback(async () => {
+    console.log("%c--- handleTourComplete in dashboard page was called! ---", "color: lightgreen; font-weight: bold;");
 
-  // Effect to activate free trial
+    setShowGuidedTour(false);
+    setHasSeenTour(true);
+
+    if (!userId) {
+      console.warn("Guided tour finished, but no user ID was available to save the state.");
+      return;
+    }
+    
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ has_seen_tour: true })
+        .eq('user_id', userId);
+
+      if (error) {
+        throw error;
+      }
+    } catch (error) {
+      console.error('An error occurred while saving the tour completion status:', error);
+    }
+    // Add userId to the dependency array
+  }, [userId]);
+
   useEffect(() => {
     if (isSetupLoading || !userId || !session?.user?.email) return;
     const isAlreadySubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
     if (setupCompleted && !isAlreadySubscribed && !trialActivatedRef.current) {
-        trialActivatedRef.current = true; // Prevent re-triggering
+        trialActivatedRef.current = true;
         const activateTrial = async () => {
             try {
                 const { data: { session: currentSession } } = await supabase.auth.getSession();
@@ -186,7 +194,6 @@ export default function Dashboard() {
     }
   }, [isSetupLoading, userId, session, setupCompleted, subscriptionStatus]);
 
-  // Effect for listening to the Chrome extension
   useEffect(() => {
     if (isMobileApp) {
       setExtensionInstalled(true);
@@ -202,7 +209,6 @@ export default function Dashboard() {
     return () => window.removeEventListener("message", handleExtensionMessage);
   }, [isMobileApp]);
 
-  // Effect for post-setup redirect
   useEffect(() => {
     if (sessionLoading) return;
     const hasRedirected = localStorage.getItem('postSetupRedirectComplete');
@@ -237,6 +243,7 @@ export default function Dashboard() {
     if (newProducts.length > 0) {
         addDynamicProducts(newProducts);
     }
+    // Add addDynamicProducts to the dependency array
   }, [addDynamicProducts]);
 
   const isTrialActive = () => {
@@ -264,8 +271,6 @@ export default function Dashboard() {
         onComplete={handleTourComplete}
       />
       <div className={`min-h-screen ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
-        {!setupCompleted && <div className="fixed inset-0 bg-black/60 z-[50] backdrop-blur-sm" />}
-
         <NavBar
           theme={theme}
           toggleTheme={toggleTheme}
@@ -287,22 +292,39 @@ export default function Dashboard() {
               trialEndsAt={trialEndsAt}
             />
           </div>
-          <main className="flex-1 overflow-y-auto p-1">
+          <main className="flex-1 overflow-y-auto p-4 md:p-6">
             <AnimatePresence mode="wait">
               {!setupCompleted ? (
-                <motion.div key="setup" className="relative z-50 max-w-4xl mx-auto px-4 py-8">
-                  <SmartSetupSteps
-                    userId={userId as string}
-                    extensionInstalled={extensionInstalled}
-                    invoicesUploaded={totalInvoices > 0}
-                    onboardingComplete={onboardingComplete}
-                    redirectOnComplete={true}
-                    onUploadClick={() => {}}
-                    isMobileView={isMobileApp}
-                  />
+                <motion.div
+                  key="setup"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                >
+                  <div className="max-w-4xl mx-auto">
+                    <h1 className="text-3xl font-bold mb-2">
+                      Welcome, {userNickname || "Explorer"}!
+                    </h1>
+                    <p className={`mb-8 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                      Let's complete a few quick steps to unlock your personalized dashboard.
+                    </p>
+                    <SmartSetupSteps
+                      userId={userId as string}
+                      extensionInstalled={extensionInstalled}
+                      invoicesUploaded={totalInvoices > 0}
+                      onboardingComplete={onboardingComplete}
+                      isMobileView={isMobileApp}
+                    />
+                  </div>
                 </motion.div>
               ) : (
-                <motion.div key="dashboard" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-5xl mx-auto px-4 py-6">
+                <motion.div 
+                  key="dashboard" 
+                  initial={{ opacity: 0 }} 
+                  animate={{ opacity: 1 }} 
+                  exit={{ opacity: 0 }} 
+                  className="max-w-5xl mx-auto"
+                >
                   <div className="flex items-center justify-between mb-8">
                     <h1 className="text-3xl font-bold text-emerald-500">
                       Welcome back, {userNickname || "Explorer"}!
@@ -332,7 +354,6 @@ export default function Dashboard() {
                   </div>
                   <div className="grid grid-cols-4 gap-6 my-8">
                     <div className="col-span-4 md:col-span-3">
-                      {/* FIX: Pass the required props to the PriceAlerts component */}
                       <PriceAlerts 
                         theme={theme} 
                         onAlertsLoaded={handleAlertsLoaded}

@@ -5,25 +5,24 @@ import {
   Chrome,
   CheckCircle,
   BadgeCheck,
-  ChevronRight
+  ChevronRight,
+  Sparkles,
+  Zap
 } from "lucide-react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useRouter } from "next/navigation";
 import InvoiceUploader from "../invoices/InvoiceUploader";
-import Link from "next/link"; // Import the Link component
+import Link from "next/link";
 
 import { supabase } from "@/lib/supabaseClient";
 import { awardPoints } from "@/lib/points";
-
 
 interface SmartSetupStepsProps {
   userId: string;
   extensionInstalled: boolean;
   invoicesUploaded: boolean;
   onboardingComplete: boolean;
-  redirectOnComplete?: boolean;
   onUploadClick?: () => void;
-  headerOnly?: boolean;
   isMobileView?: boolean;
 }
 
@@ -32,28 +31,27 @@ export default function SmartSetupSteps({
   extensionInstalled,
   invoicesUploaded,
   onboardingComplete,
-  redirectOnComplete = true,
   onUploadClick,
-  headerOnly = false,
   isMobileView = false,
 }: SmartSetupStepsProps) {
   const router = useRouter();
 
   const effectiveOnboarding = onboardingComplete;
-  const effectiveExtension  = extensionInstalled || isMobileView;
-  const effectiveInvoices   = invoicesUploaded || isMobileView;
+  const effectiveExtension = extensionInstalled || isMobileView;
+  const effectiveInvoices = invoicesUploaded || isMobileView;
   
   const [earnedPoints, setEarnedPoints] = useState(0);
-  const points        = useMotionValue(0);
-  const animated      = useSpring(points, { stiffness: 100, damping: 12 });
-  const displayedPts  = useTransform(animated, v => Math.round(v));
+  const points = useMotionValue(0);
+  const animated = useSpring(points, { stiffness: 100, damping: 12 });
+  const displayedPts = useTransform(animated, v => Math.round(v));
 
   const [activeStep, setActiveStep] = useState(1);
+  
   useEffect(() => {
     if (!effectiveOnboarding) setActiveStep(1);
     else if (!effectiveExtension) setActiveStep(2);
-    else if (!effectiveInvoices)  setActiveStep(3);
-    else                          setActiveStep(4);
+    else if (!effectiveInvoices) setActiveStep(3);
+    else setActiveStep(4);
   }, [effectiveOnboarding, effectiveExtension, effectiveInvoices]);
 
   useEffect(() => {
@@ -80,33 +78,11 @@ export default function SmartSetupSteps({
     }
   }, [effectiveInvoices]);
 
-
   useEffect(() => {
     points.set(earnedPoints);
   }, [earnedPoints, points]);
   
   const totalStepsForHeaderText = isMobileView ? "one" : "three";
-
-
-  if (headerOnly) {
-    return (
-      <div className="w-full max-w-md mx-auto text-center py-4 px-4 bg-white rounded-xl shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-800">
-          Get your free month trial in <span className="text-green-600">{totalStepsForHeaderText} easy steps</span>+
-        </h1>
-        {earnedPoints > 0 && (
-          <motion.div
-            className="text-lg text-green-700 font-semibold mt-2"
-            initial={{ scale: 1 }}
-            animate={{ scale: [1, 1.1, 1] }}
-            transition={{ duration: 2, repeat: Infinity, repeatType: "reverse" }}
-          >
-            🌟 <motion.span>{displayedPts}</motion.span> Points Earned
-          </motion.div>
-        )}
-      </div>
-    );
-  }
 
   const getStepContent = (stepNum: number) => {
     switch (stepNum) {
@@ -114,7 +90,7 @@ export default function SmartSetupSteps({
         return {
           title: "Complete Onboarding",
           description: "Answer a few quick questions to personalize your experience.",
-          icon: <BadgeCheck className="text-green-600" size={28} />,
+          icon: <BadgeCheck className="text-[#10b981]" size={28} />,
           action: effectiveOnboarding
             ? { text: "Completed", icon: <CheckCircle size={20} /> }
             : { text: "Start", href: "/grocery-onboarding" }
@@ -123,7 +99,7 @@ export default function SmartSetupSteps({
         return {
           title: "Install Extension",
           description: "Connect your shopping data seamlessly.",
-          icon: <Chrome className="text-green-600" size={28} />,
+          icon: <Chrome className="text-[#10b981]" size={28} />,
           action: effectiveExtension
             ? { text: "Installed", icon: <CheckCircle size={20} /> }
             : { text: "Install", href: "https://chrome.google.com/webstore/detail/memhohcbdglbiihnajdhokkpaimcpkob" }
@@ -133,162 +109,173 @@ export default function SmartSetupSteps({
     }
   };
 
-
   return (
-    <motion.div
-      className="min-h-[70vh] flex flex-col items-center bg-gradient-to-tr from-green-50 to-white py-12 px-6"
-    >
-      <motion.h1
-        className="text-4xl font-bold mb-4 text-gray-800"
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        Get 1 month free in{" "}
-        <span className="text-green-600">{totalStepsForHeaderText} easy steps</span>
-      </motion.h1>
-
-      {earnedPoints > 0 && (
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-br from-[#e2fff4] to-[#baffe5] dark:from-[#10b981]/5 dark:to-[#009e74]/5 rounded-3xl" />
+      
+      <motion.div className="relative z-10 p-6 md:p-8">
         <motion.div
-          className="text-2xl text-green-700 font-bold mb-8 flex items-center gap-2"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+          className="text-center mb-8"
+          initial={{ opacity: 0, y: -30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
         >
-          🌟 <motion.span>{displayedPts}</motion.span> Points Earned
+          <motion.h2
+            // FIX: The main header now has a solid, readable color.
+            className="text-3xl md:text-4xl font-bold mb-3 text-[#009e74] dark:text-gray-500"
+            initial={{ scale: 0.9 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, duration: 0.5 }}
+          >
+            Get 1 month free in{" "}
+            {/* FIX: The gradient is now applied ONLY to this span for a highlight effect. */}
+            <span className="relative bg-gradient-to-r from-[#10b981] to-[#3effb6] bg-clip-text text-transparent">
+              {totalStepsForHeaderText} easy steps
+              <motion.div className="absolute -top-2 -right-2" animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.1, 1] }} transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }} >
+                <Sparkles className="text-[#3effb6]" size={20} />
+              </motion.div>
+            </span>
+          </motion.h2>
+          
+          <motion.p
+            className="text-[#009e74] text-lg font-medium"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.4 }}
+          >
+            Start your smart grocery journey today
+          </motion.p>
         </motion.div>
-      )}
 
-      {activeStep === 3 && effectiveOnboarding && effectiveExtension && !effectiveInvoices ? (
-        <InvoiceUploader
-          extensionInstalled={effectiveExtension}
-          completedSteps={{
-            profile: effectiveOnboarding,
-            goals:   effectiveExtension,
-            woolworths: effectiveExtension,
-            coles:   effectiveInvoices
-          }}
-          onSuccess={onUploadClick}
-        />
-      ) : (
-        <motion.div
-          className="space-y-6 w-full max-w-xl"
-          initial="hidden"
-          animate="visible"
-          variants={{
-            hidden: { opacity: 0 },
-            visible: { opacity: 1, transition: { staggerChildren: 0.3 } }
-          }}
-        >
-          {activeStep === 4 ? (
-            <motion.div className="bg-green-50 rounded-2xl p-6 text-center shadow">
-              <CheckCircle size={48} className="text-green-600 mx-auto mb-4" />
-              <h3 className="text-2xl font-bold text-green-800 mb-2">
-                All Steps Complete!
-              </h3>
-              <p className="text-green-700 mb-4">
-                You’re all set—let’s head to your Grocery Hub.
-              </p>
-              <button
-                onClick={() => router.push("/smart_groceries")}
-                className="px-6 py-2 bg-green-600 text-white rounded-full"
-              >
-                Go to Grocery Hub
-              </button>
-            </motion.div>
-          ) : isMobileView ? ( // This is the native app view
-            (() => {
-              const stepContent = getStepContent(1);
-              if (!stepContent) return null;
-              const { title, description, icon, action } = stepContent;
-              return (
-                <motion.div
-                  className="flex items-center justify-between p-6 rounded-xl bg-white shadow border-l-4 border-green-500"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="p-2 rounded-full bg-green-100">{icon}</div>
-                    <div>
-                      <h4 className="text-lg font-semibold">{title}</h4>
-                      <p className="text-gray-600">{description}</p>
-                    </div>
-                  </div>
-                  {action.icon ? (
-                    <div className="flex items-center gap-1 text-green-600 font-semibold">{action.icon} {action.text}</div>
-                  ) : (
-                    <Link href={action.href} className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded">
-                      {action.text} <ChevronRight size={14} />
-                    </Link>
-                  )}
+        {earnedPoints > 0 && (
+          <motion.div className="flex justify-center mb-8" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3, type: "spring", stiffness: 200 }} >
+            <div className="bg-gradient-to-r from-[#00ff9f] to-[#3effb6] p-[3px] rounded-2xl shadow-xl">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl px-6 py-3 flex items-center gap-3 shadow-inner">
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 2, repeat: Infinity, ease: "linear" }} >
+                  <Zap className="text-[#10b981]" size={24} />
                 </motion.div>
-              );
-            })()
-          ) : ( // This is the DESKTOP & WEB BROWSER view
-            [1, 2].map((stepNum) => {
-              const stepContent = getStepContent(stepNum);
-              if (!stepContent) return null;
+                <span className="text-lg font-bold bg-gradient-to-r from-[#10b981] to-[#009e74] bg-clip-text text-transparent">
+                  <motion.span>{displayedPts}</motion.span> Points Earned
+                </span>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
-              const { title, description, icon, action } = stepContent;
-              const isActive = stepNum === activeStep;
+        {activeStep === 3 && effectiveOnboarding && effectiveExtension && !effectiveInvoices ? (
+          <div className="bg-white/95 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border-2 border-gray-200/80 dark:border-gray-700/50">
+            <InvoiceUploader extensionInstalled={effectiveExtension} completedSteps={{ profile: effectiveOnboarding, goals: effectiveExtension, woolworths: effectiveExtension, coles: effectiveInvoices }} onSuccess={onUploadClick} />
+          </div>
+        ) : (
+          <motion.div className="space-y-4 w-full" initial="hidden" animate="visible" variants={{ hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.15 } } }} >
+            {activeStep === 4 ? (
+              <motion.div className="relative overflow-hidden bg-gradient-to-br from-[#10b981] to-[#3effb6] rounded-3xl p-8 text-center shadow-2xl" variants={{ hidden: { opacity: 0, scale: 0.9 }, visible: { opacity: 1, scale: 1 } }} transition={{ type: "spring", stiffness: 200, damping: 20 }} >
+                <div className="absolute inset-0 overflow-hidden">{[...Array(6)].map((_, i) => ( <motion.div key={i} className="absolute w-2 h-2 bg-white/30 rounded-full" animate={{ x: [0, 100, 0], y: [0, -50, 0], opacity: [0, 1, 0] }} transition={{ duration: 3, repeat: Infinity, delay: i * 0.5, ease: "easeInOut" }} style={{ left: `${20 + (i * 15)}%`, top: `${30 + (i * 10)}%` }} /> ))} </div>
+                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.2, type: "spring", stiffness: 200 }}> <CheckCircle size={64} className="text-white mx-auto mb-4 drop-shadow-lg" /> </motion.div>
+                <motion.h3 className="text-3xl font-bold text-white mb-3" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} > All Steps Complete! </motion.h3>
+                <motion.p className="text-white/80 mb-6 text-lg" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} > You're all set—let's head to your Grocery Hub. </motion.p>
+                <motion.button onClick={() => router.push("/smart_groceries")} className="group relative overflow-hidden bg-white text-[#009e74] px-8 py-4 rounded-2xl font-semibold text-lg shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} >
+                  <span className="relative z-10 flex items-center gap-2"> Go to Grocery Hub <ChevronRight className="group-hover:translate-x-1 transition-transform" size={20} /> </span>
+                </motion.button>
+              </motion.div>
+            ) : isMobileView ? ( // MOBILE VIEW
+              (() => {
+                const stepContent = getStepContent(1);
+                if (!stepContent) return null;
+                const { title, description, icon, action } = stepContent;
+                return (
+                  <motion.div className="relative overflow-hidden" variants={{ hidden: { opacity: 0, y: 30 }, visible: { opacity: 1, y: 0 } }} transition={{ type: "spring", stiffness: 200, damping: 20 }} >
+                    <div className="relative bg-white/95 dark:bg-gray-800/90 backdrop-blur-xl rounded-3xl p-6 shadow-2xl border-2 border-gray-200/60 dark:border-gray-700/30">
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-3xl p-[3px] opacity-80"><div className="bg-white dark:bg-gray-800 rounded-3xl w-full h-full shadow-inner" /></div>
+                      <div className="relative z-10 flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <motion.div className="p-4 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#3effb6] shadow-lg" whileHover={{ scale: 1.05 }} transition={{ type: "spring", stiffness: 400 }} > <div className="text-white">{icon}</div> </motion.div>
+                          <div className="flex-1">
+                            <h4 className="text-xl font-bold text-[#009e74] dark:text-white mb-1">{title}</h4>
+                            <p className="text-[#009e74]/80 dark:text-gray-300 text-sm leading-relaxed font-medium">{description}</p>
+                          </div>
+                        </div>
+                        <div className="ml-4">
+                          {action.icon ? (
+                            <motion.div className="flex items-center gap-2 px-4 py-2 bg-[#e2fff4] dark:bg-[#10b981]/10 text-[#009e74] dark:text-[#3effb6] font-semibold rounded-xl border-2 border-[#3effb6]/50 dark:border-[#10b981]/50" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3, type: "spring" }} > {action.icon} <span className="text-sm">{action.text}</span> </motion.div>
+                          ) : (
+                            <Link href={action.href}>
+                              <motion.div className="group flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} > <span>{action.text}</span> <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform duration-300" /> </motion.div>
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })()
+            ) : ( // DESKTOP VIEW
+              [1, 2].map((stepNum) => {
+                const stepContent = getStepContent(stepNum);
+                if (!stepContent) return null;
+                const { title, description, icon, action } = stepContent;
+                const isActive = stepNum === activeStep;
+                const isCompleted = (stepNum === 1 && effectiveOnboarding) || (stepNum === 2 && effectiveExtension);
+                return (
+                  <motion.div key={stepNum} className="relative group" variants={{ hidden: { opacity: 0, y: 30, x: -20 }, visible: { opacity: 1, y: 0, x: 0 } }} transition={{ type: "spring", stiffness: 200, damping: 20 }} >
+                    <motion.div className="absolute inset-0 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] opacity-0 group-hover:opacity-20 rounded-2xl blur-xl transition-opacity duration-500" initial={false} />
+                    <div className={`relative overflow-hidden rounded-2xl shadow-xl transition-all duration-500 ${isActive ? 'bg-white backdrop-blur-sm border-l-4 border-[#10b981] shadow-2xl scale-[1.02] border-2 border-gray-200/80' : 'bg-white/80 backdrop-blur-sm border-2 border-gray-200/60 hover:bg-white hover:border-gray-300/80' }`} >
+                      <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] ${isActive ? 'opacity-100' : 'opacity-40'} transition-opacity`} />
+                      <div className="flex items-center justify-between p-6">
+                        <div className="flex items-center gap-6">
+                          <motion.div className={`relative p-4 rounded-2xl transition-all duration-300 shadow-md ${isActive || isCompleted ? 'bg-gradient-to-br from-[#10b981] to-[#3effb6] shadow-xl' : 'bg-gray-100 shadow-sm' }`} whileHover={{ scale: 1.05, rotate: [0, -5, 5, 0] }} transition={{ type: "spring", stiffness: 400 }} >
+                            <div className={isActive || isCompleted ? "text-white drop-shadow-sm" : "text-[#009e74]"}>{icon}</div>
+                            {isActive && !isCompleted && (<motion.div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#3effb6]" animate={{ scale: [1, 1.1, 1], opacity: [0.5, 0, 0.5] }} transition={{ duration: 2, repeat: Infinity }} />)}
+                          </motion.div>
+                          <div className="flex-1">
+                            <motion.h4 className="text-xl font-bold text-[#009e74] mb-2 flex items-center gap-3" layoutId={`title-${stepNum}`} >
+                              <span className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold shadow-sm ${isActive ? 'bg-gradient-to-r from-[#10b981] to-[#3effb6] text-white shadow-lg border-2 border-white/30' : 'bg-gray-300 text-gray-700 border-2 border-gray-400/30' }`} > {stepNum} </span> {title} </motion.h4>
+                            <p className="text-[#009e74]/80 leading-relaxed font-medium">{description}</p>
+                          </div>
+                        </div>
+                        <div className="ml-6">
+                          {action.icon ? (
+                            <motion.div className="flex items-center gap-3 px-6 py-3 bg-[#e2fff4] text-[#009e74] font-semibold rounded-xl border-2 border-[#3effb6]/50" initial={{ scale: 0, rotate: -180 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.5, type: "spring", stiffness: 200 }} > <motion.div animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 1.5, repeat: Infinity }} > {action.icon} </motion.div> <span>{action.text}</span> </motion.div>
+                          ) : (
+                            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} >
+                              {action.href.startsWith("http") ? (
+                                <a href={action.href} className="group relative overflow-hidden flex items-center gap-3 px-6 py-3 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300" target="_blank" rel="noopener noreferrer" > <span className="relative z-10">{action.text}</span> <ChevronRight size={18} className="relative z-10 group-hover:translate-x-1 transition-transform duration-300" /> <motion.div className="absolute inset-0 bg-white/20" initial={{ x: "-100%" }} whileHover={{ x: "100%" }} transition={{ duration: 0.6 }} /> </a>
+                              ) : (
+                                <Link href={action.href}>
+                                  <div className="group relative overflow-hidden flex items-center gap-3 px-6 py-3 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300" > <span className="relative z-10">{action.text}</span> <ChevronRight size={18} className="relative z-10 group-hover:translate-x-1 transition-transform duration-300" /> <motion.div className="absolute inset-0 bg-white/20" initial={{ x: "-100%" }} whileHover={{ x: "100%" }} transition={{ duration: 0.6 }} /> </div>
+                                </Link>
+                              )}
+                            </motion.div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })
+            )}
+          </motion.div>
+        )}
 
-              // ✅ FIX 2: Use responsive classes. "hidden lg:flex" means this div (and the step inside it)
-              // will be hidden on small screens and only appear as a flexbox on large (lg) screens.
-              const wrapperClasses = stepNum === 2 ? "hidden lg:flex" : "flex";
-
-              return (
-                <motion.div
-                  key={stepNum}
-                  className={`${wrapperClasses} items-center justify-between p-6 rounded-xl bg-white shadow ${
-                    isActive ? "border-l-4 border-green-500" : ""
-                  }`}
-                  variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={`p-2 rounded-full ${isActive ? "bg-green-100" : "bg-gray-100"}`}>
-                      {icon}
-                    </div>
-                    <div>
-                      <h4 className="text-lg font-semibold">{stepNum}. {title}</h4>
-                      <p className="text-gray-600">{description}</p>
-                    </div>
-                  </div>
-                  {action.icon ? (
-                    <div className="flex items-center gap-1 text-green-600 font-semibold">
-                      {action.icon} {action.text}
-                    </div>
-                  ) : // ✅ FIX 1: Intelligently use <Link> for internal routes and <a> for external ones.
-                  action.href.startsWith("http") ? (
-                    <a
-                      href={action.href}
-                      className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {action.text} <ChevronRight size={14} />
-                    </a>
-                  ) : (
-                    <Link
-                      href={action.href}
-                      className="flex items-center gap-1 px-4 py-2 bg-green-500 text-white rounded"
-                    >
-                      {action.text} <ChevronRight size={14} />
-                    </Link>
-                  )}
-                </motion.div>
-              );
-            })
-          )}
+        <motion.div className="mt-8 flex justify-center items-center space-x-3" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }} >
+          {(isMobileView ? [1] : [1, 2, 3]).map((step, index) => {
+            const isCompleted = (isMobileView && effectiveOnboarding) || (!isMobileView && activeStep > step);
+            const isActive = !isMobileView && activeStep === step;
+            return (
+              <motion.div key={step} className="relative" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.8 + (index * 0.1) }} >
+                <motion.div className={`h-3 rounded-full transition-all duration-500 shadow-sm ${isCompleted ? 'w-12 bg-gradient-to-r from-[#10b981] to-[#3effb6]' : isActive ? 'w-8 bg-gradient-to-r from-[#00ff9f] to-[#3effb6]' : 'w-6 bg-gray-300' }`} animate={isActive ? { scale: [1, 1.1, 1], opacity: [1, 0.7, 1] } : {}} transition={{ duration: 2, repeat: isActive ? Infinity : 0 }} />
+                {isCompleted && (<motion.div className="absolute inset-0 bg-[#3effb6] rounded-full blur-sm opacity-40" animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 2, repeat: Infinity }} />)}
+              </motion.div>
+            );
+          })}
         </motion.div>
-      )}
-      <div className="mt-8 flex justify-center items-center space-x-2">
-        {(isMobileView ? [1] : [1, 2, 3]).map((step) => (
-          <div
-            key={step}
-            className={`h-2 w-8 rounded-full transition-colors ${
-              (isMobileView && effectiveOnboarding) || activeStep >= step ? "bg-green-600" : "bg-gray-300"
-            }`}
-          />
-        ))}
-      </div>
-    </motion.div>
+
+        <motion.div className="text-center mt-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} >
+          <p className="text-sm text-[#009e74] font-medium">
+            {activeStep === 4 ? "🎉 Setup complete! Welcome to smart grocery shopping." : `${activeStep - 1} of ${isMobileView ? 1 : 3} steps completed`}
+          </p>
+        </motion.div>
+      </motion.div>
+    </div>
   );
 }

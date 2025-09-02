@@ -227,7 +227,32 @@ export default function SmartGroceries() {
 
   // --- All other useEffects and handler functions remain the same ---
   useEffect(() => { if (onboardingComplete && !hasSeenGroceriesTour && !isSetupLoading) { setShowGroceriesTour(true); } }, [onboardingComplete, hasSeenGroceriesTour, isSetupLoading]);
-  const handleTourComplete = async () => { /* ... */ };
+  const handleTourComplete = useCallback(async () => {
+  // Step 1: Immediately update the UI for a responsive feel.
+  setShowGroceriesTour(false);
+  setHasSeenGroceriesTour(true); // This will stop the useEffect from showing the tour again.
+
+  // Step 2: Guard against a missing user ID.
+  if (!userId) {
+    console.warn("Guided tour finished, but no user ID was available to save the state.");
+    return;
+  }
+
+  // Step 3: Perform the database update in the background.
+  try {
+    const { error } = await supabase
+      .from('users')
+      // NOTE: Make sure 'has_seen_groceries_tour' is the correct column name in your 'users' table.
+      .update({ has_seen_groceries_tour: true }) 
+      .eq('user_id', userId);
+
+    if (error) {
+      throw error;
+    }
+  } catch (error) {
+    console.error('An error occurred while saving the groceries tour completion status:', error);
+  }
+}, [userId]);
   useEffect(() => { if (userStorePreference && userStorePreference.length === 1) { /* ... */ } }, [userStorePreference]);
   
   // FIX: This useEffect now correctly checks totalInvoices
