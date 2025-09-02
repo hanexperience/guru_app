@@ -6,9 +6,10 @@ import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
 import { Loader } from 'lucide-react';
 import { API_URL } from '@/lib/config';
-import ShareableMealCard from '../components/ShareableMealCard'; // Adjust path if needed
+import ShareableMealCard from '../components/ShareableMealCard';
 import { toPng } from 'html-to-image';
-import sharePreviewModal from '@/components/sharePreviewModal';
+// FIX 1: Change the imported name to PascalCase
+import SharePreviewModal from '../components/sharePreviewModal';
 
 // Import your existing components
 import Sidebar from '../components/Sidebar';
@@ -19,7 +20,6 @@ import CookingModal from '../components/CookingModal';
 import { toggleFollowUser } from '@/lib/userActions';
 import { useUserData } from "@/contexts/UserDataContext";
 
-// Define the Meal type, you can move this to a types.ts file later
 interface Meal {
   id: string;
   name: string;
@@ -41,7 +41,6 @@ export default function CookbookPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
   const { theme, toggleTheme, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt } = useUserData();
 
-  // State specifically for the cookbook page
   const [isLoading, setIsLoading] = useState(true);
   const [cookbookMeals, setCookbookMeals] = useState<Meal[]>([]);
   const [communityMeals, setCommunityMeals] = useState<Meal[]>([]);
@@ -62,7 +61,6 @@ export default function CookbookPage() {
   const [isAuthorDetailsLoading, setIsAuthorDetailsLoading] = useState(false);
 
 
-  // --- Stable Data Fetching Function ---
   const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
@@ -79,23 +77,15 @@ export default function CookbookPage() {
         ratingsResult,
         followingListResult,
       ] = await Promise.allSettled([
-        // 1. Fetch user's created and liked meals
         supabase.rpc('get_my_cookbook', { p_user_id: userId }),
-        // 2. Fetch top-liked community meals
         supabase.rpc('get_top_liked_meals', { limit_count: 20 }),
-        // 3. Fetch meals from users you follow
         supabase.rpc('get_following_meals', { follower_id_param: userId }),
-        // 4. Fetch the profiles of users you follow
         supabase.rpc('get_following_list', { current_user_id: userId }),
-        // 5. Fetch recommended users to follow
         supabase.rpc('get_recommended_users', { current_user_id: userId }),
-        // 6. Fetch all meal ratings for the user
         supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId),
-        // 7. Fetch just the IDs of users being followed
         supabase.from('user_follows').select('following_id').eq('follower_id', userId),
       ]);
 
-      // Process results...
       if (cookbookResult.status === 'fulfilled' && !cookbookResult.value.error) {
         setCookbookMeals(cookbookResult.value.data || []);
       }
@@ -130,14 +120,12 @@ export default function CookbookPage() {
     }
   }, [userId]);
 
-  // --- useEffect to fetch data on load ---
   useEffect(() => {
     if (userId) {
       fetchAllCookbookData();
     }
   }, [userId, fetchAllCookbookData]);
 
-  // --- Handlers for Modals and Actions ---
     const handleOpenCookingModal = (meal: Meal) => {
     setSelectedMeal(meal);
     setIsCookingModalOpen(true);
@@ -145,7 +133,7 @@ export default function CookbookPage() {
 
     const handleCloseCookingModal = () => {
     setIsCookingModalOpen(false);
-    setSelectedMeal(null); // This is the crucial missing line
+    setSelectedMeal(null);
     };
   const handleAuthorClick = async (author) => {
     if (!author) return;
@@ -174,7 +162,6 @@ export default function CookbookPage() {
 
 async function getFontEmbedCss() {
   try {
-    // Replace this URL with the one for your specific Google Font
     const response = await fetch('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap');
     if (!response.ok) return '';
     return await response.text();
@@ -209,7 +196,6 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
       });
 
       if (!res.ok) {
-        // This new code logs the real error message from the server
         const errorBody = await res.json();
         console.error("API Error when rating meal:", errorBody);
         throw new Error(errorBody.message || `Server responded with status ${res.status}`);
@@ -220,7 +206,7 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
     } catch (error) {
       setMealRatings(prev => ({ ...prev, [mealId]: currentRating }));
       toast.error('Could not save feedback.');
-      console.error(error); // Also log the error here
+      console.error(error);
     }
 };
   
@@ -230,14 +216,14 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
     setIsFollowLoading(true);
     const wasFollowing = followingList.includes(userIdToToggle);
 
-    setFollowingList(prev => wasFollowing ? prev.filter(id => id !== userIdToToggle) : [...prev, userIdToToggle]); // Optimistic update
+    setFollowingList(prev => wasFollowing ? prev.filter(id => id !== userIdToToggle) : [...prev, userIdToToggle]);
 
     const success = await toggleFollowUser(userIdToToggle, userId, wasFollowing);
 
     if (success) {
-        await fetchAllCookbookData(); // Refresh all data on success
+        await fetchAllCookbookData();
     } else {
-        setFollowingList(prev => wasFollowing ? [...prev, userIdToToggle] : prev.filter(id => id !== userIdToToggle)); // Revert on failure
+        setFollowingList(prev => wasFollowing ? [...prev, userIdToToggle] : prev.filter(id => id !== userIdToToggle));
     }
     setIsFollowLoading(false);
   };  
@@ -283,10 +269,9 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
       </div>
       </div>
 
-      {/* Modals */}
-        <CookingModal
+      <CookingModal
         meal={selectedMeal}
-        onClose={handleCloseCookingModal} // Pass the new function here
+        onClose={handleCloseCookingModal}
         session={session}
         onMealImageUpdate={() => fetchAllCookbookData()}
         />
@@ -301,11 +286,12 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
         onFollowToggle={() => selectedUser && handleFollowToggle(selectedUser.id)}
         isFollowLoading={isAuthorDetailsLoading || isFollowLoading}        
       />
-        <sharePreviewModal
-            isOpen={isPreviewModalOpen}
-            onClose={() => setIsPreviewModalOpen(false)}
-            meal={mealToShare}
-        />
+      {/* FIX 2: Change the component tag to PascalCase */}
+      <SharePreviewModal
+          isOpen={isPreviewModalOpen}
+          onClose={() => setIsPreviewModalOpen(false)}
+          meal={mealToShare}
+      />
     </div>
   );
 }
