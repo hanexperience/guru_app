@@ -5,21 +5,13 @@ const config: CapacitorConfig = {
   appName: 'Covered',
   webDir: 'out',
 
-  // UPDATE THIS SERVER BLOCK
-  server: {
-    url: "http://www.enjoycovered.com",
-    androidScheme: 'http',
-    cleartext: true
-  },
-
-
   plugins: {
     SplashScreen: {
       launchShowDuration: 2500,
       launchAutoHide: true,
-      backgroundColor: "#10B981",
+      backgroundColor: "#10B981", // You can keep this for the background color if your images have transparency
       androidSplashResourceName: "splash",
-      androidScaleType: "CENTER_CROP",
+      androidScaleType: "CENTER", 
       showSpinner: false,
     }
   },
