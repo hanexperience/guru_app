@@ -5,20 +5,25 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
-    const { category_id } = await req.json();
-    if (!category_id) throw new Error('category_id is required');
+    const { main_category_name } = await req.json();
+    if (!main_category_name) throw new Error('main_category_name is required');
 
-    const supabaseAdmin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+      { global: { headers: { Authorization: req.headers.get('Authorization')! } } }
+    );
 
-    const { data: category } = await supabaseAdmin.from('categories').select('name').eq('id', category_id).single();
-    if (!category) throw new Error(`Category with ID ${category_id} not found.`);
-    
-    await supabaseAdmin.from('category_blocklist').upsert({ name: category.name }, { onConflict: 'name' });
-    
-    const { error: rpcError } = await supabaseAdmin.rpc('delete_category_recursively', { target_id: category_id });
-    if (rpcError) throw rpcError;
+    const { data: parent } = await supabase.from('categories').select('id').eq('name', main_category_name).eq('level', 0).single();
+    if (!parent) throw new Error(`Main category not found: ${main_category_name}`);
 
-    return new Response(JSON.stringify({ message: `Successfully blacklisted and deleted '${category.name}'.` }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    const { data: subcategories, error } = await supabase.from('categories').select('id, name, store_specific').eq('level', 1).eq('parent_id', parent.id).order('name');
+    if (error) throw error;
+
+    const responsePayload = {
+      woolworths: subcategories.filter(c => c.store_specific === 'woolworths'),
+      coles: subcategories.filter(c => c.store_specific === 'coles'),
+    };
+
+    return new Response(JSON.stringify(responsePayload), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (error) {
     return new Response(JSON.stringify({ error: error.message }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 });
   }

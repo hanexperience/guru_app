@@ -20,7 +20,7 @@ serve(async (req) => {
   const allowedOrigins = [
     'http://127.0.0.1:3000',
     'http://localhost:3000',
-    'http://localhost:3000',
+    'https://localhost', // <-- ADD THIS LINE
     'capacitor://localhost',
     'https://enjoycovered.com'
   ];
@@ -106,10 +106,10 @@ serve(async (req) => {
       metadata: { supabase_user_id: userId },
     });
 
-    return new Response(JSON.stringify({ sessionId: checkoutSession.id }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+  return new Response(JSON.stringify({ url: checkoutSession.url }), {
+    status: 200,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
 
   } catch (err: any) {
     console.error('Error creating checkout session:', err.message);
