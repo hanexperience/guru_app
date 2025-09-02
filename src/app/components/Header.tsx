@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
-  ListChecks, Salad, Backpack
+  ListChecks, Salad, Backpack, User
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -19,6 +19,7 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { MessageSquare } from 'lucide-react';
 import { useChat } from "@/contexts/ChatContext";
 import { Browser } from '@capacitor/browser';
+
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -47,7 +48,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const { toggleChat } = useChat();
   const [isRedirecting, setIsRedirecting] = useState(false);
 
-    useEffect(() => {
+  useEffect(() => {
     const fetchListCount = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
@@ -205,6 +206,7 @@ const handleUpgradeNowClick = async () => {
     { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
     { href: "/nutrition_dashboard", label: "Prep", icon: CookingPot },
     { href: "/rewards", label: "Rewards", icon: Award },
+    { href: "/profile", label: "Profile", icon: User },
     { href: "/journeypage", label: "Insights", icon: BarChart2 },
   ];
 
@@ -280,6 +282,9 @@ const mobileNavItems = [
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>
                 <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               </motion.button>
+                            <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
+                <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+              </motion.button>
             </div>
             
                         {isMobileApp && (
@@ -289,6 +294,15 @@ const mobileNavItems = [
               onClick={() => router.push("/dashboard")}
               >
               <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+              </motion.button>
+            )}
+                                    {isMobileApp && (
+              <motion.button
+              whileHover={{ scale: 1.05 }}
+              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+              onClick={() => router.push("/profile")}
+              >
+              <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               </motion.button>
             )}
 

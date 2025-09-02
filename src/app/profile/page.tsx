@@ -20,7 +20,10 @@ import NavBar from "../components/Header";
 import { supabase } from "@/lib/supabaseClient";
 import useSupabaseSession from "@/lib/useSupabaseSession";
 import { API_URL } from "@/lib/config";
-import AvatarUploader from '../components/AvatarUploader'; 
+import AvatarUploader from '../components/AvatarUploader';
+// FIX 1: Import the useIsMobileApp hook
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+
 // --- Helper Components ---
 
 const SettingsCard = ({ icon, title, description, children }) => (
@@ -50,7 +53,6 @@ const ActionButton = ({ onClick, children, className = "", isLoading = false }) 
   </button>
 );
 
-// NEW: A dedicated component for the detailed, collapsible form
 const DetailedProfileForm = ({ formData, setFormData }) => {
   const handleMultiSelectToggle = (key, value) => {
     setFormData(prev => {
@@ -71,32 +73,32 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Where do you usually shop?</label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {["Woolworths", "Coles", "Aldi", "IGA"].map((shop) => (
-              <button
-                key={shop}
-                onClick={() => handleMultiSelectToggle('usual_shops', shop)}
-                className={`p-3 rounded-lg text-sm font-medium transition-colors ${
-                  formData.usual_shops.includes(shop)
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
-                }`}
-              >
-                {shop}
-              </button>
-            ))}
+        {["Woolworths", "Coles", "Aldi", "IGA"].map((shop) => (
+          <button
+            key={shop}
+            onClick={() => handleMultiSelectToggle('usual_shops', shop)}
+            className={`p-3 rounded-lg text-sm font-medium transition-colors ${
+          formData.usual_shops.includes(shop)
+            ? 'bg-emerald-600 text-white'
+            : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-white'
+            }`}
+          >
+            {shop}
+          </button>
+        ))}
           </div>
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">how important is reducing food waste to you?</label>
           <select
-            value={formData.food_waste_frequency}
-            onChange={e => setFormData({ ...formData, food_waste_frequency: e.target.value })}
-            className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        value={formData.food_waste_frequency}
+        onChange={e => setFormData({ ...formData, food_waste_frequency: e.target.value })}
+        className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
           >
-            <option value="">Select Importance...</option>
-            <option value="Very">Very</option>
-            <option value="Kind of Important">Kind of Important</option>
-            <option value="Not Important">Not Important</option>
+        <option value="">Select Importance...</option>
+        <option value="Very">Very</option>
+        <option value="Kind of Important">Kind of Important</option>
+        <option value="Not Important">Not Important</option>
           </select>
         </div>
       </div>
@@ -109,6 +111,8 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
 export default function ProfilePage() {
   const router = useRouter();
   const { session, userId } = useSupabaseSession();
+  // FIX 2: Initialize the hook
+  const isMobileApp = useIsMobileApp();
   
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
@@ -146,7 +150,6 @@ export default function ProfilePage() {
         setLoading(true);
         const { data, error } = await supabase
           .from("users")
-          
           .select("user_nickname, avatar_url, location, specials_importance, usual_shops, food_waste_frequency, subscription_status, trial_ends_at")
           .eq("user_id", userId)
           .single();
@@ -184,16 +187,16 @@ export default function ProfilePage() {
     setSaving(true);
     
     try {
-      // NOTE: Ensure you create a Supabase function named 'update-user-profile' for this to work
-      const response = await fetch(`${API_URL}/update-user-profile`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`
-        },
-        body: JSON.stringify(formData),
-      });
-      if (!response.ok) throw new Error("Failed to save profile.");
+      const { error } = await supabase.from('users').update({
+        user_nickname: formData.user_nickname,
+        location: formData.location,
+        specials_importance: formData.specials_importance,
+        usual_shops: formData.usual_shops,
+        food_waste_frequency: formData.food_waste_frequency,
+      }).eq('user_id', userId);
+
+      if (error) throw error;
+
     } catch (error) {
       console.error("Error saving profile:", error);
     } finally {
@@ -223,26 +226,17 @@ export default function ProfilePage() {
     setShowDeleteConfirm(true);
   };
 
-  // 4. Create a new function for the actual deletion logic
   const confirmDeleteAccount = async () => {
     setIsDeleting(true);
     try {
-      const response = await fetch(`${API_URL}/delete-user-account`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`
-        },
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Failed to delete account.");
-      }
-
+      const { error } = await supabase.functions.invoke('delete-user');
+  
+      if (error) throw error;
+  
+      alert('Your account and all associated data have been successfully deleted.');
       await supabase.auth.signOut();
       router.replace('/auth/login');
-
+  
     } catch (error: any) {
       console.error("Account deletion failed:", error);
       alert(`Error: ${error.message}`);
@@ -253,7 +247,6 @@ export default function ProfilePage() {
   };
 
 if (loading) {
-    // This shows a centered spinner while data is being fetched
     return (
       <div className={`min-h-screen flex items-center justify-center ${
         theme === 'dark' ? 'bg-gray-900' : 'bg-white'
@@ -264,20 +257,28 @@ if (loading) {
   }
   return (
     <> 
-<div className={`min-h-screen ${theme === 'light' ? 'bg-gray-50 text-white' : 'bg-gray-900 text-white'}`}>
+<div className={`min-h-screen ${theme === 'light' ? 'bg-gray-50 text-gray-900' : 'bg-gray-900 text-white'}`}>
       <NavBar 
         theme={theme} 
         toggleTheme={() => setTheme(t => (t === 'light' ? 'dark' : 'light'))} 
+        subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
       />
     
     <div className="flex h-screen pt-16">
-        <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
+        {/* FIX 3: Conditionally render the Sidebar only if it's NOT the mobile app */}
+        {!isMobileApp && (
+          <div className="hidden lg:block">
+            <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
+          </div>
+        )}
         
-        <main className="flex-1 overflow-y-auto p-6 lg:p-10">
+        {/* FIX 4: Use conditional classNames for mobile-specific padding */}
+        <main className={`flex-1 overflow-y-auto ${isMobileApp ? 'p-4' : 'p-6 lg:p-10'}`}>
           <div className="max-w-4xl mx-auto space-y-8">
             <div className="mb-8">
-              <h1 className="text-3xl font-bold text-black dark:text-gray-400">Settings</h1>
-              <p className="text-gray-400 mt-1 dark:text-gray-400">Manage your account and preferences.</p>
+              <h1 className="text-3xl font-bold">Settings</h1>
+              <p className="text-gray-600 dark:text-gray-400 mt-1">Manage your account and preferences.</p>
             </div>
             
             <SettingsCard
@@ -285,7 +286,7 @@ if (loading) {
               title="Profile Information"
               description="Update your public profile and preferences."
             >
-              <div className="flex items-center gap-6 mb-6">
+                <div className="flex items-center gap-6 mb-6">
                 <AvatarUploader
                   userId={userId}
                   currentAvatarUrl={formData.avatar_url}
@@ -293,31 +294,42 @@ if (loading) {
                 />
                 <div className="flex-1">
                   <label htmlFor="nickname" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nickname</label>
-                  <input id="nickname" type="text" value={formData.user_nickname} onChange={e => handleChange("user_nickname", e.target.value)} className="w-full ..."/>
+                  <input
+                  id="nickname"
+                  type="text"
+                  value={formData.user_nickname}
+                  onChange={e => handleChange("user_nickname", e.target.value)}
+                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                  />
                 </div>
-              </div>
-              <div className="space-y-4">
-                {/* Basic profile fields */}
-                <div>
-                  <label htmlFor="nickname" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nickname</label>
-                  <input id="nickname" type="text" value={formData.user_nickname} onChange={e => handleChange("user_nickname", e.target.value)} className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"/>
                 </div>
+                <div className="space-y-4">
                 <div>
                   <label htmlFor="location" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Location</label>
-                  <input id="location" type="text" value={formData.location} onChange={e => handleChange("location", e.target.value)} className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"/>
+                  <input
+                  id="location"
+                  type="text"
+                  value={formData.location}
+                  onChange={e => handleChange("location", e.target.value)}
+                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
                   <label htmlFor="specials" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Specials Importance</label>
-                  <select id="specials" value={formData.specials_importance} onChange={e => handleChange("specials_importance", e.target.value)} className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    <option value="">Select...</option>
-                    <option value="Very">Very Important</option>
-                    <option value="Somewhat">Somewhat Important</option>
-                    <option value="Not Important">Not Important</option>
+                  <select
+                  id="specials"
+                  value={formData.specials_importance}
+                  onChange={e => handleChange("specials_importance", e.target.value)}
+                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                  >
+                  <option value="">Select...</option>
+                  <option value="Very">Very Important</option>
+                  <option value="Somewhat">Somewhat Important</option>
+                  <option value="Not Important">Not Important</option>
                   </select>
                 </div>
-              </div>
+                </div>
               
-              {/* Collapsible section for detailed settings */}
               <AnimatePresence>
                 {isEditingDetails && (
                   <DetailedProfileForm formData={formData} setFormData={setFormData} />
@@ -360,24 +372,26 @@ if (loading) {
               description="Permanently delete your account and all associated data."
             >
               {isSocialLogin && (
-                <div className="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-lg text-sm text-yellow-800 dark:text-yellow-300">
-                  <p>You signed in with a social provider (Google/Facebook). To delete your account, you must first remove this app's access from your provider's settings.</p>
-                  <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="font-semibold underline mt-2 inline-block">Manage Google Permissions &rarr;</a>
-                </div>
+              <div className="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-lg text-sm text-yellow-800 dark:text-yellow-300">
+                <p>You signed in with a social provider (Google/Facebook). To delete your account, you must first remove this app's access from your provider's settings.</p>
+                <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="font-semibold underline mt-2 inline-block">Manage Google Permissions &rarr;</a>
+              </div>
               )}
               <ActionButton
-                onClick={handleDeleteAccount}
-                isLoading={isDeleting}
-                className="bg-red-600 hover:bg-red-700 text-white"
+              onClick={handleDeleteAccount}
+              isLoading={isDeleting}
+              className="bg-red-600 hover:bg-red-700 text-white"
               >
-                <AlertTriangle size={18} /> 
-                {isDeleting ? 'Deleting Account...' : 'Delete My Account'}
+              <AlertTriangle size={18} /> 
+              {isDeleting ? 'Deleting Account...' : 'Delete My Account'}
               </ActionButton>
             </SettingsCard>
-           </div>
-          </main>
-        </div>
-      </div> 
+            {/* Add extra space at the bottom to prevent overlap with bottom bar */}
+            <div className="h-24" />
+             </div>
+            </main>
+          </div>
+          </div> 
 
       <ConfirmationModal
         isOpen={showDeleteConfirm}
