@@ -1,74 +1,53 @@
 // supabase/functions/set-admin-claim/index.ts
 
-import { createClient } from 'npm:@supabase/supabase-js@2.39.7';
-import { corsHeaders } from '../_shared/cors.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { serve } from 'https://deno.land/std@0.178.0/http/server.ts'
+import { corsHeaders } from '../_shared/cors.ts'
 
-Deno.serve(async (req: Request) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: corsHeaders })
   }
-
-  console.log("--- set-admin-claim function invoked ---");
 
   try {
-    const { user_id, is_admin } = await req.json();
-    console.log(`Received request for user_id: ${user_id}, is_admin: ${is_admin}`);
-    
-    if (!user_id) {
-      console.error("Error: Missing user_id parameter.");
-      return new Response(
-        JSON.stringify({ error: "Missing user_id parameter" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
-    console.log("Supabase admin client created.");
-
-    // 1. Get the user's current app_metadata first
-    console.log(`Fetching user data for user_id: ${user_id}`);
-    const { data: userData, error: userError } = await supabaseAdmin.auth.admin.getUserById(user_id);
-
-    if (userError) {
-      console.error("Error fetching user:", userError);
-      throw userError;
-    }
-    console.log("Successfully fetched user data. Current app_metadata:", userData.user.app_metadata);
-
-    // 2. Merge the new admin status with existing metadata
-    const currentAppMetadata = userData.user.app_metadata || {};
-    const newAppMetadata = {
-      ...currentAppMetadata,
-      admin: is_admin === true || is_admin === "true"
-    };
-    console.log("New merged app_metadata to be saved:", newAppMetadata);
-
-    // 3. Update the user with the merged metadata
-    console.log("Attempting to update user with new metadata...");
-    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
-      user_id,
-      { app_metadata: newAppMetadata }
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    if (updateError) {
-      console.error("Error updating user:", updateError);
-      throw updateError;
-    }
-    console.log("Successfully updated user in the database.");
+    // 1. Get the user ID from the token to prove they are logged in
+    const authHeader = req.headers.get('Authorization');
+    const { data: { user: callingUser } } = await supabaseAdmin.auth.getUser(authHeader?.replace('Bearer ', ''));
+    if (!callingUser) throw new Error('Invalid token: User not found.');
     
-    return new Response(
-      JSON.stringify({ success: true, message: `User ${user_id} admin status set to ${is_admin}` }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    // FIX: Instead of checking the token, fetch the LATEST user data from the database.
+    const { data: { user: freshUserData }, error: fetchError } = await supabaseAdmin.auth.admin.getUserById(callingUser.id);
+    if (fetchError) throw fetchError;
+
+    // This is the new, more reliable security check.
+    if (freshUserData.app_metadata?.admin !== true) {
+      throw new Error('Access denied: This action requires admin privileges.');
+    }
+    
+    const { user_id: targetUserId, is_admin: isAdmin } = await req.json();
+    if (!targetUserId) throw new Error('Target user_id is required.');
+
+    // 3. Use the official Supabase admin method to update the user
+    const { data: { user: updatedUser }, error } = await supabaseAdmin.auth.admin.updateUserById(
+      targetUserId,
+      { app_metadata: { admin: isAdmin } }
     );
+    if (error) throw error;
+
+    return new Response(JSON.stringify({ message: `Successfully set admin status to ${isAdmin} for user ${targetUserId}` }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 200,
+    });
+
   } catch (error) {
-    console.error("--- Function failed with an error ---", error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return new Response(JSON.stringify({ error: error.message }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 401, // Use 401 for unauthorized access
+    });
   }
-});
+})
