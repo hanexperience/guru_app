@@ -173,9 +173,9 @@ export default function ChatWidget() {
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         onClick={toggleChat}
-        className={`fixed bottom-5 right-5 z-40 md:bottom-8 md:right-8 w-16 h-16 bg-gradient-to-br from-purple-600 to-pink-600 text-white rounded-full shadow-xl flex items-center justify-center`}
+        className={`fixed bottom-20 right-2 z-40 md:bottom-8 md:right-8 w-14 h-14 bg-gradient-to-br from-purple-600 to-pink-600 text-white rounded-full shadow-xl flex items-center justify-center`}
       >
-        {isChatOpen ? <X size={28} /> : <MessageSquare size={28} />}
+        {isChatOpen ? <X size={20} /> : <MessageSquare size={20} />}
       </motion.button>
     </>
   );

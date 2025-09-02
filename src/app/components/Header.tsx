@@ -212,7 +212,8 @@ const mobileNavItems = [
   { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Award },
    { href: "/cookbook", label: "Cookbook", icon: Salad },
   { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
-    { action: toggleChat, label: "Assistant", icon: MessageSquare }
+  { href: "/rewards", label: "Rewards", icon: ListChecks },
+
 
 ];
   return (

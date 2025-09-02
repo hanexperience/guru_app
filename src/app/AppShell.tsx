@@ -64,15 +64,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       
       <GuidedSearchModal />
 
-      {/* --- Shopping Cart Components --- */}
-      <button
-        onClick={toggleCart}
-        className="fixed z-40 bottom-28 right-40 p-4 bg-blue-500 rounded-full text-white shadow-lg right-4"
 
-        style={{ bottom: "10%" }}
-      >
-        🛒 {totalQty}
-      </button>
 
       {isMobileApp ? (
         <MobileSideCart
