@@ -6,7 +6,7 @@ import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs
 import { MapPin, Star, Loader, Users, TrendingUp, Award, Gift } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
-import WeAreExpanding from '../components/WeAreExpanding';
+import RewardsAndExpansionModule from '../components/WeAreExpanding';
 
 import { useUserData } from "@/contexts/UserDataContext";
 
@@ -88,50 +88,21 @@ export default function RewardsPage() {
         
           <main className="flex-1 p-4 md:p-6 pb-24 lg:pb-6 overflow-y-auto">
             <div className="max-w-7xl mx-auto space-y-6">
-              <WeAreExpanding />     
-              {/* Hero Section */}
-              <div className="relative overflow-hidden bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 rounded-2xl p-6 md:p-8 text-white shadow-xl">
-                  <div className="relative z-10">
-                      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                          <div className="space-y-3">
-                              <div className="flex items-center gap-3">
-                                  <Gift className="w-7 h-7" />
-                                  <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Local Rewards Hub</h1>
-                                  <div className="bg-white/20 text-white text-xs font-bold px-3 py-1 rounded-full">BETA</div>
-                              </div>
-                              <p className="text-md md:text-lg text-emerald-50 max-w-2xl">
-                                  Discover exclusive experiences and save. Your points are valuable and ready to use as we grow!
-                              </p>
-                              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-2">
-                                  <div className="flex items-center gap-2">
-                                      <MapPin className="w-5 h-5 text-emerald-200" />
-                                      <span className="text-emerald-100">Now serving Carrum, Bonbeach, Aspendale & Edithvale</span>
-                                  </div>
-                              </div>
-                          </div>
-                          <div className="bg-white bg-opacity-20 backdrop-blur-sm rounded-xl p-5 w-full lg:w-auto lg:min-w-[220px]">
-                              <div className="text-center">
-                                  <div className="text-3xl font-bold mb-1">{userPoints}</div>
-                                  <div className="text-emerald-100 text-sm mb-3">Available Points</div>
-                                  <div className="grid grid-cols-2 gap-3 text-xs">
-                                      <div className="bg-white bg-opacity-20 rounded-lg p-2">
-                                          <div className="font-semibold">{userStats.totalRedeemed}</div>
-                                          <div className="text-emerald-200">Redeemed</div>
-                                      </div>
-                                      <div className="bg-white bg-opacity-20 rounded-lg p-2">
-                                          <div className="font-semibold">#{userStats.rank}</div>
-                                          <div className="text-emerald-200">Rank</div>
-                                      </div>
-                                  </div>
-                              </div>
-                          </div>
-                      </div>
-                  </div>
-                  <div className="absolute -top-4 -right-4 w-24 h-24 bg-white bg-opacity-10 rounded-full"></div>
-                  <div className="absolute -bottom-8 -left-8 w-32 h-32 bg-white bg-opacity-5 rounded-full"></div>
+              <RewardsAndExpansionModule />     
+
+              {/* --- CORRECTED LAYOUT SECTION --- */}
+              <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
+                
+                {/* Main Content: Rewards Tabs */}
+                <div className="lg:col-span-2">
+                  <RewardsTabs 
+                    availableExperiences={experiences} 
+                    userPoints={userPoints}
+                    userLocation={userLocation}
+                  />
+                </div>
               </div>
-          
-              {/* Stats Bar */}
+               {/* Stats Bar */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
                   { icon: <TrendingUp className="w-6 h-6 text-blue-500" />, label: "Points Earned", value: userStats.pointsEarned.toLocaleString(), change: "+125 this week" },
@@ -148,19 +119,6 @@ export default function RewardsPage() {
                     <div className="text-xs text-green-600 mt-1">{stat.change}</div>
                   </div>
                 ))}
-              </div>
-
-              {/* --- CORRECTED LAYOUT SECTION --- */}
-              <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
-                
-                {/* Main Content: Rewards Tabs */}
-                <div className="lg:col-span-2">
-                  <RewardsTabs 
-                    availableExperiences={experiences} 
-                    userPoints={userPoints}
-                    userLocation={userLocation}
-                  />
-                </div>
               </div>
             </div>
           </main>
