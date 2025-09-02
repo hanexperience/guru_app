@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
 
   // UPDATE THIS SERVER BLOCK
   server: {
-    url: "http://192.168.99.104:3000", // <-- ADD THIS LINE
+    url: "http://www.enjoycovered.com",
     androidScheme: 'http',
     cleartext: true
   },

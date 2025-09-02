@@ -46,59 +46,25 @@ export default function RootLayout({
 }: {
     children: React.ReactNode;
 }) {
-    const router = useRouter();
-    const pathname = usePathname();
+    // This is the correct place to keep the state for the splash screen
     const isMobileApp = useIsMobileApp();
     const [isLoading, setIsLoading] = useState(true);
-    const [isRedirecting, setIsRedirecting] = useState(false);
 
+    // This useEffect hook will now ONLY handle the splash screen
+    // It does not contain any redirect logic.
     useEffect(() => {
-        const isHomePage = pathname === '/';
-        
-        console.log(`Layout - Current Pathname: ${pathname}`);
-        console.log(`Layout - isMobileApp: ${isMobileApp}`);
-        console.log(`Layout - Is Home Page: ${isHomePage}`);
-
+        // We only show the splash screen on the mobile app
         if (isMobileApp === true) {
-            if (isHomePage) {
-                console.log("Layout - On home page, skipping auth check.");
-                setIsLoading(false);
-                return;
-            }
-
-            const performAuthCheckAndRedirect = async () => {
-                const { data: { session } } = await supabase.auth.getSession();
-                console.log("Layout - Auth check initiated.");
-                if (session) {
-                    console.log("Layout - Session found.", session);
-                    const { data: userProfile } = await supabase
-                        .from('users')
-                        .select('onboarding_complete')
-                        .eq('user_id', session.user.id)
-                        .single();
-                    
-                    setIsRedirecting(true);
-                    if (userProfile?.onboarding_complete) {
-                        router.replace('/smart_groceries');
-                    } else {
-                        router.replace('/dashboard');
-                    }
-                } else {
-                    console.log("Layout - No session found. Stopping loading.");
-                    setIsLoading(false);
-                }
-            };
+            // Simulate a loading time for the splash screen
             const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2500));
-            Promise.all([performAuthCheckAndRedirect(), minimumDisplayPromise]).finally(() => {
-                if (!isRedirecting) {
-                    setIsLoading(false);
-                }
+            minimumDisplayPromise.finally(() => {
+                setIsLoading(false);
             });
         } else {
-            console.log("Layout - Not a mobile app, stopping loading.");
+            // For web, we don't need a splash screen, so we stop loading immediately
             setIsLoading(false);
         }
-    }, [isMobileApp, router, isRedirecting, pathname]);
+    }, [isMobileApp]);
 
     return (
         <html lang="en">

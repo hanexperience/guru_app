@@ -69,33 +69,36 @@ serve(async (req) => {
     console.log(`Step 1 Complete. Best idea: "${bestIdea}"`);
 
     // Step 2: Get embedding and retrieve recipes
-    console.log("Step 2: Generating embedding and matching recipes...");
-    const { data: embeddingData, error: invokeError } = await supabaseClient.functions.invoke('get-embedding', {
-        body: { input: bestIdea },
-    });
-    if (invokeError) throw new Error(`Failed to get embedding: ${invokeError.message}`);
-    if (!embeddingData || !embeddingData.embedding) throw new Error("Embedding function did not return an embedding.");
+  console.log("Step 2: Generating embedding and matching recipes...");
+    const { data: embeddingData, error: invokeError } = await supabaseClient.functions.invoke('get-embedding', {
+      body: { input: bestIdea },
+    });
+    if (invokeError) throw new Error(`Failed to get embedding: ${invokeError.message}`);
+    if (!embeddingData || !embeddingData.embedding) throw new Error("Embedding function did not return an embedding.");
+    const embedding = embeddingData.embedding;
 
-    let finalEmbedding = embeddingData.embedding;
+    let retrievedRecipes;
+    try {
+        const { data, error: rpcError } = await supabaseClient.rpc('match_recipes', {
+            query_embedding: embedding,
+            match_threshold: 0.75,
+            match_count: 5
+        });
 
-    // --- ADD THIS SAFETY CHECK ---
-    // If the embedding is accidentally nested (e.g., [[0.1, 0.2...]]), flatten it.
-    if (Array.isArray(finalEmbedding[0])) {
-        console.log("Detected nested embedding, flattening it...");
-        finalEmbedding = finalEmbedding[0];
-    }
+        if (rpcError) {
+            // This will log if the DB returns a structured error
+            console.error(">>> DATABASE RPC ERROR:", rpcError);
+            throw new Error("Failed to search for recipes.");
+        }
+        retrievedRecipes = data;
 
-    const { data: retrievedRecipes, error: rpcError } = await supabaseClient.rpc('match_recipes', {
-        query_embedding: finalEmbedding, // Use the corrected variable
-        match_threshold: 0.75,
-        match_count: 5
-    });
-
-    if (rpcError) {
-        // This is where the current error is happening. Let's log the detailed reason.
-        console.error("Database RPC error:", rpcError);
+    } catch (rpcErr) {
+        // This will log if the rpc call ITSELF fails (e.g. timeout)
+        console.error(">>> DATABASE CONNECTION FAILED:", rpcErr.message);
         throw new Error("Failed to search for recipes.");
     }
+    
+    
     if (!retrievedRecipes || retrievedRecipes.length === 0) throw new Error(`No relevant recipes found for query: "${bestIdea}"`);
     console.log(`Step 2 Complete. Found ${retrievedRecipes.length} recipes.`);
 
