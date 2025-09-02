@@ -61,7 +61,7 @@ export default function RootLayout({
                 setIsLoading(false);
             });
         } else {
-            // For web, we don't need a splash screen, so we stop loading immediately
+            // For webs, we don't need a splash screen, so we stop loading immediately
             setIsLoading(false);
         }
     }, [isMobileApp]);
