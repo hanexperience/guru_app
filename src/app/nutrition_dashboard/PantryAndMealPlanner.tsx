@@ -75,7 +75,7 @@ interface ShoppingListTabProps {
 // =================================================================
 function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex }) {
     // --- FIX STARTS HERE ---
-    const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('preference');
+    const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('preference'); 
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
     // --- FIX ENDS HERE ---
     
@@ -581,11 +581,11 @@ export default function PantryAndMealPlanner({
   if (!isClient) return null;
 
   const MobileLayout = () => (
-      <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
+      <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen pb-24"> {/* Added padding for nav bar */}
           <div className="pt-4">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
                     <MealPlanTab 
-                    isMobileApp={false} 
+                    isMobileApp={true} // FIX: Set to true for mobile
                     userId={userId} 
                     session={session} 
                     mealPlan={mealPlan} 
@@ -606,9 +606,30 @@ export default function PantryAndMealPlanner({
                   <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
               </div>
           </div>
+
+          {/* --- FIX: Added Mobile Navigation Bar --- */}
+          <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-sm border-t border-gray-200 shadow-lg p-2 flex justify-around">
+              {mobileTabs.map(tab => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                      <button
+                          key={tab.id}
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`flex flex-col items-center justify-center w-full rounded-lg p-2 transition-all duration-300 ${
+                              isActive ? 'text-blue-600' : 'text-gray-500'
+                          }`}
+                      >
+                          <Icon size={24} strokeWidth={isActive ? 2.5 : 2} />
+                          <span className={`text-xs font-medium mt-1 ${isActive ? 'font-bold' : ''}`}>
+                              {tab.label}
+                          </span>
+                      </button>
+                  );
+              })}
+          </div>
       </div>
   );
-
   const DesktopLayout = () => (
       <div className='bg-gray-50 text-gray-900 px-0 sm:px-4 py-6 max-w-7xl mx-auto'>
           <div className="flex gap-3 justify-center mb-8">
