@@ -35,11 +35,19 @@ export default function SignUpPage() {
     setMessage(null);
     setLoading(true);
 
+    // --- FIX STARTS HERE ---
+    // We determine the redirect URL based on whether it's a mobile app or web.
+    const redirectUrl = isMobileApp
+        ? 'com.covered.app://auth/callback'
+        : `${window.location.origin}/auth/callback`;
+    // --- FIX ENDS HERE ---
+
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        // Use the dynamically set redirectUrl
+        emailRedirectTo: redirectUrl,
       },
     });
 

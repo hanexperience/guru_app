@@ -212,7 +212,7 @@ const handleUpgradeNowClick = async () => {
 
   // 2. Create a new array for mobile navigation
 const mobileNavItems = [
-  { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
+  { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
   { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Award },
    { href: "/cookbook", label: "Cookbook", icon: Salad },
   { href: "/shopping-lists", label: "My Lists", icon: ListChecks },

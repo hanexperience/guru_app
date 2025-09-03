@@ -14,6 +14,7 @@ import { ChatProvider } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
 import AppShell from "./AppShell";
 import SessionListener from "./components/SessionListener";
+import AppInitializer from "./components/AppInitializer"; // --- 1. IMPORT a a a a a
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,10 +31,13 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <CreditsProvider>
         <ChatProvider>
           <CartProvider>
-            <AppShell>
-              <SessionListener />
-              {children}
-            </AppShell>
+            {/* --- 2. WRAP AppShell with the Initializer --- */}
+            <AppInitializer>
+              <AppShell>
+                <SessionListener />
+                {children}
+              </AppShell>
+            </AppInitializer>
           </CartProvider>
         </ChatProvider>
       </CreditsProvider>
@@ -80,3 +84,4 @@ export default function RootLayout({
         </html>
     );
 }
+
