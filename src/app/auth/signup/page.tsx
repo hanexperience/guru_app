@@ -1,21 +1,23 @@
 'use client'
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient'; 
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 
+type Provider = 'google' | 'facebook';
+
 export default function SignUpPage() {
   const router = useRouter();
   const isMobileApp = useIsMobileApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [message, setMessage] = useState(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSocialLogin = async (provider: 'google' | 'facebook') => {
+  const handleSocialLogin = async (provider: Provider) => {
     setLoading(true);
     setMessage(null);
 
@@ -31,22 +33,20 @@ export default function SignUpPage() {
     });
   };
 
-  const handleSignUp = async () => {
+  const handleSignUp = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); // Prevent page reload on form submission
+
     setMessage(null);
     setLoading(true);
 
-    // --- FIX STARTS HERE ---
-    // We determine the redirect URL based on whether it's a mobile app or web.
     const redirectUrl = isMobileApp
         ? 'com.covered.app://auth/callback'
         : `${window.location.origin}/auth/callback`;
-    // --- FIX ENDS HERE ---
 
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        // Use the dynamically set redirectUrl
         emailRedirectTo: redirectUrl,
       },
     });
@@ -82,7 +82,7 @@ export default function SignUpPage() {
             Start Your Journey
           </h2>
 
-          <div className="space-y-4">
+          <form onSubmit={handleSignUp} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                 Email Address
@@ -115,13 +115,13 @@ export default function SignUpPage() {
             </div>
             
             <button 
+              type="submit"
               disabled={loading} 
-              onClick={handleSignUp} 
               className="w-full py-4 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition shadow-lg font-semibold text-base mt-6 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Creating Account...' : 'Create Account'}
             </button>
-          </div>
+          </form>
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
@@ -134,6 +134,7 @@ export default function SignUpPage() {
 
           <div className="space-y-3">
             <button 
+              type="button"
               onClick={() => handleSocialLogin('google')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium"
             >
@@ -148,6 +149,7 @@ export default function SignUpPage() {
               Continue with Google
             </button>
             <button 
+              type="button"
               onClick={() => handleSocialLogin('facebook')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium"
             >
@@ -197,7 +199,7 @@ export default function SignUpPage() {
     );
   }
 
-  // Desktop layout (unchanged)
+  // Desktop layout
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-4xl flex rounded-2xl shadow-2xl overflow-hidden bg-white">
@@ -224,7 +226,7 @@ export default function SignUpPage() {
             Start Your Journey
           </h2>
 
-          <div className="space-y-4">
+          <form onSubmit={handleSignUp} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
               <input id="email" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500" value={email} onChange={e => setEmail(e.target.value)} />
@@ -233,10 +235,10 @@ export default function SignUpPage() {
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
               <input id="password" type="password" placeholder="Create a password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500" value={password} onChange={e => setPassword(e.target.value)} />
             </div>
-            <button disabled={loading} onClick={handleSignUp} className="w-full py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition shadow-md font-medium mt-2 disabled:opacity-50">
+            <button type="submit" disabled={loading} className="w-full py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition shadow-md font-medium mt-2 disabled:opacity-50">
               {loading ? 'Signing up…' : 'Create Account'}
             </button>
-          </div>
+          </form>
 
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-300" /></div>
@@ -244,8 +246,8 @@ export default function SignUpPage() {
           </div>
 
           <div className="space-y-3">
-            <button onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Google</button>
-            <button onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Facebook</button>
+            <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Google</button>
+            <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Facebook</button>
           </div>
 
           {message && <div className={`mt-4 p-3 rounded-lg text-sm text-center ${message.includes('Check') ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{message}</div>}

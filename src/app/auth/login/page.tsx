@@ -1,23 +1,26 @@
 'use client'
 export const dynamic = 'force-static';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient'; 
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+import { AuthError } from '@supabase/supabase-js';
+
+type Provider = 'google' | 'facebook';
 
 export default function LoginPage() {
   const router = useRouter();
   const isMobileApp = useIsMobileApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [message, setMessage] = useState(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loginMethod, setLoginMethod] = useState('password');
   
-  const handleSocialLogin = async (provider) => {
+  const handleSocialLogin = async (provider: Provider) => {
     setLoading(true);
     setMessage(null);
 
@@ -33,7 +36,9 @@ export default function LoginPage() {
     });
   };
 
-  const handleLogin = async () => {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); // Prevent page reload on form submission
+    
     setMessage(null);
     setLoading(true);
 
@@ -57,7 +62,8 @@ export default function LoginPage() {
             setMessage('Check your email for the magic link.');
         }
     } catch (err) {
-        setMessage(err.message || 'Login failed. Please try again.');
+        const authError = err as AuthError;
+        setMessage(authError.message || 'Login failed. Please try again.');
     } finally {
         setLoading(false);
     }
@@ -89,6 +95,7 @@ export default function LoginPage() {
           {/* Login method toggle */}
           <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-xl">
             <button 
+              type="button"
               onClick={() => setLoginMethod('password')} 
               className={`flex-1 px-4 py-3 rounded-lg transition-all text-sm font-medium ${
                 loginMethod === 'password' 
@@ -99,6 +106,7 @@ export default function LoginPage() {
               Password
             </button>
             <button 
+              type="button"
               onClick={() => setLoginMethod('magic')} 
               className={`flex-1 px-4 py-3 rounded-lg transition-all text-sm font-medium ${
                 loginMethod === 'magic' 
@@ -110,7 +118,7 @@ export default function LoginPage() {
             </button>
           </div>
 
-          <div className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                 Email Address
@@ -142,13 +150,13 @@ export default function LoginPage() {
             )}
 
             <button 
+              type="submit"
               disabled={loading} 
-              onClick={handleLogin} 
               className="w-full py-4 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition shadow-lg font-semibold text-base mt-6 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Logging in...' : loginMethod === 'magic' ? 'Send Magic Link' : 'Log In'}
             </button>
-          </div>
+          </form>
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
@@ -161,6 +169,7 @@ export default function LoginPage() {
 
           <div className="space-y-3">
             <button 
+              type="button"
               onClick={() => handleSocialLogin('google')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium"
             >
@@ -175,6 +184,7 @@ export default function LoginPage() {
               Continue with Google
             </button>
             <button 
+              type="button"
               onClick={() => handleSocialLogin('facebook')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium"
             >
@@ -238,11 +248,11 @@ export default function LoginPage() {
           </h2>
           
           <div className="flex gap-2 mb-6 bg-gray-100 p-1 rounded-lg">
-            <button onClick={() => setLoginMethod('password')} className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'password' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-600'}`}>Password</button>
-            <button onClick={() => setLoginMethod('magic')} className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'magic' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-600'}`}>Magic Link</button>
+            <button type="button" onClick={() => setLoginMethod('password')} className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'password' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-600'}`}>Password</button>
+            <button type="button" onClick={() => setLoginMethod('magic')} className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'magic' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-600'}`}>Magic Link</button>
           </div>
 
-          <div className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
               <input id="email" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -255,10 +265,10 @@ export default function LoginPage() {
               </div>
             )}
 
-            <button disabled={loading} onClick={handleLogin} className="w-full py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition shadow-md font-medium mt-2 disabled:opacity-50">
+            <button type="submit" disabled={loading} className="w-full py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition shadow-md font-medium mt-2 disabled:opacity-50">
               {loading ? 'Logging in…' : loginMethod === 'magic' ? 'Send Magic Link' : 'Log in'}
             </button>
-          </div>
+          </form>
 
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-300" /></div>
@@ -266,8 +276,8 @@ export default function LoginPage() {
           </div>
 
           <div className="space-y-3">
-            <button onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
-            <button onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>
+            <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
+            <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>
           </div>
 
           {message && <div className={`mt-4 p-3 rounded-lg text-sm text-center ${message.includes('Check') ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{message}</div>}

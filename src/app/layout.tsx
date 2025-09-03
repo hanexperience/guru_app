@@ -1,7 +1,7 @@
 // /app/layout.tsx
 "use client";
 import React, { useState, useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
@@ -13,16 +13,10 @@ import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
 import AppShell from "./AppShell";
-import SessionListener from "./components/SessionListener";
+import SessionListener from "./components/SessionListener"; // Correct path to your listener
 import dynamic from "next/dynamic";
 
-console.log('DEBUG: layout.tsx module is being executed.');
-
-// Dynamically import the AppInitializer. This is still a good practice.
-const AppInitializer = dynamic(() => {
-    console.log('DEBUG: Dynamically importing AppInitializer module...');
-    return import("./components/AppInitializer");
-}, {
+const AppInitializer = dynamic(() => import("./components/AppInitializer"), {
   ssr: false, 
 });
 
@@ -36,33 +30,31 @@ const geistMono = Geist_Mono({
 });
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
-  console.log('DEBUG: AppLayout component is rendering.');
   const isMobileApp = useIsMobileApp();
-  console.log('DEBUG: AppLayout hook value for isMobileApp:', isMobileApp);
+
+  // The 'pathname' and 'isAuthPage' checks have been removed as they are no longer needed
+  // for the SessionListener.
 
   return (
     <UserDataProvider>
       <CreditsProvider>
         <ChatProvider>
           <CartProvider>
+            {/* --- CHANGE --- */}
+            {/* The SessionListener is now here, ensuring it runs on every page */}
+            {/* to handle auth events like SIGNED_IN and SIGNED_OUT globally. */}
+            <SessionListener />
+
             {isMobileApp ? (
-              <>
-                {console.log('DEBUG: AppLayout is rendering the MOBILE path (with AppInitializer).')}
-                <AppInitializer>
-                  <AppShell>
-                    <SessionListener />
-                    {children}
-                  </AppShell>
-                </AppInitializer>
-              </>
-            ) : (
-              <>
-                {console.log('DEBUG: AppLayout is rendering the DESKTOP path (without AppInitializer).')}
+              <AppInitializer>
                 <AppShell>
-                  <SessionListener />
                   {children}
                 </AppShell>
-              </>
+              </AppInitializer>
+            ) : (
+              <AppShell>
+                {children}
+              </AppShell>
             )}
           </CartProvider>
         </ChatProvider>
@@ -76,12 +68,10 @@ export default function RootLayout({
 }: {
     children: React.ReactNode;
 }) {
-    console.log('DEBUG: RootLayout component is rendering.');
     const isMobileApp = useIsMobileApp();
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        console.log('DEBUG: RootLayout useEffect is running.');
         if (isMobileApp === true) {
             const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2500));
             minimumDisplayPromise.finally(() => {
@@ -95,7 +85,6 @@ export default function RootLayout({
     return (
         <html lang="en">
             <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-                {console.log('DEBUG: RootLayout is returning JSX. isLoading:', isLoading, 'isMobileApp:', isMobileApp)}
                 {(isLoading && isMobileApp) ? (
                     <SplashScreen />
                 ) : (
@@ -107,4 +96,3 @@ export default function RootLayout({
         </html>
     );
 }
-

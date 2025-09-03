@@ -2,11 +2,11 @@
 'use client'
 
 import { useEffect } from 'react'
-// 1. Change the import to use your single, shared browser client
+import { useRouter } from 'next/navigation' // 1. Import the router
 import { supabase } from '@/lib/supabaseClient'
 
 export default function SessionListener() {
-  // 2. REMOVED: No need to create the client here, we import it directly.
+  const router = useRouter(); // 2. Get the router instance
 
   useEffect(() => {
     console.log('[SessionListener] mounted')
@@ -21,6 +21,7 @@ export default function SessionListener() {
         )
     }
 
+    // This part is fine, it handles the initial session check on page load.
     supabase.auth.getSession().then(({ data }) => {
       console.log('[SessionListener] getSession →', data)
       if (data.session?.user) {
@@ -32,7 +33,17 @@ export default function SessionListener() {
       (event, session) => {
         console.log('[SessionListener] onAuthStateChange →', event, session)
         if (event === 'SIGNED_IN' && session?.user) {
-          upsertUser(session.user)
+          upsertUser(session.user);
+          // --- 3. ADD NAVIGATION LOGIC ---
+          // When the user signs in, redirect them to the dashboard.
+          console.log('[SessionListener] User signed in. Redirecting to /dashboard.');
+          router.replace('/dashboard');
+        }
+
+        if (event === 'SIGNED_OUT') {
+          // When the user signs out, redirect them to the login page.
+          console.log('[SessionListener] User signed out. Redirecting to /auth/login.');
+          router.replace('/auth/login');
         }
       }
     )
@@ -41,7 +52,7 @@ export default function SessionListener() {
       console.log('[SessionListener] unsubscribing')
       subscription?.unsubscribe()
     }
-  }, []) // 3. The dependency array is now empty because the imported `supabase` object will never change.
+  }, [router]) // 4. Add router to the dependency array
 
   return null
 }
