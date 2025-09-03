@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { App } from '@capacitor/app';
 import { supabase } from '@/lib/supabaseClient';
+import { useIsMobileApp } from '../hooks/useIsMobileApp';
 
 /**
  * This helper function manually parses the incoming URL and uses the appropriate
@@ -58,33 +59,40 @@ const processAuthUrl = async (url: URL, router: any) => {
 
 export const useDeepLinkHandler = () => {
   const router = useRouter();
+  const isMobileApp = useIsMobileApp();
 
   useEffect(() => {
-    console.log('DEEP LINK HANDLER: Hook is now active.');
+    // --- FIX: ONLY RUN THIS ENTIRE LOGIC ON THE MOBILE APP ---
+    if (isMobileApp) {
+        console.log('DEEP LINK HANDLER: Hook is active on mobile.');
 
-    const listener = App.addListener('appUrlOpen', async (event) => {
-      console.log('DEEP LINK HANDLER: appUrlOpen event fired for running app.');
-      const url = new URL(event.url);
-      await processAuthUrl(url, router);
-    });
-
-    const checkLaunchUrl = async () => {
-      const launchUrl = await App.getLaunchUrl();
-      if (launchUrl && launchUrl.url) {
-        console.log('DEEP LINK HANDLER: App was launched with a URL.');
-        const url = new URL(launchUrl.url);
-        await processAuthUrl(url, router);
-      } else {
-        console.log('DEEP LINK HANDLER: App was not launched with a URL.');
-      }
-    };
-
-    checkLaunchUrl();
-
-    return () => {
-      console.log('DEEP LINK HANDLER: Cleaning up listener.');
-      listener.remove();
-    };
-  }, [router]);
+        const listener = App.addListener('appUrlOpen', async (event) => {
+          console.log('DEEP LINK HANDLER: appUrlOpen event fired for running app.');
+          const url = new URL(event.url);
+          await processAuthUrl(url, router);
+        });
+    
+        const checkLaunchUrl = async () => {
+          const launchUrl = await App.getLaunchUrl();
+          if (launchUrl && launchUrl.url) {
+            console.log('DEEP LINK HANDLER: App was launched with a URL.');
+            const url = new URL(launchUrl.url);
+            await processAuthUrl(url, router);
+          } else {
+            console.log('DEEP LINK HANDLER: App was not launched with a URL.');
+          }
+        };
+    
+        checkLaunchUrl();
+    
+        return () => {
+          console.log('DEEP LINK HANDLER: Cleaning up listener.');
+          // It's safe to remove a listener that might not have been added.
+          listener.remove();
+        };
+    }
+    // On the web, this hook will now do nothing.
+    
+  }, [router, isMobileApp]); // Add isMobileApp to dependency array
 };
 
