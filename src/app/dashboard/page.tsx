@@ -23,15 +23,16 @@ import moment from "moment";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
+import MyCookbookCard from "../components/MyCookbookCard"; // NEW IMPORT
 
 import { useUserData } from "@/contexts/UserDataContext";
 
 const dashboardTourSteps: TourStep[] = [
-  { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-  { emoji: "✨", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
-  { emoji: "📊", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
-  { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
-  { emoji: "🎉", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
+  { emoji: "窓", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
+  { emoji: "笨ｨ", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
+  { emoji: "投", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
+  { emoji: "醇", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
+  { emoji: "脂", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
 ];
 
 const features = [
@@ -263,136 +264,137 @@ export default function Dashboard() {
   }
 
   return (
-    <>
-      <GuidedTour
-        steps={dashboardTourSteps}
-        isOpen={showGuidedTour}
-        onClose={handleTourComplete}
-        onComplete={handleTourComplete}
+  <>
+    <GuidedTour
+      steps={dashboardTourSteps}
+      isOpen={showGuidedTour}
+      onClose={handleTourComplete}
+      onComplete={handleTourComplete}
+    />
+    <div className={`min-h-screen ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
+      <NavBar
+        theme={theme}
+        toggleTheme={toggleTheme}
+        subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
       />
-      <div className={`min-h-screen ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
-        <NavBar
-          theme={theme}
-          toggleTheme={toggleTheme}
-          subscriptionStatus={subscriptionStatus}
-          trialEndsAt={trialEndsAt}
-        />
-        <div className="flex h-screen pt-16">
-          <div className="hidden lg:block">
-            <Sidebar
-              theme={theme}
-              userName={userNickname}
-              onboardingComplete={onboardingComplete}
-              stats={{
-                totalItems: allProductsForCart.length,
-                totalPrice: 0,
-                predictedSavings: 0,
-              }}
-              subscriptionStatus={subscriptionStatus}
-              trialEndsAt={trialEndsAt}
-            />
-          </div>
-          <main className="flex-1 overflow-y-auto p-4 md:p-6">
-            <AnimatePresence mode="wait">
-              {!setupCompleted ? (
-                <motion.div
-                  key="setup"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                >
-                  <div className="max-w-4xl mx-auto">
-                    <h1 className="text-3xl font-bold mb-2">
-                      Welcome, {userNickname || "Explorer"}!
-                    </h1>
-                    <p className={`mb-8 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
-                      Let's complete a few quick steps to unlock your personalized dashboard.
-                    </p>
-                    <SmartSetupSteps
-                      userId={userId as string}
-                      extensionInstalled={extensionInstalled}
-                      invoicesUploaded={totalInvoices > 0}
-                      onboardingComplete={onboardingComplete}
-                      isMobileView={isMobileApp}
-                    />
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div 
-                  key="dashboard" 
-                  initial={{ opacity: 0 }} 
-                  animate={{ opacity: 1 }} 
-                  exit={{ opacity: 0 }} 
-                  className="max-w-5xl mx-auto"
-                >
-                  <div className="flex items-center justify-between mb-8">
-                    <h1 className="text-3xl font-bold text-emerald-500">
-                      Welcome back, {userNickname || "Explorer"}!
-                    </h1>
-                    {!isSubscribed() ? (
-                      <motion.button onClick={handleSubscribe} className="ml-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-2 px-4 rounded-lg flex items-center shadow-md hover:shadow-lg transition-all duration-300">
-                        <Zap size={18} className="mr-2" />
-                        <span>Go Premium (1-month free trial!)</span>
-                      </motion.button>
-                    ) : (
-                      <div className={`p-2 rounded-lg flex items-center ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`}>
-                        <Zap size={18} className={`mr-2 ${theme === 'dark' ? 'text-purple-400' : 'text-purple-600'}`} />
-                        <span className={`font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
-                          {isTrialActive() ? `Trial Active! Ends ${moment(trialEndsAt).format("MMM D")}` : "Premium Member"}
-                        </span>
-                        <motion.button onClick={handleManageSubscription} className="ml-4 text-sm bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white py-1 px-3 rounded-md shadow">
-                            Manage
-                        </motion.button>
-                      </div>
-                    )}
-                  </div>
-                  <div id="stats-section">
-                    <StatsSection totalInvoices={totalInvoices} totalGroceryItems={totalGroceryItems} />
-                  </div>
-                  <div id="features-grid">
-                    <FeaturesGrid features={features} router={router} theme={theme} />
-                  </div>
-                  <div className="grid grid-cols-4 gap-6 my-8">
-                    <div className="col-span-4 md:col-span-3">
-                      <PriceAlerts 
-                        theme={theme} 
-                        onAlertsLoaded={handleAlertsLoaded}
-                        selectedItems={selectedItems}
-                        onQuantityChange={handleQuantityChange}
-                      />
-                    </div>
-                    <div className="col-span-4 md:col-span-1 flex flex-col gap-6">
-                      <SocialPromo userId={userId as string} followLinkTwitter="https://twitter.com/wideawakebeets" shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" followLinkInstagram="https://www.instagram.com/enjoycovered/" followPointsTwitter={50} followPointsInstagram={75} sharePointsFacebook={60} sharePointsTwitterShare={70} />
-                    </div>
-                  </div>
-                  <WrapUpCard />
-                  <section id="rewards-section" className={`p-6 rounded-xl shadow-lg ${theme === "dark" ? "bg-gray-800/80 backdrop-blur-md" : "bg-white/80 backdrop-blur-md"}`}>
-                    <div className="flex items-center justify-between mb-6">
-                      <h2 className={`text-2xl font-bold ${theme === "dark" ? "text-gray-100" : "text-gray-800"}`}>
-                        Reward Experiences
-                      </h2>
-                      <div className="flex items-center">
-                        <motion.div className={`flex items-center mr-4 ${theme === "dark" ? "bg-emerald-700/50" : "bg-emerald-100"} px-3 py-2 rounded-lg shadow`}>
-                          <Award className="text-emerald-500 mr-2" size={20} />
-                          <span className={`font-medium ${theme === "dark" ? "text-emerald-300" : "text-emerald-600"}`}>
-                            {loadingPoints ? "…" : `${rewardPoints ?? 0} Points`}
-                          </span>
-                        </motion.div>
-                      </div>
-                    </div>
-                    <RewardsTabs 
-                      userPoints={rewardPoints ?? 0} 
-                      availableExperiences={experiences} 
-                      theme={theme} 
-                      userLocation={userLocation} 
-                    />
-                  </section>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </main>
+      <div className="flex h-screen pt-16">
+        <div className="hidden lg:block">
+          <Sidebar
+            theme={theme}
+            userName={userNickname}
+            onboardingComplete={onboardingComplete}
+            stats={{
+              totalItems: allProductsForCart.length,
+              totalPrice: 0,
+              predictedSavings: 0,
+            }}
+            subscriptionStatus={subscriptionStatus}
+            trialEndsAt={trialEndsAt}
+          />
         </div>
+        <main className="flex-1 overflow-y-auto">
+          <AnimatePresence mode="wait">
+            {!setupCompleted ? (
+              <motion.div
+                key="setup"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+              >
+                <div className="max-w-4xl mx-auto p-4 md:p-6">
+                  <h1 className="text-3xl font-bold mb-2">
+                    Welcome, {userNickname || "Explorer"}!
+                  </h1>
+                  <p className={`mb-8 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Let's complete a few quick steps to unlock your personalized dashboard.
+                  </p>
+                  <SmartSetupSteps
+                    userId={userId as string}
+                    extensionInstalled={extensionInstalled}
+                    invoicesUploaded={totalInvoices > 0}
+                    onboardingComplete={onboardingComplete}
+                    isMobileView={isMobileApp}
+                  />
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div 
+                key="dashboard" 
+                initial={{ opacity: 0 }} 
+                animate={{ opacity: 1 }} 
+                exit={{ opacity: 0 }} 
+                className="max-w-5xl mx-auto p-4 md:p-6"
+              >
+                <div className="flex items-center justify-between mb-8">
+                  <h1 className="text-3xl font-bold text-emerald-500">
+                    Welcome back, {userNickname || "Explorer"}!
+                  </h1>
+                  {!isSubscribed() ? (
+                    <motion.button onClick={handleSubscribe} className="ml-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-2 px-4 rounded-lg flex items-center shadow-md hover:shadow-lg transition-all duration-300">
+                      <Zap size={18} className="mr-2" />
+                      <span>Go Premium (1-month free trial!)</span>
+                    </motion.button>
+                  ) : (
+                    <div className={`p-2 rounded-lg flex items-center ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`}>
+                      <Zap size={18} className={`mr-2 ${theme === 'dark' ? 'text-purple-400' : 'text-purple-600'}`} />
+                      <span className={`font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
+                        {isTrialActive() ? `Trial Active! Ends ${moment(trialEndsAt).format("MMM D")}` : "Premium Member"}
+                      </span>
+                      <motion.button onClick={handleManageSubscription} className="ml-4 text-sm bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white py-1 px-3 rounded-md shadow">
+                        Manage
+                      </motion.button>
+                    </div>
+                  )}
+                </div>
+                <div id="stats-section">
+                  <StatsSection totalInvoices={totalInvoices} totalGroceryItems={totalGroceryItems} />
+                </div>
+                <div className="my-8">
+                  <PriceAlerts 
+                    theme={theme} 
+                    onAlertsLoaded={handleAlertsLoaded}
+                    selectedItems={selectedItems}
+                    onQuantityChange={handleQuantityChange}
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-8 items-start">
+                  <div className="flex flex-col gap-6">
+                  <MyCookbookCard userId={userId as string} theme={theme} />
+                  <WrapUpCard />
+                  
+                  </div>
+                  <div>
+                    <SocialPromo userId={userId as string} followLinkTwitter="https://twitter.com/wideawakebeets" shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" followLinkInstagram="https://www.instagram.com/enjoycovered/" followPointsTwitter={50} followPointsInstagram={75} sharePointsFacebook={60} sharePointsTwitterShare={70} />
+                  </div>
+                </div>
+                <section id="rewards-section" className={`p-6 rounded-xl shadow-lg ${theme === "dark" ? "bg-gray-800/80 backdrop-blur-md" : "bg-white/80 backdrop-blur-md"}`}>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className={`text-2xl font-bold ${theme === "dark" ? "text-gray-100" : "text-gray-800"}`}>
+                      Reward Experiences
+                    </h2>
+                    <div className="flex items-center">
+                      <motion.div className={`flex items-center mr-4 ${theme === "dark" ? "bg-emerald-700/50" : "bg-emerald-100"} px-3 py-2 rounded-lg shadow`}>
+                        <Award className="text-emerald-500 mr-2" size={20} />
+                        <span className={`font-medium ${theme === "dark" ? "text-emerald-300" : "text-emerald-600"}`}>
+                          {loadingPoints ? "窶ｦ" : `${rewardPoints ?? 0} Points`}
+                        </span>
+                      </motion.div>
+                    </div>
+                  </div>
+                  <RewardsTabs 
+                    userPoints={rewardPoints ?? 0} 
+                    availableExperiences={experiences} 
+                    theme={theme} 
+                    userLocation={userLocation} 
+                  />
+                </section>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
       </div>
-    </>
-  );
+    </div>
+  </>
+);
 }

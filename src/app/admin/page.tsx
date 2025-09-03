@@ -1,18 +1,242 @@
-// app/admin/page.tsx
 'use client'; 
 
 import { useEffect, useState, useCallback } from 'react';
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+// FIX 1: Import the Session type
+import { createClientComponentClient, type Session } from '@supabase/auth-helpers-nextjs';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 
-// --- TYPES ---
-type Vendor = "woolworths" | "coles";
-interface ApiCategory { id: number; name: string; product_count?: number; }
-interface BlocklistItem { id: number; name: string; }
-interface Product { product_name: string; }
-type ModalTab = 'recursive' | 'direct';
+// --- (Other components like ProductListModal, CategoryModerator, BlacklistManager are unchanged) ---
 
-// --- NEW PRODUCT LIST MODAL COMPONENT ---
+// --- NEW COMPONENT: CookbookAdminCard ---
+function CookbookAdminCard({ session }: { session: Session | null }) {
+  const supabase = createClientComponentClient();
+  const [mealId, setMealId] = useState('');
+  const [feedback, setFeedback] = useState({ message: '', error: false });
+  const [isSaving, setIsSaving] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    const fetchConfig = async () => {
+      const { data, error } = await supabase.from('dashboard_config').select('displayed_meal_id').limit(1).single();
+      if (data) {
+        setMealId(data.displayed_meal_id || '');
+      }
+    };
+    fetchConfig();
+  }, [supabase]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    setFeedback({ message: 'Saving...', error: false });
+
+    try {
+      if (!session) throw new Error("You must be logged in to perform this action.");
+
+      const { error } = await supabase
+        .from('dashboard_config')
+        .update({ displayed_meal_id: mealId })
+        .eq('id', 1); // Assuming a single row with ID 1 for config
+
+      if (error) throw error;
+
+      setFeedback({ message: 'Meal ID updated successfully!', error: false });
+    } catch (e: any) {
+      setFeedback({ message: e.message || 'Failed to save meal ID.', error: true });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleViewAllMeals = () => {
+    router.push('/cookbook');
+  };
+
+  return (
+    <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+      <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 px-6 py-4">
+        <h3 className="text-xl font-semibold text-white flex items-center">
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.467 9.577 5 8 5c-2.316 0-4.498.922-6 2.5l-.25.25a2 2 0 00-.5 1.5V16c0 1.5 1.5 3 3 3h16c1.5 0 3-1.5 3-3v-6.75a2 2 0 00-.5-1.5l-.25-.25C20.498 5.922 18.316 5 16 5c-1.577 0-2.832.467-4 1.253zM12 6.253V5a1 1 0 011-1h1a1 1 0 011 1v1.253M8 12h8" />
+          </svg>
+          Cookbook Display Management
+        </h3>
+        <p className="text-emerald-100 text-sm mt-1">Define which meal appears on the main dashboard.</p>
+      </div>
+      
+      <div className="p-6 space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Meal ID to display</label>
+          <input 
+            type="text" 
+            value={mealId} 
+            onChange={(e) => setMealId(e.target.value)} 
+            placeholder="Enter Meal ID" 
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+          />
+        </div>
+        <div className="flex space-x-4">
+          <button 
+            onClick={handleSave} 
+            disabled={isSaving} 
+            className="flex-1 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+          >
+            {isSaving ? 'Saving...' : 'Save Meal ID'}
+          </button>
+          <button 
+            onClick={handleViewAllMeals} 
+            className="flex-1 px-4 py-3 bg-gray-600 hover:bg-gray-700 text-white font-semibold rounded-lg transition-colors"
+          >
+            View All Meals
+          </button>
+        </div>
+        {feedback.message && (
+          <p className={`mt-4 text-sm text-center ${feedback.error ? 'text-red-500' : 'text-green-500'}`}>{feedback.message}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// --- SOCIAL POST MANAGER (Updated) ---
+// FIX 2: Accept the session as a prop
+function SocialPostManager({ session }: { session: Session | null }) {
+  const supabase = createClientComponentClient();
+  const [links, setLinks] = useState({ instagram_url: '', facebook_url: '', twitter_url: '' });
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    const fetchLinks = async () => {
+      setIsLoading(true);
+      const { data, error } = await supabase.from('social_links').select('*');
+      if (data) {
+        const linksMap = data.reduce((acc, link) => {
+          acc[`${link.platform}_url`] = link.url;
+          return acc;
+        }, {});
+        setLinks(prev => ({ ...prev, ...linksMap }));
+      }
+      setIsLoading(false);
+    };
+    fetchLinks();
+  }, [supabase]);
+
+  // FIX 3: Update handleSave to use the session prop to send an authenticated request
+  const handleSave = async () => {
+    setIsSaving(true);
+    const toastId = toast.loading('Saving links...');
+    try {
+      if (!session) throw new Error("You must be logged in to save links.");
+
+      const { error } = await supabase.functions.invoke('update-social-links', {
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: links
+      });
+      if (error) throw error;
+      toast.success('Social links updated!', { id: toastId });
+    } catch (e: any) {
+      toast.error(`Failed to save: ${e.message}`, { id: toastId });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setLinks(prev => ({ ...prev, [name]: value }));
+  };
+  return (
+    <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+      <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 px-6 py-4">
+        <h3 className="text-xl font-semibold text-white flex items-center">
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2h4a1 1 0 011 1v1a1 1 0 01-1 1h-1v13a2 2 0 01-2 2H6a2 2 0 01-2-2V7H3a1 1 0 01-1-1V5a1 1 0 011-1h4z" />
+          </svg>
+          Social Media Management
+        </h3>
+        <p className="text-emerald-100 text-sm mt-1">Update promotional post links across platforms</p>
+      </div>
+      
+      {isLoading ? (
+        <div className="p-6 text-center">
+          <div className="inline-flex items-center text-gray-600">
+            <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-emerald-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Loading current links...
+          </div>
+        </div>
+      ) : (
+        <div className="p-6 space-y-4">
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Instagram Post URL</label>
+              <input 
+                type="text" 
+                name="instagram_url" 
+                value={links.instagram_url} 
+                onChange={handleInputChange} 
+                placeholder="https://instagram.com/p/..." 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Facebook Post URL</label>
+              <input 
+                type="text" 
+                name="facebook_url" 
+                value={links.facebook_url} 
+                onChange={handleInputChange} 
+                placeholder="https://facebook.com/..." 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">X (Twitter) Post URL</label>
+              <input 
+                type="text" 
+                name="twitter_url" 
+                value={links.twitter_url} 
+                onChange={handleInputChange} 
+                placeholder="https://x.com/..." 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              />
+            </div>
+          </div>
+          
+          <button 
+            onClick={handleSave} 
+            disabled={isSaving} 
+            className="w-full px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+          >
+            {isSaving ? (
+              <>
+                <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Saving...
+              </>
+            ) : (
+              <>
+                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                Save Social Links
+              </>
+            )}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- PRODUCT LIST MODAL COMPONENT ---
 function ProductListModal({ isOpen, onClose, category, store, isLoading, products, directProducts }: { 
   isOpen: boolean, 
   onClose: () => void, 
@@ -25,45 +249,80 @@ function ProductListModal({ isOpen, onClose, category, store, isLoading, product
   if (!isOpen || !category) return null;
   const [activeTab, setActiveTab] = useState<ModalTab>('recursive');
 
-  const tabStyle = "px-4 py-2 font-semibold rounded-t-lg";
-  const activeTabStyle = "bg-gray-700 text-white";
-  const inactiveTabStyle = "bg-gray-800 text-gray-400 hover:bg-gray-700/50";
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-      <div className="bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-md">
-        <h3 className="text-lg font-bold mb-4">Products in "{category.name}"</h3>
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden">
+        <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 px-6 py-4">
+          <h3 className="text-xl font-bold text-white">Products in "{category.name}"</h3>
+          <p className="text-emerald-100 text-sm mt-1">Viewing {store} products</p>
+        </div>
         
         {/* Tabs */}
-        <div className="flex border-b border-gray-700">
-          <button onClick={() => setActiveTab('recursive')} className={`${tabStyle} ${activeTab === 'recursive' ? activeTabStyle : inactiveTabStyle}`}>
+        <div className="flex border-b border-gray-200 bg-gray-50">
+          <button 
+            onClick={() => setActiveTab('recursive')} 
+            className={`flex-1 px-6 py-3 font-medium text-sm transition-colors ${
+              activeTab === 'recursive' 
+                ? 'bg-white text-emerald-600 border-b-2 border-emerald-500' 
+                : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
+            }`}
+          >
             All Products ({category.product_count ?? 0})
           </button>
-          <button onClick={() => setActiveTab('direct')} className={`${tabStyle} ${activeTab === 'direct' ? activeTabStyle : inactiveTabStyle}`}>
-            Directly in this Level ({directProducts.length})
+          <button 
+            onClick={() => setActiveTab('direct')} 
+            className={`flex-1 px-6 py-3 font-medium text-sm transition-colors ${
+              activeTab === 'direct' 
+                ? 'bg-white text-emerald-600 border-b-2 border-emerald-500' 
+                : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
+            }`}
+          >
+            Direct Level ({directProducts.length})
           </button>
         </div>
 
-        <div className="bg-gray-700/50 rounded-b-md p-2 max-h-80 overflow-y-auto">
-          {isLoading ? <p className="text-center text-gray-400">Loading...</p> : (
-            <ul className="space-y-1">
+        <div className="p-6 max-h-96 overflow-y-auto">
+          {isLoading ? (
+            <div className="text-center py-8">
+              <svg className="animate-spin h-8 w-8 text-emerald-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <p className="text-gray-600 mt-2">Loading products...</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
               {(activeTab === 'recursive' ? products : directProducts).length > 0 
                 ? (activeTab === 'recursive' ? products : directProducts).map((p, i) => (
-                    <li key={i} className="text-sm text-gray-300 p-1">{p.product_name}</li>
+                    <div key={i} className="px-4 py-3 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors">
+                      <span className="text-gray-800 text-sm">{p.product_name}</span>
+                    </div>
                   )) 
-                : <li className="text-center text-gray-400">No products found.</li>
+                : (
+                  <div className="text-center py-8">
+                    <svg className="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                    </svg>
+                    <p className="text-gray-500">No products found in this category</p>
+                  </div>
+                )
               }
-            </ul>
+            </div>
           )}
         </div>
-        <button onClick={onClose} className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
-          Close
-        </button>
+        
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
+          <button 
+            onClick={onClose} 
+            className="w-full px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white font-medium rounded-lg transition-colors"
+          >
+            Close
+          </button>
+        </div>
       </div>
     </div>
   );
 }
-
 
 // --- CATEGORY MODERATOR COMPONENT ---
 function CategoryModerator({ onBlacklistSuccess }: { onBlacklistSuccess: () => void }) {
@@ -87,7 +346,6 @@ function CategoryModerator({ onBlacklistSuccess }: { onBlacklistSuccess: () => v
   const [modalDirectProducts, setModalDirectProducts] = useState<Product[]>([]);
   const [selectedCategoryForModal, setSelectedCategoryForModal] = useState<ApiCategory | null>(null);
   const [isModalLoading, setIsModalLoading] = useState(false);
-
 
   const fetchCategoriesByLevel = useCallback(async (level: number, parentId?: number | null) => {
     setLoading(true);
@@ -184,47 +442,159 @@ function CategoryModerator({ onBlacklistSuccess }: { onBlacklistSuccess: () => v
         products={modalProducts}
         directProducts={modalDirectProducts}
       />
-      <div className="p-4 rounded-lg bg-gray-800 border border-gray-700">
-        <h2 className="text-xl font-bold mb-4">Category Moderation</h2>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
-          <select onChange={(e) => setStore(e.target.value as Vendor)} value={store} className="w-full p-2 border rounded-md bg-gray-700 border-gray-600">
-            <option value="woolworths">Woolworths</option>
-            <option value="coles">Coles</option>
-          </select>
-          <select onChange={(e) => setSelectedDepartmentId(Number(e.target.value) || null)} value={selectedDepartmentId ?? ''} className="w-full p-2 border rounded-md bg-gray-700 border-gray-600">
-            <option value="">All Departments</option>
-            {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-          <select onChange={(e) => setSelectedCategoryId(Number(e.target.value) || null)} value={selectedCategoryId ?? ''} disabled={!selectedDepartmentId} className="w-full p-2 border rounded-md bg-gray-700 border-gray-600 disabled:opacity-50">
-            <option value="">All Categories</option>
-            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select onChange={(e) => setSelectedSubCategoryId(Number(e.target.value) || null)} value={selectedSubCategoryId ?? ''} disabled={!selectedCategoryId} className="w-full p-2 border rounded-md bg-gray-700 border-gray-600 disabled:opacity-50">
-            <option value="">All Sub-categories</option>
-            {subCategories.map(sc => <option key={sc.id} value={sc.id}>{sc.name}</option>)}
-          </select>
-          <select onChange={(e) => setSelectedSegmentId(Number(e.target.value) || null)} value={selectedSegmentId ?? ''} disabled={!selectedSubCategoryId} className="w-full p-2 border rounded-md bg-gray-700 border-gray-600 disabled:opacity-50">
-            <option value="">All Segments</option>
-            {segments.map(seg => <option key={seg.id} value={seg.id}>{seg.name}</option>)}
-          </select>
+      
+      <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+        <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 px-6 py-4">
+          <h2 className="text-xl font-bold text-white flex items-center">
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+            Category Moderation
+          </h2>
+          <p className="text-emerald-100 text-sm mt-1">Manage product categories and blacklist unwanted items</p>
         </div>
-        {feedback.message && <div className={`p-2 mb-4 rounded text-center ${feedback.error ? 'bg-red-500/20' : 'bg-green-500/20'}`}>{feedback.message}</div>}
-        <div className="p-2 rounded-md bg-gray-700/50 min-h-[200px]">
-          {loading ? <div className="text-center p-4">Loading...</div> : (
-            <ul className="space-y-1">
-              {displayCategories.length > 0 ? displayCategories.map((cat) => (
-                <li key={cat.id} className="flex justify-between items-center p-2 rounded hover:bg-gray-600">
-                  <div className="flex items-center cursor-pointer" onClick={() => handleCategoryClick(cat)}>
-                    <span>{cat.name}</span>
-                    <span className="ml-2 text-xs bg-gray-600 text-gray-300 px-2 py-0.5 rounded-full">
-                      {cat.product_count}
-                    </span>
-                  </div>
-                  <button onClick={() => handleBlacklist(cat.id, cat.name)} className="px-2 py-1 text-xs bg-red-600 hover:bg-red-700 rounded">Blacklist</button>
-                </li>
-              )) : <li className="p-2 text-center text-gray-400">No categories to display.</li>}
-            </ul>
+
+        <div className="p-6">
+          {/* Store and Category Selectors */}
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Store</label>
+              <select 
+                onChange={(e) => setStore(e.target.value as Vendor)} 
+                value={store} 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white"
+              >
+                <option value="woolworths">Woolworths</option>
+                <option value="coles">Coles</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Department</label>
+              <select 
+                onChange={(e) => setSelectedDepartmentId(Number(e.target.value) || null)} 
+                value={selectedDepartmentId ?? ''} 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white"
+              >
+                <option value="">All Departments</option>
+                {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
+              <select 
+                onChange={(e) => setSelectedCategoryId(Number(e.target.value) || null)} 
+                value={selectedCategoryId ?? ''} 
+                disabled={!selectedDepartmentId} 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white disabled:bg-gray-100 disabled:cursor-not-allowed"
+              >
+                <option value="">All Categories</option>
+                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Sub-category</label>
+              <select 
+                onChange={(e) => setSelectedSubCategoryId(Number(e.target.value) || null)} 
+                value={selectedSubCategoryId ?? ''} 
+                disabled={!selectedCategoryId} 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white disabled:bg-gray-100 disabled:cursor-not-allowed"
+              >
+                <option value="">All Sub-categories</option>
+                {subCategories.map(sc => <option key={sc.id} value={sc.id}>{sc.name}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Segment</label>
+              <select 
+                onChange={(e) => setSelectedSegmentId(Number(e.target.value) || null)} 
+                value={selectedSegmentId ?? ''} 
+                disabled={!selectedSubCategoryId} 
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white disabled:bg-gray-100 disabled:cursor-not-allowed"
+              >
+                <option value="">All Segments</option>
+                {segments.map(seg => <option key={seg.id} value={seg.id}>{seg.name}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Feedback Message */}
+          {feedback.message && (
+            <div className={`p-4 mb-4 rounded-lg ${
+              feedback.error 
+                ? 'bg-red-50 border border-red-200 text-red-800' 
+                : 'bg-green-50 border border-green-200 text-green-800'
+            }`}>
+              <div className="flex items-center">
+                {feedback.error ? (
+                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                  </svg>
+                )}
+                {feedback.message}
+              </div>
+            </div>
           )}
+
+          {/* Categories Display */}
+          <div className="bg-gray-50 rounded-lg border border-gray-200 min-h-[300px]">
+            {loading ? (
+              <div className="flex items-center justify-center h-64">
+                <svg className="animate-spin h-8 w-8 text-emerald-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+              </div>
+            ) : (
+              <div className="p-4">
+                {displayCategories.length > 0 ? (
+                  <div className="space-y-2">
+                    {displayCategories.map((cat) => (
+                      <div 
+                        key={cat.id} 
+                        className="flex items-center justify-between p-4 bg-white rounded-lg border border-gray-200 hover:border-emerald-300 hover:shadow-md transition-all group"
+                      >
+                        <div 
+                          className="flex items-center cursor-pointer flex-1"
+                          onClick={() => handleCategoryClick(cat)}
+                        >
+                          <span className="font-medium text-gray-900 group-hover:text-emerald-600 transition-colors">{cat.name}</span>
+                          <span className="ml-3 px-2 py-1 text-xs bg-emerald-100 text-emerald-700 rounded-full font-medium">
+                            {cat.product_count} products
+                          </span>
+                        </div>
+                        <button 
+                          onClick={() => handleBlacklist(cat.id, cat.name)} 
+                          className="ml-4 px-3 py-1 text-xs bg-red-500 hover:bg-red-600 text-white rounded-md font-medium transition-colors flex items-center"
+                        >
+                          <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" clipRule="evenodd" />
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 012 0v4a1 1 0 11-2 0V7zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V7a1 1 0 00-1-1z" clipRule="evenodd" />
+                          </svg>
+                          Blacklist
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <svg className="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                    <p className="text-gray-500 font-medium">No categories to display</p>
+                    <p className="text-gray-400 text-sm">Select filters above to browse categories</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </>
@@ -255,27 +625,67 @@ function BlacklistManager({ refreshKey, onRestoreSuccess }: { refreshKey: number
   };
 
   return (
-    <div className="mt-8 p-4 rounded-lg bg-gray-800 border border-gray-700">
-      <h2 className="text-xl font-bold mb-4">Blacklisted Categories</h2>
-      <div className="p-2 rounded-md bg-gray-700/50 min-h-[100px]">
-        {loading ? <div className="text-center p-4">Loading...</div> : (
-          <ul className="space-y-1">
-            {blacklist.length > 0 ? blacklist.map((item) => (
-              <li key={item.id} className="flex justify-between items-center p-2 rounded hover:bg-gray-600">
-                <span>{item.name}</span>
-                <button onClick={() => handleRestore(item)} className="px-2 py-1 text-xs bg-green-600 hover:bg-green-700 rounded">Restore</button>
-              </li>
-            )) : <li className="p-2 text-center text-gray-400">The blacklist is empty.</li>}
-          </ul>
-        )}
+    <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+      <div className="bg-gradient-to-r from-red-500 to-red-600 px-6 py-4">
+        <h2 className="text-xl font-bold text-white flex items-center">
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728L5.636 5.636m12.728 12.728L18.364 5.636M5.636 18.364l12.728-12.728" />
+          </svg>
+          Blacklisted Categories
+        </h2>
+        <p className="text-red-100 text-sm mt-1">Manage blocked categories and restore when needed</p>
+      </div>
+
+      <div className="p-6">
+        <div className="bg-gray-50 rounded-lg border border-gray-200 min-h-[200px]">
+          {loading ? (
+            <div className="flex items-center justify-center h-32">
+              <svg className="animate-spin h-8 w-8 text-red-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            </div>
+          ) : (
+            <div className="p-4">
+              {blacklist.length > 0 ? (
+                <div className="space-y-2">
+                  {blacklist.map((item) => (
+                    <div 
+                      key={item.id} 
+                      className="flex items-center justify-between p-4 bg-white rounded-lg border border-gray-200 hover:border-red-300 hover:shadow-md transition-all"
+                    >
+                      <span className="font-medium text-gray-900">{item.name}</span>
+                      <button 
+                        onClick={() => handleRestore(item)} 
+                        className="px-3 py-1 text-xs bg-green-500 hover:bg-green-600 text-white rounded-md font-medium transition-colors flex items-center"
+                      >
+                        <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd" />
+                        </svg>
+                        Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <svg className="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <p className="text-gray-500 font-medium">No blacklisted categories</p>
+                  <p className="text-gray-400 text-sm">All categories are currently active</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-
 // --- USER MANAGEMENT FORM ---
-function UserAdminForm() {
+function UserAdminForm({ session }: { session: Session | null }) {
   const supabase = createClientComponentClient();
   const [targetUserId, setTargetUserId] = useState('');
   const [feedback, setFeedback] = useState({ message: '', error: false });
@@ -283,9 +693,28 @@ function UserAdminForm() {
   const handleSetAdminStatus = async (isAdmin: boolean) => {
     if (!targetUserId) { setFeedback({ message: 'Please enter a User UID.', error: true }); return; }
     setFeedback({ message: 'Processing...', error: false });
-    const { data, error } = await supabase.functions.invoke('set-admin-claim', { body: { user_id: targetUserId, is_admin: isAdmin } });
-    if (error) { setFeedback({ message: error.message, error: true }); }
-    else { setFeedback({ message: data.message, error: false }); setTargetUserId(''); }
+
+    try {
+      // FIX 2: Use the session passed via props instead of fetching it again.
+      if (!session) throw new Error("You must be logged in to perform this action.");
+
+      const { data, error } = await supabase.functions.invoke('set-admin-claim', { 
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: { 
+          user_id: targetUserId, 
+          is_admin: isAdmin 
+        } 
+      });
+
+      if (error) throw error;
+      setFeedback({ message: data.message, error: false }); 
+      setTargetUserId('');
+
+    } catch (error: any) {
+      setFeedback({ message: error.message, error: true });
+    }
   };
 
   return (
@@ -304,11 +733,13 @@ function UserAdminForm() {
 }
 
 
-// --- MAIN ADMIN PAGE COMPONENT ---
+// --- MAIN ADMIN PAGE COMPONENT (Updated) ---
 export default function AdminPage() {
   const supabase = createClientComponentClient();
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  // FIX 3: Add state to hold the session object
+  const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -316,8 +747,13 @@ export default function AdminPage() {
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // FIX 4: When auth state changes, save both the user AND the session
+      setSession(session); 
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
-        if (session && session.user.app_metadata?.admin === true) { setUser(session.user); setLoading(false); }
+        if (session && session.user.app_metadata?.admin === true) { 
+          setUser(session.user); 
+          setLoading(false); 
+        }
         else if (session) { router.push('/login'); }
       } else if (event === 'SIGNED_OUT') { router.push('/login'); }
     });
@@ -336,9 +772,13 @@ export default function AdminPage() {
           <p className="mt-2 text-sm text-gray-400">Welcome, {user?.email}.</p>
         </header>
         <main className="space-y-8">
+          <SocialPostManager session={session} />
+          <CookbookAdminCard session={session} />
+
           <CategoryModerator onBlacklistSuccess={handleRefresh} />
           <BlacklistManager refreshKey={refreshKey} onRestoreSuccess={handleRefresh} />
-          <UserAdminForm />
+          {/* FIX 5: Pass the session down to the UserAdminForm */}
+          <UserAdminForm session={session} />
         </main>
       </div>
     </div>
