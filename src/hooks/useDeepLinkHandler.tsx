@@ -5,43 +5,66 @@ import { useRouter } from 'next/navigation';
 import { App } from '@capacitor/app';
 import { supabase } from '@/lib/supabaseClient';
 
+/**
+ * This helper function tells the Supabase client to re-evaluate the session.
+ * When the app is opened via a deep link, the URL might contain session information
+ * (either from a magic link or an OAuth redirect). By calling getSession(), we
+ * trigger the client to process the URL and establish a session if valid tokens
+ * or codes are present.
+ */
+const processAuthRedirect = async (router: any) => {
+  console.log('DEEP LINK HANDLER: Auth redirect detected. Forcing session refresh.');
+
+  // A small delay gives the Supabase client time to initialize and process the redirect URL.
+  await new Promise(resolve => setTimeout(resolve, 100));
+
+  const { data: { session }, error } = await supabase.auth.getSession();
+
+  if (error) {
+    console.error('DEEP LINK HANDLER: Error refreshing session from deep link.', error);
+    router.replace('/auth/login?error=session_refresh_failed');
+    return;
+  }
+
+  if (session) {
+    console.log('DEEP LINK HANDLER: Session successfully established from deep link! Redirecting to dashboard.');
+    router.replace('/dashboard');
+  } else {
+    console.warn('DEEP LINK HANDLER: Deep link processed, but no session was found.');
+    // We don't redirect here, as the user might already be on a valid page.
+  }
+};
+
+
 export const useDeepLinkHandler = () => {
   const router = useRouter();
 
   useEffect(() => {
-    // Listen for the appUrlOpen event
+    console.log('DEEP LINK HANDLER: Hook is now active.');
+
+    // 1. Handle deep links that are received while the app is already running
     const listener = App.addListener('appUrlOpen', async (event) => {
-      // The event.url will be your deep link: com.covered.app://auth/callback#...
-      // We need to parse the URL to extract the session information.
-      const url = new URL(event.url);
-      const hash = url.hash.substring(1); // Remove the leading '#'
-
-      if (hash) {
-        const params = new URLSearchParams(hash);
-        const accessToken = params.get('access_token');
-        const refreshToken = params.get('refresh_token');
-
-        if (accessToken && refreshToken) {
-          // Set the session in the Supabase client
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-
-          if (!error) {
-            // Redirect to the dashboard or desired page within the app
-            router.replace('/dashboard');
-          } else {
-            // Handle error, maybe redirect to login with an error message
-            router.replace('/auth/login?error=deep_link_failed');
-          }
-        }
-      }
+      console.log('DEEP LINK HANDLER: appUrlOpen event fired for running app.', event.url);
+      await processAuthRedirect(router);
     });
 
-    // Clean up the listener when the component unmounts
+    // 2. Check if the app was opened from a cold start with a deep link
+    const checkLaunchUrl = async () => {
+      const launchUrl = await App.getLaunchUrl();
+      if (launchUrl && launchUrl.url) {
+        console.log('DEEP LINK HANDLER: App was launched with a URL.', launchUrl.url);
+        await processAuthRedirect(router);
+      } else {
+        console.log('DEEP LINK HANDLER: App was not launched with a URL.');
+      }
+    };
+
+    checkLaunchUrl();
+
     return () => {
+      console.log('DEEP LINK HANDLER: Cleaning up listener.');
       listener.remove();
     };
   }, [router]);
 };
+
