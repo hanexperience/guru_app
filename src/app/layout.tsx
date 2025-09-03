@@ -14,7 +14,17 @@ import { ChatProvider } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
 import AppShell from "./AppShell";
 import SessionListener from "./components/SessionListener";
-import AppInitializer from "./components/AppInitializer"; // --- 1. IMPORT a a a a a
+import dynamic from "next/dynamic";
+
+console.log('DEBUG: layout.tsx module is being executed.');
+
+// Dynamically import the AppInitializer. This is still a good practice.
+const AppInitializer = dynamic(() => {
+    console.log('DEBUG: Dynamically importing AppInitializer module...');
+    return import("./components/AppInitializer");
+}, {
+  ssr: false, 
+});
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,18 +36,34 @@ const geistMono = Geist_Mono({
 });
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
+  console.log('DEBUG: AppLayout component is rendering.');
+  const isMobileApp = useIsMobileApp();
+  console.log('DEBUG: AppLayout hook value for isMobileApp:', isMobileApp);
+
   return (
     <UserDataProvider>
       <CreditsProvider>
         <ChatProvider>
           <CartProvider>
-            {/* --- 2. WRAP AppShell with the Initializer --- */}
-            <AppInitializer>
-              <AppShell>
-                <SessionListener />
-                {children}
-              </AppShell>
-            </AppInitializer>
+            {isMobileApp ? (
+              <>
+                {console.log('DEBUG: AppLayout is rendering the MOBILE path (with AppInitializer).')}
+                <AppInitializer>
+                  <AppShell>
+                    <SessionListener />
+                    {children}
+                  </AppShell>
+                </AppInitializer>
+              </>
+            ) : (
+              <>
+                {console.log('DEBUG: AppLayout is rendering the DESKTOP path (without AppInitializer).')}
+                <AppShell>
+                  <SessionListener />
+                  {children}
+                </AppShell>
+              </>
+            )}
           </CartProvider>
         </ChatProvider>
       </CreditsProvider>
@@ -50,22 +76,18 @@ export default function RootLayout({
 }: {
     children: React.ReactNode;
 }) {
-    // This is the correct place to keep the state for the splash screen
+    console.log('DEBUG: RootLayout component is rendering.');
     const isMobileApp = useIsMobileApp();
     const [isLoading, setIsLoading] = useState(true);
 
-    // This useEffect hook will now ONLY handle the splash screen
-    // It does not contain any redirect logic.
     useEffect(() => {
-        // We only show the splash screen on the mobile app
+        console.log('DEBUG: RootLayout useEffect is running.');
         if (isMobileApp === true) {
-            // Simulate a loading time for the splash screen
             const minimumDisplayPromise = new Promise(resolve => setTimeout(resolve, 2500));
             minimumDisplayPromise.finally(() => {
                 setIsLoading(false);
             });
         } else {
-            // For webs, we don't need a splash screen, so we stop loading immediately
             setIsLoading(false);
         }
     }, [isMobileApp]);
@@ -73,6 +95,7 @@ export default function RootLayout({
     return (
         <html lang="en">
             <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+                {console.log('DEBUG: RootLayout is returning JSX. isLoading:', isLoading, 'isMobileApp:', isMobileApp)}
                 {(isLoading && isMobileApp) ? (
                     <SplashScreen />
                 ) : (

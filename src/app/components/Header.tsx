@@ -350,15 +350,22 @@ const mobileNavItems = [
             </motion.button>
 
 
-            <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-700" onClick={handleSignOut} title="Sign Out">
-              <LogOut size={20} className={theme === "dark" ? "text-red-400" : "text-red-600"} />
-            </motion.button>
+            <div className="flex items-center">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-700 mr-2"
+                onClick={handleSignOut}
+                title="Sign Out"
+                style={{ marginLeft: '-2px' }} // Move more to the left
+              >
+                <LogOut size={20} className={theme === "dark" ? "text-red-400" : "text-red-600"} />
+              </motion.button>
+            </div>
 
                       
           </div>
         </div>
-      </nav>
-
+        </nav>
       {/* --- 3. Update the Mobile Navigation Bar --- */}
       <nav className="lg:hidden fixed bottom-0 w-full border-t z-40"
         style={{
@@ -366,38 +373,39 @@ const mobileNavItems = [
           borderColor: theme === 'dark' ? 'rgb(55, 65, 81)' : 'rgb(229, 231, 235)',
         }}
       >
-        <div className="flex justify-around items-center h-16">
+        <div className="flex justify-start items-center h-16">
           {mobileNavItems.map((item) => {
-            const isActive = pathname === item.href;
-            const handleClick = item.action ? item.action : () => router.push(item.href);
+        const isActive = pathname === item.href;
+        const handleClick = item.action ? item.action : () => router.push(item.href);
 
-            const isListsIcon = item.href === '/shopping-lists';
-            return (
-              <button
-                key={item.label}
-                onClick={handleClick}
-                className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
-                  isActive
-                    ? 'text-emerald-500'
-                    : (theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-black')
-                }`}
-              >
-                <item.icon size={24} strokeWidth={isActive ? 2.5 : 2} />
-                <span className="text-xs font-medium mt-1">{item.label}</span>
-                
-                {/* Add the badge to the "My Lists" icon */}
-                {isListsIcon && listCount > 0 && (
-                  <motion.div
-                    key={listCount}
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="absolute top-2 right-4 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full"
-                  >
-                    {listCount}
-                  </motion.div>
-                )}
-              </button>
-            );
+        const isListsIcon = item.href === '/shopping-lists';
+        return (
+          <button
+            key={item.label}
+            onClick={handleClick}
+            className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
+          isActive
+            ? 'text-emerald-500'
+            : (theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-black')
+            }`}
+            style={{ maxWidth: '64px', flex: '0 0 64px' }} // Make each icon fixed width
+          >
+            <item.icon size={24} strokeWidth={isActive ? 2.5 : 2} />
+            <span className="text-xs font-medium mt-1">{item.label}</span>
+            
+            {/* Add the badge to the "My Lists" icon */}
+            {isListsIcon && listCount > 0 && (
+          <motion.div
+            key={listCount}
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="absolute top-2 right-4 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full"
+          >
+            {listCount}
+          </motion.div>
+            )}
+          </button>
+        );
           })}
         </div>
       </nav>

@@ -2,14 +2,14 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { App } from '@capacitor/app';
 import { supabase } from '@/lib/supabaseClient';
 import { useIsMobileApp } from '../hooks/useIsMobileApp';
+// Note: We are no longer importing { App } from '@capacitor/app' here.
+import type { PluginListenerHandle } from '@capacitor/core';
 
 /**
  * This helper function manually parses the incoming URL and uses the appropriate
- * Supabase method to establish a session, making it more reliable than
-* relying on the client's automatic detection.
+ * Supabase method to establish a session.
  */
 const processAuthUrl = async (url: URL, router: any) => {
   console.log('DEEP LINK HANDLER: Starting to process URL:', url.toString());
@@ -62,37 +62,44 @@ export const useDeepLinkHandler = () => {
   const isMobileApp = useIsMobileApp();
 
   useEffect(() => {
-    // --- FIX: ONLY RUN THIS ENTIRE LOGIC ON THE MOBILE APP ---
-    if (isMobileApp) {
-        console.log('DEEP LINK HANDLER: Hook is active on mobile.');
+    let listener: PluginListenerHandle | null = null;
 
-        const listener = App.addListener('appUrlOpen', async (event) => {
-          console.log('DEEP LINK HANDLER: appUrlOpen event fired for running app.');
-          const url = new URL(event.url);
-          await processAuthUrl(url, router);
-        });
-    
-        const checkLaunchUrl = async () => {
-          const launchUrl = await App.getLaunchUrl();
-          if (launchUrl && launchUrl.url) {
-            console.log('DEEP LINK HANDLER: App was launched with a URL.');
-            const url = new URL(launchUrl.url);
-            await processAuthUrl(url, router);
-          } else {
-            console.log('DEEP LINK HANDLER: App was not launched with a URL.');
-          }
-        };
-    
-        checkLaunchUrl();
-    
-        return () => {
-          console.log('DEEP LINK HANDLER: Cleaning up listener.');
-          // It's safe to remove a listener that might not have been added.
-          listener.remove();
-        };
+    // This function now contains all mobile-specific logic and imports
+    const setupMobileListeners = async () => {
+      console.log('DEEP LINK HANDLER: Hook is active on mobile.');
+      
+      // --- FIX: DYNAMICALLY IMPORT CAPACITOR PLUGINS ---
+      const { App } = await import('@capacitor/app');
+
+      listener = await App.addListener('appUrlOpen', async (event) => {
+        console.log('DEEP LINK HANDLER: appUrlOpen event fired for running app.');
+        const url = new URL(event.url);
+        await processAuthUrl(url, router);
+      });
+  
+      const launchUrl = await App.getLaunchUrl();
+      if (launchUrl && launchUrl.url) {
+        console.log('DEEP LINK HANDLER: App was launched with a URL.');
+        const url = new URL(launchUrl.url);
+        await processAuthUrl(url, router);
+      } else {
+        console.log('DEEP LINK HANDLER: App was not launched with a URL.');
+      }
+    };
+
+    // Only run the mobile setup if we are in the mobile app environment.
+    if (isMobileApp) {
+      setupMobileListeners();
     }
-    // On the web, this hook will now do nothing.
+
+    // The cleanup function will run when the component unmounts.
+    return () => {
+      if (listener) {
+        console.log('DEEP LINK HANDLER: Cleaning up listener.');
+        listener.remove();
+      }
+    };
     
-  }, [router, isMobileApp]); // Add isMobileApp to dependency array
+  }, [router, isMobileApp]);
 };
 
