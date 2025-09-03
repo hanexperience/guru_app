@@ -75,7 +75,7 @@ interface ShoppingListTabProps {
 // =================================================================
 function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex }) {
     // --- FIX STARTS HERE ---
-    const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('preference'); 
+    const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
     // --- FIX ENDS HERE ---
     
@@ -301,21 +301,56 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 ))}
             </div>}
             
-            {isMobileApp && <div className="mb-6 mx-4">
-                 <div className="flex justify-between items-center mb-4">
-                    <motion.button onClick={() => setCurrentDayIndex(Math.max(0, currentDayIndex - 1))} disabled={currentDayIndex === 0} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
-                        <ChevronLeft size={20} className="text-gray-700" />
-                    </motion.button>
-                    <div className="text-center">
-                        <motion.h3 className="text-xl font-bold text-gray-800" key={currentDayIndex} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-                            {dayNames[currentDayIndex]}
-                        </motion.h3>
+{isMobileApp && (
+                <div className="px-4 mb-6">
+                    {/* Day Switcher */}
+                    <div className="flex justify-between items-center mb-4">
+                        <motion.button onClick={() => setCurrentDayIndex(Math.max(0, currentDayIndex - 1))} disabled={currentDayIndex === 0} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
+                            <ChevronLeft size={20} className="text-gray-700" />
+                        </motion.button>
+                        <div className="text-center">
+                            <motion.h3 className="text-xl font-bold text-gray-800" key={currentDayIndex} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
+                                {dayNames[currentDayIndex]}
+                            </motion.h3>
+                        </div>
+                        <motion.button onClick={() => setCurrentDayIndex(Math.min(dayNames.length - 1, currentDayIndex + 1))} disabled={currentDayIndex === dayNames.length - 1} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
+                            <ChevronRight size={20} className="text-gray-700" />
+                        </motion.button>
                     </div>
-                    <motion.button onClick={() => setCurrentDayIndex(Math.min(dayNames.length - 1, currentDayIndex + 1))} disabled={currentDayIndex === dayNames.length - 1} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
-                        <ChevronRight size={20} className="text-gray-700" />
-                    </motion.button>
+                    
+                    
+                    {/* Mobile Controls */}
+                    <div className="bg-white/80 backdrop-blur-sm p-2 rounded-xl border border-gray-200 shadow-sm flex flex-col gap-3 mb-4">
+                        <div className="p-1 bg-gray-100 rounded-lg flex">
+                            <button onClick={() => setPlanMode('pantry')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600'}`}>
+                                <Zap size={16} /> Use Pantry
+                            </button>
+                            <button onClick={() => setPlanMode('preference')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600'}`}>
+                                <Sparkles size={16} /> Ideal Week
+                            </button>
+                        </div>
+                        <AnimatePresence>
+                            {planMode === 'preference' && (
+                                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
+                                    <div className="bg-gray-100 rounded-lg p-1 flex">
+                                    <button onClick={() => setPreferredStore('woolworths')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow' : 'text-gray-600'}`}>
+                                        <Image src={WoolLogo} alt="Woolworths" width={16} height={16} /> Woolies
+                                    </button>
+                                    <button onClick={() => setPreferredStore('coles')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'coles' ? 'bg-red-600 text-white shadow' : 'text-gray-600'}`}>
+                                        <Image src={ColesLogo} alt="Coles" width={16} height={16} /> Coles
+                                    </button>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                        <button onClick={() => setIsGenerateModalOpen(true)} className="w-full bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                            <RefreshCw size={16} /> Generate Plan
+                        </button>
+                    </div>
+                    
+                    {isTrialUser && <CreditsDisplay creditCount={mealPlannerCredits} featureName="Meal Plan" icon="meal" />}
                 </div>
-            </div>}
+            )}
 
             <div className={isMobileApp ? "px-4 space-y-4" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6"}>
                 {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
@@ -580,12 +615,35 @@ export default function PantryAndMealPlanner({
 
   if (!isClient) return null;
 
-  const MobileLayout = () => (
-      <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen pb-24"> {/* Added padding for nav bar */}
+const MobileLayout = () => (
+      <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
+          {/* --- NEW: Top Tab Navigation --- */}
+          <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm">
+              <div className="flex justify-around rounded-lg bg-gray-200/50 p-1">
+                  {mobileTabs.map(tab => {
+                      const Icon = tab.icon;
+                      const isActive = activeTab === tab.id;
+                      return (
+                          <button
+                              key={tab.id}
+                              onClick={() => setActiveTab(tab.id)}
+                              className={`w-full flex items-center justify-center gap-2 rounded-md p-2 text-sm font-medium transition-all ${
+                                  isActive ? 'bg-white text-blue-600 shadow' : 'text-gray-500 hover:bg-white/50'
+                              }`}
+                          >
+                              <Icon size={16} strokeWidth={isActive ? 2.5 : 2} />
+                              <span>{tab.label}</span>
+                          </button>
+                      );
+                  })}
+              </div>
+          </div>
+
+          {/* Tab Content */}
           <div className="pt-4">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                    <MealPlanTab 
-                    isMobileApp={true} // FIX: Set to true for mobile
+                  <MealPlanTab 
+                    isMobileApp={true}
                     userId={userId} 
                     session={session} 
                     mealPlan={mealPlan} 
@@ -597,8 +655,8 @@ export default function PantryAndMealPlanner({
                     pantryItems={pantryItems} 
                     currentDayIndex={currentDayIndex} 
                     setCurrentDayIndex={setCurrentDayIndex} 
-                    />               
-                </div>
+                  />               
+              </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                   <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={onShowHistory} /></div>
               </div>
@@ -606,30 +664,12 @@ export default function PantryAndMealPlanner({
                   <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
               </div>
           </div>
-
-          {/* --- FIX: Added Mobile Navigation Bar --- */}
-          <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-sm border-t border-gray-200 shadow-lg p-2 flex justify-around">
-              {mobileTabs.map(tab => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                      <button
-                          key={tab.id}
-                          onClick={() => setActiveTab(tab.id)}
-                          className={`flex flex-col items-center justify-center w-full rounded-lg p-2 transition-all duration-300 ${
-                              isActive ? 'text-blue-600' : 'text-gray-500'
-                          }`}
-                      >
-                          <Icon size={24} strokeWidth={isActive ? 2.5 : 2} />
-                          <span className={`text-xs font-medium mt-1 ${isActive ? 'font-bold' : ''}`}>
-                              {tab.label}
-                          </span>
-                      </button>
-                  );
-              })}
-          </div>
+          
+          {/* The old fixed bottom navigation bar has been removed. */}
       </div>
   );
+  
+  
   const DesktopLayout = () => (
       <div className='bg-gray-50 text-gray-900 px-0 sm:px-4 py-6 max-w-7xl mx-auto'>
           <div className="flex gap-3 justify-center mb-8">
