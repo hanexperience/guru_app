@@ -14,7 +14,7 @@ export async function callMistralAI(prompt: string, expectJson: boolean = true):
     console.log("Step A: MISTRAL_API_KEY is present.");
 
     const requestBody = {
-      model: 'mistral-large-latest',
+      model: 'mistral-small',
       messages: [{ role: 'user', content: prompt }],
       max_tokens: 4096,
       ...(expectJson && { response_format: { type: "json_object" } })
