@@ -119,22 +119,23 @@ export default function GrocerySearch({
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (!isOpen) return;
-    if (e.key === "ArrowDown" && suggestions.length) {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlightedSug(h => Math.min(h + 1, suggestions.length - 1));
+      setHighlighted(h => Math.min(h + 1, results.length)); // Allow highlighting "Show All"
     }
-    if (e.key === "ArrowUp" && suggestions.length) {
+    if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlightedSug(h => Math.max(h - 1, -1));
+      setHighlighted(h => Math.max(h - 1, -1));
     }
     if (e.key === "Enter") {
       e.preventDefault();
-      if (highlightedSug >= 0) {
-        const sug = suggestions[highlightedSug];
-        setQuery(sug);
-        fetchResults(sug, categoryId); // Pass categoryId here as well
+      if (highlighted === -1) {
+        // User has "Display all" highlighted or just hit enter on the query
+        onShowAll?.(query, results);
+        setQuery("");
         setIsOpen(false);
       } else if (results[highlighted]) {
+        // User selected a specific item
         selectItem(results[highlighted]);
       }
     }
@@ -142,6 +143,7 @@ export default function GrocerySearch({
       setIsOpen(false);
     }
   };
+
 
   useEffect(() => {
     const onClick = (e: MouseEvent | TouchEvent) => {

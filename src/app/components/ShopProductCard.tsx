@@ -120,7 +120,7 @@ function ShopProductCard({
     >
       <button
         onClick={() => onShowHistory(id, product_name)}
-        className="absolute top-2 right-2 z-20 p-1.5 bg-gray-500/30 backdrop-blur-sm rounded-full text-white hover:bg-emerald-500/80 transition-colors"
+        className="absolute top-2 right-2 z-0 p-1.5 bg-gray-500/30 backdrop-blur-sm rounded-full text-white hover:bg-emerald-500/80 transition-colors"
         aria-label="Show price history"
       >
         <BarChart2 size={16} />

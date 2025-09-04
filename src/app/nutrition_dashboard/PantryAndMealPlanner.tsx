@@ -55,13 +55,15 @@ interface Meal {
 interface Props {
   userId: string;
   session: any;
-  userProfile: any; // Pass the whole profile
+  userProfile: any; 
   mealPlan: any;
+  setMealPlan: React.Dispatch<React.SetStateAction<any>>;
   pantryItems: PantryItem[];
   mealRatings: Record<string, 'liked' | 'disliked'>;
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
-  onPlanUpdate: (preserveDay?: boolean) => void; // Callback to refresh the plan
+  onPlanUpdate: (preserveDay?: boolean) => void; 
   onShowHistory: (id: number, name: string) => void;
+  onOpenGoalsModal: () => void;
 }
 
 interface ShoppingListTabProps {
@@ -73,11 +75,9 @@ interface ShoppingListTabProps {
 // =================================================================
 // MAIN MEAL PLAN TAB
 // =================================================================
-function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex }) {
-    // --- FIX STARTS HERE ---
+function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal }) {
     const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
-    // --- FIX ENDS HERE ---
     
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
     const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
@@ -119,14 +119,18 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             toast.error("You don't have enough credits to generate a meal.");
             return false;
         }
-        const toastId = toast.loading(`✨ Finding your ideal ${mealType}...`);
+        const toastId = toast.loading(`✨ Finding your ideal ${mealType}... This can take up to a minute.`);
+
         try {
             if (!session || !userProfile) throw new Error("User data is not available yet.");
             const relevantPantryItems = mode === 'pantry' ? pantryItems.map(p => p.name) : [];
-            const railwayAppUrl = process.env.NEXT_PUBLIC_RAILWAY_APP_URL;
-            const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-rag-meal`, {
+
+            const startResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-rag-meal`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`
+                },
                 body: JSON.stringify({
                     userPreferences: {
                         diet: userProfile.dietary_needs?.join(', '),
@@ -135,20 +139,68 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                     },
                     pantryItems: relevantPantryItems,
                     mealType: mealType,
-                }),
+                })
             });
-            const newMealData = await response.json();
-            if (!response.ok) throw new Error(newMealData.error || 'Failed to generate a new meal.');
-            const upsertResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create-meal-item-with-data`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ meal_type: mealType, date: date, meal_data: newMealData })
-            });
-            if (!upsertResponse.ok) throw new Error("Failed to save the new meal to the database.");
-            toast.success(`${mealType} updated!`, { id: toastId });
-            if (isTrialUser) await decrementMealCredits(1);
-            onPlanUpdate(true);
-            return true;
+
+            if (startResponse.status !== 202) {
+                const errorData = await startResponse.json();
+                throw new Error(errorData.error || "Failed to start meal generation.");
+            }
+            const { jobId } = await startResponse.json();
+
+            let jobResult = null;
+            const maxPolls = 45; 
+            const pollInterval = 2000;
+
+            for (let i = 0; i < maxPolls; i++) {
+                await new Promise(resolve => setTimeout(resolve, pollInterval));
+                const { data: job, error } = await supabase
+                    .from('meal_generation_jobs')
+                    .select('status, result_data, error_message')
+                    .eq('id', jobId)
+                    .single();
+
+                if (error) continue;
+                if (job && (job.status === 'complete' || job.status === 'failed')) {
+                    jobResult = job;
+                    break;
+                }
+            }
+
+            if (jobResult?.status === 'complete') {
+                const newMeal = jobResult.result_data;
+                
+                // --- NEW SAVE STEP ---
+                const saveResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/save-meal-plan-item`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${session.access_token}`
+                    },
+                    body: JSON.stringify({
+                        mealData: newMeal,
+                        mealType: mealType,
+                        date: date,
+                        userId: userId
+                    })
+                });
+
+                if (!saveResponse.ok) {
+                    const errorData = await saveResponse.json();
+                    throw new Error(errorData.error || "Failed to save the generated meal.");
+                }
+                
+                toast.success(`Your ${mealType} is ready!`, { id: toastId });
+                if (isTrialUser) await decrementMealCredits(1);
+                
+                // This will now refetch the plan which includes the newly saved meal
+                onPlanUpdate(true); 
+                return true;
+
+            } else {
+                throw new Error(jobResult?.error_message || "Meal generation timed out or failed.");
+            }
+
         } catch (error) {
             toast.error(error.message || `Could not process ${mealType}.`, { id: toastId });
             return false;
@@ -165,7 +217,6 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         const toastMessage = planMode === 'pantry' ? 'Generating plan from your pantry...' : 'Generating your ideal plan...';
         const toastId = toast.loading(toastMessage);
         
-        let generatedCount = 0;
         const promises = [];
 
         for (const mealType of options.mealTypes) {
@@ -176,15 +227,10 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             }
         }
         
-        const results = await Promise.all(promises);
-        generatedCount = results.filter(Boolean).length;
-
-        if (isTrialUser && generatedCount > 0) {
-            await decrementMealCredits(generatedCount);
-        }
+        await Promise.all(promises);
+        
         toast.success('Your plan has been updated!', { id: toastId });
         setIsGenerateModalOpen(false);
-        onPlanUpdate(true);
     };
 
     const handleMealDelete = async (planItemId, mealType, dayIndex) => {
@@ -217,32 +263,30 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         }
     };
     
-            const handleMealImageUpdate = async (mealId, newImageUrl) => {
-                // First, update the database in the background
-                const { error } = await supabase.from('meals').update({ image: newImageUrl }).eq('id', mealId);
+    const handleMealImageUpdate = async (mealId, newImageUrl) => {
+        const { error } = await supabase.from('meals').update({ image: newImageUrl }).eq('id', mealId);
 
-                if (error) {
-                    toast.error("Could not update image.");
-                    return;
-                }
+        if (error) {
+            toast.error("Could not update image.");
+            return;
+        }
 
-                // If the DB update is successful, update the local state to show the change instantly
-                setMealPlan(currentPlan => {
-                    const newPlan = JSON.parse(JSON.stringify(currentPlan)); // Deep copy
-                    for (const mealType in newPlan) {
-                        if (Array.isArray(newPlan[mealType])) {
-                            newPlan[mealType] = newPlan[mealType].map(meal => {
-                                if (meal && meal.id === mealId) {
-                                    return { ...meal, image: newImageUrl };
-                                }
-                                return meal;
-                            });
+        setMealPlan(currentPlan => {
+            const newPlan = JSON.parse(JSON.stringify(currentPlan)); 
+            for (const mealType in newPlan) {
+                if (Array.isArray(newPlan[mealType])) {
+                    newPlan[mealType] = newPlan[mealType].map(meal => {
+                        if (meal && meal.id === mealId) {
+                            return { ...meal, image: newImageUrl };
                         }
-                    }
-                    return newPlan;
-                });
-                toast.success("Image updated!");
-            };
+                        return meal;
+                    });
+                }
+            }
+            return newPlan;
+        });
+        toast.success("Image updated!");
+    };
 
     return (
         <div>
@@ -284,6 +328,9 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                             <button onClick={handleClearPlan} title="Clear current plan" className="p-2.5 bg-white border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-100 hover:text-red-500 transition-all">
                                 <Trash2 size={16} />
                             </button>
+                             <button onClick={onOpenGoalsModal} title="Edit Goals & Preferences" className="bg-white border border-gray-300 text-gray-600 font-semibold px-4 py-2 rounded-lg hover:bg-gray-100 hover:text-blue-500 transition-all flex items-center gap-2">
+                                <Award size={16} /> Preferences
+                            </button>
                             <button onClick={() => setIsGenerateModalOpen(true)} className="bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-6 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-2">
                                 <RefreshCw size={16} /> Generate Plan
                             </button>
@@ -292,7 +339,6 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 </>
             )}
             
-            {/* Day Selectors */}
             {!isMobileApp && <div className="mb-8 flex justify-center items-center gap-2 bg-white p-2 rounded-xl border border-gray-200 shadow-sm">
                 {dayNames.map((day, index) => (
                     <button key={day} onClick={() => setCurrentDayIndex(index)} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all w-full ${currentDayIndex === index ? 'bg-teal-500 text-white shadow' : 'text-gray-500 hover:bg-gray-100'}`}>
@@ -301,9 +347,8 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 ))}
             </div>}
             
-{isMobileApp && (
+            {isMobileApp && (
                 <div className="px-4 mb-6">
-                    {/* Day Switcher */}
                     <div className="flex justify-between items-center mb-4">
                         <motion.button onClick={() => setCurrentDayIndex(Math.max(0, currentDayIndex - 1))} disabled={currentDayIndex === 0} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
                             <ChevronLeft size={20} className="text-gray-700" />
@@ -318,8 +363,6 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                         </motion.button>
                     </div>
                     
-                    
-                    {/* Mobile Controls */}
                     <div className="bg-white/80 backdrop-blur-sm p-2 rounded-xl border border-gray-200 shadow-sm flex flex-col gap-3 mb-4">
                         <div className="p-1 bg-gray-100 rounded-lg flex">
                             <button onClick={() => setPlanMode('pantry')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600'}`}>
@@ -343,6 +386,9 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                                 </motion.div>
                             )}
                         </AnimatePresence>
+                         <button onClick={onOpenGoalsModal} className="w-full bg-white border border-gray-200 text-blue-600 font-semibold px-4 py-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
+                            <Award size={16} /> Goals & Preferences
+                        </button>
                         <button onClick={() => setIsGenerateModalOpen(true)} className="w-full bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
                             <RefreshCw size={16} /> Generate Plan
                         </button>
@@ -356,12 +402,11 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
                     const currentDayData = weekData[currentDayIndex];
                     const absoluteDayIndex = currentDayData.backendIndex;
-                    const targetDate = currentDayData.date; // Add this line back in
+                    const targetDate = currentDayData.date;
                     const mealForThisCard = mealPlan?.[mealType]?.[absoluteDayIndex];
 
-                    // --- FIX STARTS HERE ---
                     const year = targetDate.getFullYear();
-                    const month = String(targetDate.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+                    const month = String(targetDate.getMonth() + 1).padStart(2, '0');
                     const day = String(targetDate.getDate()).padStart(2, '0');
                     const dateString = `${year}-${month}-${day}`;
 
@@ -488,7 +533,7 @@ function GeneratePlanModal({ isOpen, onClose, onGenerate }) {
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
                     <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 text-gray-800" onClick={(e) => e.stopPropagation()}>
                         <h2 className="text-xl font-bold mb-2">Generate a Custom Plan</h2>
-                        <p className="text-gray-500 text-sm mb-6">Choose which meals and days you'd like the AI to plan for you.</p>
+                        <p className="text-gray-500 text-sm mb-6">Choose which meals and days you'd like to plan for.</p>
                         <div className="space-y-4">
                             <div>
                                 <label className="text-sm font-semibold">1. Select Meal Types</label>
@@ -536,18 +581,19 @@ export default function PantryAndMealPlanner({
   mealRatings, 
   setMealRatings, 
   onPlanUpdate, 
-  onShowHistory 
-}: Props) {  const [activeTab, setActiveTab] = useState('Meal Plan');
+  onShowHistory,
+  onOpenGoalsModal
+}: Props) {  
+  const [activeTab, setActiveTab] = useState('Meal Plan');
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
   const [isClient, setIsClient] = useState(false);
   const [shoppingList, setShoppingList] = useState<ShopProduct[]>([]);
   const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
-  const [currentDayIndex, setCurrentDayIndex] = useState(0); // Lifted state
+  const [currentDayIndex, setCurrentDayIndex] = useState(0); 
   
   useEffect(() => {
     setIsClient(true);
-    // Set initial day to today
     const today = new Date();
     const dayOfWeek = today.getDay();
     const offsetToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
@@ -617,7 +663,6 @@ export default function PantryAndMealPlanner({
 
 const MobileLayout = () => (
       <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
-          {/* --- NEW: Top Tab Navigation --- */}
           <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm">
               <div className="flex justify-around rounded-lg bg-gray-200/50 p-1">
                   {mobileTabs.map(tab => {
@@ -639,7 +684,6 @@ const MobileLayout = () => (
               </div>
           </div>
 
-          {/* Tab Content */}
           <div className="pt-4">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
                   <MealPlanTab 
@@ -655,6 +699,7 @@ const MobileLayout = () => (
                     pantryItems={pantryItems} 
                     currentDayIndex={currentDayIndex} 
                     setCurrentDayIndex={setCurrentDayIndex} 
+                    onOpenGoalsModal={onOpenGoalsModal}
                   />               
               </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
@@ -664,8 +709,6 @@ const MobileLayout = () => (
                   <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
               </div>
           </div>
-          
-          {/* The old fixed bottom navigation bar has been removed. */}
       </div>
   );
   
@@ -684,7 +727,21 @@ const MobileLayout = () => (
           </div>
           <div className="px-4 sm:px-0">
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                  <MealPlanTab isMobileApp={false} userId={userId} session={session} mealPlan={mealPlan} mealRatings={mealRatings} setMealRatings={setMealRatings} setMealPlan={setMealPlan} onPlanUpdate={handlePlanUpdate} userProfile={userProfile} pantryItems={pantryItems} currentDayIndex={currentDayIndex} setCurrentDayIndex={setCurrentDayIndex} />
+                  <MealPlanTab 
+                    isMobileApp={false} 
+                    userId={userId} 
+                    session={session} 
+                    mealPlan={mealPlan} 
+                    mealRatings={mealRatings} 
+                    setMealRatings={setMealRatings} 
+                    setMealPlan={setMealPlan} 
+                    onPlanUpdate={handlePlanUpdate} 
+                    userProfile={userProfile} 
+                    pantryItems={pantryItems} 
+                    currentDayIndex={currentDayIndex} 
+                    setCurrentDayIndex={setCurrentDayIndex} 
+                    onOpenGoalsModal={onOpenGoalsModal}
+                  />
               </div>
               <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
                   <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={onShowHistory} />
@@ -702,3 +759,4 @@ const MobileLayout = () => (
     </>
   );
 }
+

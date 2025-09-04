@@ -144,6 +144,7 @@ export const DesktopSpecialsSection = ({
         </div>
 
         {/* Secondary Filter Pills (Unchanged) */}
+        {/* 
         <div className="border-t pt-4 mt-4">
           <h3 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
             More Options
@@ -154,24 +155,27 @@ export const DesktopSpecialsSection = ({
               const Icon = config.icon;
               const isActive = specialsFilter === filter;
               return (
-                <button
-                  key={filter}
-                  onClick={() => setSpecialsFilter(filter)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
-                    isActive 
-                      ? `${config.bgColor} ${config.hoverColor} text-white shadow-md transform scale-105` 
-                      : isDark 
-                        ? 'bg-gray-700 text-gray-300 hover:bg-gray-600 border border-gray-600' 
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
-                  }`}
-                >
-                  <Icon size={14} />
-                  {config.label}
-                </button>
+          <button
+            key={filter}
+            onClick={() => setSpecialsFilter(filter)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
+              isActive 
+                ? `${config.bgColor} ${config.hoverColor} text-white shadow-md transform scale-105` 
+                : isDark 
+            ? 'bg-gray-700 text-gray-300 hover:bg-gray-600 border border-gray-600' 
+            : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
+            }`}
+          >
+            <Icon size={14} />
+            {config.label}
+          </button>
               );
             })}
           </div>
         </div>
+        
+        </div>
+        */}
       </div>
     </div>
   );

@@ -8,11 +8,10 @@ import { RecommendationsOverlay } from '../components/RecommendationsOverlay';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import type { GroceryItem, SelectedItem, SideCartProps as ExternalSideCartProps, Vendor } from './types'; // Adjust import paths
 import { useCart } from '@/contexts/CartContext'; 
-import { Settings } from 'lucide-react';
+import { Settings, Trash2 } from 'lucide-react';
 import { useCredits } from '@/contexts/CreditsContext'; // Import useCredits
 import CreditsDisplay from '../components/CreditsDisplay'; // Import CreditsDisplay
 import toast from 'react-hot-toast';
-
 
 // --- TYPE DEFINITIONS (from original SideCart) ---
 const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
@@ -578,7 +577,6 @@ async function onApplyAll() {
   const AxisSelector = () => (
     <div>
         <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
-        {isTrialUser && <CreditsDisplay creditCount={recommendationCredits} featureName="Smart Recommendations" icon="recommendation" />}
         <div className="flex flex-wrap gap-2">
             {allAxes.map((axis) => {
                 const active = selectedAxes.includes(axis);
@@ -614,14 +612,24 @@ async function onApplyAll() {
             <motion.div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
             <motion.div className="fixed top-0 right-0 bottom-0 w-full max-w-md flex flex-col bg-slate-50 shadow-2xl z-50" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
               <header className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xl font-bold">Your List</h3>
-                    <p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p>
-                  </div>
-                  <button onClick={onClose} className="p-2 bg-white/20 rounded-full">&times;</button>
-                </div>
-              </header>
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-xl font-bold">Your List</h3>
+                                        <p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button 
+                                            onClick={onClearAll} 
+                                            className="p-2 bg-white/10 hover:bg-white/20 rounded-full text-sm font-medium flex items-center gap-1.5 px-3"
+                                            disabled={itemCount === 0}
+                                        >
+                                            <Trash2 size={16} />
+                                            Clear
+                                        </button>
+                                        <button onClick={onClose} className="p-2 bg-white/20 rounded-full text-2xl leading-none w-8 h-8 flex items-center justify-center">&times;</button>
+                                    </div>
+                                </div>
+                            </header>
               <div className="p-4 border-b bg-gray-100 border-gray-200">
                 <div className="flex p-1 rounded-lg bg-white shadow-sm">
                   {vendorTabs.map(v => (<button key={v} onClick={() => setVendorFilter(v)} className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-all ${vendorFilter === v ? 'bg-blue-600 text-white shadow' : 'text-gray-600 hover:bg-gray-50'}`}>{v === 'all' ? 'All' : v.charAt(0).toUpperCase() + v.slice(1)}</button>))}
@@ -647,6 +655,17 @@ async function onApplyAll() {
 
                 {analysis && !isRecsPanelVisible && (
                     <button onClick={() => setIsRecsPanelVisible(true)} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-blue-500 to-cyan-500">Show Recommendations</button>
+                )}
+
+                {isTrialUser && (
+                    <div className="flex items-center justify-between text-xs px-1">
+                      <p className="text-gray-600">
+                        You have <span className="font-bold text-indigo-600">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left.
+                      </p>
+                      <a href="/pricing" className="font-semibold text-indigo-600 hover:text-indigo-700">
+                        Go Premium
+                      </a>
+                    </div>
                 )}
                 
                 <div className="flex items-center gap-2">

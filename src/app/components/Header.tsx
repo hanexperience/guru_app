@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
-  ListChecks, Salad, Backpack, User
+  ListChecks, Salad, Backpack, User, BookOpenText
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -204,7 +204,7 @@ const handleUpgradeNowClick = async () => {
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
     { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
-    { href: "/nutrition_dashboard", label: "Prep", icon: CookingPot },
+    { href: "/nutrition_dashboard", label: "Prep", icon: Salad },
     { href: "/rewards", label: "Rewards", icon: Award },
     { href: "/profile", label: "Profile", icon: User },
     { href: "/journeypage", label: "Insights", icon: BarChart2 },
@@ -213,10 +213,10 @@ const handleUpgradeNowClick = async () => {
   // 2. Create a new array for mobile navigation
 const mobileNavItems = [
   { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
-  { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Award },
-   { href: "/cookbook", label: "Cookbook", icon: Salad },
+  { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
+   { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
   { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
-  { href: "/rewards", label: "Rewards", icon: ListChecks },
+  { href: "/rewards", label: "Rewards", icon: Award },
 
 
 ];

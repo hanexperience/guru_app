@@ -46,7 +46,7 @@ interface AIParsedResponse {
 async function fetchUserPreferences(supabase: SupabaseClient, userId: string) {
     const { data, error } = await supabase
         .from('users')
-        .select('diet_type, food_allergies, goals, grocery_budget')
+        .select('dietary_needs, food_allergies, goals, grocery_budget')
         .eq('user_id', userId)
         .single();
     if (error) throw new Error(`Failed to fetch user preferences: ${error.message}`);
@@ -55,7 +55,7 @@ async function fetchUserPreferences(supabase: SupabaseClient, userId: string) {
 
 
 function buildInitialAnalysisPrompt(userId: string, items: any[], userPrefs: any, axes: string[]) {
-  // This updated prompt encourages the AI to be more critical.
+  // This updated prompt encourages the AI to be more critical and provides clearer negative constraints.
   return `
     You are an expert grocery shopping assistant, acting as a strict but helpful coach. Your primary goal is to analyze the user's shopping cart and find opportunities for improvement based on their stated preferences and the chosen analysis axes.
 
@@ -72,12 +72,12 @@ function buildInitialAnalysisPrompt(userId: string, items: any[], userPrefs: any
     **Your Task:**
     1.  Critically review each item in the "Cart Items" list against the "User Preferences" and "Analysis Axes".
     2.  For each item, actively look for potential improvements. An item is a candidate for a swap if:
-        - It's potentially too expensive for its category (for the 'budget' axis).
+        - It's potentially too expensive for its category (for the 'budget' axis). Do not suggest a swap that saves less than 5%.
         - It conflicts with the user's dietary goals, like being high in sugar or low in protein (for 'diet', 'sugar', or 'protein' axes).
         - It contains a known or likely allergen (for the 'allergies' axis).
-        - A more sustainable or healthier version might be available.
-    3.  Your goal is to find at least one item to improve, even if the improvement is minor. Do not return an empty recommendations array unless the cart is absolutely flawless, which is rare.
-    4.  For each item you identify as having room for improvement, create an entry in the "recommendations" array.
+        - A healthier version might be available (e.g., low-fat, whole-grain).
+    3.  Your goal is to find at least one meaningful improvement. Do not return an empty recommendations array unless the cart is absolutely flawless.
+    4.  For each item you identify, create an entry in the "recommendations" array.
 
     **Output Format:**
     You MUST return ONLY a valid JSON object. Do not include any other text, greetings, or explanations. The JSON must follow this exact format:
@@ -93,7 +93,6 @@ function buildInitialAnalysisPrompt(userId: string, items: any[], userPrefs: any
     }
   `;
 }
-
 
 function buildCandidatePickingPrompt(originalItemName: string, originalProductId: string, originalPrice: number, originalVendor: string, department: string | null, candidates: any[], userPrefs: any, axes: string[]) {
     return `
@@ -225,9 +224,13 @@ serve(async (req) => {
       console.log("[DEBUG] Parsed initial AI analysis:", JSON.stringify(initialAIAnalysis, null, 2));
       
       if (initialAIAnalysis?.recommendations && initialAIAnalysis.recommendations.length > 0) {
+        // --- START OF FIX: Use Promise.allSettled for resilience ---
         const enrichedPromises = initialAIAnalysis.recommendations.map(async (recFromAI) => {
           const originalClientItem = itemsForAI.find(c => c.product_id === recFromAI.original_item.product_id);
-          if (!originalClientItem) return null;
+          if (!originalClientItem) {
+            // Throw an error to be caught by allSettled
+            throw new Error(`Original item with product_id ${recFromAI.original_item.product_id} not found in the cart.`);
+          }
 
           console.log(`--- DEBUG: ENRICHING RECOMMENDATION FOR: "${originalClientItem.name}" ---`);
           const { data: candidates } = await supabaseAdmin.rpc('get_products_with_similarity', {
@@ -244,18 +247,13 @@ serve(async (req) => {
           let alternatives: any[] = [];
           if (candidates && candidates.length > 0) {
             const pickingPrompt = buildCandidatePickingPrompt(originalClientItem.name, originalClientItem.product_id, originalClientItem.price, originalClientItem.vendor, originalClientItem.category_path || null, candidates, userPrefs, axes);
-            
             console.log(`[DEBUG] Sending candidate picking prompt for "${originalClientItem.name}"...`);
-            
-            // --- THIS IS THE FIX ---
-            // Pass `false` to allow the AI to return a JSON array as requested by the prompt.
-            const picksRaw = await callMistralAI(pickingPrompt, false);
-
+            const picksRaw = await callMistralAI(pickingPrompt, true);
             console.log("[DEBUG] Raw AI picks response:", picksRaw);
 
             const picks = parseJsonResponse<any[]>(picksRaw, 'candidate picks');
             console.log("[DEBUG] Parsed AI picks:", JSON.stringify(picks, null, 2));
-            
+
             alternatives = picks.map(pick => {
               const dbCandidate = candidates.find(c => c.product_id === pick.product_id);
               if (!dbCandidate) return null;
@@ -266,11 +264,22 @@ serve(async (req) => {
           return { original_item: { ...originalClientItem, vendor_product_code: originalClientItem.product_id }, alternatives };
         });
         
-        const aiRecs = (await Promise.all(enrichedPromises)).filter(Boolean) as EnrichedRecommendation[];
+        const settledResults = await Promise.allSettled(enrichedPromises);
+        const aiRecs = settledResults
+          .filter(result => {
+            if (result.status === 'rejected') {
+              console.error('[DEBUG] A recommendation promise failed:', result.reason);
+              return false; // Filter out rejected promises
+            }
+            return true;
+          })
+          .map(result => (result as PromiseFulfilledResult<EnrichedRecommendation>).value)
+          .filter(Boolean) as EnrichedRecommendation[];
+        // --- END OF FIX ---
+        
         finalRecommendations.push(...aiRecs);
       }
     }
-
     // --- FINALIZE AND RESPOND ---
     const finalResponsePayload: FinalAnalyzeResponse = {
       overall_alignment: initialAIAnalysis?.overall_alignment ?? 100,

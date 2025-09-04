@@ -29,7 +29,6 @@ serve(async (req) => {
         const isFilteringPastOrderSpecials = onSpecialFilter && pastOrderIdsStr;
         const pastOrderIdsList = pastOrderIdsStr ? pastOrderIdsStr.split(',').map(id => id.trim()) : [];
 
-        // --- 1. FETCH THE CATEGORY NAME IF AN ID IS PROVIDED ---
         let categoryName = null;
         if (categoryDbIdFilter) {
           const { data: categoryData, error: categoryError } = await supabase
@@ -37,12 +36,8 @@ serve(async (req) => {
             .select('name')
             .eq('id', parseInt(categoryDbIdFilter))
             .single();
-
-          if (categoryError) {
-            console.error('Error fetching category name:', categoryError);
-          } else if (categoryData) {
-            categoryName = categoryData.name;
-          }
+          if (categoryError) console.error('Error fetching category name:', categoryError);
+          else if (categoryData) categoryName = categoryData.name;
         }
 
         if (!queryTerm && !categoryDbIdFilter && !onSpecialFilter) {
@@ -53,40 +48,24 @@ serve(async (req) => {
         
         let mainQuery = supabase
             .from('grocery_products')
-            .select(`
-                id, product_id, product_name, brand, price, image_url,
-                canonical_department, unit_price, special, was_price, save_amount, size
-            `, { count: 'exact' });
+            .select(`id, product_id, product_name, brand, price, image_url, canonical_department, unit_price, special, was_price, save_amount, size`, { count: 'exact' });
 
-        if (storeFilter && storeFilter !== 'all') {
-            mainQuery = mainQuery.eq('store', storeFilter);
-        }
-        if (onSpecialFilter) {
-            mainQuery = mainQuery.eq('special', true);
-        }
-        if (isFilteringPastOrderSpecials && pastOrderIdsList.length > 0) {
-            mainQuery = mainQuery.in('product_id', pastOrderIdsList);
-        }
+        if (storeFilter && storeFilter !== 'all') mainQuery = mainQuery.eq('store', storeFilter);
+        if (onSpecialFilter) mainQuery = mainQuery.eq('special', true);
+        if (isFilteringPastOrderSpecials && pastOrderIdsList.length > 0) mainQuery = mainQuery.in('product_id', pastOrderIdsList);
+        
         if (queryTerm) {
             const ilikeQuery = `%${queryTerm}%`;
             mainQuery = mainQuery.or(`product_name.ilike.${ilikeQuery},brand.ilike.${ilikeQuery},description.ilike.${ilikeQuery}`);
         }
+        
         if (categoryDbIdFilter) {
-            const { data: categoryProducts, error: rpcError } = await supabase.rpc('get_products_in_category_tree', {
-                p_category_id: parseInt(categoryDbIdFilter),
-                p_store_vendor: storeFilter
-            });
-            
+            const { data: categoryProducts, error: rpcError } = await supabase.rpc('get_products_in_category_tree', { p_category_id: parseInt(categoryDbIdFilter), p_store_vendor: storeFilter });
             if (rpcError) throw rpcError;
-            
             const productIdsInCategory = categoryProducts ? categoryProducts.map(p => p.id) : [];
-
             if (productIdsInCategory.length === 0) {
-                return new Response(JSON.stringify({ results: [], suggestions: [], total_count: 0, category_name: categoryName }), {
-                    status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-                });
+                return new Response(JSON.stringify({ results: [], suggestions: [], total_count: 0, category_name: categoryName }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
             }
-
             mainQuery = mainQuery.in('id', productIdsInCategory);
         }
         
@@ -96,43 +75,32 @@ serve(async (req) => {
         if (error) throw error;
 
         const results = (data || []).map(p => ({
-            id: p.product_id,
-            db_id: p.id,
-            product_name: p.product_name,
-            brand: p.brand,
-            price: p.price,
-            image_url: p.image_url,
-            category_path: p.canonical_department,
-            unit_price: p.unit_price,
-            special: p.special,
-            was_price: p.was_price,
-            save_amount: p.save_amount,
-            size: p.size,
+            id: p.product_id, db_id: p.id, product_name: p.product_name, brand: p.brand, price: p.price, image_url: p.image_url, category_path: p.canonical_department,
+            unit_price: p.unit_price, special: p.special, was_price: p.was_price, save_amount: p.save_amount, size: p.size,
         }));
         
-        const suggestionsSet = new Set<string>();
-        results.forEach(item => {
-            if (item.brand) suggestionsSet.add(item.brand);
-            if (item.category_path) suggestionsSet.add(item.category_path);
-        });
-
+        // --- FIX 2: More Accurate Search Suggestions ---
+        // Instead of returning broad departments, we now find specific categories that match the search term.
+        let suggestions: string[] = [];
         if (queryTerm) {
             const { data: categorySuggestions } = await supabase
                 .from('categories')
                 .select('name')
                 .ilike('name', `%${queryTerm}%`)
-                .order('name', { ascending: true })
-                .limit(10);
+                // Prioritize more specific categories (higher level number)
+                .order('level', { ascending: false }) 
+                .limit(5);
             
-            (categorySuggestions || []).forEach(cat => suggestionsSet.add(cat.name));
+            if (categorySuggestions) {
+                suggestions = categorySuggestions.map(cat => cat.name);
+            }
         }
 
-        // --- 2. ADD THE NAME TO THE FINAL JSON RESPONSE ---
         return new Response(JSON.stringify({
             results: results,
-            suggestions: Array.from(suggestionsSet).sort(),
+            suggestions: suggestions,
             total_count: count,
-            category_name: categoryName // <-- Correctly included here
+            category_name: categoryName
         }), {
             status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });

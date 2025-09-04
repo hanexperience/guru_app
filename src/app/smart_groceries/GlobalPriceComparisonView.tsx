@@ -184,7 +184,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                     </div>
                 )}
 
-                {/* FIX: This container now correctly uses flexbox to prevent layout issues */}
                 <div className="p-4 flex flex-col flex-grow">
                     <div className="relative w-full h-24 mb-3 flex-shrink-0">
                         <Image src={getImageUrl(item)} alt={name} fill className="object-contain p-2" />
@@ -238,6 +237,36 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
             </motion.div>
         );
     };
+
+    // --- NEW: RENDER A COMPACT VIEW FOR ITEMS WITH NO ALTERNATIVES ---
+    if (variants.length === 0) {
+        return (
+            <motion.div
+                layout
+                className={`rounded-2xl overflow-hidden shadow-lg border p-4 ${
+                    theme === 'dark' ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'
+                }`}
+            >
+                <div className="flex items-center gap-4">
+                    <div className="relative w-16 h-16 flex-shrink-0">
+                        <Image src={getImageUrl(originalItem)} alt={originalItem.item_name} fill className="object-contain" />
+                    </div>
+                    <div className="flex-1">
+                        <h3 className={`font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                            {originalItem.item_name}
+                        </h3>
+                        <p className={`text-sm mt-1 rounded-full inline-block px-3 py-1 ${theme === 'dark' ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>
+                            No price alternatives found for this item.
+                        </p>
+                    </div>
+                     <div className="text-right">
+                        <p className="text-lg font-bold">${originalItem.price.toFixed(2)}</p>
+                        <p className="text-xs text-gray-500">In Your Cart</p>
+                    </div>
+                </div>
+            </motion.div>
+        );
+    }
 
     return (
         <motion.div
@@ -353,11 +382,20 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                     </div>
                 )}
 
-                {sortedVariants.length === 0 && (
-                    <div className={`text-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                        <Filter size={48} className="mx-auto mb-3 opacity-50" />
-                        <p className="font-medium">No alternatives found</p>
-                        <p className="text-sm mt-1">Try adjusting your store filter or search criteria</p>
+                {/* This part is now effectively handled by the check at the start of the component */}
+                {/* It's kept for logical completeness in case bestMatches is empty but sortedVariants is not */}
+                {bestMatches.length === 0 && sortedVariants.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                         {sortedVariants.map((variant) => {
+                            const savings = calculateSavings(originalItem.price, variant.price);
+                            return (
+                                <CompactItemCard
+                                    key={variant.id}
+                                    item={variant}
+                                    savings={savings}
+                                />
+                            );
+                        })}
                     </div>
                 )}
             </div>
@@ -393,35 +431,35 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
 
     return (
         <div className="min-h-screen">
-            <div className={`sticky top-0 z-50 border-b backdrop-blur-sm ${
-                theme === 'dark'
-                    ? 'bg-gray-900/80 border-gray-700'
-                    : 'bg-white/80 border-gray-200'
+            <div className={`sticky top-0 z-20 border-b backdrop-blur-sm ${
+            theme === 'dark'
+                ? 'bg-gray-900/80 border-gray-700'
+                : 'bg-white/80 border-gray-200'
             }`}>
-                <div className="px-6 py-4">
-                    <div className="flex items-center justify-between">
-                        {totalSavings.amount > 0 && (
-                            <motion.div
-                                initial={{ opacity: 0, scale: 0.9 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                className="flex items-center gap-3 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-lg"
-                            >
-                                <TrendingDown className="text-green-500" size={20} />
-                                <div className="text-center">
-                                    <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                                        Potential Savings
-                                    </p>
-                                    <p className="text-lg font-bold text-green-700 dark:text-green-300">
-                                        ${totalSavings.amount.toFixed(2)}
-                                    </p>
-                                    <p className="text-xs text-green-600 dark:text-green-400">
-                                        on {totalSavings.itemsCount} item{totalSavings.itemsCount !== 1 ? 's' : ''}
-                                    </p>
-                                </div>
-                            </motion.div>
-                        )}
+            <div className="px-6 py-4">
+                <div className="flex items-center justify-between">
+                {totalSavings.amount > 0 && (
+                    <motion.div
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="flex items-center gap-3 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-lg"
+                    >
+                    <TrendingDown className="text-green-500" size={20} />
+                    <div className="text-center">
+                        <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                        Potential Savings
+                        </p>
+                        <p className="text-lg font-bold text-green-700 dark:text-green-300">
+                        ${totalSavings.amount.toFixed(2)}
+                        </p>
+                        <p className="text-xs text-green-600 dark:text-green-400">
+                        on {totalSavings.itemsCount} item{totalSavings.itemsCount !== 1 ? 's' : ''}
+                        </p>
                     </div>
+                    </motion.div>
+                )}
                 </div>
+            </div>
             </div>
 
             <div className="px-6 py-8 space-y-8">
@@ -451,4 +489,3 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
 };
     
 export default GlobalPriceComparisonView;
-

@@ -1,16 +1,16 @@
 'use client'; 
-
 import { useEffect, useState, useCallback } from 'react';
-// FIX 1: Import the Session type
-import { createClientComponentClient, type Session } from '@supabase/auth-helpers-nextjs';
+import { supabase } from '@/lib/supabaseClient';
+import { type Session } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
+
 
 // --- (Other components like ProductListModal, CategoryModerator, BlacklistManager are unchanged) ---
 
 // --- NEW COMPONENT: CookbookAdminCard ---
 function CookbookAdminCard({ session }: { session: Session | null }) {
-  const supabase = createClientComponentClient();
+
   const [mealId, setMealId] = useState('');
   const [feedback, setFeedback] = useState({ message: '', error: false });
   const [isSaving, setIsSaving] = useState(false);
@@ -101,7 +101,7 @@ function CookbookAdminCard({ session }: { session: Session | null }) {
 // --- SOCIAL POST MANAGER (Updated) ---
 // FIX 2: Accept the session as a prop
 function SocialPostManager({ session }: { session: Session | null }) {
-  const supabase = createClientComponentClient();
+
   const [links, setLinks] = useState({ instagram_url: '', facebook_url: '', twitter_url: '' });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -326,7 +326,7 @@ function ProductListModal({ isOpen, onClose, category, store, isLoading, product
 
 // --- CATEGORY MODERATOR COMPONENT ---
 function CategoryModerator({ onBlacklistSuccess }: { onBlacklistSuccess: () => void }) {
-  const supabase = createClientComponentClient();
+
   const [feedback, setFeedback] = useState({ message: '', error: false });
   const [store, setStore] = useState<Vendor>('woolworths');
   const [departments, setDepartments] = useState<ApiCategory[]>([]);
@@ -603,7 +603,7 @@ function CategoryModerator({ onBlacklistSuccess }: { onBlacklistSuccess: () => v
 
 // --- BLACKLIST MANAGER COMPONENT ---
 function BlacklistManager({ refreshKey, onRestoreSuccess }: { refreshKey: number, onRestoreSuccess: () => void }) {
-  const supabase = createClientComponentClient();
+
   const [blacklist, setBlacklist] = useState<BlocklistItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -684,37 +684,20 @@ function BlacklistManager({ refreshKey, onRestoreSuccess }: { refreshKey: number
   );
 }
 
+
+
 // --- USER MANAGEMENT FORM ---
-function UserAdminForm({ session }: { session: Session | null }) {
-  const supabase = createClientComponentClient();
+function UserAdminForm() {
+
   const [targetUserId, setTargetUserId] = useState('');
   const [feedback, setFeedback] = useState({ message: '', error: false });
 
   const handleSetAdminStatus = async (isAdmin: boolean) => {
     if (!targetUserId) { setFeedback({ message: 'Please enter a User UID.', error: true }); return; }
     setFeedback({ message: 'Processing...', error: false });
-
-    try {
-      // FIX 2: Use the session passed via props instead of fetching it again.
-      if (!session) throw new Error("You must be logged in to perform this action.");
-
-      const { data, error } = await supabase.functions.invoke('set-admin-claim', { 
-        headers: {
-          'Authorization': `Bearer ${session.access_token}`
-        },
-        body: { 
-          user_id: targetUserId, 
-          is_admin: isAdmin 
-        } 
-      });
-
-      if (error) throw error;
-      setFeedback({ message: data.message, error: false }); 
-      setTargetUserId('');
-
-    } catch (error: any) {
-      setFeedback({ message: error.message, error: true });
-    }
+    const { data, error } = await supabase.functions.invoke('set-admin-claim', { body: { user_id: targetUserId, is_admin: isAdmin } });
+    if (error) { setFeedback({ message: error.message, error: true }); }
+    else { setFeedback({ message: data.message, error: false }); setTargetUserId(''); }
   };
 
   return (
@@ -733,51 +716,82 @@ function UserAdminForm({ session }: { session: Session | null }) {
 }
 
 
-// --- MAIN ADMIN PAGE COMPONENT (Updated) ---
+// --- MAIN ADMIN PAGE COMPONENT (Final Version) ---
 export default function AdminPage() {
-  const supabase = createClientComponentClient();
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
-  // FIX 3: Add state to hold the session object
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  
+  // FIX: State and function to trigger data refresh in child components
   const [refreshKey, setRefreshKey] = useState(0);
-
   const handleRefresh = () => setRefreshKey(k => k + 1);
 
+  // Effect 1: Listen for auth changes to get the session.
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      // FIX 4: When auth state changes, save both the user AND the session
-      setSession(session); 
-      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
-        if (session && session.user.app_metadata?.admin === true) { 
-          setUser(session.user); 
-          setLoading(false); 
-        }
-        else if (session) { router.push('/login'); }
-      } else if (event === 'SIGNED_OUT') { router.push('/login'); }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
     });
     return () => { subscription.unsubscribe(); };
-  }, [supabase, router]);
+  }, []);
+
+  // Effect 2: Verify if the user in the session is an admin.
+  useEffect(() => {
+    // If the session object isn't determined yet, do nothing.
+    if (session === undefined) return;
+
+    // If the session is null, the user is logged out.
+    if (session === null) {
+      setLoading(false);
+      router.push('/auth/login');
+      return;
+    }
+
+    // A session exists, so let's verify their role on the server.
+    const verifyAdmin = async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke('verify-admin-status');
+        if (error) throw error;
+
+        if (data.isAdmin) {
+          setIsAdmin(true);
+        } else {
+          toast.error("You don't have permission to view this page.");
+          router.push('/dashboard');
+        }
+      } catch (e: any) {
+        toast.error(`Authorization Error: ${e.message}`);
+        router.push('/dashboard');
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    verifyAdmin();
+
+  }, [session, router]);
 
   if (loading) {
-    return <div className="min-h-screen bg-gray-900 flex items-center justify-center"><p className="text-white">Verifying access...</p></div>;
+    return (
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
+        <p className="text-white text-lg">Verifying admin access...</p>
+      </div>
+    );
   }
-
-  return user ? (
+  
+  return isAdmin ? (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-4 sm:p-6 lg:p-8">
       <div className="max-w-7xl mx-auto">
         <header className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-white">Admin Dashboard</h1>
-          <p className="mt-2 text-sm text-gray-400">Welcome, {user?.email}.</p>
+          <p className="mt-2 text-sm text-gray-400">Welcome, {session?.user?.email}.</p>
         </header>
         <main className="space-y-8">
+          {/* Now the props for these components will be defined */}
           <SocialPostManager session={session} />
           <CookbookAdminCard session={session} />
-
           <CategoryModerator onBlacklistSuccess={handleRefresh} />
           <BlacklistManager refreshKey={refreshKey} onRestoreSuccess={handleRefresh} />
-          {/* FIX 5: Pass the session down to the UserAdminForm */}
           <UserAdminForm session={session} />
         </main>
       </div>
