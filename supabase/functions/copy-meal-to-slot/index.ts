@@ -1,7 +1,8 @@
 // /supabase/functions/copy-meal-to-slot/index.ts
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { serve } from 'https://deno.land/std@0.178.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,58 +15,47 @@ serve(async (req) => {
   }
 
   try {
-    const { source_plan_item_id, target_date, target_meal_type } = await req.json();
-    if (!source_plan_item_id || !target_date || !target_meal_type) {
-      throw new Error("Missing source_plan_item_id, target_date, or target_meal_type");
-    }
-
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SERVICE_ROLE_KEY') ?? ''
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
-    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(req.headers.get('Authorization')!.replace('Bearer ', ''));
-    if (userError || !user) throw new Error("Unauthorized");
+    
+    const userAuthClient = createClient(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+        { global: { headers: { Authorization: req.headers.get('Authorization')! } } }
+    );
+    const { data: { user } } = await userAuthClient.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
 
-    // 1. Fetch the source meal to copy
-    const { data: sourceItem, error: sourceError } = await supabaseAdmin
-      .from('meal_plan_items')
-      .select('meal_id, meal_data')
-      .eq('id', source_plan_item_id)
-      .eq('user_id', user.id)
-      .single();
-    if (sourceError) throw new Error("Source meal not found.");
+    const { source_meal_id, target_date, target_meal_type, meal_data } = await req.json();
 
-    // 2. Upsert the meal into the target slot with the correct date
-    const { data: newItem, error: upsertError } = await supabaseAdmin
+    // Upsert the meal plan item for the target slot
+    const { data: upsertedItem, error } = await supabaseAdmin
       .from('meal_plan_items')
       .upsert({
         user_id: user.id,
-        date: target_date, // Use the exact date from the frontend
+        meal_id: source_meal_id,
+        date: target_date,
         meal_type: target_meal_type,
-        meal_id: sourceItem.meal_id,
-        meal_data: { ...sourceItem.meal_data, status: 'LEFTOVER' },
+        meal_data: meal_data,
       }, {
-        onConflict: 'user_id,date,meal_type'
+        onConflict: 'user_id, date, meal_type',
       })
-      .select('id, meal_data')
+      .select()
       .single();
-    if (upsertError) throw upsertError;
     
-    // 3. Return the newly created/updated item
-    const responsePayload = {
-      ...newItem.meal_data,
-      plan_item_id: newItem.id
-    };
+    if (error) throw error;
 
-    return new Response(JSON.stringify({ updatedMeal: responsePayload }), {
+    return new Response(JSON.stringify({ success: true, updatedItem: upsertedItem }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
-
-  } catch (err: any) {
+  } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 500,
     });
   }
 });
+

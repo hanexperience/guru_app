@@ -11,6 +11,14 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Helper to get the start of the week (Monday)
+function getStartOfWeek(date = new Date()) {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+  return new Date(d.setDate(diff)).toISOString().split('T')[0];
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -43,6 +51,20 @@ serve(async (req) => {
       try {
         console.log(`[Job ${jobId}] Starting SINGLE-CALL background task...`);
         
+        // --- NEW: Fetch existing meals for the week to ensure variety ---
+        const startOfWeek = getStartOfWeek();
+        const { data: existingMeals, error: existingMealsError } = await supabaseAdminClient
+            .from('meal_plan_items')
+            .select('meal_data')
+            .eq('user_id', user.id)
+            .gte('date', startOfWeek);
+
+        if (existingMealsError) {
+            console.warn(`[Job ${jobId}] Could not fetch existing meals for the week. Proceeding without them.`);
+        }
+        const existingMealNames = existingMeals?.map(item => item.meal_data?.name).filter(Boolean) || [];
+        console.log(`[Job ${jobId}] Existing meals this week: ${existingMealNames.join(', ')}`);
+
         const searchQuery = `${userPreferences.diet || ''} ${mealType} recipe using ${pantryItems.slice(0, 5).join(', ')}`.trim();
         console.log(`[Job ${jobId}] Generated search query: "${searchQuery}"`);
 
@@ -76,14 +98,20 @@ serve(async (req) => {
           - Target Calories: ~${userPreferences.calories || 2000}
           - Pantry Items to prioritize: ${pantryItems.join(', ') || 'None'}
 
+          **Meals Already in This Week's Plan:**
+          - ${existingMealNames.length > 0 ? existingMealNames.join(', ') : 'None'}
+
           **Relevant Recipes from Database (for inspiration):**
           ${JSON.stringify(retrievedRecipes, null, 2)}
 
           **Your Instructions:**
-          1.  First, analyze all the information above to decide on the best possible meal concept. Prioritize using pantry items and aligning with the user's diet. The retrieved recipes are for inspiration; you do not have to pick one directly if you can create a better one.
-          2.  Second, generate a complete recipe for that single concept.
-          3.  Respond with ONLY a single, valid JSON object with these exact keys: "name", "calories", "protein", "carbs", "fats", "ingredients" (an array of objects with a "name" key), "instructions", and "tags".
-          4.  If the database provided no relevant recipes, you MUST generate a new recipe from scratch based on the user's preferences and pantry.
+          1.  First, analyze all the information above to decide on the best possible meal concept.
+          2.  IMPORTANT: The new meal MUST be different from the "Meals Already in This Week's Plan". Ensure variety.
+          3.  Prioritize using pantry items and aligning with the user's diet. The retrieved recipes are for inspiration; you do not have to pick one directly if you can create a better one.
+          4.  Second, generate a complete recipe for that single concept.
+          5.  Respond with ONLY a single, valid JSON object with these exact keys: "name", "calories", "protein", "carbs", "fats", "ingredients" (an array of objects with a "name" key), "instructions", and "tags".
+          6.  All nutritional values (calories, protein, carbs, fats) MUST be whole numbers (integers). Please round them.
+          7.  If the database provided no relevant recipes, you MUST generate a new recipe from scratch.
         `;
         
         const finalRecipeString = await callMistralAI(finalGenerationPrompt);
