@@ -660,14 +660,15 @@ export default function SmartGroceries() {
                   });
                   break;
         
-                case "startWoolworthsBatch":
-                    setUploading(true);
-                    setUploadingStore("woolworths");
-                    totalInvoices.current = total;
-                    processedInvoices.current = 0;
-                    setProgress(0);
-                    setStatusText("");
-                    break;
+            case "startWoolworthsBatch":
+                setUploading(true);
+                setUploadingStore("woolworths");
+                // Use a fallback of 0 if 'total' is not provided
+                totalInvoices.current = total || 0; 
+                processedInvoices.current = 0;
+                setProgress(0);
+                setStatusText("");
+                break;
         
                 case "updateWoolworthsProgress":
                     const { processed } = event.data; // <-- FIX 1: Define 'processed'
