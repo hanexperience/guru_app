@@ -87,13 +87,13 @@ const MarketingPageContent = () => {
                             </div>
                         </div>
                         <div>
-                            <Link href="/auth/login">
+                            <Link href="">
                                 <motion.button
                                     className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40"
                                     whileHover={{ scale: 1.05 }}
                                     whileTap={{ scale: 0.95 }}
                                 >
-                                    Log in
+                                    COMING SOON
                                 </motion.button>
                             </Link>
                         </div>
@@ -246,7 +246,7 @@ const MarketingPageContent = () => {
                             ) : (
                                 <>
                                     <div className="hidden md:flex flex-col items-start">
-                                        <Link href="/auth/signup">
+                                        <Link href="">
                                             <motion.button 
                                                 className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" 
                                                 whileHover={{ scale: 1.05 }} 
@@ -254,7 +254,7 @@ const MarketingPageContent = () => {
                                             >
                                                 <span className="relative flex items-center gap-4">
                                                     <Zap className="w-6 h-6" />
-                                                    Sign Up for Early Access
+                                                    COMING SOON
                                                 </span>
                                             </motion.button>
                                         </Link>
@@ -343,9 +343,9 @@ const MarketingPageContent = () => {
                             <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Exclusive member rewards</span></div>
                         </div>
 
-                        <Link href="/auth/signup">
+                        <Link href="">
                             <motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-12 py-5 text-xl font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                                Start Your Free Trial (no card required)
+                                Coming Soon
                             </motion.button>
                         </Link>
                     </motion.div>
@@ -359,11 +359,11 @@ const MarketingPageContent = () => {
                             <span className="text-slate-700">Ready to Get</span>
                             <span style={{color: "#00ff9f"}}> Covered?</span>
                         </motion.h2>
-                        <Link href="/auth/signup">
+                        <Link href="">
                             <motion.button className="bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-12 py-5 text-xl font-bold text-slate-900 rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50 group" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} viewport={{ once: true }}>
                                 <span className="flex items-center gap-4">
                                     <Rocket className="w-6 h-6" />
-                                    Get Early Access
+                                    COMING SOON
                                 </span>
                             </motion.button>
                         </Link>
