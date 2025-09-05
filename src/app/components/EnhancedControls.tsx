@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, FC, ReactNode } from "react";
 import Image from 'next/image';
-import { Filter, Star, Sparkles, CheckSquare, XSquare, ChevronDown, Percent, Zap, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
+import { Filter, Star, Sparkles, CheckSquare, XSquare, ChevronDown, Percent, RefreshCw, Zap, BadgePercent, ShoppingCart, TrendingUp, BarChart3, ChevronRight } from "lucide-react";
 import GrocerySearch from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "../smart_groceries/ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
@@ -63,6 +63,8 @@ interface EnhancedControlsProps {
   onSpecialsCategoryChange: (level: number, id: number | null) => void;
   activeShopCategoryId: number | null;
   onSpecialsSearchSubmit: (query: string) => void;
+  onStartWoolworthsSync: () => void;
+  onStartColesSync: () => void;
 }
 
 export default function EnhancedControls({
@@ -87,6 +89,8 @@ export default function EnhancedControls({
   onSpecialsCategoryChange,
   activeShopCategoryId,
   onSpecialsSearchSubmit,
+  onStartWoolworthsSync,
+  onStartColesSync,
 }: EnhancedControlsProps) {
 
   const isMobileApp = useIsMobileApp();
@@ -382,7 +386,33 @@ export default function EnhancedControls({
               isPastOrdersView={isPastOrdersView}
             />
           )}
-
+          <div className={`border-t p-4 ${isDark ? 'border-gray-700 bg-gray-800' : 'border-gray-200 bg-gray-50'}`}>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <RefreshCw className={`w-5 h-5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`} />
+                            <div>
+                                <h4 className={`font-semibold ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>Update Purchase History</h4>
+                                <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>Sync your latest invoices to get the freshest insights.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <button 
+                                onClick={onStartWoolworthsSync}
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors transform hover:scale-105"
+                            >
+                                <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />
+                                <span>Sync Woolworths</span>
+                            </button>
+                            <button 
+                                onClick={onStartColesSync}
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors transform hover:scale-105"
+                            >
+                                <Image src={ColesLogo} alt="Coles" width={16} height={16} />
+                                <span>Sync Coles</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
         </div>
       </div>
     </div>

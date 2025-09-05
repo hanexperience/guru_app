@@ -207,7 +207,7 @@ export default function GrocerySearch({
       />
 
       {isOpen && (
-        <div className={`absolute top-full left-0 right-0 shadow-lg max-h-[450px] overflow-y-auto z-10 mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className={`absolute top-full left-0 right-0 shadow-lg max-h-[450px] overflow-y-auto z-30 mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           {loading ? (
             <LoadingSkeleton />
           ) : (

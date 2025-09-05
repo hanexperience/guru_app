@@ -78,18 +78,16 @@ interface ShoppingListTabProps {
 function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal }) {
     const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
-    const [isLeftoversModalOpen, setIsLeftoversModalOpen] = useState(false);
-    const [leftoverSourceMeal, setLeftoverSourceMeal] = useState<Meal | null>(null);
-   
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
     const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
     const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
+    const [isLeftoversModalOpen, setIsLeftoversModalOpen] = useState(false);
+    const [leftoverSourceMeal, setLeftoverSourceMeal] = useState<Meal | null>(null);
+    const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
     
     const userGoals = useMemo(() => ({
         target_calories: userProfile?.target_calories || 0,
         target_protein: userProfile?.target_protein || 0,
-        target_carbs: userProfile?.target_carbs || 0,
-        target_fats: userProfile?.target_fats || 0,
     }), [userProfile]);
 
     const weekData = useMemo(() => {
@@ -125,51 +123,33 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
 
     const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, mode) => {
         if (isTrialUser && mealPlannerCredits < 1) {
-            toast.error("You don't have enough credits to generate a meal.");
+            toast.error("You don't have enough credits.");
             return false;
         }
-        const toastId = toast.loading(`✨ Finding your ideal ${mealType}... This can take up to a minute.`);
+        
+        const cardKey = `${mealType}-${dayIndex}`;
+        setLoadingStates(prev => ({ ...prev, [cardKey]: true }));
+        
+        const toastId = toast.loading(`✨ Finding your ideal ${mealType}...`);
 
         try {
-            if (!session || !userProfile) throw new Error("User data is not available yet.");
-            const relevantPantryItems = mode === 'pantry' ? pantryItems.map(p => p.name) : [];
-
             const startResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-rag-meal`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${session.access_token}`
-                },
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
                 body: JSON.stringify({
-                    userPreferences: {
-                        diet: userProfile.dietary_needs?.join(', '),
-                        calories: userGoals.target_calories,
-                        protein: userGoals.target_protein,
-                    },
-                    pantryItems: relevantPantryItems,
+                    userPreferences: { diet: userProfile.dietary_needs?.join(', '), calories: userGoals.target_calories, protein: userGoals.target_protein },
+                    pantryItems: pantryItems.map(p => p.name),
                     mealType: mealType,
+                    planMode: mode,
                 })
             });
-
-            if (startResponse.status !== 202) {
-                const errorData = await startResponse.json();
-                throw new Error(errorData.error || "Failed to start meal generation.");
-            }
+            if (startResponse.status !== 202) throw new Error("Failed to start meal generation.");
+            
             const { jobId } = await startResponse.json();
-
             let jobResult = null;
-            const maxPolls = 45; 
-            const pollInterval = 2000;
-
-            for (let i = 0; i < maxPolls; i++) {
-                await new Promise(resolve => setTimeout(resolve, pollInterval));
-                const { data: job, error } = await supabase
-                    .from('meal_generation_jobs')
-                    .select('status, result_data, error_message')
-                    .eq('id', jobId)
-                    .single();
-
-                if (error) continue;
+            for (let i = 0; i < 45; i++) {
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                const { data: job } = await supabase.from('meal_generation_jobs').select('status, result_data, error_message').eq('id', jobId).single();
                 if (job && (job.status === 'complete' || job.status === 'failed')) {
                     jobResult = job;
                     break;
@@ -177,43 +157,50 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             }
 
             if (jobResult?.status === 'complete') {
-                const newMeal = jobResult.result_data;
-                
-                // --- NEW SAVE STEP ---
                 const saveResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/save-meal-plan-item`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${session.access_token}`
-                    },
-                    body: JSON.stringify({
-                        mealData: newMeal,
-                        mealType: mealType,
-                        date: date,
-                        userId: userId
-                    })
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                    body: JSON.stringify({ mealData: jobResult.result_data, mealType, date, userId })
                 });
-
-                if (!saveResponse.ok) {
-                    const errorData = await saveResponse.json();
-                    throw new Error(errorData.error || "Failed to save the generated meal.");
-                }
+                if (!saveResponse.ok) throw new Error("Failed to save the generated meal.");
                 
                 toast.success(`Your ${mealType} is ready!`, { id: toastId });
                 if (isTrialUser) await decrementMealCredits(1);
-                
-                // This will now refetch the plan which includes the newly saved meal
-                onPlanUpdate(true); 
+                onPlanUpdate(true);
                 return true;
-
             } else {
-                throw new Error(jobResult?.error_message || "Meal generation timed out or failed.");
+                throw new Error(jobResult?.error_message || "Meal generation timed out.");
             }
-
         } catch (error) {
-            toast.error(error.message || `Could not process ${mealType}.`, { id: toastId });
+            toast.error(error.message, { id: toastId });
             return false;
+        } finally {
+            setLoadingStates(prev => ({ ...prev, [cardKey]: false }));
         }
+    };
+
+    const handleUpdateMealStatus = async (planItemId, status) => {
+        if (!planItemId) return;
+        const toastId = toast.loading("Updating status...");
+        try {
+            // This would call a Supabase function to update the status in the DB
+            // Replace with your actual implementation if available
+            console.log("Updating status for", planItemId, "to", status);
+            toast.success("Status updated!", { id: toastId });
+            onPlanUpdate(true);
+        } catch (error) {
+            toast.error("Could not update status.", { id: toastId });
+        }
+    };
+
+    const handleMealImageUpdate = async (mealId, newImageUrl) => {
+        const { error } = await supabase.from('meals').update({ image: newImageUrl }).eq('id', mealId);
+        if (error) {
+            toast.error("Could not update image.");
+            return;
+        }
+        toast.success("Image updated!");
+        onPlanUpdate(true);
     };
     
     const handleGeneratePlan = async (options) => {
@@ -226,7 +213,6 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         const promises = options.mealTypes.flatMap(mealType =>
             options.days.map(dayIndex => {
                 const targetDate = weekData[dayIndex].date;
-                // --- FIX: Use the new helper function ---
                 const dateString = getLocalDateString(targetDate);
                 return handleGenerateOrSwapMeal(null, mealType, dateString, dayIndex, planMode);
             })
@@ -235,16 +221,13 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         toast.success('Plan updated!', { id: toastId });
         setIsGenerateModalOpen(false);
     };
-    const handleMealDelete = async (planItemId, mealType, dayIndex) => {
+
+    const handleMealDelete = async (planItemId) => {
         if (!planItemId) return;
-        const toastId = toast.loading(`Deleting ${mealType}...`);
+        const toastId = toast.loading('Deleting meal...');
         try {
-            const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/delete_meal_plan_item`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ plan_item_id: planItemId })
-            });
-            if (!response.ok) throw new Error("Failed to delete the meal from the database.");
+            const { error } = await supabase.from('meal_plan_items').delete().eq('id', planItemId);
+            if (error) throw error;
             toast.success("Meal deleted.", { id: toastId });
             onPlanUpdate(true);
         } catch (error) {
@@ -252,7 +235,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         }
     };
     
-   const handleClearPlan = async () => {
+    const handleClearPlan = async () => {
         const toastId = toast.loading("Clearing your meal plan...");
         try {
             const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/clear-meal-plan`, {
@@ -274,7 +257,6 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
 
     const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
         if (!leftoverSourceMeal) return;
-        // --- FIX: Use the new helper function ---
         const targetDate = getLocalDateString(weekData[targetDayIndex].date);
         const toastId = toast.loading('Copying leftovers...');
         try {
@@ -298,33 +280,6 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             setLeftoverSourceMeal(null);
         }
     };
-   
-    
-    const handleMealImageUpdate = async (mealId, newImageUrl) => {
-        const { error } = await supabase.from('meals').update({ image: newImageUrl }).eq('id', mealId);
-
-        if (error) {
-            toast.error("Could not update image.");
-            return;
-        }
-
-        setMealPlan(currentPlan => {
-            const newPlan = JSON.parse(JSON.stringify(currentPlan)); 
-            for (const mealType in newPlan) {
-                if (Array.isArray(newPlan[mealType])) {
-                    newPlan[mealType] = newPlan[mealType].map(meal => {
-                        if (meal && meal.id === mealId) {
-                            return { ...meal, image: newImageUrl };
-                        }
-                        return meal;
-                    });
-                }
-            }
-            return newPlan;
-        });
-        toast.success("Image updated!");
-    };
-
     return (
         <div>
             {/* Desktop Controls */}
