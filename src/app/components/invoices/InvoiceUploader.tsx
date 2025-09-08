@@ -154,7 +154,6 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
         setUploading(false);
         setCompletedStore("coles");
         setShowCompletionPrompt(true);
-        if (onSuccess) onSuccess();
       }, 1500);
 
       setColesTotal(0);
@@ -248,7 +247,6 @@ useEffect(() => {
                         setUploading(false);
                         setCompletedStore("coles");
                         setShowCompletionPrompt(true);
-                        if (onSuccess) onSuccess();
                     }, 1000);
 
                 } catch (error: any) {
@@ -331,7 +329,6 @@ useEffect(() => {
                         setShowCompletionPrompt(true);
                     }, 1000);
                     
-                    if (onSuccess) onSuccess();
                 })
                 .catch(err => {
                     console.error("Error sending scraped data to backend:", err);

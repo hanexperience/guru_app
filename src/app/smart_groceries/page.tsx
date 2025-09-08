@@ -201,7 +201,7 @@ export default function SmartGroceries() {
   const [selectedSpecialsCategoryId, setSelectedSpecialsCategoryId] = useState<number | null>(null);
   const [selectedSpecialsSubCategoryId, setSelectedSpecialsSubCategoryId] = useState<number | null>(null);
   const [activeSpecialsCategoryId, setActiveSpecialsCategoryId] = useState<number | null>(null);
-
+  const [uploadProcessed, setUploadProcessed] = useState(0);
   const effectiveCompleteSetup = (extensionInstalled || isMobileApp) && onboardingComplete && totalInvoices > 0;
 
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
@@ -552,99 +552,91 @@ export default function SmartGroceries() {
 
     // ✅ FIX: Added the core message handling logic from InvoiceUploader
     useEffect(() => {
-      const handleMessage = async (event: MessageEvent) => {
-        if (event.source !== window || !event.data.action) return;
-        const { action, total, invoice_id, base64Pdf, site, loginUrl, data, status, message, processed, text } = event.data;
-        
-        console.log('[React] Received message from extension:', event.data);
+const handleMessage = async (event: MessageEvent) => {
+    if (event.source !== window || !event.data.action) return;
+    const { action, total, message, processed, text, status, data, site, loginUrl } = event.data;
+    
+    console.log('[React] Received message from extension:', event.data);
 
+    switch (action) {
+        case "startWoolworthsBatch":
+        case "startColesBatch":
+            setUploadTotal(total);
+            setUploadProcessed(0);
+            setStatusText(`Found ${total} invoices. Collecting...`);
+            setProgress(15);
+            break;
+
+        case "updateWoolworthsProgress":
+            setUploadProcessed(processed);
+            if (uploadTotal > 0) {
+                const newProgress = 15 + (processed / total) * 60;
+                setProgress(newProgress);
+                setStatusText(`Scraping ${processed} of ${total} invoices...`);
+            }
+            break;
+
+        case "setWoolworthsStatus":
+            setStatusText(text);
+            setProgress(75);
+            break;
         
-              switch (action) {
-                case "startColesBatch":
-                    totalInvoices.current = total;
-                    processedInvoices.current = 0;
-                    invoiceBatch.current = [];
-                    setColesTotal(total);
-                    setStatusText(`Found ${total} invoices. Collecting...`);
-                    setProgress(15);
-                    break;
-        
-                case "processColesInvoiceBase64":
-                    invoiceBatch.current.push({ invoice_id, base64Pdf });
-                    processedInvoices.current++;
+        case "woolworthsSyncComplete":
+            if (status === 'success' && data) {
+                if (!session?.access_token) {
+                    toast.error("Authentication error. Please refresh and try again.");
+                    setUploading(false);
+                    return; 
+                }
+                setStatusText("Saving scraped data to your account...");
+                setProgress(80);
+                fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                    body: JSON.stringify({ orders: data })
+                })
+                .then(res => {
+                    if (!res.ok) return res.json().then(err => { throw new Error(err.error || 'Backend failed') });
+                    return res.json();
+                })
+                .then(() => {
+                    toast.success('Woolworths history synced successfully! ✨');
+                    setProgress(100);
+                    setStatusText("Analysis complete!");
                     
-                    const collectionProgress = 15 + (processedInvoices.current / totalInvoices.current) * 35;
-                    setProgress(collectionProgress);
-                    setStatusText(`Collected ${processedInvoices.current} / ${totalInvoices.current} invoices...`);
-        
-                    if (processedInvoices.current === totalInvoices.current) {
-                        if (!authToken) {
-                            toast.error("Authentication error. Cannot proceed.");
-                            setUploading(false);
-                            return;
-                        }
-                        
-                        setStatusText("Adding invoices to the processing queue...");
-                        setProgress(50);
-        
-                        try {
-                            const enqueueRes = await fetch(`${RAILWAY_URL}/enqueue_coles_batch`, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${authToken}` },
-                                body: JSON.stringify({ invoices: invoiceBatch.current })
-                            });
-        
-                            if (!enqueueRes.ok) {
-                                const errorData = await enqueueRes.json();
-                                throw new Error(errorData.error || "Failed to add invoices to the queue.");
-                            }
-                            
-                            const enqueueData = await enqueueRes.json();
-                            const enqueuedCount = enqueueData.enqueued_count || 0;
-        
-                            if (enqueuedCount === 0) {
-                                toast.error("No new invoices were found to process.");
-                                setUploading(false);
-                                return;
-                            }
-                            
-                            setStatusText(`Starting processing of ${enqueuedCount} invoices...`);
-                            let successCount = 0;
-                            for (let i = 0; i < enqueuedCount; i++) {
-                                const processRes = await fetch(`${RAILWAY_URL}/process_one_pending_coles`, {
-                                    method: "POST",
-                                    headers: { "Authorization": `Bearer ${authToken}` }
-                                });
-                                if (processRes.ok) {
-                                    successCount++;
-                                }
-                                const processingProgress = 50 + ((i + 1) / enqueuedCount) * 50;
-                                setProgress(processingProgress);
-                                setStatusText(`Processed ${i + 1} of ${enqueuedCount} invoices...`);
-                            }
-        
-                            setStatusText("Analysis complete!");
-                            if (successCount < enqueuedCount) {
-                                toast.error(`${enqueuedCount - successCount} invoices failed to process.`);
-                            } else {
-                                toast.success("All invoices processed successfully!");
-                            }
-        
-                            setTimeout(() => {
-                                setUploading(false);
-                                setCompletedStore("coles");
-                                setShowCompletionPrompt(true);
-                                if (handleSyncSuccess) handleSyncSuccess();
-                            }, 1000);
-        
-                        } catch (error: any) {
-                            console.error("[React] Error during batch processing:", error);
-                            toast.error(error.message || "An error occurred.");
-                            setUploading(false);
-                        }
-                    }
-                    break;            
+                    setTimeout(() => {
+                        setUploading(false);
+                        setCompletedStore("woolworths");
+                        setShowCompletionPrompt(true);
+                    }, 1000);
                     
+                    handleSyncSuccess();
+                })
+                .catch(err => {
+                    console.error("Error sending scraped data to backend:", err);
+                    toast.error(err.message || 'An error occurred during sync.');
+                    setUploading(false);
+                });
+            } else {
+                toast.error(message || 'An error occurred during Woolworths sync.');
+                setUploading(false);
+            }
+            break;
+
+        case "loginRequired":
+            setUploading(false);
+            setUploadingStore(null);
+            setPromptConfig({
+                title: `Login Required`,
+                message: (<>Please log in to your <strong>{site}</strong> account to continue.<br /><br />We'll open their official website for you in a new tab.</>),
+                actionLabel: `Open ${site} Login Page`,
+                gradientClass: site === 'Coles' ? 'bg-gradient-to-br from-red-400 to-pink-600' : 'bg-gradient-to-br from-green-400 to-emerald-600',
+                onConfirm: () => {
+                window.open(loginUrl, '_blank');
+                setPromptConfig(null);
+                },
+            });
+            break;                    
                 case "loginRequired":
                   setUploading(false);
                   setUploadingStore(null);
