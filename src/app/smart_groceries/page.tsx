@@ -149,7 +149,7 @@ export default function SmartGroceries() {
   } = useCart();
 
   // --- STATE MANAGEMENT ---
-  const [viewMode, setViewMode] = useState<AppViewMode>("predicted");
+  const [viewMode, setViewMode] = useState<AppViewMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [extensionInstalled, setExtensionInstalled] = useState(false);
@@ -227,6 +227,18 @@ export default function SmartGroceries() {
     const totalInvoicesRef = useRef(0); // Renamed to avoid conflict with state
     const processedInvoices = useRef(0);
     const invoiceBatch = useRef<{invoice_id: string; base64Pdf: string}[]>([]);
+
+    useEffect(() => {
+        // <<< FIX 1 of 2: Wait until the session is loaded to prevent a race condition.
+        // This stops products from showing on initial mobile load.
+        if (sessionLoading) return;
+
+        if (!isMobileApp && viewMode === null) {
+          setViewMode("predicted");
+        }
+    }, [isMobileApp, viewMode, sessionLoading]);
+
+
   // --- REVISED AND FIXED FUNCTION 2: Apply user preference to ALL vendor filters ---
   useEffect(() => {
     if (!userId) return;
@@ -1193,7 +1205,8 @@ const handleMessage = async (event: MessageEvent) => {
                     onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
                   />
                </div>
-              <div id="main-content-area" className="mt-6">
+              {/* <<< FIX 2 of 2: Reduce the top margin to fix the awkward gap. */}
+              <div id="main-content-area">
                 {viewMode === 'predicted' && renderPredictedView()}
                 {viewMode === 'shop' && renderShopView()}
                 {viewMode === 'specials' && renderSpecialsView()}
@@ -1210,4 +1223,3 @@ const handleMessage = async (event: MessageEvent) => {
     </div>
   );
 }
-

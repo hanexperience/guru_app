@@ -2,7 +2,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import { format, parseISO, isBefore, addDays, differenceInDays } from "date-fns";
 import { motion, AnimatePresence } from 'framer-motion';
-import { Session, createClient } from '@supabase/supabase-js';
+import { type Session } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
 import {
   Check,
   Edit2,
@@ -18,8 +19,8 @@ import {
 // The function name, as deployed in Supabase
 const PANTRY_FUNCTION_NAME = 'pantry-manager';
 
-// Initialize Supabase client inside the component file
-const supabase = createClient(
+// Initialize Supabase client inside the component file using the correct SSR package
+const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
@@ -95,42 +96,41 @@ export default function PantryManager({ isActive }) {
       setDataLoading(false);
     }
   };
-
+  
   useEffect(() => {
-    // Fetch data only when the tab becomes active for the first time with a valid user.
-    if (isActive && !hasFetched.current && session?.user.id) {
+    if (isActive && !hasFetched.current && session) {
+      console.log("Session found and tab is active, fetching pantry items...");
       fetchPantryItems();
-      hasFetched.current = true; // Mark as fetched to prevent re-fetching on session refreshes.
+      hasFetched.current = true;
     }
 
-    // If the user logs out, reset the fetched status so it re-fetches for the next user.
-    if (!session?.user.id) {
+    if (!session) {
       hasFetched.current = false;
       setItems([]);
     }
-  }, [isActive, session?.user.id]); // Depend on the stable user ID, not the entire session object.
+  }, [isActive, session]);
   
   const today = new Date();
   const soonThreshold = addDays(today, 7);
 
   const callApi = async (body: object, successCallback?: () => void) => {
     if (!session) return;
-
     try {
       const { error: invokeError } = await supabase.functions.invoke(PANTRY_FUNCTION_NAME, {
-        method: 'POST',
-        body: body,
+        method: 'POST', body: body,
       });
-
       if (invokeError) throw new Error(invokeError.message);
-      
       if (successCallback) successCallback();
-
     } catch (err: any) {
       alert(`An error occurred: ${err.message}`);
-      fetchPantryItems(); // Refetch to sync state on error
+      fetchPantryItems();
     }
   };
+  
+  const manualRefetch = () => {
+      console.log("Manual refetch triggered!");
+      fetchPantryItems();
+  }
 
   const updateItemExpiration = () => {
     if (!editing) return;
@@ -141,7 +141,7 @@ export default function PantryManager({ isActive }) {
   
   const resetItemToEstimate = (name: string) => {
     setEditing(null);
-    callApi({ item_name: name, expiration_date: null }, fetchPantryItems); // Refetch on success
+    callApi({ item_name: name, expiration_date: null }, fetchPantryItems);
   };
 
   const addNewItem = () => {
@@ -152,12 +152,11 @@ export default function PantryManager({ isActive }) {
         is_estimate: !newItemDate,
         last_purchased: new Date().toISOString().split('T')[0]
     };
-    
     setItems(curr => [...curr, newItem]);
     setShowAddForm(false);
     setNewItemName("");
     setNewItemDate("");
-    callApi({ item_name: newItemName, expiration_date: newItemDate || null });
+    callApi({ item_name: newItemName, expiration_date: newItemDate || null }, manualRefetch);
   };
 
   const removeItem = (name: string) => {
@@ -198,7 +197,6 @@ export default function PantryManager({ isActive }) {
     if (activeView === 'expiring') dataSet = sortedExpiringItems;
     if (activeView === 'all') dataSet = allItems;
     if (activeView === 'expired') dataSet = expiredItems;
-
     if (dataSet.length > 0) {
       return (
         <table className="w-full text-sm border-collapse">
@@ -230,7 +228,6 @@ export default function PantryManager({ isActive }) {
         </table>
       );
     }
-    
     let message = "No items in this category.";
     if (activeView === 'expired') message = "No expired items. Great job! 👍";
     if (activeView === 'expiring') message = "Nothing is expiring soon. You're all caught up!";
@@ -249,32 +246,18 @@ export default function PantryManager({ isActive }) {
             Pantry Manager
           </h2>
           <div className="flex flex-wrap gap-2">
-             <button 
-              onClick={() => setActiveView('expiring')}
-              className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors border ${activeView === 'expiring' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white hover:bg-gray-100 text-gray-600'}`}
-            ><Clock size={16} /> Expiring ({expiringItems.length})</button>
-            <button 
-              onClick={() => setActiveView('all')}
-              className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors border ${activeView === 'all' ? 'bg-blue-500 text-white border-blue-500' : 'bg-white hover:bg-gray-100 text-gray-600'}`}
-            ><ShoppingBag size={16} /> All Items ({list.length})</button>
-            <button 
-              onClick={() => setActiveView('expired')}
-              className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors border ${activeView === 'expired' ? 'bg-red-500 text-white border-red-500' : 'bg-white hover:bg-gray-100 text-gray-600'}`}
-            ><AlertTriangle size={16} /> Expired ({expiredItems.length})</button>
-            <button 
-              onClick={() => setShowAddForm(!showAddForm)}
-              className="bg-gradient-to-r from-green-400 to-teal-400 px-4 py-2 rounded-lg flex items-center gap-2 text-white shadow"
-            ><Plus size={16} /> Add Item</button>
+             <button onClick={() => setActiveView('expiring')} className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors border ${activeView === 'expiring' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white hover:bg-gray-100 text-gray-600'}`}><Clock size={16} /> Expiring ({expiringItems.length})</button>
+            <button onClick={() => setActiveView('all')} className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors border ${activeView === 'all' ? 'bg-blue-500 text-white border-blue-500' : 'bg-white hover:bg-gray-100 text-gray-600'}`}><ShoppingBag size={16} /> All Items ({list.length})</button>
+            <button onClick={() => setActiveView('expired')} className={`px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors border ${activeView === 'expired' ? 'bg-red-500 text-white border-red-500' : 'bg-white hover:bg-gray-100 text-gray-600'}`}><AlertTriangle size={16} /> Expired ({expiredItems.length})</button>
+            <button onClick={manualRefetch} className="bg-white px-4 py-2 rounded-lg flex items-center gap-2 text-gray-600 shadow-sm border hover:bg-gray-100"><RefreshCcw size={16} /> Refresh</button>
+            <button onClick={() => setShowAddForm(!showAddForm)} className="bg-gradient-to-r from-green-400 to-teal-400 px-4 py-2 rounded-lg flex items-center gap-2 text-white shadow"><Plus size={16} /> Add Item</button>
           </div>
         </div>
       </div>
 
       <AnimatePresence>
         {showAddForm && (
-          <motion.div 
-            initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-            className="mb-6 bg-white rounded-xl border border-gray-200 p-4 shadow-sm"
-          >
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mb-6 bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm text-gray-500 mb-1">Item Name</label>
@@ -308,11 +291,7 @@ function PantryItemRow({ name, expiration_date, last_purchased, is_estimate, ima
     <tr className="border-t border-gray-200 hover:bg-gray-50 transition-colors">
       <td className="p-3">
         <div className="flex items-center gap-4">
-          <img 
-            src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff`} 
-            alt={name} 
-            className="w-12 h-12 rounded-lg object-cover bg-gray-100"
-          />
+          <img src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff`} alt={name} className="w-12 h-12 rounded-lg object-cover bg-gray-100"/>
           <div className="flex flex-col">
             <span className="font-medium text-gray-800">{name}</span>
             {last_purchased && <span className="text-xs text-gray-500">Purchased: {format(parseISO(last_purchased), "MMM d, yyyy")}</span>}
@@ -320,14 +299,10 @@ function PantryItemRow({ name, expiration_date, last_purchased, is_estimate, ima
         </div>
       </td>
       <td className="p-3">
-        {editing ? (
-          <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 w-full"/>
-        ) : (
+        {editing ? (<input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 w-full"/>) : (
           <div className="flex items-center gap-2">
             <span className="font-mono text-gray-700">{expiration_date ? format(parseISO(expiration_date), "MMM d, yyyy") : "—"}</span>
-            {is_estimate && expiration_date && (
-                <span title="This is an automatically generated estimate. Click edit to set a specific date." className="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full cursor-help">ESTIMATE</span>
-            )}
+            {is_estimate && expiration_date && (<span title="This is an automatically generated estimate." className="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full cursor-help">ESTIMATE</span>)}
           </div>
         )}
       </td>

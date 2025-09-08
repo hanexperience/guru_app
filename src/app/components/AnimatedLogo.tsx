@@ -31,7 +31,7 @@ export default function AnimatedLogo() {
         d="M225,150 A75,75 0 1,0 75,150 A75,75 0 1,0 225,150" 
         fill="none"
         stroke="white"
-        strokeWidth="6"
+        strokeWidth="12"   // increased from 6 to 12
         strokeLinecap="round"
         strokeLinejoin="round"
         transform="rotate(-115 150 150)"

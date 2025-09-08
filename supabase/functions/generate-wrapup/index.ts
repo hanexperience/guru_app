@@ -67,7 +67,7 @@ serve(async (req) => {
     console.log('[Database] Fetching user preferences.')
     const { data: userPrefsArr, error: userPrefsError } = await supabaseAdmin
       .from('users')
-      .select('diet_type, goals, medical_conditions, grocery_budget, meal_preferences')
+      .select('dietary_needs, goals, medical_conditions, grocery_budget, meal_preferences')
       .eq('user_id', user.id)
 
     if (userPrefsError) throw userPrefsError
