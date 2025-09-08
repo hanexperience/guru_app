@@ -181,31 +181,31 @@ export default function SocialPromo({
         setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'shareInstagram'] : prev.filter(a => a !== 'shareInstagram')),
       });
     }    
-    const facebookUrl = findPostUrl('facebook');
-    if (facebookUrl) list.push({
-      key: 'shareFacebook',
-      title: 'Share on Facebook',
-      ptsLabel: `${sharePointsFacebook} PTS`,
-      desc: 'Share our latest update on Facebook!',
-      icon: <Facebook size={40} />,
-      link: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(facebookUrl)}`,
-      points: sharePointsFacebook,
-      done: completedActions.includes('shareFacebook'),
-      setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'shareFacebook'] : prev.filter(a => a !== 'shareFacebook')),
-    });
+    //const facebookUrl = findPostUrl('facebook');
+    //if (facebookUrl) list.push({
+      //key: 'shareFacebook',
+      //title: 'Share on Facebook',
+      //ptsLabel: `${sharePointsFacebook} PTS`,
+      //desc: 'Share our latest update on Facebook!',
+      //icon: <Facebook size={40} />,
+      //link: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(facebookUrl)}`,
+      //points: sharePointsFacebook,
+      //done: completedActions.includes('shareFacebook'),
+      //setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'shareFacebook'] : prev.filter(a => a !== 'shareFacebook')),
+    //});
 
-    const twitterUrl = findPostUrl('twitter');
-    if (twitterUrl) list.push({
-      key: 'shareTwitter',
-      title: 'Share on X',
-      ptsLabel: `${sharePointsTwitter} PTS`,
-      desc: 'Retweet our latest news and earn points!',
-      icon: <Twitter size={40} />,
-      link: `https://twitter.com/intent/tweet?url=${encodeURIComponent(twitterUrl)}`,
-      points: sharePointsTwitter,
-      done: completedActions.includes('shareTwitter'),
-      setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'shareTwitter'] : prev.filter(a => a !== 'shareTwitter')),
-    });
+    //const twitterUrl = findPostUrl('twitter');
+    //if (twitterUrl) list.push({
+      //key: 'shareTwitter',
+      //title: 'Share on X',
+      //ptsLabel: `${sharePointsTwitter} PTS`,
+      //desc: 'Retweet our latest news and earn points!',
+      //icon: <Twitter size={40} />,
+      //link: `https://twitter.com/intent/tweet?url=${encodeURIComponent(twitterUrl)}`,
+      //points: sharePointsTwitter,
+      //done: completedActions.includes('shareTwitter'),
+      //setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'shareTwitter'] : prev.filter(a => a !== 'shareTwitter')),
+    //});
     
     list.push({
       key: 'followInstagram',
@@ -219,17 +219,17 @@ export default function SocialPromo({
       setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'followInstagram'] : prev.filter(a => a !== 'followInstagram')),
     });
 
-    list.push({
-      key: 'followTwitter',
-      title: 'Follow Us on X',
-      ptsLabel: `${followPointsTwitter} PTS`,
-      desc: 'Earn points by following our X account.',
-      icon: <Twitter size={40} />,
-      link: followLinkTwitter,
-      points: followPointsTwitter,
-      done: completedActions.includes('followTwitter'),
-      setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'followTwitter'] : prev.filter(a => a !== 'followTwitter')),
-    });
+    //list.push({
+      //key: 'followTwitter',
+      //title: 'Follow Us on X',
+      //ptsLabel: `${followPointsTwitter} PTS`,
+      //desc: 'Earn points by following our X account.',
+      //icon: <Twitter size={40} />,
+      //link: followLinkTwitter,
+      //points: followPointsTwitter,
+      //done: completedActions.includes('followTwitter'),
+      //setter: (isDone) => setCompletedActions(prev => isDone ? [...prev, 'followTwitter'] : prev.filter(a => a !== 'followTwitter')),
+    //});
 
     return list;
   }, [completedActions, socialPosts, followLinkInstagram, followLinkTwitter, followPointsInstagram, followPointsTwitter, sharePointsFacebook, sharePointsInstagram, sharePointsTwitter]);
