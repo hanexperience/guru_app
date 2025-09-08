@@ -14,7 +14,8 @@ const POINTS_MAP = {
     "shareGeneric": 50,
     "followInstagram": 50,
     "shareFacebook": 50,
-    "shareTwitter": 50, // FIX: Add the new action type here
+    "shareTwitter": 50,
+    "shareInstagram": 50, // Add this line
 };
 
 serve(async (req) => {
@@ -24,11 +25,15 @@ serve(async (req) => {
 
   try {
     const { action_type } = await req.json();
+    console.log(`Received action_type: ${action_type}`);
+
     if (!action_type || !(action_type in POINTS_MAP)) {
+      console.error(`Invalid action_type received: ${action_type}`);
       throw new Error('Missing or invalid parameter: action_type');
     }
 
     const points_to_add = POINTS_MAP[action_type];
+    console.log(`Action type ${action_type} maps to ${points_to_add} points.`);
 
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -39,6 +44,7 @@ serve(async (req) => {
     const authHeader = req.headers.get('Authorization')!
     const { data: { user } } = await supabaseAdmin.auth.getUser(authHeader.replace('Bearer ', ''))
     if (!user) throw new Error("User not found")
+    console.log(`Authenticated user: ${user.id}`);
 
     // Call the database function to handle the transaction safely
     const { data, error } = await supabaseAdmin.rpc('record_social_and_award_points', {
@@ -54,6 +60,7 @@ serve(async (req) => {
       status: 200,
     })
   } catch (err: any) {
+    console.error(`Error in function: ${err.message}`);
     return new Response(JSON.stringify({ error: err.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
