@@ -161,18 +161,36 @@ const DesktopContextHeader = ({
         <div className={`flex items-center rounded-lg border overflow-hidden ${isDarkTheme ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}>
           <div className={`px-3 py-2 text-xs font-semibold border-r ${isDarkTheme ? `bg-gray-600 text-gray-300 border-gray-500` : `bg-gray-200 text-gray-600 border-gray-300`}`}>{headerTitle}</div>
           <div className="flex flex-col sm:flex-row flex-1">
-            {currentViewMode === "predicted" ? (
-              (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setPredictedVendorFilter(vendor)} className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${predictedVendorFilter === vendor ? `bg-blue-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}{vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}{vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}</button>))
-            ) : (currentViewMode === "shop" || currentViewMode === "specials") && setSpecialsStore ? (() => {
-                const activeVendor = currentViewMode === 'shop' ? shopVendor : specialsStore;
-                const setVendor = currentViewMode === 'shop' ? setShopVendor : setSpecialsStore;
-                const activeBg = currentViewMode === 'shop' ? 'bg-emerald-500' : 'bg-orange-500';
-                return (["woolworths", "coles"] as Vendor[]).map(vendor => (<button key={vendor} onClick={() => setVendor(vendor)} className={`flex items-center gap-2 px-4 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${activeVendor === vendor ? `${activeBg} text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}{vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</button>))
-            })()
-            : (
-              (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setComparisonStoreFilter(vendor)} className={`flex items-center gap-2 px-3 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${comparisonStoreFilter === vendor ? `bg-purple-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor !== 'all' && <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={16} height={16} />}<span className="whitespace-nowrap">{comparisonFilterLabels[vendor]}</span></button>))
-            )}
-          </div>
+              {currentViewMode === "predicted" ? (
+                (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setPredictedVendorFilter(vendor)} className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${predictedVendorFilter === vendor ? `bg-blue-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}{vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}{vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}</button>))
+              ) : currentViewMode === "shop" ? (
+                (["woolworths", "coles"] as Vendor[]).map(vendor => (
+                    <button 
+                      key={vendor} 
+                      onClick={() => setShopVendor(vendor)} 
+                      className={`flex items-center gap-2 px-4 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${shopVendor === vendor ? 'bg-emerald-500 text-white' : isDarkTheme ? 'text-gray-300 hover:bg-gray-600' : 'text-gray-700 hover:bg-gray-100'}`}
+                    >
+                      {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}
+                      {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}
+                      {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
+                    </button>
+                  ))
+              ) : currentViewMode === "specials" && setSpecialsStore ? (
+                (["woolworths", "coles"] as Vendor[]).map(vendor => (
+                    <button 
+                      key={vendor} 
+                      onClick={() => setSpecialsStore(vendor)} 
+                      className={`flex items-center gap-2 px-4 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${specialsStore === vendor ? 'bg-orange-500 text-white' : isDarkTheme ? 'text-gray-300 hover:bg-gray-600' : 'text-gray-700 hover:bg-gray-100'}`}
+                    >
+                      {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}
+                      {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}
+                      {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
+                    </button>
+                  ))
+              ) : (
+                (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setComparisonStoreFilter(vendor)} className={`flex items-center gap-2 px-3 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${comparisonStoreFilter === vendor ? `bg-purple-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor !== 'all' && <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={16} height={16} />}<span className="whitespace-nowrap">{comparisonFilterLabels[vendor]}</span></button>))
+              )}
+            </div>
         </div>
         {currentViewMode === "predicted" && (<div className="flex gap-2 justify-center"><button onClick={handleSelectAll} disabled={isPastOrdersView} className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${!isPastOrdersView ? `bg-blue-500 hover:bg-blue-600 text-white` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}><CheckSquare size={14} /> All</button><button onClick={handleSelectNone} className={`flex items-center gap-1 px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors`}><XSquare size={14} /> None</button></div>)}
       </div>
