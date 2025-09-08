@@ -1,8 +1,7 @@
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-// ✅ FIX: Added motion, AnimatePresence, icons, and other necessary imports
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader, Loader2, Inbox, Scale, X, PartyPopper } from "lucide-react";
+import { Loader, Loader2, Inbox, Scale, X, PartyPopper, RefreshCw } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext"; 
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -22,12 +21,13 @@ import ActionPrompt from '../components/invoices/ActionPrompt';
 import { API_URL, RAILWAY_URL } from '@/lib/config';
 import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt'; 
 import { SpecialsFilterType } from "../components/EnhancedControls"; 
-import RelatedSpecials from '../components/RelatedSpecials'; //
+import RelatedSpecials from '../components/RelatedSpecials';
 import { useUserData } from "@/contexts/UserDataContext";
 import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
+import WoolLogo from "@/public/woolworths.svg";
+import ColesLogo from "@/public/coles.svg";
 
 
-// --- NEW: Define the updated, more specific tour steps ---
 const smartGroceriesTourSteps: TourStep[] = [
   {
     emoji: "🛒",
@@ -38,25 +38,25 @@ const smartGroceriesTourSteps: TourStep[] = [
     emoji: "🔮",
     title: "My Predictions",
     description: "This is your default view. Based on your past purchases, we predict what you'll need for your next shop.",
-    targetId: "tour-tab-predicted", // ID for the 'My Predictions' button
+    targetId: "tour-tab-predicted",
   },
   {
     emoji: "🛍️",
     title: "Browse Store",
     description: "Want to browse for something specific? Use this tab to search and explore products from different stores.",
-    targetId: "tour-tab-shop", // ID for the 'Browse' button
+    targetId: "tour-tab-shop",
   },
   {
     emoji: "✨",
     title: "Specials",
     description: "Find the best deals here! We gather all the current specials, including half-price items and personalized offers.",
-    targetId: "tour-tab-specials", // ID for the 'Specials' button
+    targetId: "tour-tab-specials",
   },
   {
     emoji: "💸",
     title: "Compare Prices",
     description: "After adding items to your cart, come here to see a side-by-side price comparison and find the cheapest options.",
-    targetId: "tour-tab-compare", // ID for the 'Compare' button
+    targetId: "tour-tab-compare",
   },
   {
     emoji: "✅",
@@ -79,7 +79,7 @@ export type VendorPrice = {
 
 export type GroceryItem = {
   id: number;
-  db_id?: number; // Add this to handle the master product ID
+  db_id?: number;
   item_name: string;
   price: number;
   prices: {
@@ -94,7 +94,7 @@ export type GroceryItem = {
   category: string;
   image_url?: string;
   was_price?: number; 
-  save_amount?: number; // ADDED for consistency
+  save_amount?: number;
   size?: string;
 };
 
@@ -114,24 +114,19 @@ const quotes = [
   "Transforming receipts into recommendations...",
 ];
 
-// =================================================================================
-// --- MAIN PAGE COMPONENT ---
-// =================================================================================
 export default function SmartGroceries() {
-  // --- SESSION & CORE HOOKS ---
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
   const firstTimeShopView = useRef(true);
 
-  // 2. Get all shared data directly from the context
   const {
     isLoading: isUserDataLoading,
-    userNickname,
     onboardingComplete,
+    theme,
+    toggleTheme,
+    userNickname,
     subscriptionStatus,
     trialEndsAt,
-    theme,
-    toggleTheme
   } = useUserData();
 
   const {
@@ -148,13 +143,11 @@ export default function SmartGroceries() {
     adjustCurrentSessionSavings
   } = useCart();
 
-  // --- STATE MANAGEMENT ---
   const [viewMode, setViewMode] = useState<AppViewMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [extensionInstalled, setExtensionInstalled] = useState(false);
   const [totalInvoices, setTotalInvoices] = useState(0);
-  const [userStorePreference, setUserStorePreference] = useState<string[] | null>(null);
   const [showGroceriesTour, setShowGroceriesTour] = useState(false);
   const [hasSeenGroceriesTour, setHasSeenGroceriesTour] = useState(false);
   const [isLoadingGroceries, setIsLoadingGroceries] = useState(false);
@@ -162,8 +155,11 @@ export default function SmartGroceries() {
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
   const [predictedVendorFilter, setPredictedVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
   const [filteredCategory, setFilteredCategory] = useState("Next Shop Prediction");
+  
+  // FIX: Restore isShopLoading and shopProducts state
   const [isShopLoading, setIsShopLoading] = useState(false);
-  const [shopProducts, setShopProducts] = useState<any[]>([]);
+  const [shopProducts, setShopProducts] = useState<ShopProduct[]>([]);
+
   const [shopVendor, setShopVendor] = useState<Vendor>('woolworths');
   const [shopCurrentPage, setShopCurrentPage] = useState(1);
   const [shopTotalPages, setShopTotalPages] = useState(1);
@@ -171,7 +167,6 @@ export default function SmartGroceries() {
   const [departments, setDepartments] = useState<ApiCategory[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [subCategories, setSubCategories] = useState<ApiCategory[]>([]);
-  const [selectedSegmentId, setSelectedSegmentId] = useState<number | null>(null);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(SPECIALS_DEPARTMENT_ID);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
@@ -190,9 +185,7 @@ export default function SmartGroceries() {
   const [comparisonVariants, setComparisonVariants] = useState<Record<number, CatalogEntry[]>>({});
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
-  const [shopCategoryTitle, setShopCategoryTitle] = useState<string>("");
   const [specialsSearchQuery, setSpecialsSearchQuery] = useState("");
-
   const [comparisonStoreFilter, setComparisonStoreFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
   const [specialsDepartments, setSpecialsDepartments] = useState<ApiCategory[]>([]);
   const [specialsCategories, setSpecialsCategories] = useState<ApiCategory[]>([]);
@@ -201,45 +194,35 @@ export default function SmartGroceries() {
   const [selectedSpecialsCategoryId, setSelectedSpecialsCategoryId] = useState<number | null>(null);
   const [selectedSpecialsSubCategoryId, setSelectedSpecialsSubCategoryId] = useState<number | null>(null);
   const [activeSpecialsCategoryId, setActiveSpecialsCategoryId] = useState<number | null>(null);
-  const [uploadProcessed, setUploadProcessed] = useState(0);
-  const effectiveCompleteSetup = (extensionInstalled || isMobileApp) && onboardingComplete && totalInvoices > 0;
-
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [historyData, setHistoryData] = useState<PriceHistoryEntry[]>([]);
   const [selectedProductForHistory, setSelectedProductForHistory] = useState<{ id: number; name: string } | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
-    const [uploading, setUploading] = useState(false);
-    const [uploadingStore, setUploadingStore] = useState<"coles" | "woolworths" | null>(null);
-    const [currentQuote, setCurrentQuote] = useState(0);
-    const [progress, setProgress] = useState(0);
-    const [statusText, setStatusText] = useState("");
-    const [promptConfig, setPromptConfig] = useState<{
-      title: string;
-      message: React.ReactNode;
-      actionLabel?: string;
-      gradientClass?: string;
-      onConfirm: () => void;
-    } | null>(null);
-    const [showCompletionPrompt, setShowCompletionPrompt] = useState(false);
-    const [completedStore, setCompletedStore] = useState<"coles" | "woolworths" | null>(null);
-    const [authToken, setAuthToken] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadingStore, setUploadingStore] = useState<"coles" | "woolworths" | null>(null);
+  const [currentQuote, setCurrentQuote] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState("");
+  const [promptConfig, setPromptConfig] = useState<{
+    title: string;
+    message: React.ReactNode;
+    actionLabel?: string;
+    gradientClass?: string;
+    onConfirm: () => void;
+  } | null>(null);
+  const [showCompletionPrompt, setShowCompletionPrompt] = useState(false);
+  const [completedStore, setCompletedStore] = useState<"coles" | "woolworths" | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [uploadTotal, setUploadTotal] = useState(0);
+  const [uploadProcessed, setUploadProcessed] = useState(0);
+  
+  useEffect(() => {
+    if (sessionLoading) return;
+    if (!isMobileApp && viewMode === null) {
+      setViewMode("predicted");
+    }
+  }, [isMobileApp, viewMode, sessionLoading]);
 
-    const totalInvoicesRef = useRef(0); // Renamed to avoid conflict with state
-    const processedInvoices = useRef(0);
-    const invoiceBatch = useRef<{invoice_id: string; base64Pdf: string}[]>([]);
-
-    useEffect(() => {
-        // <<< FIX 1 of 2: Wait until the session is loaded to prevent a race condition.
-        // This stops products from showing on initial mobile load.
-        if (sessionLoading) return;
-
-        if (!isMobileApp && viewMode === null) {
-          setViewMode("predicted");
-        }
-    }, [isMobileApp, viewMode, sessionLoading]);
-
-
-  // --- REVISED AND FIXED FUNCTION 2: Apply user preference to ALL vendor filters ---
   useEffect(() => {
     if (!userId) return;
     setIsSetupLoading(true);
@@ -251,7 +234,6 @@ export default function SmartGroceries() {
       if (userData) {
         setHasSeenGroceriesTour(!!userData.has_seen_groceries_tour);
         if (userData.usual_shops && Array.isArray(userData.usual_shops)) {
-          setUserStorePreference(userData.usual_shops);
           const preferredShop = userData.usual_shops[0]?.toLowerCase();
           if (userData.usual_shops.length === 1 && (preferredShop === 'coles' || preferredShop === 'woolworths')) {
             setShopVendor(preferredShop as Vendor);
@@ -318,7 +300,7 @@ export default function SmartGroceries() {
       }
     };
     fetchAllGroceries();
-  }, [userId, onboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session]);
+  }, [userId, onboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session, groceries, orderedGroceries]);
 
   useEffect(() => {
     const handleExtensionResponse = (event: MessageEvent) => {
@@ -332,39 +314,38 @@ export default function SmartGroceries() {
     return () => window.removeEventListener("message", handleExtensionResponse);
   }, []); 
 
+  useEffect(() => {
+    if (viewMode !== 'specials' || !session?.access_token) return;
+    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers })
+      .then(res => res.ok ? res.json() : Promise.reject(res))
+      .then(data => {
+        if (Array.isArray(data)) setSpecialsDepartments([{ id: null, name: "All Departments" }, ...data] as ApiCategory[]);
+      })
+      .catch(err => console.error("Error fetching specials departments:", err));
+  }, [specialsStore, viewMode, session]);
 
-     useEffect(() => {
-        if (viewMode !== 'specials' || !session?.access_token) return;
-        const headers = { 'Authorization': `Bearer ${session.access_token}` };
-        fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${specialsStore}`, { headers })
-          .then(res => res.ok ? res.json() : Promise.reject(res))
-          .then(data => {
-            if (Array.isArray(data)) setSpecialsDepartments([{ id: null, name: "All Departments" }, ...data] as ApiCategory[]);
-          })
-          .catch(err => console.error("Error fetching specials departments:", err));
-      }, [specialsStore, viewMode, session]);
+  useEffect(() => {
+    if (!selectedSpecialsDepartmentId || !session?.access_token) {
+      setSpecialsCategories([]); return;
+    }
+    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    fetch(`${API_URL}/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers })
+      .then(res => res.ok ? res.json() : Promise.reject(res))
+      .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
+      .catch(err => console.error("Error fetching specials categories:", err));
+  }, [selectedSpecialsDepartmentId, specialsStore, session]);
 
-      useEffect(() => {
-        if (!selectedSpecialsDepartmentId || !session?.access_token) {
-          setSpecialsCategories([]); return;
-        }
-        const headers = { 'Authorization': `Bearer ${session.access_token}` };
-        fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers })
-          .then(res => res.ok ? res.json() : Promise.reject(res))
-          .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
-          .catch(err => console.error("Error fetching specials categories:", err));
-      }, [selectedSpecialsDepartmentId, specialsStore, session]);
-
-      useEffect(() => {
-        if (!selectedSpecialsCategoryId || !session?.access_token) {
-          setSpecialsSubCategories([]); return;
-        }
-        const headers = { 'Authorization': `Bearer ${session.access_token}` };
-        fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`, { headers })
-          .then(res => res.ok ? res.json() : Promise.reject(res))
-          .then(data => setSpecialsSubCategories(Array.isArray(data) ? data : []))
-          .catch(err => console.error("Error fetching specials sub-categories:", err));
-      }, [selectedSpecialsCategoryId, specialsStore, session]);
+  useEffect(() => {
+    if (!selectedSpecialsCategoryId || !session?.access_token) {
+      setSpecialsSubCategories([]); return;
+    }
+    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    fetch(`${API_URL}/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`, { headers })
+      .then(res => res.ok ? res.json() : Promise.reject(res))
+      .then(data => setSpecialsSubCategories(Array.isArray(data) ? data : []))
+      .catch(err => console.error("Error fetching specials sub-categories:", err));
+  }, [selectedSpecialsCategoryId, specialsStore, session]);
   
   useEffect(() => {
     setActiveSpecialsCategoryId(selectedSpecialsSubCategoryId ?? selectedSpecialsCategoryId ?? selectedSpecialsDepartmentId);
@@ -377,19 +358,29 @@ export default function SmartGroceries() {
       setIsSpecialsLoading(true);
       setError(null);
       try {
-        let rpcPromise;
-        const categoryFilter = activeSpecialsCategoryId;
-        const searchQuery = specialsSearchQuery.trim() || null;
+        const rpcParams: any = { 
+          store_vendor_input: specialsStore,
+          category_id_input: activeSpecialsCategoryId,
+          p_search_query: specialsSearchQuery.trim() || null
+        };
+        let rpcName = 'get_general_specials';
+
         if (specialsFilter === 'for_you') {
-          rpcPromise = supabase.rpc('get_personalized_specials', { store_vendor_input: specialsStore, user_id_input: userId, category_id_input: categoryFilter, p_search_query: searchQuery });
+          rpcName = 'get_personalized_specials';
+          rpcParams.user_id_input = userId;
         } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
-          rpcPromise = supabase.rpc('get_filtered_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_search_query: searchQuery });
-        } else { 
-          rpcPromise = supabase.rpc('get_general_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_search_query: searchQuery, p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null });
+          rpcName = 'get_filtered_specials';
+          rpcParams.filter_type = specialsFilter;
+        } else {
+          rpcParams.filter_type = specialsFilter;
+          if (specialsFilter === 'past_orders') {
+            rpcParams.p_past_order_ids = Array.from(pastOrderProductIds);
+          }
         }
-        const { data: rawData, error } = await rpcPromise;
+        
+        const { data: rawData, error } = await supabase.rpc(rpcName, rpcParams);
         if (error) throw error;
-        const standardizedData = (rawData || []).map(p => ({ ...p, db_id: p.id, item_name: p.product_name }));
+        const standardizedData = (rawData || []).map((p: any) => ({ ...p, db_id: p.id, item_name: p.product_name }));
         setSpecialsProducts(standardizedData);
         if (standardizedData.length > 0) addDynamicProducts(standardizedData);
       } catch (err: any) {
@@ -400,12 +391,12 @@ export default function SmartGroceries() {
       }
     };
     fetchSpecials();
-  }, [viewMode, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, specialsSearchQuery]);
+  }, [viewMode, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, specialsSearchQuery, supabase]);
 
   useEffect(() => {
     if (!session?.access_token) return;
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=0&store=${shopVendor}`, { headers })
+    fetch(`${API_URL}/categories?level=0&store=${shopVendor}`, { headers })
         .then(res => res.ok ? res.json() : Promise.reject(res))
         .then(data => {
             if (Array.isArray(data)) setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...data]);
@@ -418,7 +409,7 @@ export default function SmartGroceries() {
         setCategories([]); return;
     }
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`, { headers })
+    fetch(`${API_URL}/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`, { headers })
         .then(res => res.ok ? res.json() : Promise.reject(res))
         .then(data => setCategories(Array.isArray(data) ? data : []))
         .catch(err => console.error("Error fetching shop categories:", err));
@@ -429,19 +420,11 @@ export default function SmartGroceries() {
       setSubCategories([]); return;
     }
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=2&parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers })
+    fetch(`${API_URL}/categories?level=2&parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers })
       .then(res => res.ok ? res.json() : Promise.reject(res))
       .then(data => setSubCategories(Array.isArray(data) ? data : []))
       .catch(err => console.error("Error fetching shop sub-categories:", err));
   }, [selectedCategoryId, shopVendor, session]);
-
-  useEffect(() => {
-    if (selectedSubCategoryId === null || !session?.access_token) return;
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
-    fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/categories?level=3&parent_id=${selectedSubCategoryId}&store=${shopVendor}`, { headers })
-      .then(res => res.ok ? res.json() : Promise.reject(res))
-      .catch(err => console.error("Error fetching shop segments:", err));
-  }, [selectedSubCategoryId, shopVendor, session]);
 
   useEffect(() => {
     let activeId = null;
@@ -465,7 +448,7 @@ export default function SmartGroceries() {
         });
         setPastOrderProductIds(ids);
       }).catch(err => console.error("Error fetching past orders:", err)).finally(() => setLoadingPastOrders(false));
-  }, [userId, shopVendor]);
+  }, [userId]);
 
   useEffect(() => {
     if (viewMode !== 'shop') return;
@@ -475,19 +458,6 @@ export default function SmartGroceries() {
     const fetchProducts = async () => {
       setIsShopLoading(true);
       const limit = 20;
-      if (selectedDepartmentId === SPECIALS_DEPARTMENT_ID && specialsSubFilter === 'on_my_past_orders' && !shopSearchQuery && !activeShopCategoryId) {
-        try {
-          const ids = Array.from(pastOrderProductIds);
-          if (ids.length === 0) { setShopProducts([]); setShopTotalPages(1); return; }
-          const { data, error } = await supabase.from('grocery_products').select('id, product_id, product_name, price, size, was_price, save_amount, image_url, store, availability, canonical_department').eq('special', true).in('product_id', ids).eq('store', shopVendor);
-          if (error) throw error;
-          const results = (data || []).map((p: any) => ({ db_id: p.id, id: p.product_id, vendor: p.store as Vendor, product_name: p.product_name, price: p.price, was_price: p.was_price ?? null, save_amount: p.save_amount ?? null, image_url: p.image_url ?? undefined, availability: p.availability ?? null, category_path: p.canonical_department, size: p.size, woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined, coles_product_id: p.store === 'coles' ? p.product_id : undefined, })).filter(p => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
-          setShopProducts(results);
-          handleShopProductsUpdate(results.map(p => ({ ...p, vendor: shopVendor })), shopVendor);
-          setShopTotalPages(1);
-        } catch (err: any) { setError(err.message); } finally { setIsShopLoading(false); }
-        return;
-      }
       let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
       if (shopSearchQuery) url += `&query=${encodeURIComponent(shopSearchQuery)}`;
       else if (activeShopCategoryId) url += `&category_db_id=${activeShopCategoryId}`;
@@ -501,8 +471,8 @@ export default function SmartGroceries() {
         .then(res => { if (!res.ok) throw new Error(`Request to ${res.url} failed with status ${res.status}`); return res.json(); })
         .then(data => {
           const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
+          // Set shop products for the view
           setShopProducts(results);
-          setShopCategoryTitle(data.category_name || "Products");
           handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
           setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
         })
@@ -513,7 +483,6 @@ export default function SmartGroceries() {
     return () => controller.abort();
   }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate]);
   
-  
   useEffect(() => {
     if (viewMode === 'compare' && itemsForComparison.length > 0) {
       setLoadingAlternatives(true);
@@ -522,7 +491,7 @@ export default function SmartGroceries() {
         try {
           const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
           const itemsForApi = itemsForComparison.map(item => ({ id: item.id, name: item.item_name, woolworths_product_id: item.woolworths_product_id, coles_product_id: item.coles_product_id, size: item.size }));
-          const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/find_alternatives`, {
+          const response = await fetch(`${API_URL}/find_alternatives`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseAnonKey}` },
               body: JSON.stringify({ items: itemsForApi, storeFilter: comparisonStoreFilter }),
@@ -542,234 +511,151 @@ export default function SmartGroceries() {
     }
   }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
 
+  useEffect(() => {
+    if (uploading) {
+      const interval = setInterval(() => {
+        setCurrentQuote((prev) => (prev + 1) % quotes.length);
+      }, 3000);
+      return () => clearInterval(interval);
+    }
+  }, [uploading]);
 
-    useEffect(() => {
-      if (uploading) {
-        const interval = setInterval(() => {
-          setCurrentQuote((prev) => (prev + 1) % quotes.length);
-        }, 3000);
-        return () => clearInterval(interval);
-      }
-    }, [uploading]);
+  const handleSyncSuccess = useCallback(() => {
+      toast.success("Data refreshed successfully!");
+      window.location.reload(); 
+  }, []);
 
-    // ✅ FIX: Added a function to be called on successful sync
-    const handleSyncSuccess = useCallback(() => {
-        // This function will refetch the necessary data after a sync
-        // For now, we can show a toast and reload, or ideally call a refetch function
-        toast.success("Data refreshed successfully!");
-        // You might want to replace this with a more targeted data refetch
-        window.location.reload(); 
-    }, []);
+  useEffect(() => {
+    const handleMessage = async (event: MessageEvent) => {
+      if (event.source !== window || !event.data.action) return;
+      const { action, total, message, processed, text, status, data, site, loginUrl } = event.data;
+      
+      console.log('[React] Received message from extension:', event.data);
 
-
-    // ✅ FIX: Added the core message handling logic from InvoiceUploader
-    useEffect(() => {
-const handleMessage = async (event: MessageEvent) => {
-    if (event.source !== window || !event.data.action) return;
-    const { action, total, message, processed, text, status, data, site, loginUrl } = event.data;
-    
-    console.log('[React] Received message from extension:', event.data);
-
-    switch (action) {
+      switch (action) {
         case "startWoolworthsBatch":
         case "startColesBatch":
-            setUploadTotal(total);
-            setUploadProcessed(0);
-            setStatusText(`Found ${total} invoices. Collecting...`);
-            setProgress(15);
-            break;
+          setUploadTotal(total || 0);
+          setUploadProcessed(0);
+          setStatusText(`Found ${total || 0} invoices. Collecting...`);
+          setProgress(15);
+          break;
 
         case "updateWoolworthsProgress":
-            setUploadProcessed(processed);
-            if (uploadTotal > 0) {
-                const newProgress = 15 + (processed / total) * 60;
-                setProgress(newProgress);
-                setStatusText(`Scraping ${processed} of ${total} invoices...`);
-            }
-            break;
+          setUploadProcessed(processed);
+          if (uploadTotal > 0) {
+            const newProgress = 15 + (processed / total) * 60;
+            setProgress(newProgress);
+            setStatusText(`Scraping ${processed} of ${total} invoices...`);
+          }
+          break;
 
         case "setWoolworthsStatus":
-            setStatusText(text);
-            setProgress(75);
-            break;
+          setStatusText(text);
+          setProgress(75);
+          break;
         
         case "woolworthsSyncComplete":
-            if (status === 'success' && data) {
-                if (!session?.access_token) {
-                    toast.error("Authentication error. Please refresh and try again.");
-                    setUploading(false);
-                    return; 
-                }
-                setStatusText("Saving scraped data to your account...");
-                setProgress(80);
-                fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                    body: JSON.stringify({ orders: data })
-                })
-                .then(res => {
-                    if (!res.ok) return res.json().then(err => { throw new Error(err.error || 'Backend failed') });
-                    return res.json();
-                })
-                .then(() => {
-                    toast.success('Woolworths history synced successfully! ✨');
-                    setProgress(100);
-                    setStatusText("Analysis complete!");
-                    
-                    setTimeout(() => {
-                        setUploading(false);
-                        setCompletedStore("woolworths");
-                        setShowCompletionPrompt(true);
-                    }, 1000);
-                    
-                    handleSyncSuccess();
-                })
-                .catch(err => {
-                    console.error("Error sending scraped data to backend:", err);
-                    toast.error(err.message || 'An error occurred during sync.');
-                    setUploading(false);
-                });
-            } else {
-                toast.error(message || 'An error occurred during Woolworths sync.');
-                setUploading(false);
+          if (status === 'success' && data) {
+            if (!session?.access_token) {
+              toast.error("Authentication error. Please refresh and try again.");
+              setUploading(false);
+              return; 
             }
-            break;
+            setStatusText("Saving scraped data to your account...");
+            setProgress(80);
+            fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+              body: JSON.stringify({ orders: data })
+            })
+            .then(res => {
+              if (!res.ok) return res.json().then(err => { throw new Error(err.error || 'Backend failed') });
+              return res.json();
+            })
+            .then(() => {
+              toast.success('Woolworths history synced successfully! ✨');
+              setProgress(100);
+              setStatusText("Analysis complete!");
+              
+              setTimeout(() => {
+                setUploading(false);
+                setCompletedStore("woolworths");
+                setShowCompletionPrompt(true);
+              }, 1000);
+              
+              handleSyncSuccess();
+            })
+            .catch(err => {
+              console.error("Error sending scraped data to backend:", err);
+              toast.error(err.message || 'An error occurred during sync.');
+              setUploading(false);
+            });
+          } else {
+            toast.error(message || 'An error occurred during Woolworths sync.');
+            setUploading(false);
+          }
+          break;
 
         case "loginRequired":
-            setUploading(false);
-            setUploadingStore(null);
-            setPromptConfig({
-                title: `Login Required`,
-                message: (<>Please log in to your <strong>{site}</strong> account to continue.<br /><br />We'll open their official website for you in a new tab.</>),
-                actionLabel: `Open ${site} Login Page`,
-                gradientClass: site === 'Coles' ? 'bg-gradient-to-br from-red-400 to-pink-600' : 'bg-gradient-to-br from-green-400 to-emerald-600',
-                onConfirm: () => {
-                window.open(loginUrl, '_blank');
-                setPromptConfig(null);
-                },
-            });
-            break;                    
-                case "loginRequired":
-                  setUploading(false);
-                  setUploadingStore(null);
-                  setPromptConfig({
-                    title: `Login Required`,
-                    message: (<>Please log in to your <strong>{site}</strong> account to continue.<br /><br />We'll open their official website for you in a new tab.</>),
-                    actionLabel: `Open ${site} Login Page`,
-                    gradientClass: site === 'Coles' ? 'bg-gradient-to-br from-red-400 to-pink-600' : 'bg-gradient-to-br from-green-400 to-emerald-600',
-                    onConfirm: () => {
-                      window.open(loginUrl, '_blank');
-                      setPromptConfig(null);
-                    },
-                  });
-                  break;
-        
-            case "startWoolworthsBatch":
-                setUploading(true);
-                setUploadingStore("woolworths");
-                // Use a fallback of 0 if 'total' is not provided
-                totalInvoices.current = total || 0; 
-                processedInvoices.current = 0;
-                setProgress(0);
-                setStatusText("");
-                break;
-        
-                case "updateWoolworthsProgress":
-                    const { processed } = event.data; // <-- FIX 1: Define 'processed'
-                    processedInvoices.current = processed;
-                    if (totalInvoices.current > 0) {
-                      const scrapingProgress = (processed / totalInvoices.current) * 75;
-                      setProgress(scrapingProgress);
-                    }
-                    break;
-        
-                case "setWoolworthsStatus":
-                    const { text } = event.data; // <-- FIX 2: Define 'text'
-                    setStatusText(text);
-                    setProgress(75);
-                    break;
-        
-          case "woolworthsSyncComplete":
-            if (status === 'success' && data) {
-                if (!session?.access_token) {
-                    toast.error("Authentication error. Please refresh and try again.");
-                    setUploading(false);
-                    return; 
-                }
-                fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                    body: JSON.stringify({ orders: data })
-                })
-                .then(res => {
-                    if (!res.ok) return res.json().then(err => { throw new Error(err.error || 'Backend failed') });
-                    return res.json();
-                })
-                .then(() => {
-                    toast.success('Woolworths history synced successfully! ✨');
-                    setProgress(100);
-                    setStatusText("Analysis complete!");
-                    
-                    setTimeout(() => {
-                        setUploading(false);
-                        setCompletedStore("woolworths");
-                        setShowCompletionPrompt(true);
-                    }, 1000);
-                    
-                    handleSyncSuccess();
-                })
-                .catch(err => {
-                    console.error("Error sending scraped data to backend:", err);
-                    toast.error(err.message || 'An error occurred during sync.');
-                    setUploading(false);
-                });
-            } else {
-                toast.error(message || 'An error occurred during Woolworths sync.');
-                setUploading(false);
-            }
-            break;              }
-            };
-            window.addEventListener("message", handleMessage);
-            return () => window.removeEventListener("message", handleMessage);
-        }, [session, handleSyncSuccess, authToken]);
-
-            const startWoolworthsSync = () => {
-      if (!extensionInstalled) return toast.error("Please install the browser extension first.");
-      if (!session) return toast.error("Session not ready, please wait.");
-
-      setPromptConfig({
-        title: 'Sync Woolworths History',
-        message: "Please ensure you are logged into Woolworths in another browser tab before continuing.",
-        gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
-        onConfirm: () => {
-          setPromptConfig(null);
-          setUploading(true);
-          setUploadingStore("woolworths");
-          setStatusText("Connecting to browser extension...");
-          setProgress(5);
-          window.postMessage({ action: "syncWoolworthsPastShops" }, "*");
-        },
-      });
+          setUploading(false);
+          setUploadingStore(null);
+          setPromptConfig({
+            title: `Login Required`,
+            message: (<>Please log in to your <strong>{site}</strong> account to continue.<br /><br />We'll open their official website for you in a new tab.</>),
+            actionLabel: `Open ${site} Login Page`,
+            gradientClass: site === 'Coles' ? 'bg-gradient-to-br from-red-400 to-pink-600' : 'bg-gradient-to-br from-green-400 to-emerald-600',
+            onConfirm: () => {
+              window.open(loginUrl, '_blank');
+              setPromptConfig(null);
+            },
+          });
+          break;
+      }
     };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [session, handleSyncSuccess, authToken, uploadTotal]);
+    
+  const handlePromptWoolworthsSync = () => {
+    setUploading(true);
+    setUploadingStore("woolworths");
+    setStatusText("Connecting to browser extension...");
+    setProgress(5);
+    window.postMessage({ action: "syncWoolworthsPastShops" }, "*");
+  };
 
-    const startColesSync = () => {
-      if (!extensionInstalled) return toast.error("Please install the browser extension first.");
-      if (!session) return toast.error("Session not ready, please wait.");
+  const handlePromptColesSync = () => {
+    setUploading(true);
+    setUploadingStore("coles");
+    setStatusText("Connecting to browser extension...");
+    setProgress(5);
+    window.postMessage({ action: "getColesInvoices", userId: session?.user.id }, "*");
+  };
 
-      setPromptConfig({
-        title: 'Sync Coles History',
-        message: "This will open the extension to sync your Coles purchase history. Please ensure you are logged in.",
-        gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
-        onConfirm: () => {
-          setPromptConfig(null);
-          setUploading(true);
-          setUploadingStore("coles");
-          setStatusText("Connecting to browser extension...");
-          setProgress(5);
-          window.postMessage({ action: "getColesInvoices", userId: session.user.id }, "*");
-        },
-      });
-    };
+  const startWoolworthsSyncForControls = () => {
+    if (!extensionInstalled) return toast.error("Please install the browser extension first.");
+    if (!session) return toast.error("Session not ready, please wait.");
+
+    setPromptConfig({
+      title: 'Sync Woolworths History',
+      message: "Please ensure you are logged into Woolworths in another browser tab before continuing.",
+      gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
+      onConfirm: handlePromptWoolworthsSync,
+    });
+  };
+
+  const startColesSyncForControls = () => {
+    if (!extensionInstalled) return toast.error("Please install the browser extension first.");
+    if (!session) return toast.error("Session not ready, please wait.");
+
+    setPromptConfig({
+      title: 'Sync Coles History',
+      message: "This will open the extension to sync your Coles purchase history. Please ensure you are logged in.",
+      gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
+      onConfirm: handlePromptColesSync,
+    });
+  };
 
   const handleQuantityChange = useCallback(
     (db_id: number, delta: number, price: number, wasPrice?: number) => {
@@ -791,7 +677,7 @@ const handleMessage = async (event: MessageEvent) => {
         fetchRelated();
       }
     },
-    [cartContextHandleQuantityChange, viewMode, lastViewedProductId, specialsStore, addDynamicProducts]
+    [cartContextHandleQuantityChange, viewMode, lastViewedProductId, specialsStore, addDynamicProducts, supabase]
   );
 
   const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
@@ -843,7 +729,6 @@ const handleMessage = async (event: MessageEvent) => {
     });
   };
 
-  // --- FIX START: Code moved before the function that uses it ---
   const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
     const allItems = Object.values(sourceData ?? {}).flat().filter((item): item is GroceryItem => !!item?.id && (item.price ?? 0) > 0 && !(item as any).availability?.toLowerCase()?.includes('unavailable'));
     const uniqueItems = new Map<string, GroceryItem>();
@@ -858,18 +743,15 @@ const handleMessage = async (event: MessageEvent) => {
 
   const predictedItemsFlat = useFlattenAndDedupe(groceries);
   const orderedItemsFlat = useFlattenAndDedupe(orderedGroceries);
-  // --- FIX END ---
 
-  // --- REVISED AND FIXED FUNCTION 1: Price History Lookup ---
   const handleShowPriceHistory = useCallback(async (productId: number, productName: string) => {
     setIsHistoryModalOpen(true);
     setIsHistoryLoading(true);
     setHistoryData([]);
     setSelectedProductForHistory({ id: productId, name: productName });
 
-    let finalProductId = productId; // Assume it's correct by default (for Shop/Specials views)
+    let finalProductId = productId;
 
-    // If in predicted mode, we must find the correct master product ID
     if (viewMode === 'predicted') {
       const allPredictedAndOrderedItems = [...predictedItemsFlat, ...orderedItemsFlat];
       const item = allPredictedAndOrderedItems.find(p => p.id === productId);
@@ -877,10 +759,9 @@ const handleMessage = async (event: MessageEvent) => {
       if (!item) {
         console.error("Could not find the item in the predicted/ordered list to fetch its history.");
         setIsHistoryLoading(false);
-        return; // Stop execution if the item can't be found
+        return;
       }
-
-      // Use the reliable vendor-specific product ID for the lookup
+      
       const vendorProductId = item.woolworths_product_id || item.coles_product_id;
       const store = item.woolworths_product_id ? 'woolworths' : 'coles';
 
@@ -891,7 +772,6 @@ const handleMessage = async (event: MessageEvent) => {
       }
 
       try {
-        // Use the vendor ID to find the definitive master product record ID from the main products table.
         const { data: productData, error: productError } = await supabase
           .from('grocery_products')
           .select('id')
@@ -903,7 +783,7 @@ const handleMessage = async (event: MessageEvent) => {
         if (productError) throw new Error(`Could not find master product: ${productError.message}`);
         if (!productData) throw new Error('Master product record not found.');
 
-        finalProductId = productData.id; // This is the correct ID for the history lookup.
+        finalProductId = productData.id;
       } catch (error) {
         console.error("Error cross-referencing for price history:", error);
         setIsHistoryLoading(false);
@@ -911,9 +791,8 @@ const handleMessage = async (event: MessageEvent) => {
       }
     }
     
-    // Now, fetch history using the definitive finalProductId
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/get-price-history`, {
+      const response = await fetch(`${API_URL}/get-price-history`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}` },
         body: JSON.stringify({ productId: finalProductId }),
@@ -927,7 +806,7 @@ const handleMessage = async (event: MessageEvent) => {
     } finally {
       setIsHistoryLoading(false);
     }
-  }, [viewMode, session, predictedItemsFlat, orderedItemsFlat]);
+  }, [viewMode, session, predictedItemsFlat, orderedItemsFlat, supabase]);
 
   useEffect(() => {
     setPredictedItemsInContext(predictedItemsFlat);
@@ -977,9 +856,15 @@ const handleMessage = async (event: MessageEvent) => {
     return { totalItems, totalPrice, predictedSavings: 0, currentSessionSavings, totalLifetimeSavings };
   }, [selectedItems, currentSessionSavings, totalLifetimeSavings]);
 
-
   const renderPredictedView = () => {
-    if (showUploadPrompt) return <InvoiceUploadPrompt theme={theme} />;
+    if (showUploadPrompt) return (
+        <InvoiceUploadPrompt 
+            theme={theme} 
+            extensionInstalled={extensionInstalled}
+            onStartWoolworthsSync={handlePromptWoolworthsSync}
+            onStartColesSync={handlePromptColesSync}
+        />
+    );
     if (isLoadingGroceries) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     if (groupedPredictedItems.length === 0) {
         return (
@@ -1007,10 +892,7 @@ const handleMessage = async (event: MessageEvent) => {
     );
   };
 
-  const renderShopView = () => (
-    <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} />
-  );
-
+  // FIX: Remove redundant render function
   const renderSpecialsView = () => (
       <ShopProductsSection products={specialsProducts} isLoading={isSpecialsLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={1} totalPages={1} onPageChange={() => {}} />
   );
@@ -1019,13 +901,48 @@ const handleMessage = async (event: MessageEvent) => {
     if (loadingAlternatives) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
     if (itemsForComparison.length === 0) {
+        // FIX: Replace the simple message with a detailed sync prompt.
         return (
-            <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
-                <Scale size={52} className="mx-auto mb-4 text-gray-400" />
-                <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>Ready to Compare?</h3>
-                <p className="mt-2 text-sm">Add items to your cart from the "My Predictions" or "Browse Store" tabs.</p>
-                <p className="mt-1 text-sm">Once you have items, click the "Compare" view to see alternative prices.</p>
-            </div>
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+              className={`text-center max-w-lg mx-auto my-16 p-8 rounded-2xl shadow-xl border ${
+                theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
+              }`}
+            >
+              <div className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-6 ${
+                theme === 'dark' ? 'bg-purple-900/50' : 'bg-purple-100'
+              }`}>
+                <RefreshCw className="w-8 h-8 text-purple-500" />
+              </div>
+              <h3 className={`text-2xl font-bold mb-3 ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
+                Get Better Comparisons
+              </h3>
+              <p className={`mb-6 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                Sync your latest purchase history to ensure our price comparison tool has the most accurate data to find you the best savings.
+              </p>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                  <motion.button
+                      onClick={startWoolworthsSyncForControls}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors transform"
+                  >
+                      <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />
+                      <span>Sync Woolworths</span>
+                  </motion.button>
+                  <motion.button
+                      onClick={startColesSyncForControls}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors transform"
+                  >
+                      <Image src={ColesLogo} alt="Coles" width={16} height={16} />
+                      <span>Sync Coles</span>
+                  </motion.button>
+              </div>
+            </motion.div>
         );
     }
     return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
@@ -1036,7 +953,7 @@ const handleMessage = async (event: MessageEvent) => {
   }
 
   if (!onboardingComplete) {
-      return <SmartSetupSteps userId={userId} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices} onboardingComplete={onboardingComplete} redirectOnComplete={false} onUploadClick={() => {}} isMobileView={isMobileApp} />;
+      return <SmartSetupSteps userId={userId as string} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices > 0} onboardingComplete={onboardingComplete} onUploadClick={() => {}} isMobileView={isMobileApp} />;
   }
 
   return (
@@ -1085,8 +1002,8 @@ const handleMessage = async (event: MessageEvent) => {
                 </div>
                 <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 text-center h-5">
                   {statusText ? statusText : (
-                    totalInvoices.current > 0
-                      ? `Processing ${processedInvoices.current} / ${totalInvoices.current} invoices...`
+                    uploadTotal > 0
+                      ? `Processing ${uploadProcessed} / ${uploadTotal} invoices...`
                       : "Initializing sync..."
                   )}
                 </p>
@@ -1180,8 +1097,8 @@ const handleMessage = async (event: MessageEvent) => {
                     selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
                     selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
                     onSearchSubmit={handleSearchSubmit}
-                    onStartWoolworthsSync={startWoolworthsSync}
-                    onStartColesSync={startColesSync}
+                    onStartWoolworthsSync={startWoolworthsSyncForControls}
+                    onStartColesSync={startColesSyncForControls}
                     activeShopCategoryId={activeShopCategoryId}
                     comparisonStoreFilter={comparisonStoreFilter}
                     setComparisonStoreFilter={setComparisonStoreFilter}
@@ -1190,7 +1107,7 @@ const handleMessage = async (event: MessageEvent) => {
                     onSpecialsSubFilterChange={setSpecialsSubFilter}
                     pastOrderProductIds={pastOrderProductIds}
                     loadingPastOrders={loadingPastOrders}
-                    userId={userId}
+                    userId={userId as string}
                     specialsStore={specialsStore}
                     setSpecialsStore={setSpecialsStore}
                     specialsFilter={specialsFilter}
@@ -1205,10 +1122,10 @@ const handleMessage = async (event: MessageEvent) => {
                     onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
                   />
                </div>
-              {/* <<< FIX 2 of 2: Reduce the top margin to fix the awkward gap. */}
               <div id="main-content-area">
                 {viewMode === 'predicted' && renderPredictedView()}
-                {viewMode === 'shop' && renderShopView()}
+                {/* FIX: Use the correct product source and loading state for the shop view */}
+                {viewMode === 'shop' && <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} />}
                 {viewMode === 'specials' && renderSpecialsView()}
                 {viewMode === 'compare' && renderPriceComparisonView()}
                 {viewMode === 'specials' && (
@@ -1223,3 +1140,4 @@ const handleMessage = async (event: MessageEvent) => {
     </div>
   );
 }
+

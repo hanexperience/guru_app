@@ -1,5 +1,3 @@
-// page.tsx (Dashboard file)
-// FIX 1: Import useCallback from React
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,16 +21,16 @@ import moment from "moment";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
-import MyCookbookCard from "../components/MyCookbookCard"; // NEW IMPORT
+import MyCookbookCard from "../components/MyCookbookCard"; 
 
 import { useUserData } from "@/contexts/UserDataContext";
 
 const dashboardTourSteps: TourStep[] = [
-  { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-  { emoji: "✨", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
-  { emoji: "📊", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
-  { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
-  { emoji: "🚀", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
+    { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
+    { emoji: "✨", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
+    { emoji: "📊", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
+    { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
+    { emoji: "🚀", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
 ];
 
 const features = [
@@ -41,14 +39,14 @@ const features = [
     description: "Shop smarter, compare prices, and get AI-powered predictions.",
     icon: ShoppingBasket,
     color: "from-blue-500 to-cyan-500",
-    action: (router, prefs) => {
+    action: (router: any, prefs: any) => {
       if (!prefs) { router.push("/auth/login"); return; }
       if (prefs.onboardingComplete && (prefs.subscriptionStatus === 'active' || prefs.subscriptionStatus === 'trialing')) {
         router.push("/smart_groceries");
       } else if (prefs.onboardingComplete) {
         alert("Please subscribe to access My Grocery Hub!");
       } else {
-        router.push("/grocery_onboarding");
+        router.push("/grocery-onboarding");
       }
     },
   },
@@ -57,7 +55,7 @@ const features = [
     description: "Plan meals, track nutrition, and discover healthy recipes.",
     icon: CookingPot,
     color: "from-amber-500 to-orange-500",
-    action: (router, prefs) => {
+    action: (router: any, prefs: any) => {
       if (!prefs) { router.push("/auth/login"); return; }
       if (prefs.onboardingComplete && (prefs.subscriptionStatus === 'active' || prefs.subscriptionStatus === 'trialing')) {
         router.push("/nutrition_dashboard");
@@ -78,7 +76,6 @@ export default function Dashboard() {
   const {
     isLoading: isUserDataLoading,
     userNickname,
-    // FIX 2: Get the initial onboarding value from the context
     onboardingComplete: initialOnboardingComplete,
     subscriptionStatus,
     trialEndsAt,
@@ -87,7 +84,6 @@ export default function Dashboard() {
   } = useUserData();
 
   const [isSetupLoading, setIsSetupLoading] = useState(true);
-  // FIX 3: Create local state for onboarding status to ensure it's always fresh
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
   const [totalInvoices, setTotalInvoices] = useState(0);
@@ -99,27 +95,20 @@ export default function Dashboard() {
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
   const [userLocation, setUserLocation] = useState<string | null>(null);  
-  
-  // FIX 4: The setup completion logic now uses our reliable local state
+  const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
+
   const setupCompleted = isMobileApp
     ? onboardingComplete
-    : extensionInstalled && totalInvoices > 0 && onboardingComplete;
+    : onboardingComplete && ((extensionInstalled && totalInvoices > 0) || postOnboardingSkipped);
 
   const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
   
-  // FIX 5: Sync local state with the initial value from the context when it loads
-  useEffect(() => {
-    setOnboardingComplete(initialOnboardingComplete);
-  }, [initialOnboardingComplete]);
-
-
-  // FIX 6: Create a single, reliable function to load all dashboard data
   const loadDashboardData = useCallback(async () => {
     if (!userId) return;
     setIsSetupLoading(true);
     try {
       const [userDataRes, invoicesRes, rewardsRes, groceryCountRes, experiencesRes] = await Promise.all([
-        supabase.from("users").select("has_seen_tour, location, onboarding_complete").eq("user_id", userId).single(),
+        supabase.from("users").select("has_seen_tour, location, onboarding_complete, skipped_post_onboarding").eq("user_id", userId).single(),
         supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
         supabase.from("rewards").select("*").eq("user_id", userId),
         supabase.from("grocery_items").select("id", { count: "exact", head: true }).eq("user_id", userId),
@@ -129,8 +118,8 @@ export default function Dashboard() {
       if (userDataRes.data) {
         setHasSeenTour(userDataRes.data.has_seen_tour || false);
         setUserLocation(userDataRes.data.location);
-        // This is the key change: we update our local state with the fresh value from the database
         setOnboardingComplete(userDataRes.data.onboarding_complete || false);
+        setPostOnboardingSkipped(userDataRes.data.skipped_post_onboarding || false);
       }
       if (invoicesRes.data) { setTotalInvoices(invoicesRes.data.length); }
       if (rewardsRes.data) { setRewardPoints(rewardsRes.data.reduce((sum, r) => sum + r.points, 0)); }
@@ -145,7 +134,6 @@ export default function Dashboard() {
     }
   }, [userId]);
 
-  // FIX 7: Use the new data loading function when the page loads
   useEffect(() => {
     if (sessionLoading || !userId) {
       setIsSetupLoading(true);
@@ -154,7 +142,6 @@ export default function Dashboard() {
     loadDashboardData();
   }, [userId, sessionLoading, loadDashboardData]);
 
-
   useEffect(() => {
     if (setupCompleted && !hasSeenTour && !isSetupLoading) {
         setShowGuidedTour(true);
@@ -162,25 +149,11 @@ export default function Dashboard() {
   }, [setupCompleted, hasSeenTour, isSetupLoading]);
 
   const handleTourComplete = useCallback(async () => {
-    console.log("%c--- handleTourComplete in dashboard page was called! ---", "color: lightgreen; font-weight: bold;");
-
     setShowGuidedTour(false);
     setHasSeenTour(true);
-
-    if (!userId) {
-      console.warn("Guided tour finished, but no user ID was available to save the state.");
-      return;
-    }
-    
+    if (!userId) return;
     try {
-      const { error } = await supabase
-        .from('users')
-        .update({ has_seen_tour: true })
-        .eq('user_id', userId);
-
-      if (error) {
-        throw error;
-      }
+      await supabase.from('users').update({ has_seen_tour: true }).eq('user_id', userId);
     } catch (error) {
       console.error('An error occurred while saving the tour completion status:', error);
     }
@@ -195,7 +168,6 @@ export default function Dashboard() {
             try {
                 const { data: { session: currentSession } } = await supabase.auth.getSession();
                 if (!currentSession) throw new Error("User session not found.");
-
                 await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/activate-free-trial`, {
                     method: "POST",
                     headers: { 'Authorization': `Bearer ${currentSession.access_token}` },
@@ -253,10 +225,7 @@ export default function Dashboard() {
             category: 'Specials',
         };
     });
-
-    if (newProducts.length > 0) {
-        addDynamicProducts(newProducts);
-    }
+    if (newProducts.length > 0) addDynamicProducts(newProducts);
   }, [addDynamicProducts]);
 
   const isTrialActive = () => {
@@ -325,9 +294,8 @@ export default function Dashboard() {
                     userId={userId as string}
                     extensionInstalled={extensionInstalled}
                     invoicesUploaded={totalInvoices > 0}
-                    onboardingComplete={onboardingComplete} // Use local state
+                    onboardingComplete={onboardingComplete}
                     isMobileView={isMobileApp}
-                    // FIX 8: Pass the data refresh function to handle successful invoice uploads
                     onUploadClick={loadDashboardData}
                   />
                 </div>
@@ -412,3 +380,4 @@ export default function Dashboard() {
   </>
 );
 }
+

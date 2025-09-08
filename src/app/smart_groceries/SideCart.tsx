@@ -11,23 +11,27 @@ import type { SideCartProps as ExternalSideCartProps } from './types'
 import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
-import { ArrowLeft, RefreshCw, ShoppingCart } from 'lucide-react';
+// <<< ADDED Download icon
+import { ArrowLeft, RefreshCw, ShoppingCart, Download } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
-import { useCart } from '@/contexts/CartContext'; // NEW
-import { useCredits } from '@/contexts/CreditsContext'; // Import useCredits
-import CreditsDisplay from '../components/CreditsDisplay'; // Import CreditsDisplay
+import { useCart } from '@/contexts/CartContext';
+import { useCredits } from '@/contexts/CreditsContext';
+import CreditsDisplay from '../components/CreditsDisplay';
 import toast from 'react-hot-toast';
 
-// ... (all type definitions remain the same)
+const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/detail/covered/memhohcbdglbiihnajdhokkpaimcpkob";
+
 type SelectedItem = CartSelectedItemLocal;
 type Vendor = AppVendorFromTypes;
 const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const
 type Axis   = typeof allAxes[number]
+
+
+
 export interface SideCartProps extends ExternalSideCartProps {
     onAddDynamicProducts: (products: GroceryItem[]) => void;
     startGuidedSearch: (store: Exclude<Vendor, "all">, items: any[]) => void;
     onSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void;
-
 }
 interface OriginalItemFromAnalysis {
   db_id: number;
@@ -78,25 +82,26 @@ export default function SideCart(props: ExternalSideCartProps) {
     sendToBoth,
     onAddDynamicProducts,
     onSwap,
-    startGuidedSearch, // Now TypeScript knows this function exists
+    startGuidedSearch,
+    extensionInstalled,
   } = props;
   
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser } = useCredits();
 
 
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
-
   const [promptConfig, setPromptConfig] = useState<{
     title: string; message: React.ReactNode; gradientClass?: string; onConfirm: () => void;
   } | null>(null);
 
-  // (All other state and hooks remain the same...)
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const { handleSwap, logSavingEvent, adjustCurrentSessionSavings } = useCart(); 
 
   const isMobileApp = useIsMobileApp();
+
+  // <<< ADDED This effect pings the extension and listens for its response
 
    const hideRecommendationsPanel = () => {
     setIsRecsPanelVisible(false);
@@ -112,17 +117,13 @@ export default function SideCart(props: ExternalSideCartProps) {
     [selectedItems]
   );
   const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
-    // First, check the main list of all known products
     const foundInGrocery = groceryItems.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
-
-    // If not found, check inside the analysis recommendations (for swapped items)
     if (analysis) {
         for (const rec of analysis.recommendations) {
             if (rec.original_item.db_id === target_db_id) {
                 return { ...rec.original_item, item_name: rec.original_item.name };
             }
-            // FIX: Correctly check for the alternative item's ID, which might be `id` or `db_id`
             const altMatch = rec.alternatives.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
             if (altMatch) {
                 return { ...altMatch, item_name: altMatch.name };
@@ -131,7 +132,6 @@ export default function SideCart(props: ExternalSideCartProps) {
     }
     return undefined;
   }, [groceryItems, analysis]);
-
 
   const vendorsInCart = useMemo(() => {
     const vendors = new Set<'woolworths' | 'coles'>();
@@ -196,13 +196,11 @@ export default function SideCart(props: ExternalSideCartProps) {
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
 
-
 async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {
         toast.error("You are out of recommendation credits for today.");
         return;
     }
-
     setAnalysisLoading(true);
     setAnalysisError(null);
     setAnalysis(null);
@@ -229,35 +227,23 @@ async function handleAnalyze() {
         
         const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/analyze-cart`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session.access_token}`
-            },
-            body: JSON.stringify({
-                items: itemsForAnalysis,
-                axes: selectedAxes
-            })
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+            body: JSON.stringify({ items: itemsForAnalysis, axes: selectedAxes })
         });
-
         const resultData = await res.json();
         
         if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
-
         setAnalysis(resultData);
-
         if (isTrialUser) {
             await decrementRecommendationCredits(1);
         }
-
         if (resultData.recommendations && resultData.recommendations.length > 0) {
             setIsRecsPanelVisible(true);
         }
-
         if (resultData && resultData.recommendations) {
             const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
-            // FIX: This section was trying to use `alt.db_id` which was undefined.
             const newProductsForContext: GroceryItem[] = allAlternatives.map((alt: AlternativeFromAnalysis) => ({
-                id: (alt as any).db_id || (alt as any).id, // Correctly access the ID
+                id: (alt as any).db_id || (alt as any).id,
                 item_name: alt.name,
                 price: alt.price,
                 vendor: alt.store,
@@ -289,7 +275,6 @@ const closeRecommendations = () => {
       const item = getItemData(db_id);
       if (!item) return null;
 
-      // This logic to find the product code is correct
       let code: string | undefined | null = null;
       if ('woolworths_product_id' in item || 'coles_product_id' in item) {
           const gItem = item as GroceryItem;
@@ -307,26 +292,16 @@ const closeRecommendations = () => {
       if (store === 'coles' && code.includes('_')) {
         code = code.split('_')[0];
       }
-
-      // --- THIS IS THE FIX ---
-      // We must include the item_name here so sendToStore can use it.
-      return {
-        vendor_product_code: code,
-        quantity: quantity,
-        item_name: item.item_name // <-- ADD THIS LINE
-      };
+      return { vendor_product_code: code, quantity: quantity, item_name: item.item_name };
     }).filter((x): x is { vendor_product_code: string; quantity: number; item_name?: string } => x !== null);
 
     if (itemsToSend.length === 0) {
       alert(`No items for ${store} to send.`);
       return;
     }
-
-    // This part that shows the confirmation prompt remains unchanged
     if (isMobileApp) {
       startGuidedSearch(store, itemsToSend);
     } else {
-      // This is the existing desktop logic that triggers the extension
       setPromptConfig({
         title: `Send to ${store.charAt(0).toUpperCase() + store.slice(1)}`,
         message: ( <p> Sending <strong>{itemsToSend.length}</strong> items to {store.charAt(0).toUpperCase() + store.slice(1)}.</p> ),
@@ -340,29 +315,19 @@ const closeRecommendations = () => {
       });
     }  };
 
-
-
-
   async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
     if (!analysis || !analysis.analysisId) return;
-
     const originalDbId = originalItem.db_id;
-    // FIX: Ensure we get the replacement ID, whether it's 'id' or 'db_id'
     const replacementDbId = (replacementAlternative as any).db_id || (replacementAlternative as any).id;
     
     if (!replacementDbId) {
         console.error("Critical error: replacement item is missing its ID.", replacementAlternative);
         return;
     }
-
     const originalCartItem = selectedItems[originalDbId];
     if (!originalCartItem) return;
-
     const quantityToSwap = originalCartItem.quantity;
-    
-    // FIX: Rely on the central handleSwap from the context
     handleSwap(originalDbId, replacementDbId, replacementAlternative.price, quantityToSwap);
-
     const newSwapInfo = {
         replacement_db_id: replacementDbId,
         price: replacementAlternative.price,
@@ -373,57 +338,41 @@ const closeRecommendations = () => {
     try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error("User not found");
-
         await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-cart-analysis`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session.access_token}`
-            },
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
             body: JSON.stringify({
                 analysis_id: analysis.analysisId,
                 action: 'apply_swap',
-                payload: {
-                    original_item: originalItem,
-                    alternative_item: replacementAlternative
-                }
+                payload: { original_item: originalItem, alternative_item: replacementAlternative }
             })
         });
     } catch (error) {
         console.error('Failed to save swap to DB:', error);
     }
 }
-
-// REPLACE your existing handleSwapBack function with this one
-
   async function handleSwapBack(originalItemDbId: number) {
     if (!analysis || !analysis.analysisId) return;
     
     const swapToUndo = appliedSwaps[originalItemDbId];
     const recommendation = analysis.recommendations.find(rec => rec.original_item.db_id === originalItemDbId);
     if (!swapToUndo || !recommendation) return;
-
     const { replacement_db_id } = swapToUndo;
     const { original_item } = recommendation;
     const replacementCartItem = selectedItems[replacement_db_id];
     if (!replacementCartItem) return;
-
     const quantityToSwap = replacementCartItem.quantity;
 
-    // FIX: Use the central handleSwap function to revert the change
     handleSwap(replacement_db_id, originalItemDbId, original_item.price, quantityToSwap);
     
-    // This part that adjusts savings is correct
     if (replacementCartItem.price < original_item.price && quantityToSwap > 0) {
         const lostSavingAmount = (original_item.price - replacementCartItem.price) * quantityToSwap;
         adjustCurrentSessionSavings(-lostSavingAmount);
     }
-
     const newAppliedSwaps = { ...appliedSwaps };
     delete newAppliedSwaps[originalItemDbId];
     setAppliedSwaps(newAppliedSwaps);
     
-    // The backend logic to update the analysis log remains the same
     try {
         const { data: analysisRow, error: fetchErr } = await supabase.from('cart_analyses').select('applied_swaps').eq('id', analysis.analysisId).single();
         if (fetchErr) throw fetchErr;
@@ -442,7 +391,6 @@ async function onApplyAll() {
     let allSwapsForDbUpdate: any[] = []; 
     const newAppliedSwapsState: typeof appliedSwaps = {};
 
-    // This part that updates the local state remains the same
     for (const rec of filteredRecommendations) {
       if (rec.alternatives.length > 0) {
         const bestAlternative = rec.alternatives[0];
@@ -460,24 +408,17 @@ async function onApplyAll() {
     }
     setAppliedSwaps(newAppliedSwapsState);
 
-    // --- THIS IS THE UPDATED FETCH CALL ---
     if (allSwapsForDbUpdate.length > 0) {
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) throw new Error("User not found");
-
             await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-cart-analysis`, {
                 method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Bearer ${session.access_token}`
-                },
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
                 body: JSON.stringify({
                   analysis_id: analysis.analysisId,
-                  action: 'log_swaps', // Specify the action
-                  payload: { // Send the required data in the payload
-                    applied_swaps: allSwapsForDbUpdate 
-                  }
+                  action: 'log_swaps',
+                  payload: { applied_swaps: allSwapsForDbUpdate }
                 })
             });
         } catch (error) { 
@@ -504,17 +445,7 @@ async function onApplyAll() {
       return savings;
     }, 0);
   }, [selectedItems]);
-  // (CompactRecommendationCard, ProductCard, and AxisSelector components remain the same...)
-  interface CompactRecCardProps {
-    recommendation: RecommendationFromAnalysis;
-    index: number;
-    onAcceptSwap: (original: OriginalItemFromAnalysis, alternative: AlternativeFromAnalysis) => void;
-    onSwapBack: (originalDbId: number) => void;
-    isSwapped: boolean;
-    selectedItems: Record<number, SelectedItem>;
-    isDark: boolean;
-  }
-
+  
   const ProductCard = ({ id: db_id_str, sel }: { id: string, sel: SelectedItem }) => {
     const numericId = Number(db_id_str);
     const item = getItemData(numericId);
@@ -553,8 +484,6 @@ async function onApplyAll() {
       </motion.div>
     );
   };
-
-
   const AxisSelector = () => (
     <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
       <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
@@ -572,7 +501,6 @@ async function onApplyAll() {
       </div>
     </div>
   );
-
  if (!isOpen) return null;
  
   const canSendToWoolworths = vendorsInCart.includes('woolworths') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.woolworths_product_id);
@@ -580,10 +508,8 @@ async function onApplyAll() {
 
 return (
     <>
-      {/* 1. The Mobile Recommendations Overlay - this is separate and overlays everything */}
       {isMobileApp && (
           <RecommendationsOverlay
-            // This `show` prop now controls the overlay's visibility
             show={isRecsPanelVisible && !!analysis}
             recommendations={filteredRecommendations}
             analysis={analysis}
@@ -596,12 +522,9 @@ return (
             isDark={isDark}
           />
       )}
-
-      {/* 2. AnimatePresence now controls all elements that appear when the cart is open */}
       <AnimatePresence>
         {isOpen && (
           <>
-            {/* This is the faded background overlay */}
             <motion.div
               key="side-cart-backdrop"
               className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
@@ -610,8 +533,6 @@ return (
               exit={{ opacity: 0 }}
               onClick={onClose}
             />
-
-            {/* This is the main container for all sliding panels (cart, desktop recs) */}
             <motion.div
               key="side-cart-panels"
               className="fixed top-0 right-0 bottom-0 flex z-50"
@@ -620,7 +541,6 @@ return (
               exit={{ x: '100%' }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             >
-              {/* This is your existing DESKTOP recommendations panel */}
               {analysis && analysis.recommendations && analysis.recommendations.length > 0 && isRecsPanelVisible && !isMobileApp && (
                 <motion.div
                   className={`border-l overflow-hidden ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'} w-[34rem]`}
@@ -656,8 +576,6 @@ return (
                   </div>
                 </motion.div>
               )}
-
-              {/* This is your main CART panel */}
               <motion.div className={`w-96 flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`}>
                 <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
                   <div className="flex items-center justify-between">
@@ -673,7 +591,6 @@ return (
                   </div>
                 </div>
                 <div className="flex-1 overflow-y-auto">
-                  {/* ✅ FIX: Enhanced empty state message */}
                   {visibleEntries.length === 0 ? (
                     <div className={`flex flex-col items-center justify-center h-full p-8 text-center ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
                         <ShoppingCart size={48} className="mb-4 opacity-70" />
@@ -685,9 +602,7 @@ return (
                       <AnimatePresence>
                         {visibleEntries.map(({ db_id, ...selData }) => {
                           if (typeof db_id !== 'number') return null;
-                          // Pass was_price to ProductCard if available (optional)
                           const item = getItemData(db_id);
-                          // Ensure ProductCard gets accurate price and was_price for its own display
                           return (<ProductCard key={`cart-item-${db_id}`} id={String(db_id)} sel={selData as SelectedItem} />);
                         })}
                       </AnimatePresence>
@@ -696,8 +611,6 @@ return (
                 </div>
                 <AxisSelector />
                    <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
-                  
-                  {/* If there's a cached analysis and the panel is hidden, show the "re-open" button */}
                       {isMobileApp && analysis && !isRecsPanelVisible ? (
                         <motion.button
                           onClick={() => setIsRecsPanelVisible(true)}
@@ -707,7 +620,6 @@ return (
                           Show Recommendations
                         </motion.button>
                       ) : (
-                        // This button will now always show on desktop after an analysis.
                         <motion.button
                           onClick={handleAnalyze}
                           disabled={visibleEntries.length === 0 || analysisLoading}
@@ -725,14 +637,17 @@ return (
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                       <span>Clear</span>
                     </button>
-                    <div className="flex flex-col items-end space-y-1">
+                <div className="flex flex-col items-end space-y-1">
+                  {extensionInstalled ? (
+                    <>
+                      {/* --- This is the original logic, which now only shows if the extension IS installed --- */}
                       {vendorFilter === 'all' || !vendorTabs.includes(vendorFilter as ('woolworths'|'coles')) ? (
-                        <button disabled className="flex items-center space-x-2 bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition-all cursor-not-allowed">
+                        <button disabled className="flex items-center space-x-2 bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition-all cursor-not-allowed w-full justify-center">
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
                           <span>Select a Store</span>
                         </button>
                       ) : (
-                        <button onClick={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)} className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+                        <button onClick={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)} className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors w-full justify-center">
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
                           <span>Send to {vendorFilter.charAt(0).toUpperCase() + vendorFilter.slice(1)}</span>
                         </button>
@@ -740,12 +655,24 @@ return (
                       {(vendorFilter === 'woolworths' || vendorFilter === 'coles') && (
                         <LoginButton store={vendorFilter} />
                       )}
-                    </div>
+                    </>
+                  ) : (
+                    <>
+                      {/* --- This new button shows if the extension IS NOT installed --- */}
+                      <button
+                        onClick={() => window.open(CHROME_EXTENSION_URL, '_blank')}
+                        className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors w-full justify-center"
+                      >
+                        <Download size={16} />
+                        <span>Download Extension</span>
+                      </button>
+                    </>
+                  )}
+                </div>
                 </div>
               </motion.div>
             </motion.div>
             
-            {/* The ActionPrompt now sits inside the isOpen block, but as a sibling to the main panel container */}
             {promptConfig && (
               <div className="relative z-[60]">
                 <ActionPrompt

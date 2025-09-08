@@ -19,14 +19,14 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
 import AnimatedLogo from './AnimatedLogo';
-import { useCart } from '@/contexts/CartContext'; // NEW
+import { useCart } from '@/contexts/CartContext';
 
 export interface SidebarStats {
   totalItems: number;
   totalPrice: number;
   predictedSavings: number;
-  currentSessionSavings: number; // NEW
-  totalLifetimeSavings: number; // NEW
+  currentSessionSavings: number;
+  totalLifetimeSavings: number;
 }
 
 interface SidebarProps {
@@ -35,7 +35,7 @@ interface SidebarProps {
   isMobileView?: boolean;
   onClose?: () => void;
   userName?: string;
-  onboardingComplete?: boolean;
+  onboardingComplete?: boolean; // This prop can now be considered supplemental
   subscriptionStatus?: string | null;
   trialEndsAt?: string | null;
 }
@@ -55,46 +55,54 @@ export default function Sidebar({
   isMobileView = false,
   onClose,
   userName,
-  onboardingComplete,
+  onboardingComplete: initialOnboardingComplete, // Rename prop to avoid conflict
 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { totalLifetimeSavings } = useCart(); // NEW: Access totalLifetimeSavings
+  const { totalLifetimeSavings } = useCart();
 
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
   const [userNickname, setUserNickname] = useState(userName || '');
   const [hasUploadedInvoices, setHasUploadedInvoices] = useState(false);
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  // FIX: Add local state for onboarding complete status
+  const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete || false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) return;
+    const fetchUserData = async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
 
-      const userId = session.user.id;
+        const userId = session.user.id;
 
-      const { data: userInfo, error: userError } = await supabase
-        .from('users')
-        .select('user_nickname, subscription_status, trial_ends_at')
-        .eq('user_id', userId)
-        .maybeSingle();
+        // FIX: Fetch onboarding_complete along with other user details
+        const { data: userInfo, error: userError } = await supabase
+            .from('users')
+            .select('user_nickname, subscription_status, trial_ends_at, onboarding_complete')
+            .eq('user_id', userId)
+            .maybeSingle();
 
-      if (userError) {
-        console.error("Error fetching user info for sidebar:", userError.message);
-      } else if (userInfo) {
-        setUserNickname(userInfo.user_nickname ?? '');
-        setSubscriptionStatus(userInfo.subscription_status || null);
-        setTrialEndsAt(userInfo.trial_ends_at || null);
-      }
+        if (userError) {
+            console.error("Error fetching user info for sidebar:", userError.message);
+        } else if (userInfo) {
+            setUserNickname(userInfo.user_nickname ?? '');
+            setSubscriptionStatus(userInfo.subscription_status || null);
+            setTrialEndsAt(userInfo.trial_ends_at || null);
+            // FIX: Set the local state with the fetched value
+            setOnboardingComplete(userInfo.onboarding_complete || false);
+        }
 
-      const invoiceCountRes = await supabase
-        .from('invoices')
-        .select('id', { head: true, count: 'exact' })
-        .eq('user_id', userId);
+        const invoiceCountRes = await supabase
+            .from('invoices')
+            .select('id', { head: true, count: 'exact' })
+            .eq('user_id', userId);
 
-      const count = invoiceCountRes.count ?? 0;
-      setHasUploadedInvoices(count > 0);
-    });
+        const count = invoiceCountRes.count ?? 0;
+        setHasUploadedInvoices(count > 0);
+    };
+    
+    fetchUserData();
   }, []);
 
   useEffect(() => {
@@ -150,11 +158,20 @@ export default function Sidebar({
       onClose();
     }
   };
+  
+  const isFeatureLocked = (href: string) => {
+    // Dashboard is always available.
+    if (href === '/dashboard') return false;
+    
+    // Everything else requires onboarding to be complete.
+    return !onboardingComplete;
+  };
 
-  // Mobile-specific styles (unchanged, but will receive currentSessionSavings as part of stats)
+
   if (isMobileView) {
+    // Mobile view implementation... (no changes needed here, logic is the same)
     return (
-      <motion.div
+        <motion.div
         initial={{ x: "-100%", opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         className="fixed inset-0 w-full h-full backdrop-blur-md z-50"
@@ -164,7 +181,7 @@ export default function Sidebar({
               ? 'rgba(17, 24, 39, 0.95)'
               : 'rgba(255, 255, 255, 0.95)',
         }}
-      >
+        >
         <div className="flex flex-col h-full">
           {/* Header Section */}
           <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
@@ -189,18 +206,8 @@ export default function Sidebar({
           <div className="flex-1 overflow-y-auto px-4 py-6">
             <nav className="space-y-3">
               {navItems.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  (item.href !== '/' && pathname.startsWith(item.href));
-
-                const isPremiumFeature = [].includes(item.href);
-                const isSubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
-                const disabledBySubscription = isPremiumFeature && !isSubscribed;
-                const disabledByInvoices =
-                  item.href !== '/dashboard' &&
-                  item.href !== '/invoices' &&
-                  !hasUploadedInvoices;
-                const disabled = disabledBySubscription || disabledByInvoices;
+                const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                const disabled = isFeatureLocked(item.href);
 
                 return (
                   <motion.div
@@ -209,11 +216,7 @@ export default function Sidebar({
                     onClick={(e) => {
                       if (disabled) {
                         e.preventDefault();
-                        if (disabledBySubscription) {
-                          alert("Upgrade to Premium to access this feature!");
-                        } else if (disabledByInvoices) {
-                          alert("Upload invoices to unlock this section!");
-                        }
+                        alert("Please complete the setup on your dashboard to unlock all features!");
                       } else {
                         handleNavigate(item.href);
                       }
@@ -294,38 +297,6 @@ export default function Sidebar({
               })}
             </nav>
           </div>
-
-          {/* Stats Section for Grocery Hub (Mobile) */}
-          {pathname === '/smart_groceries' && stats && (
-            <div className="p-6 border-t border-gray-200 dark:border-gray-700">
-              <h3 className="text-xl font-bold mb-4 text-center">Shopping Stats</h3>
-              <div className="grid grid-cols-1 gap-4">
-                <div className="bg-gradient-to-r from-emerald-500 to-teal-500 rounded-2xl p-4 text-white">
-                  <p className="text-sm opacity-90">Total Items</p>
-                  <p className="text-2xl font-bold">{stats.totalItems}</p>
-                </div>
-                <div className="bg-gradient-to-r from-blue-500 to-purple-500 rounded-2xl p-4 text-white">
-                  <p className="text-sm opacity-90">Total Price</p>
-                  <p className="text-2xl font-bold">${stats.totalPrice.toFixed(2)}</p>
-                </div>
-                
-                {/* NEW: Current Session Savings for Mobile Sidebar */}
-                {stats.currentSessionSavings > 0 && (
-                    <div className="bg-gradient-to-r from-lime-500 to-green-500 rounded-2xl p-4 text-white">
-                        <p className="text-sm opacity-90">Session Savings</p>
-                        <p className="text-2xl font-bold">${stats.currentSessionSavings.toFixed(2)}</p>
-                    </div>
-                )}
-                {/* NEW: Total Lifetime Savings for Mobile Sidebar */}
-                {totalLifetimeSavings > 0 && (
-                    <div className="bg-gradient-to-r from-cyan-500 to-blue-500 rounded-2xl p-4 text-white">
-                        <p className="text-sm opacity-90">Lifetime Savings</p>
-                        <p className="text-2xl font-bold">${totalLifetimeSavings.toFixed(2)}</p>
-                    </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </motion.div>
     );
@@ -366,15 +337,7 @@ export default function Sidebar({
             const isActive =
               pathname === item.href ||
               (item.href !== '/' && pathname.startsWith(item.href));
-
-            const isPremiumFeature = [].includes(item.href);
-            const isSubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
-            const disabledBySubscription = isPremiumFeature && !isSubscribed;
-            const disabledByInvoices =
-              item.href !== '/dashboard' &&
-              item.href !== '/invoices' &&
-              !hasUploadedInvoices;
-            const disabled = disabledBySubscription || disabledByInvoices;
+            const disabled = isFeatureLocked(item.href);
 
             return (
               <div key={item.href} className="relative">
@@ -383,11 +346,7 @@ export default function Sidebar({
                   onClick={(e) => {
                     if (disabled) {
                       e.preventDefault();
-                      if (disabledBySubscription) {
-                        alert("Upgrade to Premium to access this feature!");
-                      } else if (disabledByInvoices) {
-                        alert("Upload invoices to unlock this section!");
-                      }
+                      alert("Please complete the setup on your dashboard to unlock all features!");
                     } else {
                       handleNavigate(item.href);
                     }
@@ -408,11 +367,9 @@ export default function Sidebar({
                     }
                   `}
                   title={
-                    disabledBySubscription
-                      ? 'Upgrade to Premium to unlock this feature'
-                      : disabledByInvoices
-                        ? 'Upload invoices to unlock this section'
-                        : item.label
+                    disabled
+                      ? 'Please complete setup to unlock this feature'
+                      : item.label
                   }
                 >
                   {React.cloneElement(item.icon, { size: 18 })}
@@ -439,7 +396,6 @@ export default function Sidebar({
                 </p>
               </div>
 
-              {/* NEW: Current Session Savings for Desktop Sidebar */}
               {stats.currentSessionSavings > 0 && (
                 <div className={`${statCardClasses} bg-gradient-to-r from-lime-100 to-green-100`}>
                     <p className={`${statLabelClasses} text-gray-700`}>Session Savings</p>
@@ -448,7 +404,6 @@ export default function Sidebar({
                     </p>
                 </div>
               )}
-              {/* NEW: Total Lifetime Savings for Desktop Sidebar */}
               {totalLifetimeSavings > 0 && (
                 <div className={`${statCardClasses} bg-gradient-to-r from-cyan-100 to-blue-100`}>
                     <p className={`${statLabelClasses} text-gray-700`}>Total Savings</p>

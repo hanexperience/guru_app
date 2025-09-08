@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, FC } from "react";
+import React, { useState, FC, useRef, useEffect } from "react";
 import Image from 'next/image';
 import { Sparkles, CheckSquare, XSquare, ShoppingCart, TrendingUp, BarChart3, ChevronRight, RefreshCw } from "lucide-react";
 import GrocerySearch from "../components/groceries/GrocerySearch";
@@ -14,11 +14,74 @@ import ColesLogo from "@/public/coles.svg";
 export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
 export type SpecialsFilterType = 'for_you' | 'all' | 'half_price' | 'big_discounts' | 'past_orders' | 'trending' | 'new_deals' | 'clearance';
 
+const comparisonFilterLabels: Record<"all" | "woolworths" | "coles", string> = { all: "Cross-Store", woolworths: "Woolworths Only", coles: "Coles Only" };
+
+const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onStartWoolworthsSync: () => void; onStartColesSync: () => void; isDark: boolean; }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors transform hover:scale-105 ${
+          isDark
+            ? "bg-gray-600 hover:bg-gray-500 text-white"
+            : "bg-gray-200 hover:bg-gray-300 text-gray-800"
+        }`}
+      >
+        <RefreshCw size={16} />
+        <span>Update Purchase History</span>
+      </button>
+      
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className={`absolute top-full right-0 mt-2 w-56 rounded-lg shadow-xl border z-10 ${
+              isDark ? "bg-gray-700 border-gray-600" : "bg-white border-gray-200"
+            }`}
+          >
+            <div className="p-2">
+              <button
+                onClick={() => { onStartWoolworthsSync(); setIsOpen(false); }}
+                className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors ${isDark ? "text-gray-200 hover:bg-gray-600" : "text-gray-700 hover:bg-gray-100"}`}
+              >
+                <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />
+                <span>Sync Woolworths</span>
+              </button>
+              <button
+                onClick={() => { onStartColesSync(); setIsOpen(false); }}
+                className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors ${isDark ? "text-gray-200 hover:bg-gray-600" : "text-gray-700 hover:bg-gray-100"}`}
+              >
+                <Image src={ColesLogo} alt="Coles" width={16} height={16} />
+                <span>Sync Coles</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+
 interface EnhancedControlsProps {
   viewMode: AppViewMode | null;
   setViewMode: (mode: AppViewMode | null) => void;
   theme: "light" | "dark";
-  // Props for "My Lists" tab
   filteredCategory: string;
   setFilteredCategory: (category: string) => void;
   predictedCategories: string[];
@@ -27,7 +90,6 @@ interface EnhancedControlsProps {
   isPastOrdersView: boolean;
   handleSelectAll: () => void;
   handleSelectNone: () => void;
-  // Props for "Browse Store" tab
   shopVendor: Vendor;
   setShopVendor: (vendor: Vendor) => void;
   departments: any[];
@@ -38,17 +100,14 @@ interface EnhancedControlsProps {
   selectedSubCategoryId: number | null;
   onShopCategoryChange: (level: number, id: number | null) => void;
   onSearchSubmit: (query: string) => void;
-  // Props for "Price Comparison" tab
   comparisonStoreFilter: "all" | "woolworths" | "coles";
   setComparisonStoreFilter: (vendor: "all" | "woolworths" | "coles") => void;
   onNavigateToCompare: () => void;
-  // Props for "Specials" tab (ShopProductsSection specials)
   specialsSubFilter: string;
   onSpecialsSubFilterChange: (filter: string) => void;
   pastOrderProductIds: Set<string>;
   loadingPastOrders: boolean;
   userId: string;
-  // Props for the dedicated Specials Tab
   specialsStore: Vendor;
   setSpecialsStore: (vendor: Vendor) => void;
   specialsFilter: SpecialsFilterType;
@@ -65,6 +124,64 @@ interface EnhancedControlsProps {
   onStartWoolworthsSync: () => void;
   onStartColesSync: () => void;
 }
+
+const DesktopContextHeader = ({
+  currentViewMode,
+  isDarkTheme,
+  predictedVendorFilter, setPredictedVendorFilter,
+  shopVendor, setShopVendor,
+  comparisonStoreFilter, setComparisonStoreFilter,
+  handleSelectAll, handleSelectNone, isPastOrdersView,
+  specialsStore, setSpecialsStore,
+  onStartWoolworthsSync, onStartColesSync,
+}: {
+  currentViewMode: AppViewMode;
+  isDarkTheme: boolean;
+  predictedVendorFilter: "all" | "woolworths" | "coles";
+  setPredictedVendorFilter: (val: "all" | "woolworths" | "coles") => void;
+  shopVendor: Vendor;
+  setShopVendor: (v: Vendor) => void;
+  comparisonStoreFilter: "all" | "woolworths" | "coles";
+  setComparisonStoreFilter: (val: "all" | "woolworths" | "coles") => void;
+  handleSelectAll: () => void;
+  handleSelectNone: () => void;
+  isPastOrdersView: boolean;
+  specialsStore?: Vendor;
+  setSpecialsStore?: (v: Vendor) => void;
+  onStartWoolworthsSync: () => void;
+  onStartColesSync: () => void;
+}) => {
+  const headerTitle =
+    currentViewMode === "predicted" ? "Available At" :
+    (currentViewMode === "shop" || currentViewMode === "specials") ? "Shop At" : "Compare Stores";
+
+  return (
+    <div className={`flex flex-col lg:flex-row items-stretch lg:items-center justify-between p-4 border-b gap-4 ${isDarkTheme ? `bg-gradient-to-r from-gray-800 to-gray-700 border-gray-600` : `bg-gradient-to-r from-gray-100 to-gray-200 border-gray-200`}`}>
+      <div className="flex items-center gap-4">
+        <div className={`flex items-center rounded-lg border overflow-hidden ${isDarkTheme ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}>
+          <div className={`px-3 py-2 text-xs font-semibold border-r ${isDarkTheme ? `bg-gray-600 text-gray-300 border-gray-500` : `bg-gray-200 text-gray-600 border-gray-300`}`}>{headerTitle}</div>
+          <div className="flex flex-col sm:flex-row flex-1">
+            {currentViewMode === "predicted" ? (
+              (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setPredictedVendorFilter(vendor)} className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${predictedVendorFilter === vendor ? `bg-blue-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}{vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}{vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}</button>))
+            ) : (currentViewMode === "shop" || currentViewMode === "specials") && setSpecialsStore ? (() => {
+                const activeVendor = currentViewMode === 'shop' ? shopVendor : specialsStore;
+                const setVendor = currentViewMode === 'shop' ? setShopVendor : setSpecialsStore;
+                const activeBg = currentViewMode === 'shop' ? 'bg-emerald-500' : 'bg-orange-500';
+                return (["woolworths", "coles"] as Vendor[]).map(vendor => (<button key={vendor} onClick={() => setVendor(vendor)} className={`flex items-center gap-2 px-4 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${activeVendor === vendor ? `${activeBg} text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}{vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</button>))
+            })()
+            : (
+              (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setComparisonStoreFilter(vendor)} className={`flex items-center gap-2 px-3 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${comparisonStoreFilter === vendor ? `bg-purple-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor !== 'all' && <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={16} height={16} />}<span className="whitespace-nowrap">{comparisonFilterLabels[vendor]}</span></button>))
+            )}
+          </div>
+        </div>
+        {currentViewMode === "predicted" && (<div className="flex gap-2 justify-center"><button onClick={handleSelectAll} disabled={isPastOrdersView} className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${!isPastOrdersView ? `bg-blue-500 hover:bg-blue-600 text-white` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}><CheckSquare size={14} /> All</button><button onClick={handleSelectNone} className={`flex items-center gap-1 px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors`}><XSquare size={14} /> None</button></div>)}
+      </div>
+
+      <SyncDropdown onStartWoolworthsSync={onStartWoolworthsSync} onStartColesSync={onStartColesSync} isDark={isDarkTheme} />
+    </div>
+  );
+};
+
 
 export default function EnhancedControls({
   viewMode, setViewMode, theme,
@@ -98,39 +215,16 @@ export default function EnhancedControls({
   const isDark = theme === 'dark';
 
   const mobileCards = [
-    { id: "predicted" as AppViewMode, title: "My Predictions", description: "AI-powered suggestions", icon: TrendingUp, gradient: "from-sky-500 via-blue-500 to-cyan-400", glowColor: "shadow-blue-500/25" },
     { id: "shop" as AppViewMode, title: "Browse Store", description: "Browse products online", icon: ShoppingCart, gradient: "from-emerald-500 via-green-500 to-teal-400", glowColor: "shadow-emerald-500/25" },
+    { id: "predicted" as AppViewMode, title: "My Predictions", description: "AI-powered suggestions", icon: TrendingUp, gradient: "from-sky-500 via-blue-500 to-cyan-400", glowColor: "shadow-blue-500/25" },
     { id: "specials" as AppViewMode, title: "Specials", description: "Find the best deals", icon: Sparkles, gradient: "from-orange-500 via-red-500 to-pink-500", glowColor: "shadow-orange-500/25" },
     { id: "compare" as AppViewMode, title: "Price Comparison", description: "Compare across stores", icon: BarChart3, gradient: "from-purple-500 via-violet-500 to-pink-500", glowColor: "shadow-purple-500/25" }
   ];
   
-  const comparisonFilterLabels: Record<typeof comparisonStoreFilter, string> = { all: "Cross-Store", woolworths: "Woolworths Only", coles: "Coles Only" };
-
   const handleCardClick = (cardId: AppViewMode) => {
     setViewMode(cardId);
     setActiveView(cardId);
     if (cardId === "compare") onNavigateToCompare();
-  };
-  
-  const DesktopContextHeader = ({ currentViewMode, isDarkTheme, predictedVendorFilter, setPredictedVendorFilter, shopVendor, setShopVendor, comparisonStoreFilter, setComparisonStoreFilter, handleSelectAll, handleSelectNone, isPastOrdersView }: { currentViewMode: AppViewMode; isDarkTheme: boolean; predictedVendorFilter: "all" | "woolworths" | "coles"; setPredictedVendorFilter: (val: "all" | "woolworths" | "coles") => void; shopVendor: Vendor; setShopVendor: (v: Vendor) => void; comparisonStoreFilter: "all" | "woolworths" | "coles"; setComparisonStoreFilter: (val: "all" | "woolworths" | "coles") => void; handleSelectAll: () => void; handleSelectNone: () => void; isPastOrdersView: boolean; }) => {
-    const headerTitle = currentViewMode === "predicted" ? "Available At" : currentViewMode === "shop" ? "Shop At" : "Compare Stores";
-    return (
-      <div className={`flex flex-col lg:flex-row items-stretch lg:items-center justify-between p-4 border-b gap-4 ${isDarkTheme ? `bg-gradient-to-r from-gray-800 to-gray-700 border-gray-600` : `bg-gradient-to-r from-gray-100 to-gray-200 border-gray-200`}`}>
-        <div className={`flex items-center rounded-lg border overflow-hidden ${isDarkTheme ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}>
-          <div className={`px-3 py-2 text-xs font-semibold border-r ${isDarkTheme ? `bg-gray-600 text-gray-300 border-gray-500` : `bg-gray-200 text-gray-600 border-gray-300`}`}>{headerTitle}</div>
-          <div className="flex flex-col sm:flex-row flex-1">
-            {currentViewMode === "predicted" ? (
-              (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setPredictedVendorFilter(vendor)} className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${predictedVendorFilter === vendor ? `bg-blue-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}{vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}{vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}</button>))
-            ) : currentViewMode === "shop" ? (
-              (["woolworths", "coles"] as Vendor[]).map(vendor => (<button key={vendor} onClick={() => setShopVendor(vendor)} className={`flex items-center gap-2 px-4 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${shopVendor === vendor ? `bg-emerald-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />}{vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={16} height={16} />}{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</button>))
-            ) : (
-              (["all", "woolworths", "coles"] as const).map(vendor => (<button key={vendor} onClick={() => setComparisonStoreFilter(vendor)} className={`flex items-center gap-2 px-3 py-2 text-sm border-r last:border-r-0 transition-all ${isDarkTheme ? 'border-gray-500' : 'border-gray-200'} ${comparisonStoreFilter === vendor ? `bg-purple-500 text-white` : isDarkTheme ? `text-gray-300 hover:bg-gray-600` : `text-gray-700 hover:bg-gray-100`}`}>{vendor !== 'all' && <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={16} height={16} />}<span className="whitespace-nowrap">{comparisonFilterLabels[vendor]}</span></button>))
-            )}
-          </div>
-        </div>
-        {currentViewMode === "predicted" && (<div className="flex gap-2 justify-center"><button onClick={handleSelectAll} disabled={isPastOrdersView} className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${!isPastOrdersView ? `bg-blue-500 hover:bg-blue-600 text-white` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}><CheckSquare size={14} /> All</button><button onClick={handleSelectNone} className={`flex items-center gap-1 px-3 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors`}><XSquare size={14} /> None</button></div>)}
-      </div>
-    );
   };
   
   if (isMobileApp) {
@@ -148,15 +242,15 @@ export default function EnhancedControls({
         <div className="relative w-full overflow-hidden">
             <AnimatePresence initial={false} mode="wait">
                 {!activeView ? (
-                  <motion.div
-                      key="main-menu"
-                      initial="exit"
-                      animate="enter"
-                      exit="exit"
-                      variants={backAnimationVariants}
-                      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                      className="p-4 flex flex-col justify-center min-h-[calc(100vh-12rem)]"
-                  >
+                    <motion.div
+                        key="main-menu"
+                        initial="exit"
+                        animate="enter"
+                        exit="exit"
+                        variants={backAnimationVariants}
+                        transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                        className="p-4 flex flex-col justify-center min-h-[calc(100vh-12rem)]"
+                    >
                         <div className="grid grid-cols-1 gap-4">
                             {mobileCards.map((card, index) => {
                                 const Icon = card.icon;
@@ -273,7 +367,7 @@ export default function EnhancedControls({
           <div>
             {viewMode === 'predicted' && activeDesktopCard && (
               <>
-                <DesktopContextHeader currentViewMode={viewMode} isDarkTheme={isDark} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} shopVendor={shopVendor} setShopVendor={setShopVendor} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} isPastOrdersView={isPastOrdersView}/>
+                <DesktopContextHeader currentViewMode={viewMode} isDarkTheme={isDark} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} shopVendor={shopVendor} setShopVendor={setShopVendor} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} isPastOrdersView={isPastOrdersView} onStartColesSync={onStartColesSync} onStartWoolworthsSync={onStartWoolworthsSync}/>
                 <div className={`p-4 border-t ${isDark ? 'border-gray-700' : 'border-gray-200'}`}>
                     <div className="flex items-center gap-3 max-w-md">
                         <label htmlFor="predicted-category-filter" className={`text-sm font-medium whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Filter category:</label>
@@ -285,7 +379,7 @@ export default function EnhancedControls({
 
             {viewMode === 'shop' && activeDesktopCard && (
                <>
-                  <DesktopContextHeader currentViewMode={viewMode} isDarkTheme={isDark} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} shopVendor={shopVendor} setShopVendor={setShopVendor} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} isPastOrdersView={isPastOrdersView}/>
+                  <DesktopContextHeader currentViewMode={viewMode} isDarkTheme={isDark} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} shopVendor={shopVendor} setShopVendor={setShopVendor} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} isPastOrdersView={isPastOrdersView} onStartColesSync={onStartColesSync} onStartWoolworthsSync={onStartWoolworthsSync}/>
                   <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 min-h-[58px] ${isDark ? 'border-gray-600' : 'bg-gray-50'}`}>
                       <select value={selectedDepartmentId ?? ""} onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>{departments.map(dept => (<option key={dept.id} value={dept.id}>{dept.name}</option>))} </select>
                       {isShowingSpecials ? (<select value={specialsSubFilter} onChange={e => onSpecialsSubFilterChange(e.target.value)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}><option value="all_current_specials">All Specials</option><option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>{loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}</option></select>) : categories.length > 0 ? (<select value={selectedCategoryId ?? ""} onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}><option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>{categories.map(cat => (<option key={cat.id} value={cat.id}>{cat.name}</option>))}</select>) : null}
@@ -297,8 +391,16 @@ export default function EnhancedControls({
 
               {viewMode === 'specials' && (
                 <>
-                  <DesktopSpecialsSection specialsStore={specialsStore} setSpecialsStore={setSpecialsStore} specialsFilter={specialsFilter} setSpecialsFilter={setSpecialsFilter} isDark={isDark} />
-                  <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 min-h-[58px] ${isDark ? 'border-gray-600 bg-gray-700/50' : 'bg-gray-50 border-gray-200'}`}>
+                <DesktopSpecialsSection 
+                  specialsStore={specialsStore} 
+                  setSpecialsStore={setSpecialsStore} 
+                  specialsFilter={specialsFilter} 
+                  setSpecialsFilter={setSpecialsFilter} 
+                  isDark={isDark}
+                  onStartWoolworthsSync={onStartWoolworthsSync}
+                  onStartColesSync={onStartColesSync}
+                />  
+               <div className={`p-3 border-t flex flex-col md:flex-row flex-wrap items-center gap-3 min-h-[58px] ${isDark ? 'border-gray-600 bg-gray-700/50' : 'bg-gray-50 border-gray-200'}`}>
                       <select value={selectedSpecialsDepartmentId ?? ""} onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} className={`p-2 border rounded-lg text-sm focus:ring-2 w-full md:w-auto ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-200'}`}>
                           {specialsDepartments.map(dept => (<option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>))}
                       </select>
@@ -310,23 +412,8 @@ export default function EnhancedControls({
               )}
               
              {viewMode === 'compare' && activeDesktopCard && (
-               <DesktopContextHeader currentViewMode={viewMode} isDarkTheme={isDark} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} shopVendor={shopVendor} setShopVendor={setShopVendor} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} isPastOrdersView={isPastOrdersView}/>
+               <DesktopContextHeader currentViewMode={viewMode} isDarkTheme={isDark} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} shopVendor={shopVendor} setShopVendor={setShopVendor} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} isPastOrdersView={isPastOrdersView} onStartColesSync={onStartColesSync} onStartWoolworthsSync={onStartWoolworthsSync}/>
             )}
-            <div className={`border-t p-4 ${isDark ? 'border-gray-700 bg-gray-800' : 'border-gray-200 bg-gray-50'}`}>
-              <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                      <RefreshCw className={`w-5 h-5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`} />
-                      <div>
-                          <h4 className={`font-semibold ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>Update Purchase History</h4>
-                          <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>Sync your latest invoices to get the freshest insights.</p>
-                      </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                      <button onClick={onStartWoolworthsSync} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors transform hover:scale-105"><Image src={WoolLogo} alt="Woolworths" width={16} height={16} /><span>Sync Woolworths</span></button>
-                      <button onClick={onStartColesSync} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors transform hover:scale-105"><Image src={ColesLogo} alt="Coles" width={16} height={16} /><span>Sync Coles</span></button>
-                  </div>
-              </div>
-            </div>
           </div>
         )}
       </div>

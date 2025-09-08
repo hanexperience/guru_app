@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -36,6 +36,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     addDynamicProducts,
     startGuidedSearch,
   } = cartContextValue;
+
+  const [extensionInstalled, setExtensionInstalled] = useState(false);
+  
+useEffect(() => {
+  // The message listener is the same
+  const handleExtensionResponse = (event: MessageEvent) => {
+    if (event.source === window && event.data?.action === "extensionLoaded") {
+      setExtensionInstalled(true);
+    }
+  };
+  window.addEventListener("message", handleExtensionResponse);
+
+  // If the extension is already found, we don't need to do anything else
+  if (extensionInstalled) {
+    return () => window.removeEventListener("message", handleExtensionResponse);
+  }
+
+  // Set up an interval to ping the extension every 2 seconds
+  const pingInterval = setInterval(() => {
+    window.postMessage({ action: "pingExtension" }, "*");
+  }, 2000);
+
+  // Cleanup function: this runs when the component unmounts OR when the effect re-runs
+  return () => {
+    window.removeEventListener("message", handleExtensionResponse);
+    clearInterval(pingInterval); // This is crucial to stop the polling
+  };
+}, [extensionInstalled]); // The effect re-runs when extensionInstalled changes
+
 
   useEffect(() => {
     const openLoginBrowser = async () => {
@@ -95,6 +124,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           sendToBoth={sendToBoth}
           onAddDynamicProducts={addDynamicProducts}
           startGuidedSearch={startGuidedSearch}
+          extensionInstalled={extensionInstalled} // <<< ADD THIS PROP
+
         />
       )}
 

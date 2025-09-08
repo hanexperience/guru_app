@@ -2,7 +2,15 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageCircle, Receipt, ShoppingCart, ArrowRight, X, Loader2, PartyPopper, CheckCircle } from "lucide-react";
+import { 
+    Receipt, 
+    ShoppingCart, 
+    ArrowRight, 
+    X, 
+    Loader2, 
+    PartyPopper, 
+    Chrome // Import Chrome icon
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
@@ -11,15 +19,9 @@ import { RAILWAY_URL} from '@/lib/config';
 
 interface InvoiceUploaderProps {
   onSuccess?: () => void;
-  completedSteps?: {
-    profile?: boolean;
-    goals?: boolean;
-    woolworths?: boolean;
-    coles?: boolean;
-  };
+  onSkip?: () => void;
   extensionInstalled: boolean;
 }
-
 
 const quotes = [
   "Processing your invoice...",
@@ -29,7 +31,7 @@ const quotes = [
   "Transforming receipts into recommendations...",
 ];
 
-export default function InvoiceUploader({ onSuccess, completedSteps = {}, extensionInstalled }: InvoiceUploaderProps) {
+export default function InvoiceUploader({ onSuccess, onSkip, extensionInstalled }: InvoiceUploaderProps) {
   const router = useRouter();
   const [isSessionReady, setIsSessionReady] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
@@ -56,9 +58,7 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
   const totalInvoices = useRef(0);
   const processedInvoices = useRef(0);
   
-  // ✅ FIX: Moved useRef to the top level of the component
   const invoiceBatch = useRef<{invoice_id: string; base64Pdf: string}[]>([]);
-
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -145,7 +145,6 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
 
   useEffect(() => {
     if (colesTotal > 0 && colesProcessed > 0 && colesProcessed === colesTotal) {
-      console.log("[React] Coles batch processing complete. Showing completion prompt.");
       setStatusText("Analysis complete!");
       setProgress(100);
       toast.success("Coles sync complete!");
@@ -163,15 +162,11 @@ export default function InvoiceUploader({ onSuccess, completedSteps = {}, extens
     }
   }, [colesProcessed, colesTotal, router, onSuccess]);
 
-useEffect(() => {
-
+  useEffect(() => {
     const handleMessage = async (event: MessageEvent) => {
-      // ✅ FIX: Added destructuring for 'processed' and 'text' in their respective cases.
       if (event.source !== window || !event.data.action) return;
-      const { action, total, invoice_id, base64Pdf, site, loginUrl } = event.data;
+      const { action, total, invoice_id, base64Pdf, site, loginUrl, processed, text, data } = event.data;
       
-      console.log('[React] Received message from extension:', event.data);
-
       switch (action) {
         case "startColesBatch":
             totalInvoices.current = total;
@@ -218,6 +213,7 @@ useEffect(() => {
                     if (enqueuedCount === 0) {
                         toast.error("No new invoices were found to process.");
                         setUploading(false);
+                        if (onSuccess) onSuccess();
                         return;
                     }
                     
@@ -228,9 +224,7 @@ useEffect(() => {
                             method: "POST",
                             headers: { "Authorization": `Bearer ${authToken}` }
                         });
-                        if (processRes.ok) {
-                            successCount++;
-                        }
+                        if (processRes.ok) successCount++;
                         const processingProgress = 50 + ((i + 1) / enqueuedCount) * 50;
                         setProgress(processingProgress);
                         setStatusText(`Processed ${i + 1} of ${enqueuedCount} invoices...`);
@@ -250,7 +244,6 @@ useEffect(() => {
                     }, 1000);
 
                 } catch (error: any) {
-                    console.error("[React] Error during batch processing:", error);
                     toast.error(error.message || "An error occurred.");
                     setUploading(false);
                 }
@@ -282,7 +275,6 @@ useEffect(() => {
             break;
 
         case "updateWoolworthsProgress":
-            const { processed } = event.data; // <-- FIX 1: Define 'processed'
             processedInvoices.current = processed;
             if (totalInvoices.current > 0) {
               const scrapingProgress = (processed / totalInvoices.current) * 75;
@@ -291,14 +283,12 @@ useEffect(() => {
             break;
 
         case "setWoolworthsStatus":
-            const { text } = event.data; // <-- FIX 2: Define 'text'
             setStatusText(text);
             setProgress(75);
             break;
 
         case "woolworthsSyncComplete":
-            const { data } = event.data;
-            if (event.data.status === 'success' && data) {
+            if (data.status === 'success' && data.data) {
                 if (!authToken) {
                     toast.error("Authentication error. Please refresh and try again.");
                     setUploading(false);
@@ -306,37 +296,26 @@ useEffect(() => {
                 }
                 fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${authToken}`
-                    },
-                    body: JSON.stringify({ orders: data })
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({ orders: data.data })
                 })
-                .then(res => {
-                    if (!res.ok) {
-                        return res.json().then(err => { throw new Error(err.error || 'Backend failed') });
-                    }
-                    return res.json();
-                })
+                .then(res => res.ok ? res.json() : res.json().then(err => Promise.reject(err)))
                 .then(() => {
                     toast.success('Woolworths history synced successfully! ✨');
                     setProgress(100);
                     setStatusText("Analysis complete!");
-                    
                     setTimeout(() => {
                         setUploading(false);
                         setCompletedStore("woolworths");
                         setShowCompletionPrompt(true);
                     }, 1000);
-                    
                 })
                 .catch(err => {
-                    console.error("Error sending scraped data to backend:", err);
-                    toast.error(err.message || 'An error occurred during sync.');
+                    toast.error(err.error || 'An error occurred during sync.');
                     setUploading(false);
                 });
             } else {
-                toast.error(event.data.message || 'An error occurred during Woolworths sync.');
+                toast.error(data.message || 'An error occurred during Woolworths sync.');
                 setUploading(false);
             }
             break;
@@ -344,10 +323,62 @@ useEffect(() => {
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-}, [onSuccess, router, authToken]);
+  }, [onSuccess, router, authToken]);
 
-
-const isDark = theme === "dark";
+  const isDark = theme === "dark";
+  
+  // FIX: Conditionally render based on whether the extension is installed.
+  if (!extensionInstalled) {
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
+            className={`text-center max-w-lg mx-auto my-8 p-8 rounded-2xl shadow-xl border ${
+                isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
+            }`}
+        >
+            <div className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-6 ${
+                isDark ? 'bg-blue-900/50' : 'bg-blue-100'
+            }`}>
+                <Chrome className="w-8 h-8 text-blue-500" />
+            </div>
+            <h3 className={`text-2xl font-bold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>
+                Install Our Browser Extension
+            </h3>
+            <p className={`mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+                To automatically sync your shopping history and unlock insights, you need our free browser extension.
+            </p>
+            <motion.a
+                href="https://chrome.google.com/webstore/detail/memhohcbdglbiihnajdhokkpaimcpkob"
+                target="_blank"
+                rel="noopener noreferrer"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="inline-flex items-center gap-2 px-6 py-3 bg-blue-500 text-white font-semibold rounded-lg shadow-md hover:bg-blue-600 transition-all"
+            >
+                Install for Chrome
+                <ArrowRight className="w-5 h-5" />
+            </motion.a>
+            {onSkip && (
+                <motion.div
+                    className="mt-8 text-center"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 }}
+                >
+                    <button
+                        onClick={onSkip}
+                        className="text-sm font-semibold text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white transition-colors flex items-center gap-1.5 mx-auto px-4 py-2 rounded-lg hover:bg-gray-200/50 dark:hover:bg-gray-700/50"
+                    >
+                        <X size={14} />
+                        I'll do this later
+                    </button>
+                </motion.div>
+            )}
+        </motion.div>
+    );
+  }
 
   return (
     <div className={`flex flex-col items-center justify-center w-full p-8 ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
@@ -357,7 +388,7 @@ const isDark = theme === "dark";
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        Set Up Your Shopping Assistant
+        Sync Your Shopping History
       </motion.h1>
       <motion.p
         className={`text-center mb-10 max-w-xl ${isDark ? 'text-gray-300' : 'text-gray-600'}`}
@@ -427,7 +458,7 @@ const isDark = theme === "dark";
         )}
       </AnimatePresence>
 
-            <AnimatePresence>
+      <AnimatePresence>
         {showCompletionPrompt && completedStore && (
           <motion.div
             key="completion-prompt"
@@ -466,13 +497,13 @@ const isDark = theme === "dark";
               
               <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => { window.location.href = '/wrapup'; }}
+                    onClick={() => { onSuccess ? onSuccess() : router.push('/dashboard') }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-all transform hover:scale-105"
                   >
-                    Check out Grocery Unwrapped
+                    Back to Dashboard
                   </button>
                   <button
-                    onClick={() => { window.location.href = '/smart_groceries'; }}
+                    onClick={() => router.push('/smart_groceries')}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white transition-all transform hover:scale-105"
                   >
                     Start Shopping
@@ -505,6 +536,23 @@ const isDark = theme === "dark";
         />
       </div>
 
+      {onSkip && (
+        <motion.div
+            className="mt-12 text-center"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+        >
+          <button
+            onClick={onSkip}
+            className="text-sm font-semibold text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white transition-colors flex items-center gap-1.5 mx-auto px-4 py-2 rounded-lg hover:bg-gray-200/50 dark:hover:bg-gray-700/50"
+          >
+            <X size={14} />
+            I'll do this later
+          </button>
+        </motion.div>
+      )}
+
       <motion.p className={`mt-12 text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'} text-center max-w-lg`}
         initial={{ opacity: 0 }} animate={{ opacity: 0.8 }} transition={{ delay: 0.5 }}
       >
@@ -513,7 +561,6 @@ const isDark = theme === "dark";
     </div>
   );
 }
-
 
 function StoreCard({ title, description, icon, color, onClick, theme, disabled }: { title: string; description: string; icon: React.ReactNode; color: string; onClick: () => void; theme: "light" | "dark"; disabled: boolean; }) {
   const isDark = theme === "dark";
@@ -538,3 +585,4 @@ function StoreCard({ title, description, icon, color, onClick, theme, disabled }
     </motion.div>
   );
 }
+
