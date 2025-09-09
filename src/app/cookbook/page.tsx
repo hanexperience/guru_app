@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
@@ -313,29 +313,31 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
           {isLoading ? (
             <div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>
           ) : (
-          <Cookbook
-            myMeals={cookbookMeals}
-            communityMeals={communityMeals}
-            followingMeals={followingMeals}
-            followingUsers={followingUsers}
-            recommendedUsers={recommendedUsers}
-            onOpenCookingModal={handleOpenCookingModal}
-            session={session}
-            mealRatings={mealRatings}
-            setMealRatings={setMealRatings}
-            followingList={followingList}
-            setFollowingList={setFollowingList}
-            onRateMeal={handleRateMeal}
-            onDataRefresh={fetchAllCookbookData}
-            onFollowToggle={handleFollowToggle} 
-            isFollowLoading={isFollowLoading} 
-            onAuthorClick={handleAuthorClick}
-            onShareMeal={handleOpenSharePreview}
-            purchasedRecipeIds={purchasedRecipeIds}
-            onPurchase={handlePurchase}
-            isPurchasing={isPurchasing}
-            isCreator={isCreator} // FIX: The duplicate line has been removed
-/>
+          <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>}>
+            <Cookbook
+              myMeals={cookbookMeals}
+              communityMeals={communityMeals}
+              followingMeals={followingMeals}
+              followingUsers={followingUsers}
+              recommendedUsers={recommendedUsers}
+              onOpenCookingModal={handleOpenCookingModal}
+              session={session}
+              mealRatings={mealRatings}
+              setMealRatings={setMealRatings}
+              followingList={followingList}
+              setFollowingList={setFollowingList}
+              onRateMeal={handleRateMeal}
+              onDataRefresh={fetchAllCookbookData}
+              onFollowToggle={handleFollowToggle} 
+              isFollowLoading={isFollowLoading} 
+              onAuthorClick={handleAuthorClick}
+              onShareMeal={handleOpenSharePreview}
+              purchasedRecipeIds={purchasedRecipeIds}
+              onPurchase={handlePurchase}
+              isPurchasing={isPurchasing}
+              isCreator={isCreator} 
+            />
+          </Suspense>
           )}
         </main>
          <div className="fixed -left-[9999px] top-0">
