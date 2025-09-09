@@ -51,8 +51,11 @@ export default function PriceHistoryModal({
   }, []);
 
   // Filter history based on time filter
-  const filteredHistory = useMemo(() => {
-    if (!history || timeFilter === 'all') return history;
+const filteredHistory = useMemo(() => {
+    // Start with a base filter to remove any invalid zero-price entries
+    const baseHistory = history ? history.filter(item => item.price > 0) : [];
+
+    if (timeFilter === 'all') return baseHistory;
     
     const now = new Date();
     const filterDate = new Date();
@@ -68,11 +71,11 @@ export default function PriceHistoryModal({
         filterDate.setDate(now.getDate() - 90);
         break;
       default:
-        return history;
+        return baseHistory;
     }
     
-    return history.filter(item => new Date(item.recorded_at) >= filterDate);
-  }, [history, timeFilter]);
+    return baseHistory.filter(item => new Date(item.recorded_at) >= filterDate);
+}, [history, timeFilter]);
 
   // Calculate statistics
   const stats = useMemo(() => {

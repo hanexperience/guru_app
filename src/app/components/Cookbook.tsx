@@ -54,7 +54,12 @@ interface CookbookProps {
     isFollowLoading: boolean;
     onDataRefresh: () => void;
     onAuthorClick: (author: any) => void;
-    onShareMeal: (meal: any) => void;   
+    onShareMeal: (meal: any) => void;  
+    isCreator: boolean;
+    // FIX: These properties were missing from the interface
+    purchasedRecipeIds: string[];
+    onPurchase: (recipeId: number | string, recipeName: string) => void;
+    isPurchasing: boolean;
 }
 
 interface CookbookCardProps {
@@ -71,6 +76,9 @@ interface CookbookCardProps {
     onFollowToggle: (authorId: string) => void;
     isFollowLoading: boolean;
     onShareMeal: (meal: any) => void;
+    isPurchased: boolean;
+    onPurchase: (recipeId: number | string, recipeName: string) => void;
+    isPurchasing: boolean;
 }
 
 // --- 2. HELPER COMPONENTS ---
@@ -80,8 +88,32 @@ const gradientBackgrounds = [
     'bg-gradient-to-br from-green-400 via-blue-400 to-purple-400',
 ];
 
-const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, 
-     currentUserId, isFollowing, onFollowToggle, isFollowLoading, onAuthorClick, isCommunityView, onShareMeal  }) => {
+const CookbookCard: React.FC<CookbookCardProps> = ({ 
+    meal, 
+    isPurchased, 
+    onPurchase, 
+    isPurchasing, 
+    onSelectMeal, 
+    session, 
+    rating, 
+    onRateMeal,
+    currentUserId, 
+    isFollowing, 
+    onFollowToggle, 
+    isFollowLoading, 
+    onAuthorClick, 
+    isCommunityView, 
+    onShareMeal 
+}) => {
+    // FIX: This variable is now correctly defined once, inside the component body.
+    const isLocked = meal.is_premium && !isPurchased; 
+    console.log({
+        cardName: meal.name,
+        isPremium: meal.is_premium,
+        price: meal.price,
+        isPurchased: isPurchased,
+        isLocked: isLocked
+    });
     console.log("Data for meal card:", meal);
 
     const handleRatingClick = (e: React.MouseEvent, newRatingValue: 'liked' | 'disliked') => {
@@ -94,6 +126,14 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
         if (!currentUserId || !meal.author?.id) return;
         onFollowToggle(meal.author.id);
     };
+    
+    
+  const handlePurchase = () => {
+    // We will trigger the checkout from here
+    // This would likely open a modal or call a function passed down from the parent
+    console.log(`Attempting to purchase meal ID: ${meal.id}`);
+    // onPurchase(meal.id); // This function will call our new Edge Function
+  };
 
     
     return (
@@ -103,9 +143,13 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
              animate={{ opacity: 1, y: 0 }} 
              exit={{ opacity: 0, y: -20 }} 
              whileHover={{ y: -8 }} 
-             onClick={() => onSelectMeal(meal)} 
-             className="group relative bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden cursor-pointer flex flex-col"
-         >
+             onClick={() => {
+                if (!isLocked) {
+                    onSelectMeal(meal);
+                }
+            }}
+         className={`group relative bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col ${isLocked ? 'cursor-default' : 'cursor-pointer'}`}
+            >
             <div className={`relative h-48 overflow-hidden ${!meal.image ? gradientBackgrounds[0] : ''}`}>
                 {meal.image ? (
                     <>
@@ -119,6 +163,11 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
                     <h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg mb-1">{meal.name}</h3>
                 </div>
             </div>
+            {meal.is_premium && !isPurchased && (
+                <div className="absolute top-3 left-3 bg-purple-600 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg">
+                    ${meal.price}
+                </div>
+            )}
             <div className="p-4 space-y-3 flex-grow flex flex-col">
                 {meal.author && (
                     <div className="flex items-center justify-between border-b pb-3 mb-2">
@@ -150,23 +199,44 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
                     <div className="flex items-center gap-2 text-sm text-gray-600"><Heart size={16} className="text-red-500" /> <span className="font-semibold">{meal.protein}g</span><span className="text-xs text-gray-400">protein</span></div>
                     {meal.cookingTime && (<div className="flex items-center gap-2 text-sm text-gray-600"><Clock size={16} className="text-blue-500" /><span className="font-semibold">{meal.cookingTime}m</span></div>)}
                 </div>
-                <div className="border-t border-gray-100 pt-3 flex justify-end items-center gap-2">
-                    <motion.button 
-                    whileTap={{ scale: 0.9 }} 
-                    whileHover={{ scale: 1.1 }} 
-                    onClick={(e) => {
-                        e.stopPropagation(); // Prevents the modal from opening
-                        onShareMeal(meal);
-                    }}
-                    className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-all"
+          <div className="border-t border-gray-100 pt-3 flex justify-end items-center gap-2">
+            {isLocked ? (
+              // IF LOCKED: Show only the purchase button
+              <motion.button
+                    onClick={() => onPurchase(meal.id, meal.name)}
+                    disabled={isPurchasing}
+                    className="w-full py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold rounded-lg shadow disabled:bg-gray-400 disabled:from-gray-400"
+                >
+                    {isPurchasing ? <Loader2 className="animate-spin mx-auto" /> : `Unlock for $${meal.price}`}
+                </motion.button>
+                ) : (
+              // IF UNLOCKED: Show the original action buttons
+              <>
+                <motion.button 
+                  whileTap={{ scale: 0.9 }} 
+                  whileHover={{ scale: 1.1 }} 
+                  onClick={(e) => {
+                      e.stopPropagation();
+                      onShareMeal(meal);
+                  }}
+                  className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-all"
                 >
                     <Share2 size={16} />
                 </motion.button>
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => handleRatingClick(e, 'liked')} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100'}`}><ThumbsUp size={16} /></motion.button>
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => handleRatingClick(e, 'disliked')} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 hover:bg-red-100'}`}><ThumbsDown size={16} /></motion.button>
-                </div>
-            </div>
-        </motion.div>
+                <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => handleRatingClick(e, 'liked')} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100'}`}><ThumbsUp size={16} /></motion.button>
+                <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => handleRatingClick(e, 'disliked')} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 hover:bg-red-100'}`}><ThumbsDown size={16} /></motion.button>
+              </>
+            )}
+          </div>
+        </div>
+        
+        {/* "Purchased" badge - correctly positioned inside the main motion.div */}
+        {isPurchased && (
+          <div className="absolute top-2 right-2 bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full z-10">
+            Purchased
+          </div>
+        )}
+      </motion.div>
     );
 };
 
@@ -205,6 +275,10 @@ const Cookbook: React.FC<CookbookProps> = ({
     onAuthorClick,
     onShareMeal,
     onDataRefresh,
+    purchasedRecipeIds, 
+    onPurchase, 
+    isPurchasing,
+    isCreator
 }) => {
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -256,7 +330,6 @@ const Cookbook: React.FC<CookbookProps> = ({
                 </div>
                 {/* --- END AMENDED SECTION --- */}
 
-               <div className="relative"><Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" /><input type="text" placeholder="Search recipes..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-12 pr-4 py-3 w-full lg:w-80 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-200" /></div>
             </motion.div>
 
             {activeView !== 'author' ? (
@@ -287,6 +360,9 @@ const Cookbook: React.FC<CookbookProps> = ({
                         onAuthorClick={onAuthorClick}
                         isCommunityView={activeView !== 'personal'} 
                         onShareMeal={onShareMeal}
+                        isPurchased={purchasedRecipeIds.includes(meal.id)}
+                        onPurchase={onPurchase}
+                        isPurchasing={isPurchasing}
                     />
                     ))}
                 </motion.div>
@@ -305,6 +381,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                 onClose={() => setIsCreateModalOpen(false)}
                 session={session}
                 onRecipeCreated={handleRecipeCreated}
+                isCreator={isCreator} 
                 
             />
         </div>

@@ -61,7 +61,9 @@ export default function CookbookPage() {
   const [authorMeals, setAuthorMeals] = useState([]);
   const [isAuthorDetailsLoading, setIsAuthorDetailsLoading] = useState(false);
   const { setRefreshCookbook } = useChat(); 
-
+  const [purchasedRecipeIds, setPurchasedRecipeIds] = useState<string[]>([]);
+  const [isPurchasing, setIsPurchasing] = useState(false);
+  const [isCreator, setIsCreator] = useState(false);
   const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
@@ -77,7 +79,9 @@ export default function CookbookPage() {
         recommendedUsersResult,
         ratingsResult,
         followingListResult,
-      ] = await Promise.allSettled([
+        purchasesResult,
+        creatorStatusResult
+      ] = await Promise.allSettled([ 
         supabase.rpc('get_my_cookbook', { p_user_id: userId }),
         supabase.rpc('get_top_liked_meals', { limit_count: 20 }),
         supabase.rpc('get_following_meals', { follower_id_param: userId }),
@@ -85,8 +89,10 @@ export default function CookbookPage() {
         supabase.rpc('get_recommended_users', { current_user_id: userId }),
         supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId),
         supabase.from('user_follows').select('following_id').eq('follower_id', userId),
+        supabase.from('recipe_purchases').select('recipe_id').eq('user_id', userId),
+        // FIX: This query was missing
+        supabase.from('creators').select('id').eq('user_id', userId).eq('is_verified', true).single(),
       ]);
-
       if (cookbookResult.status === 'fulfilled' && !cookbookResult.value.error) {
         setCookbookMeals(cookbookResult.value.data || []);
       }
@@ -111,6 +117,14 @@ export default function CookbookPage() {
       }
       if (followingListResult.status === 'fulfilled' && !followingListResult.value.error) {
           setFollowingList(followingListResult.value.data.map(f => f.following_id));
+      }
+        if (purchasesResult.status === 'fulfilled' && !purchasesResult.value.error) {
+            // FIX 2: Ensure the IDs are mapped to strings
+            const ids = purchasesResult.value.data.map(p => String(p.recipe_id));
+            setPurchasedRecipeIds(ids);
+        }
+      if (creatorStatusResult.status === 'fulfilled' && creatorStatusResult.value.data) {
+        setIsCreator(true);
       }
 
     } catch (error) {
@@ -165,6 +179,37 @@ export default function CookbookPage() {
         setIsAuthorDetailsLoading(false);
     }
   };
+
+const handlePurchase = async (recipeId: number | string, recipeName: string) => {
+  if (!session) {
+    toast.error("You must be logged in to make a purchase.");
+    return;
+  }
+  setIsPurchasing(true);
+  const toastId = toast.loading(`Proceeding to checkout for ${recipeName}...`);
+
+  try {
+    const { data, error } = await supabase.functions.invoke('create-recipe-checkout', {
+      body: { recipe_id: recipeId },
+    });
+
+    if (error) throw error;
+
+    // Redirect the user to the Stripe Checkout page
+    if (data.url) {
+      window.location.href = data.url;
+    } else {
+      throw new Error("Could not retrieve checkout session.");
+    }
+
+  } catch (error) {
+    toast.error(error.message || "Could not start checkout.", { id: toastId });
+    console.error("Purchase error:", error);
+  } finally {
+    // This might not be reached if redirect is successful, which is fine
+    setIsPurchasing(false);
+  }
+};
 
 async function getFontEmbedCss() {
   try {
@@ -249,25 +294,29 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
           {isLoading ? (
             <div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>
           ) : (
-            <Cookbook
-              myMeals={cookbookMeals}
-              communityMeals={communityMeals}
-              followingMeals={followingMeals}
-              followingUsers={followingUsers}
-              recommendedUsers={recommendedUsers}
-              onOpenCookingModal={handleOpenCookingModal}
-              session={session}
-              mealRatings={mealRatings}
-              setMealRatings={setMealRatings}
-              followingList={followingList}
-              setFollowingList={setFollowingList}
-              onRateMeal={handleRateMeal}
-              onDataRefresh={fetchAllCookbookData}
-              onFollowToggle={handleFollowToggle} 
-              isFollowLoading={isFollowLoading} 
-              onAuthorClick={handleAuthorClick}
-              onShareMeal={handleOpenSharePreview}
-            />
+          <Cookbook
+            myMeals={cookbookMeals}
+            communityMeals={communityMeals}
+            followingMeals={followingMeals}
+            followingUsers={followingUsers}
+            recommendedUsers={recommendedUsers}
+            onOpenCookingModal={handleOpenCookingModal}
+            session={session}
+            mealRatings={mealRatings}
+            setMealRatings={setMealRatings}
+            followingList={followingList}
+            setFollowingList={setFollowingList}
+            onRateMeal={handleRateMeal}
+            onDataRefresh={fetchAllCookbookData}
+            onFollowToggle={handleFollowToggle} 
+            isFollowLoading={isFollowLoading} 
+            onAuthorClick={handleAuthorClick}
+            onShareMeal={handleOpenSharePreview}
+            purchasedRecipeIds={purchasedRecipeIds}
+            onPurchase={handlePurchase}
+            isPurchasing={isPurchasing}
+            isCreator={isCreator} // FIX: The duplicate line has been removed
+/>
           )}
         </main>
          <div className="fixed -left-[9999px] top-0">

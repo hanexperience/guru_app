@@ -186,6 +186,8 @@ export default function SmartGroceries() {
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [specialsSearchQuery, setSpecialsSearchQuery] = useState("");
+  const [specialsCurrentPage, setSpecialsCurrentPage] = useState(1);
+  const [specialsTotalPages, setSpecialsTotalPages] = useState(1);
   const [comparisonStoreFilter, setComparisonStoreFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
   const [specialsDepartments, setSpecialsDepartments] = useState<ApiCategory[]>([]);
   const [specialsCategories, setSpecialsCategories] = useState<ApiCategory[]>([]);
@@ -314,6 +316,15 @@ export default function SmartGroceries() {
     return () => window.removeEventListener("message", handleExtensionResponse);
   }, []); 
 
+
+  useEffect(() => {
+    if (viewMode === 'shop') {
+      // Clear old products and set loading to true instantly
+      setShopProducts([]);
+      setIsShopLoading(true);
+    }
+  }, [viewMode]);
+
   useEffect(() => {
     if (viewMode !== 'specials' || !session?.access_token) return;
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
@@ -351,37 +362,72 @@ export default function SmartGroceries() {
     setActiveSpecialsCategoryId(selectedSpecialsSubCategoryId ?? selectedSpecialsCategoryId ?? selectedSpecialsDepartmentId);
   }, [selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId]);
   
-  useEffect(() => {
+
+useEffect(() => {
     if (viewMode !== 'specials') return;
     if (specialsFilter === 'past_orders' && loadingPastOrders) return;
+
     const fetchSpecials = async () => {
       setIsSpecialsLoading(true);
       setError(null);
       try {
-        const rpcParams: any = { 
-          store_vendor_input: specialsStore,
-          category_id_input: activeSpecialsCategoryId,
-          p_search_query: specialsSearchQuery.trim() || null
-        };
-        let rpcName = 'get_general_specials';
+        const limit = 20;
+        let rpcPromise;
+        const categoryFilter = activeSpecialsCategoryId;
+        const searchQuery = specialsSearchQuery.trim() || null;
 
         if (specialsFilter === 'for_you') {
-          rpcName = 'get_personalized_specials';
-          rpcParams.user_id_input = userId;
+          const params = {
+            store_vendor_input: specialsStore,
+            user_id_input: userId,
+            category_id_input: categoryFilter,
+            p_search_query: searchQuery,
+            p_page: specialsCurrentPage,
+            p_limit: limit
+          };
+          rpcPromise = supabase.rpc('get_personalized_specials', params);
         } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
-          rpcName = 'get_filtered_specials';
-          rpcParams.filter_type = specialsFilter;
-        } else {
-          rpcParams.filter_type = specialsFilter;
-          if (specialsFilter === 'past_orders') {
-            rpcParams.p_past_order_ids = Array.from(pastOrderProductIds);
-          }
+          const params = {
+            store_vendor_input: specialsStore,
+            filter_type: specialsFilter,
+            category_id_input: categoryFilter,
+            p_search_query: searchQuery,
+            p_page: specialsCurrentPage,
+            p_limit: limit
+          };
+          rpcPromise = supabase.rpc('get_filtered_specials', params);
+        } else { 
+          const params = {
+            store_vendor_input: specialsStore,
+            filter_type: specialsFilter,
+            category_id_input: categoryFilter,
+            p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null,
+            p_page: specialsCurrentPage,
+            p_limit: limit,
+            p_search_query: searchQuery
+          };
+          rpcPromise = supabase.rpc('get_general_specials', params);
         }
         
-        const { data: rawData, error } = await supabase.rpc(rpcName, rpcParams);
+        const { data: rawData, error } = await rpcPromise;
         if (error) throw error;
-        const standardizedData = (rawData || []).map((p: any) => ({ ...p, db_id: p.id, item_name: p.product_name }));
+        
+        const results = rawData.results || [];
+        const totalCount = rawData.total_count || 0;
+
+        // <<< THIS IS THE CORRECTED DATA MAPPING >>>
+        const standardizedData = results.map((p: any) => ({
+          ...p,
+          db_id: p.id,
+          item_name: p.product_name,
+          vendor: p.store,
+          woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
+          coles_product_id: p.store === 'coles' ? p.product_id : undefined,
+        }));
+
         setSpecialsProducts(standardizedData);
+        setSpecialsTotalPages(Math.ceil(totalCount / limit));
+
         if (standardizedData.length > 0) addDynamicProducts(standardizedData);
       } catch (err: any) {
         setError(err.message);
@@ -391,8 +437,15 @@ export default function SmartGroceries() {
       }
     };
     fetchSpecials();
-  }, [viewMode, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, specialsSearchQuery, supabase]);
-
+  }, [viewMode, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, specialsSearchQuery, specialsCurrentPage]);
+  
+  useEffect(() => {
+    if (viewMode === 'specials') {
+      setSpecialsCurrentPage(1);
+    }
+  }, [specialsStore, specialsFilter, activeSpecialsCategoryId, specialsSearchQuery]);
+  
+  
   useEffect(() => {
     if (!session?.access_token) return;
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
@@ -894,8 +947,17 @@ export default function SmartGroceries() {
 
   // FIX: Remove redundant render function
   const renderSpecialsView = () => (
-      <ShopProductsSection products={specialsProducts} isLoading={isSpecialsLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={1} totalPages={1} onPageChange={() => {}} />
-  );
+    <ShopProductsSection 
+        products={specialsProducts} 
+        isLoading={isSpecialsLoading} 
+        theme={theme} 
+        selectedItems={selectedItems} 
+        onQuantityChange={handleQuantityChange} 
+        onShowHistory={handleShowPriceHistory} 
+        currentPage={specialsCurrentPage} 
+        totalPages={specialsTotalPages} 
+        onPageChange={setSpecialsCurrentPage} 
+    />  );
 
   const renderPriceComparisonView = () => {
     if (loadingAlternatives) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
