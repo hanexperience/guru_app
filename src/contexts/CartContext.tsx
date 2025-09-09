@@ -317,11 +317,12 @@ const sendToStore = useCallback(
 
   const setPredictedItemsInContext = useCallback((items: GroceryItem[]) => setPredicted(items), []);
   const setOrderedItemsInContext = useCallback((items: GroceryItem[]) => setOrdered(items), []);
-  const allProductsForCart: GroceryItem[] = useMemo(() => { 
+const allProductsForCart: GroceryItem[] = useMemo(() => { 
       const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { 
           if (typeof p.db_id !== 'number') return null; 
           const price = typeof p.price === 'number' ? p.price : 0; 
           return { 
+              // FIX: Use p.db_id as the canonical ID
               id: p.db_id, 
               item_name: p.product_name ?? 'Unknown', 
               price, 
@@ -346,7 +347,7 @@ const sendToStore = useCallback(
           } 
       }); 
       return Object.values(uniqueMap); 
-  }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
+}, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
 
   return (
     <CartContext.Provider value={{

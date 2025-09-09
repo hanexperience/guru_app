@@ -310,10 +310,11 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
           <Sidebar theme={theme} userName={userNickname} onboardingComplete={onboardingComplete} stats={{}} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
         </div>
         <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
+           <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>}>
+
           {isLoading ? (
             <div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>
           ) : (
-          <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>}>
             <Cookbook
               myMeals={cookbookMeals}
               communityMeals={communityMeals}
@@ -337,8 +338,8 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
               isPurchasing={isPurchasing}
               isCreator={isCreator} 
             />
-          </Suspense>
           )}
+          </Suspense>
         </main>
          <div className="fixed -left-[9999px] top-0">
         {mealToShare && <ShareableMealCard ref={shareCardRef} meal={mealToShare} />}

@@ -758,17 +758,37 @@ useEffect(() => {
     setSpecialsSearchQuery(query);
   }, []);
 
-  const handleNavigateToCompareView = () => {
+const handleNavigateToCompareView = () => {
     const itemsInCartRightNow = Object.keys(selectedItems)
       .map(idStr => {
         const itemId = Number(idStr);
-        if (selectedItems[itemId]?.quantity > 0) return allProductsForCart.find(item => item.id === itemId);
+        if (selectedItems[itemId]?.quantity > 0) {
+          const item = allProductsForCart.find(item => item.id === itemId);
+          if (item) {
+            // Find the canonical item from the flattened predicted/ordered lists
+            const canonicalItem = [...predictedItemsFlat, ...orderedItemsFlat].find(p => p.id === itemId);
+
+            if (canonicalItem) {
+              return {
+                ...item,
+                id: canonicalItem.db_id, // Add the canonical db_id to the payload
+                item_name: canonicalItem.item_name, // Add the canonical item name
+                vendor: canonicalItem.vendor,
+                source: canonicalItem.vendor,
+                woolworths_product_id: canonicalItem.woolworths_product_id,
+                coles_product_id: canonicalItem.coles_product_id,
+              };
+            }
+            return item;
+          }
+        }
         return undefined;
       })
     .filter((item): item is GroceryItem => !!item);
+    
     setItemsForComparison(itemsInCartRightNow);
     setViewMode('compare');
-  };
+};
 
   const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, newItem: CatalogEntry, originalPriceOfItemInCart: number, newItemPrice: number) => {
     setSelectedItems(prev => {
