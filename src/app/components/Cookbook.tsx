@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from 'react';
 import { 
     BookOpen, Flame, Heart, Clock, Users, Sparkles, Search, ThumbsUp, 
