@@ -10,7 +10,7 @@ import ShareableMealCard from '../components/ShareableMealCard';
 import { toPng } from 'html-to-image';
 // FIX 1: Change the imported name to PascalCase
 import SharePreviewModal from '../components/sharePreviewModal';
-
+import { useSearchParams } from 'next/navigation';
 // Import your existing components
 import Sidebar from '../components/Sidebar';
 import NavBar from '../components/Header';
@@ -56,6 +56,7 @@ export default function CookbookPage() {
   const [mealToShare, setMealToShare] = useState<Meal | null>(null);
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
+  const searchParams = useSearchParams();
   const [selectedUser, setSelectedUser] = useState(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [authorMeals, setAuthorMeals] = useState([]);
@@ -180,6 +181,23 @@ export default function CookbookPage() {
     }
   };
 
+    useEffect(() => {
+    const purchaseStatus = searchParams.get('purchase');
+
+    if (purchaseStatus) { // This block only runs if a 'purchase' param exists in the URL
+      if (purchaseStatus === 'success') {
+        toast.success('Purchase successful! Your recipe should now be unlocked.');
+        // This re-fetches all your data to get the new purchase record
+        fetchAllCookbookData();
+      }
+      if (purchaseStatus === 'cancelled') {
+        toast.error('Purchase cancelled. You can try again anytime.');
+      }
+      // This cleans the URL so the message doesn't appear on every refresh
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [searchParams, fetchAllCookbookData]); 
+
 const handlePurchase = async (recipeId: number | string, recipeName: string) => {
   if (!session) {
     toast.error("You must be logged in to make a purchase.");
@@ -210,6 +228,7 @@ const handlePurchase = async (recipeId: number | string, recipeName: string) => 
     setIsPurchasing(false);
   }
 };
+
 
 async function getFontEmbedCss() {
   try {
