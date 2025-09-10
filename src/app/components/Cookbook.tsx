@@ -346,8 +346,9 @@ const Cookbook: React.FC<CookbookProps> = ({
 
             {activeView === 'following' && followingView === 'people' ? (<FollowingUserList users={followingUsers} onUnfollow={onFollowToggle} />) : filteredMeals.length > 0 ? (
                 <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                    {filteredMeals.map(meal => (
-                        
+                    {filteredMeals.map(meal => {
+                    console.log(`Checking meal: "${meal.name}" | ID: ${meal.id} (type: ${typeof meal.id})`);
+                    return (
                     <CookbookCard 
                         key={meal.id} 
                         meal={meal} 
@@ -362,11 +363,12 @@ const Cookbook: React.FC<CookbookProps> = ({
                         onAuthorClick={onAuthorClick}
                         isCommunityView={activeView !== 'personal'} 
                         onShareMeal={onShareMeal}
-                        isPurchased={purchasedRecipeIds.includes(meal.id)}
+                        isPurchased={purchasedRecipeIds.includes(String(meal.id))}
                         onPurchase={onPurchase}
                         isPurchasing={isPurchasing}
-                    />
-                    ))}
+                        />
+                        );
+                    })}
                 </motion.div>
             ) : (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-20">

@@ -348,38 +348,39 @@ export default function EnhancedControls({
   const activeDesktopCard = mobileCards.find(card => card.id === viewMode);
 
   return (
-    <div className="mb-6">
-      <div className={`rounded-2xl shadow-xl border ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
-        <div className="p-4 border-b">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {mobileCards.map((card) => {
-              const Icon = card.icon;
-              const isActive = viewMode === card.id;
-              return (
-                <button
-                  id={`tour-tab-${card.id}`}
-                  key={card.id}
-                  onClick={() => { setViewMode(card.id); if (card.id === "compare") { onNavigateToCompare(); } }}
-                  className={`group relative overflow-hidden rounded-2xl transition-all duration-500 transform ${ isActive ? `scale-105 shadow-2xl ${card.glowColor} bg-gradient-to-br ${card.gradient}` : `hover:scale-102 shadow-lg hover:shadow-xl ${isDark ? 'bg-gradient-to-br from-gray-700 to-gray-600 hover:from-gray-600 hover:to-gray-500' : 'bg-gradient-to-br from-gray-50 to-gray-100 hover:from-gray-100 hover:to-gray-200'}` }`}
-                >
-                  {isActive && (<div className="absolute inset-0 opacity-10"><div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/20 via-transparent to-transparent"></div><div className="absolute -top-4 -right-4 w-32 h-32 bg-white/10 rounded-full blur-xl"></div><div className="absolute -bottom-4 -left-4 w-24 h-24 bg-white/10 rounded-full blur-lg"></div></div>)}
-                  <div className="relative p-4 flex flex-row items-center text-left">
-                    <div className="relative mr-3">
-                      <div className={`p-3 rounded-xl transition-all duration-300 ${ isActive ? 'bg-white/20 backdrop-blur-sm shadow-lg' : `${isDark ? 'bg-gray-600/50 group-hover:bg-gray-500/70' : 'bg-gray-200/70 group-hover:bg-gray-300/80'}` }`}>
-                        <Icon size={24} className={`transition-all duration-300 ${ isActive ? 'text-white drop-shadow-lg' : isDark ? 'text-gray-300 group-hover:text-white' : 'text-gray-700 group-hover:text-gray-900' }`} />
-                      </div>
-                    </div>
-                    <div className="flex-1">
-                      <h3 className={`font-bold text-base transition-all duration-300 ${ isActive ? 'text-white drop-shadow-md' : isDark ? 'text-gray-200 group-hover:text-white' : 'text-gray-800 group-hover:text-gray-900' }`}>{card.title}</h3>
-                      <p className={`text-xs transition-all duration-300 leading-snug ${ isActive ? 'text-white/80' : isDark ? 'text-gray-400 group-hover:text-gray-300' : 'text-gray-600 group-hover:text-gray-700' }`}>{card.description}</p>
-                    </div>
-                    {isActive && (<div className="absolute top-3 right-3 w-2 h-2 bg-white rounded-full animate-pulse shadow-lg"></div>)}
+<div className="mb-6">
+  <div className={`rounded-2xl shadow-xl border ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
+    <div className="p-4 border-b">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {mobileCards.map((card) => {
+          const Icon = card.icon;
+          const isActive = viewMode === card.id;
+          return (
+            <button
+              id={`tour-tab-${card.id}`}
+              key={card.id}
+              onClick={() => { setViewMode(card.id); if (card.id === "compare") { onNavigateToCompare(); } }}
+              className={`group relative overflow-hidden rounded-2xl transition-all duration-500 transform ${ isActive ? `scale-105 shadow-2xl ${card.glowColor} bg-gradient-to-br ${card.gradient}` : `hover:scale-102 shadow-lg hover:shadow-xl ${isDark ? 'bg-gradient-to-br from-gray-700 to-gray-600 hover:from-gray-600 hover:to-gray-500' : 'bg-gradient-to-br from-gray-50 to-gray-100 hover:from-gray-100 hover:to-gray-200'}` }`}
+            >
+              {isActive && (<div className="absolute inset-0 opacity-10"><div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/20 via-transparent to-transparent"></div><div className="absolute -top-4 -right-4 w-32 h-32 bg-white/10 rounded-full blur-xl"></div><div className="absolute -bottom-4 -left-4 w-24 h-24 bg-white/10 rounded-full blur-lg"></div></div>)}
+              <div className="relative p-2 flex flex-row items-center text-left">
+                <div className="relative mr-3">
+                  <div className={`p-1 rounded-xl transition-all duration-300 ${ isActive ? 'bg-white/20 backdrop-blur-sm shadow-lg' : `${isDark ? 'bg-gray-600/50 group-hover:bg-gray-500/70' : 'bg-gray-200/70 group-hover:bg-gray-300/80'}` }`}>
+                    <Icon size={24} className={`transition-all duration-300 ${ isActive ? 'text-white drop-shadow-lg' : isDark ? 'text-gray-300 group-hover:text-white' : 'text-gray-700 group-hover:text-gray-900' }`} />
                   </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+                </div>
+                <div className="flex-1">
+                  <h3 className={`font-bold text-base transition-all duration-300 ${ isActive ? 'text-white drop-shadow-md' : isDark ? 'text-gray-200 group-hover:text-white' : 'text-gray-800 group-hover:text-gray-900' }`}>{card.title}</h3>
+                  <p className={`text-xs transition-all duration-300 leading-snug ${ isActive ? 'text-white/80' : isDark ? 'text-gray-400 group-hover:text-gray-300' : 'text-gray-600 group-hover:text-gray-700' }`}>{card.description}</p>
+                </div>
+                {isActive && (<div className="absolute top-3 right-3 w-2 h-2 bg-white rounded-full animate-pulse shadow-lg"></div>)}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+
 
         {viewMode && (
           <div>

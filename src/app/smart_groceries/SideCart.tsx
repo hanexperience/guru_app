@@ -110,6 +110,7 @@ export default function SideCart(props: ExternalSideCartProps) {
   const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet','budget','allergies']);
   const [appliedSwaps, setAppliedSwaps] = useState<Record<number, { replacement_db_id: number; price: number, replacement_vendor_sku: string }>>({});
   const isDark = false;
+
   const cartEntries = useMemo(() =>
     Object.entries(selectedItems)
     .filter(([, { quantity }]) => quantity > 0)
@@ -133,6 +134,7 @@ export default function SideCart(props: ExternalSideCartProps) {
     return undefined;
   }, [groceryItems, analysis]);
 
+  
   const vendorsInCart = useMemo(() => {
     const vendors = new Set<'woolworths' | 'coles'>();
     cartEntries.forEach(({ db_id }) => {
@@ -158,43 +160,49 @@ export default function SideCart(props: ExternalSideCartProps) {
       setVendorFilter('all');
     }
   }, [vendorTabs, vendorFilter, setVendorFilter]);
+
+  useEffect(() => {
+    if (vendorTabs.length > 0 && !vendorTabs.includes(vendorFilter)) {
+      setVendorFilter(vendorTabs[0] || 'all');
+    } else if (vendorTabs.length === 0 && vendorFilter !== 'all') {
+      setVendorFilter('all');
+    }
+  }, [vendorTabs, vendorFilter, setVendorFilter]);
+
+  // New helper function to determine which store(s) an item belongs to
+  const getItemStore = (item: any): 'woolworths' | 'coles' | 'both' | 'none' => {
+      if (!item) return 'none';
+      const isWoolies = !!(item.vendor === 'woolworths' || item.store === 'woolworths' || item.woolworths_product_id);
+      const isColes = !!(item.vendor === 'coles' || item.store === 'coles' || item.coles_product_id);
+
+      if (isWoolies && isColes) return 'both';
+      if (isWoolies) return 'woolworths';
+      if (isColes) return 'coles';
+      return 'none';
+  };
+
+  // Refactored logic for filtering cart entries
   const filteredCartEntries = useMemo(() => cartEntries.filter(({ db_id }) => {
     const item = getItemData(db_id);
-    if (!item) return false;
     if (vendorFilter === 'all') return true;
-    let isWoolies = false;
-    let isColes = false;
-    if ('vendor' in item && item.vendor === 'woolworths') isWoolies = true;
-    if ('vendor' in item && item.vendor === 'coles') isColes = true;
-    if ('store' in item && item.store === 'woolworths') isWoolies = true;
-    if ('store' in item && item.store === 'coles') isColes = true;
-    if (!('vendor' in item) && !('store' in item)) {
-        if ('woolworths_product_id' in item && !!item.woolworths_product_id) isWoolies = true;
-        if (!!item.coles_product_id) isColes = true;
-    }
-    if (vendorFilter === 'woolworths') return isWoolies;
-    if (vendorFilter === 'coles') return isColes;
-    return false;
+    
+    const store = getItemStore(item);
+    // An item is included if its store matches the filter, or if it's available at both stores.
+    return store === vendorFilter || store === 'both';
   }), [cartEntries, getItemData, vendorFilter]);
+
+  // Refactored logic for filtering recommendations
   const filteredRecommendations = useMemo(() => {
     return analysis?.recommendations?.filter(rec => {
-      if (!rec?.original_item || typeof rec.original_item.db_id !== 'number') return false;
-      const origItem = getItemData(rec.original_item.db_id) as GroceryItem;
-      if (!origItem) return false;
+      const originalItem = getItemData(rec.original_item.db_id);
+      if (!originalItem) return false;
       if (vendorFilter === 'all') return true;
-      let isWoolies = false;
-      let isColes = false;
-      if ('vendor' in origItem && origItem.vendor === 'woolworths') isWoolies = true;
-      if ('vendor' in origItem && origItem.vendor === 'coles') isColes = true;
-      if (!('vendor' in origItem)) {
-        if (!!origItem.woolworths_product_id) isWoolies = true;
-        if (!!origItem.coles_product_id) isColes = true;
-      }
-      if (vendorFilter === 'woolworths') return isWoolies;
-      if (vendorFilter === 'coles') return isColes;
-      return false;
+
+      const store = getItemStore(originalItem);
+      return store === vendorFilter || store === 'both';
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
+
 
 async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {

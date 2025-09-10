@@ -270,7 +270,8 @@ export default function SmartGroceries() {
     }
   }, [userId]);
   
-  useEffect(() => {
+
+useEffect(() => {
     if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
         setIsLoadingGroceries(false); return;
     }
@@ -292,6 +293,8 @@ export default function SmartGroceries() {
           fetch(`${API_URL}/get_predicted_groceries`, { headers }).then(res => res.json()),
           fetch(`${API_URL}/get_ordered_groceries`, { headers }).then(res => res.json())
         ]);
+        console.log("DEBUG: Raw predicted data received from API:", predictedData?.predicted_groceries);
+        console.log("DEBUG: Raw ordered data received from API:", orderedData?.ordered_groceries);
         setGroceries(predictedData?.predicted_groceries || {});
         setOrderedGroceries(orderedData?.ordered_groceries || {});
       } catch (e: any) {
@@ -304,6 +307,21 @@ export default function SmartGroceries() {
     fetchAllGroceries();
   }, [userId, onboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session, groceries, orderedGroceries]);
 
+
+const handleNavigateToCompareView = () => {
+  const itemsInCartRightNow = Object.keys(selectedItems)
+    .filter(idStr => selectedItems[Number(idStr)]?.quantity > 0)
+    .map(idStr => {
+      const itemId = Number(idStr);
+      const item = allProductsForCart.find(p => p.id === itemId);
+      return item;
+    })
+    .filter((item): item is GroceryItem => !!item);
+
+  console.log("DEBUG: Items being sent to price comparison:", itemsInCartRightNow);
+  setItemsForComparison(itemsInCartRightNow);
+  setViewMode('compare');
+};
   useEffect(() => {
     const handleExtensionResponse = (event: MessageEvent) => {
       if (event.source === window && event.data?.action === "extensionLoaded") {
@@ -411,12 +429,13 @@ useEffect(() => {
         
         const { data: rawData, error } = await rpcPromise;
         if (error) throw error;
-        
+
         const results = rawData.results || [];
         const totalCount = rawData.total_count || 0;
 
-        // <<< THIS IS THE CORRECTED DATA MAPPING >>>
-        const standardizedData = results.map((p: any) => ({
+        const filteredResults = results.filter(p => p.price && p.price > 0);
+
+        const standardizedData = filteredResults.map((p: any) => ({
           ...p,
           db_id: p.id,
           item_name: p.product_name,
@@ -424,7 +443,7 @@ useEffect(() => {
           woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
           coles_product_id: p.store === 'coles' ? p.product_id : undefined,
         }));
-
+        
         setSpecialsProducts(standardizedData);
         setSpecialsTotalPages(Math.ceil(totalCount / limit));
 
@@ -710,7 +729,8 @@ useEffect(() => {
     });
   };
 
-  const handleQuantityChange = useCallback(
+
+const handleQuantityChange = useCallback(
     (db_id: number, delta: number, price: number, wasPrice?: number) => {
       cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
       if (viewMode === 'specials' && delta > 0 && db_id !== lastViewedProductId) {
@@ -733,6 +753,7 @@ useEffect(() => {
     [cartContextHandleQuantityChange, viewMode, lastViewedProductId, specialsStore, addDynamicProducts, supabase]
   );
 
+  
   const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
     setIsSpecialsLoading(true);
     setSpecialsSearchQuery("");
@@ -758,37 +779,8 @@ useEffect(() => {
     setSpecialsSearchQuery(query);
   }, []);
 
-const handleNavigateToCompareView = () => {
-    const itemsInCartRightNow = Object.keys(selectedItems)
-      .map(idStr => {
-        const itemId = Number(idStr);
-        if (selectedItems[itemId]?.quantity > 0) {
-          const item = allProductsForCart.find(item => item.id === itemId);
-          if (item) {
-            // Find the canonical item from the flattened predicted/ordered lists
-            const canonicalItem = [...predictedItemsFlat, ...orderedItemsFlat].find(p => p.id === itemId);
 
-            if (canonicalItem) {
-              return {
-                ...item,
-                id: canonicalItem.db_id, // Add the canonical db_id to the payload
-                item_name: canonicalItem.item_name, // Add the canonical item name
-                vendor: canonicalItem.vendor,
-                source: canonicalItem.vendor,
-                woolworths_product_id: canonicalItem.woolworths_product_id,
-                coles_product_id: canonicalItem.coles_product_id,
-              };
-            }
-            return item;
-          }
-        }
-        return undefined;
-      })
-    .filter((item): item is GroceryItem => !!item);
-    
-    setItemsForComparison(itemsInCartRightNow);
-    setViewMode('compare');
-};
+
 
   const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, newItem: CatalogEntry, originalPriceOfItemInCart: number, newItemPrice: number) => {
     setSelectedItems(prev => {
@@ -955,9 +947,24 @@ const handleNavigateToCompareView = () => {
                 <div key={cat} className="mb-8">
                     <h2 className={`text-xl font-bold mb-3 pl-2 border-l-4 ${theme === 'dark' ? 'border-emerald-500 text-gray-100' : 'border-emerald-500 text-gray-800'}`}>{cat}</h2>
                     <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-                        {items.map((item) => (
-                          <ShopProductCard key={item.id} {...item} id={item.id} price={item.price || 0} product_name={item.item_name} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} selectedQuantity={selectedItems[item.id]?.quantity || 0} theme={theme} woolworths={!!item.woolworths_product_id} coles={!!item.coles_product_id} was_price={item.was_price} save_amount={item.save_amount} predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)} />
-                        ))}
+                      {items.map((item) => (
+                      <ShopProductCard 
+                          key={item.db_id || item.id} 
+                          {...item} 
+                          id={item.db_id || item.id} 
+                          price={item.price || 0} 
+                          product_name={item.item_name} 
+                          onQuantityChange={handleQuantityChange} 
+                          onShowHistory={handleShowPriceHistory} 
+                          selectedQuantity={selectedItems[item.db_id || item.id]?.quantity || 0} 
+                          theme={theme} 
+                          woolworths={!!item.woolworths_product_id} 
+                          coles={!!item.coles_product_id} 
+                          was_price={item.was_price} 
+                          save_amount={item.save_amount} 
+                          predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)} 
+                      />
+                      ))}
                     </motion.div>
                 </div>
             ))}

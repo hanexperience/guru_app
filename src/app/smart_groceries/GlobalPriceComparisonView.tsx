@@ -68,18 +68,68 @@ const getImageUrl = (item: ComparisonVariant) => {
     return item.image_url;
 };
 
-const getUnitPriceText = (item: ComparisonVariant) => {
-    if (item && 'unitSize' in item && 'unitType' in item && item.unitSize && item.unitType) {
-        const unitPrice = (item.price / item.unitSize).toFixed(2);
-        return `$${unitPrice}/${item.unitType}`;
-    }
-    return null;
-}
+const parseSize = (sizeStr: string | null | undefined): { value: number; unit: string } | null => {
+    if (!sizeStr) return null;
+    const s = sizeStr.toLowerCase().replace(/[\s,]/g, '');
+    // Regex to capture value and common units
+    const match = s.match(/^(\d*\.?\d+)(g|kg|ml|l|each|pk|pack|dozen)$/);
+    if (!match) return null;
 
-const calculateSavings = (originalPrice: number, newPrice: number) => {
-    const savings = originalPrice - newPrice;
-    const percentage = originalPrice > 0 ? ((savings / originalPrice) * 100).toFixed(0) : "0";
-    return { amount: savings, percentage: parseInt(percentage) };
+    let value = parseFloat(match[1]);
+    let unit = match[2];
+
+    // Normalize units to a common base (g, ml, each)
+    if (unit === 'kg') {
+        value *= 1000;
+        unit = 'g';
+    } else if (unit === 'l') {
+        value *= 1000;
+        unit = 'ml';
+    } else if (unit === 'pk' || unit === 'pack') {
+        unit = 'each';
+    } else if (unit === 'dozen') {
+        value *= 12;
+        unit = 'each';
+    }
+    return { value, unit };
+};
+
+const getUnitPrice = (item: ComparisonVariant): { price: number; unit: string; text: string } | null => {
+    if (!item || typeof item.price !== 'number' || item.price <= 0) return null;
+    const parsed = parseSize(item.size);
+    if (!parsed || parsed.value === 0) return null;
+
+    const unitPrice = item.price / parsed.value;
+    let unitText = parsed.unit;
+    if (parsed.unit === 'g' && parsed.value >= 100) unitText = '100g';
+    if (parsed.unit === 'ml' && parsed.value >= 100) unitText = '100ml';
+
+    const displayPrice = unitText.startsWith('100') ? unitPrice * 100 : unitPrice;
+
+    return {
+        price: unitPrice,
+        unit: parsed.unit,
+        text: `$${displayPrice.toFixed(2)} / ${unitText}`
+    };
+};
+
+
+const calculateSavings = (originalItem: ComparisonVariant, newItem: ComparisonVariant) => {
+    const originalUnitPrice = getUnitPrice(originalItem);
+    const newUnitPrice = getUnitPrice(newItem);
+
+    // Only calculate savings if units are compatible (e.g., 'each' vs 'each')
+    if (originalUnitPrice && newUnitPrice && originalUnitPrice.unit === newUnitPrice.unit) {
+        // And only if the new item is actually cheaper per unit
+        if (newUnitPrice.price < originalUnitPrice.price) {
+            const savings = originalUnitPrice.price - newUnitPrice.price;
+            const percentage = originalUnitPrice.price > 0 ? ((savings / originalUnitPrice.price) * 100).toFixed(0) : "0";
+            return { amount: savings, percentage: parseInt(percentage) };
+        }
+    }
+    
+    // If units are incompatible or the new item isn't cheaper, return no savings.
+    return null;
 };
 
 const StoreLogo = ({ store, isDarkMode, size = 24 }: {
@@ -111,6 +161,17 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
     
     const sortedVariants = useMemo(() => {
         return [...variants].sort((a, b) => {
+            const unitPriceA = getUnitPrice(a);
+            const unitPriceB = getUnitPrice(b);
+
+            // If unit prices are compatible, sort by cheapest unit price
+            if (unitPriceA && unitPriceB && unitPriceA.unit === unitPriceB.unit) {
+                if (unitPriceA.price !== unitPriceB.price) {
+                    return unitPriceA.price - unitPriceB.price;
+                }
+            }
+            
+            // Fallback to sorting by match score
             const scoreA = 'matchScore' in a ? a.matchScore ?? 0 : 0;
             const scoreB = 'matchScore' in b ? b.matchScore ?? 0 : 0;
             return scoreB - scoreA;
@@ -144,7 +205,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
         rank?: number
     }) => {
         const name = 'name' in item ? item.name : item.item_name;
-        const unitPrice = getUnitPriceText(item);
+        const unitPrice = getUnitPrice(item)?.text;
         const size = 'size' in item ? item.size : null;
 
         return (
@@ -328,7 +389,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                             <CompactItemCard item={originalItem} isOriginal />
                             
                             {bestMatches.map((variant, index) => {
-                                const savings = calculateSavings(originalItem.price, variant.price);
+                                const savings = calculateSavings(originalItem, variant);
                                 return (
                                     <CompactItemCard
                                         key={variant.id}

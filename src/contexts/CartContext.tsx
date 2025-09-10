@@ -257,23 +257,29 @@ const sendToStore = useCallback(
     }); 
   }, []);
   
-  const handleQuantityChange = useCallback((id: number, change: number, price: number, wasPrice?: number) => {
-    if (typeof id !== 'number' || isNaN(id)) return;
+
+
+
+const handleQuantityChange = useCallback((canonicalId: number, change: number, price: number, wasPrice?: number) => {
+    console.log(`DEBUG: handleQuantityChange called for canonicalId: ${canonicalId}, change: ${change}`);
+    if (typeof canonicalId !== 'number' || isNaN(canonicalId)) return;
     if (wasPrice && wasPrice > price) {
         const savingPerUnit = wasPrice - price;
         const savingChangeForThisAction = savingPerUnit * change;
         setCurrentSessionSavings(prevSavings => prevSavings + savingChangeForThisAction);
     }
     setSelectedItems(prevItems => {
-        const currentQuantity = prevItems[id]?.quantity || 0;
+        const currentQuantity = prevItems[canonicalId]?.quantity || 0;
         const newQuantity = Math.max(0, currentQuantity + change);
         if (newQuantity === 0) {
-            const { [id]: _, ...rest } = prevItems;
+            console.log(`DEBUG: Removing item with canonicalId: ${canonicalId} from cart.`);
+            const { [canonicalId]: _, ...rest } = prevItems;
             return rest;
         }
-        return { ...prevItems, [id]: { quantity: newQuantity, price: price } };
+        console.log(`DEBUG: Updating item with canonicalId: ${canonicalId} to quantity: ${newQuantity}`);
+        return { ...prevItems, [canonicalId]: { quantity: newQuantity, price: price } };
     });
-  }, [setCurrentSessionSavings]); 
+  }, [setCurrentSessionSavings]);
 
   // FIX: Replace the existing handleSwap with this more robust version
   const handleSwap = useCallback((originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
@@ -317,6 +323,7 @@ const sendToStore = useCallback(
 
   const setPredictedItemsInContext = useCallback((items: GroceryItem[]) => setPredicted(items), []);
   const setOrderedItemsInContext = useCallback((items: GroceryItem[]) => setOrdered(items), []);
+
 const allProductsForCart: GroceryItem[] = useMemo(() => { 
       const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { 
           if (typeof p.db_id !== 'number') return null; 
@@ -324,6 +331,7 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
           return { 
               // FIX: Use p.db_id as the canonical ID
               id: p.db_id, 
+              db_id: p.db_id, // Ensure both ID properties are set for clarity
               item_name: p.product_name ?? 'Unknown', 
               price, 
               category: p.category_path ?? 'Shop', 
@@ -341,9 +349,11 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
       
       const uniqueMap: Record<number, GroceryItem> = {}; 
       [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { 
-          if (item?.id) { 
-              const existing = uniqueMap[item.id] || {}; 
-              uniqueMap[item.id] = { ...existing, ...item }; 
+          // Use a consistent, canonical ID for all items.
+          const canonicalId = item.db_id || item.id;
+          if (canonicalId) { 
+              const existing = uniqueMap[canonicalId] || {}; 
+              uniqueMap[canonicalId] = { ...existing, ...item }; 
           } 
       }); 
       return Object.values(uniqueMap); 

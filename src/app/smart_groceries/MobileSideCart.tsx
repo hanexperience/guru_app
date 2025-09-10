@@ -134,23 +134,38 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     }
   }, [vendorTabs, vendorFilter, setVendorFilter]);
 
+  const getItemStore = (item: any): 'woolworths' | 'coles' | 'both' | 'none' => {
+      if (!item) return 'none';
+      const isWoolies = !!(item.vendor === 'woolworths' || item.store === 'woolworths' || item.woolworths_product_id);
+      const isColes = !!(item.vendor === 'coles' || item.store === 'coles' || item.coles_product_id);
+
+      if (isWoolies && isColes) return 'both';
+      if (isWoolies) return 'woolworths';
+      if (isColes) return 'coles';
+      return 'none';
+  };
+
+  // Refactored logic for filtering cart entries
   const filteredCartEntries = useMemo(() => cartEntries.filter(({ db_id }) => {
-    const item = getItemData(db_id) as GroceryItem;
-    if (!item) return false;
+    const item = getItemData(db_id);
     if (vendorFilter === 'all') return true;
-    if (vendorFilter === 'woolworths') return !!item.woolworths_product_id;
-    if (vendorFilter === 'coles') return !!item.coles_product_id;
-    return false;
+    
+    const store = getItemStore(item);
+    // An item is included if its store matches the filter, or if it's available at both stores.
+    return store === vendorFilter || store === 'both';
   }), [cartEntries, getItemData, vendorFilter]);
   
-  const filteredRecommendations = useMemo(() => analysis?.recommendations?.filter(rec => {
-      const origItem = getItemData(rec.original_item.db_id) as GroceryItem;
-      if (!origItem) return false;
+  // Refactored logic for filtering recommendations
+  const filteredRecommendations = useMemo(() => {
+    return analysis?.recommendations?.filter(rec => {
+      const originalItem = getItemData(rec.original_item.db_id);
+      if (!originalItem) return false;
       if (vendorFilter === 'all') return true;
-      if (vendorFilter === 'woolworths') return !!origItem.woolworths_product_id;
-      if (vendorFilter === 'coles') return !!origItem.coles_product_id;
-      return false;
-    }) ?? [], [analysis, getItemData, vendorFilter]);
+
+      const store = getItemStore(originalItem);
+      return store === vendorFilter || store === 'both';
+    }) ?? [];
+  }, [analysis, getItemData, vendorFilter]);
 
   const cartTotal = useMemo(() => filteredCartEntries.reduce((sum, { price, quantity }) => sum + (price * quantity), 0), [filteredCartEntries]);
   const itemCount = useMemo(() => filteredCartEntries.reduce((sum, { quantity }) => sum + quantity, 0), [filteredCartEntries]);

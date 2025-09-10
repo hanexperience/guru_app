@@ -123,6 +123,8 @@ export default function CookbookPage() {
             // FIX 2: Ensure the IDs are mapped to strings
             const ids = purchasesResult.value.data.map(p => String(p.recipe_id));
             setPurchasedRecipeIds(ids);
+            console.log("✅ Fetched purchased recipe IDs:", ids); 
+
         }
       if (creatorStatusResult.status === 'fulfilled' && creatorStatusResult.value.data) {
         setIsCreator(true);
