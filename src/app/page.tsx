@@ -123,6 +123,7 @@ const AppStoreButton = ({ store, href }) => {
 
 // --- NEW ISOLATED SECTION COMPONENTS ---
 
+
 const HeroSection = () => {
     const heroRef = useRef(null);
     const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
@@ -149,17 +150,73 @@ const HeroSection = () => {
             <div className="absolute inset-0 bg-black/40"></div>
             <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center text-left px-6">
                 <motion.div className="max-w-2xl" style={{ y: textY }}>
-                    <motion.h1 className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-6 text-white">
-                        <motion.div className="flex flex-col" initial={{ opacity: 0, rotateX: 90 }} animate={{ opacity: 1, rotateX: 0 }} transition={{ duration: 1, delay: 0.2 }}>
+                    <motion.h1 
+                        className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-6 text-white" 
+                    >
+                        <motion.div 
+                            className="flex flex-col"
+                            initial={{ opacity: 0, rotateX: 90 }} 
+                            animate={{ opacity: 1, rotateX: 0 }} 
+                            transition={{ duration: 1, delay: 0.2 }}
+                        >
                             <span className="text-white text-5xl md:text-7xl lg:text-8xl xl:text-9xl">Enjoy&nbsp;</span>
                             <span style={{color: '#00ff9f'}}>Covered</span>
                         </motion.div>
                     </motion.h1>
                     <motion.p className="max-w-xl text-xl md:text-2xl lg:text-3xl text-slate-200 mb-12 leading-relaxed font-light" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.4 }}>
-                       From predicting your shopping list and comparing prices to planning your meals and reducing waste. <span className="font-semibold text-[#00ff9f]">We got you covered</span>
+                       From predicting your shopping list and comparing prices to planning your meals and reducing waste. <span className="font-semibold text-[#00ff9f]">We got you Covered</span>
                     </motion.p>
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} className="flex flex-col items-start gap-2 w-full">
-                        {/* Button Logic Here (Unchanged) */}
+                        {isMobileApp ? (
+                             <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4">
+                                <AppStoreButton store="iOS" href="https://apps.apple.com" />
+                                <AppStoreButton store="Android" href="https://play.google.com" />
+                             </div>
+                        ) : (
+                            <>
+                                <div className="hidden md:flex flex-col items-start">
+                                    <Link href="/auth/signup">
+                                        <motion.button 
+                                            className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" 
+                                            whileHover={{ scale: 1.05 }} 
+                                            whileTap={{ scale: 0.95 }}
+                                        >
+                                            <span className="relative flex items-center gap-4">
+                                                <Zap className="w-6 h-6" />
+                                                Sign Up for Early Access
+                                            </span>
+                                        </motion.button>
+                                    </Link>
+                                    <motion.button
+                                        onClick={() => setShowAppButtons(true)}
+                                        className="mt-4 text-lg text-slate-200 hover:text-[#00ff9f] transition-colors flex items-center gap-2 font-semibold"
+                                        whileHover={{ x: 3 }}
+                                        animate={{ opacity: showAppButtons ? 0 : 1, y: showAppButtons ? -10 : 0 }}
+                                        transition={{ duration: 0.3 }}
+                                    >
+                                        <span>Available on Mobile (Beta)</span>
+                                        <ArrowRight className="w-5 h-5" />
+                                    </motion.button>
+                                    <AnimatePresence>
+                                        {showAppButtons && (
+                                            <motion.div
+                                                className="mt-4 flex flex-row gap-4"
+                                                initial={{ opacity: 0, y: 10 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                exit={{ opacity: 0, y: 10 }}
+                                            >
+                                                <AppStoreButton store="iOS" href="https://apps.apple.com" />
+                                                <AppStoreButton store="Android" href="https://play.google.com" />
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                                <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4 md:hidden">
+                                     <AppStoreButton store="iOS" href="https://apps.apple.com" />
+                                     <AppStoreButton store="Android" href="https://play.google.com" />
+                                </div>
+                            </>
+                        )}
                     </motion.div>
                 </motion.div>
             </div>
@@ -209,7 +266,7 @@ const PricingSection = () => {
                     <p className="text-lg text-emerald-600 font-semibold mb-6">Includes a 30-day free trial</p>
                     <div className="space-y-3 text-left my-8">
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Stay organised with lists that write themselves.</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Save time with AI that predicts your needs.</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Save time with shopping predictions.</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Save money with in-app price comparisons.</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Easily track and reduce your food waste.</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Unlock exclusive rewards from local shops.</span></div>
