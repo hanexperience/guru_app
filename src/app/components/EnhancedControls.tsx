@@ -1,3 +1,4 @@
+// EnhancedControls.tsx
 "use client";
 import React, { useState, FC, useRef, useEffect } from "react";
 import Image from 'next/image';
@@ -108,7 +109,7 @@ interface EnhancedControlsProps {
   loadingPastOrders: boolean;
   userId: string;
   specialsStore: Vendor;
-  setSpecialsStore: (vendor: Vendor) => void;
+  setSpecialsStore: (v: Vendor) => void;
   specialsFilter: SpecialsFilterType;
   setSpecialsFilter: (filter: SpecialsFilterType) => void;
   specialsDepartments: ApiCategory[];
@@ -302,15 +303,15 @@ export default function EnhancedControls({
               exit="exit"
               variants={backAnimationVariants}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="p-6 flex flex-col justify-center min-h-[calc(100vh-12rem)]"
+              className="p-4 flex flex-col justify-center min-h-[calc(100vh-12rem)]"
             >
-              <div className="space-y-5">
-                <div className="text-center mb-8">
-                  <h2 className={`text-2xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-800'}`}>Choose Your Experience</h2>
-                  <p className={`text-base ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Select how you'd like to shop today</p>
+              <div className="space-y-4">
+                <div className="text-center mb-4">
+                  <h2 className={`text-xl font-bold mb-1 ${isDark ? 'text-white' : 'text-gray-800'}`}>Choose Your Experience</h2>
+                  <p className={`text-sm ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Select how you'd like to shop today</p>
                 </div>
                 
-                <div className="grid grid-cols-1 gap-5">
+                <div className="grid grid-cols-1 gap-4">
                   {mobileCards.map((card, index) => {
                     const Icon = card.icon;
                     return (
@@ -320,7 +321,7 @@ export default function EnhancedControls({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: index * 0.1 }}
-                        className={`group relative overflow-hidden w-full p-6 transition-all duration-300 transform active:scale-95 bg-gradient-to-br ${card.gradient} rounded-2xl shadow-lg hover:shadow-2xl border border-white/20`}
+                        className={`group relative overflow-hidden w-full p-4 transition-all duration-300 transform active:scale-95 bg-gradient-to-br ${card.gradient} rounded-2xl shadow-lg hover:shadow-2xl border border-white/20`}
                       >
                         <div className="absolute inset-0 opacity-10">
                           <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/30 via-transparent to-transparent"></div>
@@ -330,20 +331,20 @@ export default function EnhancedControls({
                         
                         <div className="relative flex items-center justify-between text-white">
                           <div className="flex items-center flex-1 min-w-0">
-                            <div className="relative mr-5 flex-shrink-0">
-                              <div className="p-4 rounded-2xl bg-white/20 backdrop-blur-sm shadow-lg group-active:scale-95 transition-transform duration-200">
-                                <Icon size={32} className="text-white drop-shadow-lg" />
+                            <div className="relative mr-4 flex-shrink-0">
+                              <div className="p-3 rounded-xl bg-white/20 backdrop-blur-sm shadow-lg group-active:scale-95 transition-transform duration-200">
+                                <Icon size={24} className="text-white drop-shadow-lg" />
                               </div>
-                              <div className="absolute -top-1 -right-1 w-3 h-3 bg-white rounded-full animate-pulse shadow-lg"></div>
+                              <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-white rounded-full animate-pulse shadow-lg"></div>
                             </div>
                             <div className="flex-1 text-left min-w-0">
-                              <h3 className="text-xl font-bold text-white drop-shadow-md mb-2 truncate">{card.title}</h3>
-                              <p className="text-sm text-white/90 leading-relaxed line-clamp-2">{card.description}</p>
+                              <h3 className="text-lg font-bold text-white drop-shadow-md mb-1 truncate">{card.title}</h3>
+                              <p className="text-xs text-white/90 leading-tight line-clamp-2">{card.description}</p>
                             </div>
                           </div>
-                          <div className="ml-5 flex-shrink-0">
-                            <div className="p-3 rounded-xl bg-white/15 backdrop-blur-sm group-active:scale-95 transition-transform duration-200">
-                              <ChevronRight size={22} className="text-white/90" />
+                          <div className="ml-4 flex-shrink-0">
+                            <div className="p-2.5 rounded-lg bg-white/15 backdrop-blur-sm group-active:scale-95 transition-transform duration-200">
+                              <ChevronRight size={20} className="text-white/90" />
                             </div>
                           </div>
                         </div>
@@ -366,37 +367,37 @@ export default function EnhancedControls({
               <div className={`relative overflow-hidden bg-gradient-to-br ${activeCardData.gradient}`}>
                 <button
                   onClick={() => { setActiveView(null); setViewMode(null); }}
-                  className="relative w-full p-6 text-left flex items-center gap-4 text-white transition-all duration-200 hover:bg-white/10 active:bg-white/20"
+                  className="relative w-full p-4 text-left flex items-center gap-4 text-white transition-all duration-200 hover:bg-white/10 active:bg-white/20"
                 >
-                  <div className="p-2.5 rounded-xl bg-white/20 backdrop-blur-sm">
-                    <ChevronRight size={22} className="transform rotate-180 text-white drop-shadow-lg" />
+                  <div className="p-2 rounded-xl bg-white/20 backdrop-blur-sm">
+                    <ChevronRight size={20} className="transform rotate-180 text-white drop-shadow-lg" />
                   </div>
-                  <div className="flex items-center gap-4 flex-1">
-                    <activeCardData.icon size={26} className="text-white drop-shadow-lg" />
-                    <h3 className="font-bold text-xl text-white drop-shadow-md">{activeCardData.title}</h3>
+                  <div className="flex items-center gap-3 flex-1">
+                    <activeCardData.icon size={24} className="text-white drop-shadow-lg" />
+                    <h3 className="font-bold text-lg text-white drop-shadow-md">{activeCardData.title}</h3>
                   </div>
                 </button>
               </div>
               
-              <div className={`px-6 pt-6 ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
+              <div className={`px-4 pt-4 ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
                 {(() => {
                   switch (activeView) {
                     case "predicted": 
                       return (
-                        <div className="space-y-6 pb-6">
-                          <div className="space-y-4">
+                        <div className="space-y-4 pb-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Available At</h4>
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-3 gap-2">
                               {(["all", "woolworths", "coles"] as const).map(vendor => (
                                 <button 
                                   key={vendor} 
                                   onClick={() => setPredictedVendorFilter(vendor)} 
-                                  className={`flex flex-col items-center gap-3 p-4 rounded-xl border-2 transition-all duration-200 ${predictedVendorFilter === vendor ? `border-blue-500 bg-blue-50 dark:bg-blue-900/30 shadow-md` : `border-gray-200 dark:border-gray-600 hover:border-blue-300 ${isDark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'}`}`}
+                                  className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all duration-200 ${predictedVendorFilter === vendor ? `border-blue-500 bg-blue-50 dark:bg-blue-900/30 shadow-md` : `border-gray-200 dark:border-gray-600 hover:border-blue-300 ${isDark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'}`}`}
                                 >
-                                  {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={26} height={26} />}
-                                  {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={26} height={26} />}
-                                  {vendor === 'all' && <div className="w-6 h-6 rounded-full bg-gradient-to-r from-blue-500 to-purple-500"></div>}
-                                  <span className={`text-sm font-medium ${predictedVendorFilter === vendor ? 'text-blue-600 dark:text-blue-400' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                  {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={22} height={22} />}
+                                  {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={22} height={22} />}
+                                  {vendor === 'all' && <div className="w-5 h-5 rounded-full bg-gradient-to-r from-blue-500 to-purple-500"></div>}
+                                  <span className={`text-xs font-medium ${predictedVendorFilter === vendor ? 'text-blue-600 dark:text-blue-400' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
                                     {vendor === 'all' ? 'All' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}
                                   </span>
                                 </button>
@@ -404,12 +405,12 @@ export default function EnhancedControls({
                             </div>
                           </div>
                           
-                          <div className="space-y-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Filter Category</h4>
                             <select 
                               value={filteredCategory} 
                               onChange={e => setFilteredCategory(e.target.value)} 
-                              className={`w-full p-4 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
+                              className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
                             >
                               {predictedCategories?.map(cat => (
                                 <option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>
@@ -420,21 +421,21 @@ export default function EnhancedControls({
                           </div>
                           
                           {!isPastOrdersView && (
-                            <div className="space-y-4">
+                            <div className="space-y-3">
                               <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Quick Actions</h4>
-                              <div className="grid grid-cols-2 gap-4">
+                              <div className="grid grid-cols-2 gap-3">
                                 <button 
                                   onClick={handleSelectAll} 
-                                  className="flex items-center justify-center gap-2 p-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-colors shadow-sm"
+                                  className="flex items-center justify-center gap-2 p-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-medium transition-colors shadow-sm"
                                 >
-                                  <CheckSquare size={18} /> 
+                                  <CheckSquare size={16} /> 
                                   <span>Select All</span>
                                 </button>
                                 <button 
                                   onClick={handleSelectNone} 
-                                  className="flex items-center justify-center gap-2 p-4 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors shadow-sm"
+                                  className="flex items-center justify-center gap-2 p-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors shadow-sm"
                                 >
-                                  <XSquare size={18} /> 
+                                  <XSquare size={16} /> 
                                   <span>Clear All</span>
                                 </button>
                               </div>
@@ -444,17 +445,17 @@ export default function EnhancedControls({
                       );
                     case "shop": 
                       return (
-                        <div className="space-y-6 pb-6">
-                          <div className="space-y-4">
+                        <div className="space-y-4 pb-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Choose Store</h4>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-2 gap-3">
                               {(["woolworths", "coles"] as Vendor[]).map(vendor => (
                                 <button 
                                   key={vendor} 
                                   onClick={() => setShopVendor(vendor)} 
                                   className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all duration-200 ${shopVendor === vendor ? `border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 shadow-md` : `border-gray-200 dark:border-gray-600 hover:border-emerald-300 ${isDark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'}`}`}
                                 >
-                                  <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={26} height={26} />
+                                  <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={22} height={22} />
                                   <span className={`font-medium ${shopVendor === vendor ? 'text-emerald-600 dark:text-emerald-400' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
                                     {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
                                   </span>
@@ -463,13 +464,13 @@ export default function EnhancedControls({
                             </div>
                           </div>
                           
-                          <div className="space-y-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Browse Categories</h4>
-                            <div className="space-y-3">
+                            <div className="space-y-2">
                               <select 
                                 value={selectedDepartmentId ?? ""} 
                                 onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                                className={`w-full p-4 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                               >
                                 {departments.map(dept => (
                                   <option key={dept.id} value={dept.id}>{dept.name}</option>
@@ -480,7 +481,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedCategoryId ?? ""} 
                                   onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-4 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
                                   {categories.map(cat => (
@@ -493,7 +494,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedSubCategoryId ?? ""} 
                                   onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-4 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
                                   {subCategories.map(subCat => (
@@ -504,7 +505,7 @@ export default function EnhancedControls({
                             </div>
                           </div>
                           
-                          <div className="space-y-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Search Products</h4>
                             <div className={`rounded-xl border-2 overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
                               <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} categoryId={activeShopCategoryId} />
@@ -514,7 +515,7 @@ export default function EnhancedControls({
                       );
                     case "specials": 
                       return (
-                        <div className="space-y-6 pb-6">
+                        <div className="space-y-4 pb-4">
                           <MobileSpecialsSection 
                             specialsStore={specialsStore} 
                             setSpecialsStore={setSpecialsStore} 
@@ -523,13 +524,13 @@ export default function EnhancedControls({
                             isDark={isDark} 
                           />
                           
-                          <div className="space-y-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Browse Categories</h4>
-                            <div className="space-y-3">
+                            <div className="space-y-2">
                               <select 
                                 value={selectedSpecialsDepartmentId ?? ""} 
                                 onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                                className={`w-full p-4 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
+                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
                               >
                                 {specialsDepartments.map(dept => (
                                   <option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>
@@ -540,7 +541,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedSpecialsCategoryId ?? ""} 
                                   onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-4 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {specialsDepartments.find(d => d.id === selectedSpecialsDepartmentId)?.name}</option>
                                   {specialsCategories.map(cat => (
@@ -553,7 +554,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedSpecialsSubCategoryId ?? ""} 
                                   onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-4 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
                                   {specialsSubCategories.map(subCat => (
@@ -564,7 +565,7 @@ export default function EnhancedControls({
                             </div>
                           </div>
                           
-                          <div className="space-y-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Search Specials</h4>
                             <div className={`rounded-xl border-2 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
                               <GrocerySearch mode={specialsStore} onSelect={(item) => onSpecialsSearchSubmit(item.product_name)} onShowAll={onSpecialsSearchSubmit} theme={theme} categoryId={null} />
@@ -574,20 +575,20 @@ export default function EnhancedControls({
                       );
                     case "compare": 
                       return (
-                        <div className="space-y-6 pb-6">
-                          <div className="space-y-4">
+                        <div className="space-y-4 pb-4">
+                          <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Compare Stores</h4>
-                            <div className="space-y-3">
+                            <div className="space-y-2">
                               {(["all", "woolworths", "coles"] as const).map(vendor => (
                                 <button 
                                   key={vendor} 
                                   onClick={() => setComparisonStoreFilter(vendor)} 
-                                  className={`flex items-center justify-center gap-3 p-4 rounded-xl border-2 w-full transition-all duration-200 ${comparisonStoreFilter === vendor ? `border-purple-500 bg-purple-50 dark:bg-purple-900/30 shadow-md` : `border-gray-200 dark:border-gray-600 hover:border-purple-300 ${isDark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'}`}`}
+                                  className={`flex items-center justify-center gap-3 p-3 rounded-xl border-2 w-full transition-all duration-200 ${comparisonStoreFilter === vendor ? `border-purple-500 bg-purple-50 dark:bg-purple-900/30 shadow-md` : `border-gray-200 dark:border-gray-600 hover:border-purple-300 ${isDark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'}`}`}
                                 >
                                   {vendor !== 'all' && (
-                                    <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={26} height={26} />
+                                    <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={22} height={22} />
                                   )}
-                                  {vendor === 'all' && <div className="w-6 h-6 rounded-full bg-gradient-to-r from-purple-500 to-pink-500"></div>}
+                                  {vendor === 'all' && <div className="w-5 h-5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500"></div>}
                                   <span className={`font-medium ${comparisonStoreFilter === vendor ? 'text-purple-600 dark:text-purple-400' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
                                     {comparisonFilterLabels[vendor]}
                                   </span>
@@ -780,7 +781,7 @@ export default function EnhancedControls({
                     >
                       <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
                       {subCategories.map(subCat => (
-                        <option key={subCat.id} value={subCat.id}>&nbsp;&nbsp;— {subCat.name}</option>
+                        <option key={subCat.id} value={subCat.id}>{subCat.name}</option>
                       ))}
                     </select>
                   )}
