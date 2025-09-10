@@ -1,3 +1,5 @@
+// page.tsx
+
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -13,6 +15,9 @@ import {
   ExternalLink,
   Edit,
   ChevronDown,
+  ForkAndKnife,
+  ShoppingBasket,
+  Leaf,
 } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import ConfirmationModal from "../components/ConfirmationModal";
@@ -21,7 +26,6 @@ import { supabase } from "@/lib/supabaseClient";
 import useSupabaseSession from "@/lib/useSupabaseSession";
 import { API_URL } from "@/lib/config";
 import AvatarUploader from '../components/AvatarUploader';
-// FIX 1: Import the useIsMobileApp hook
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 
 // --- Helper Components ---
@@ -53,6 +57,23 @@ const ActionButton = ({ onClick, children, className = "", isLoading = false }) 
   </button>
 );
 
+// Correctly moved the Card component definition here
+const Card = ({ icon, title, description, children }) => (
+    <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div className="flex items-center gap-4 mb-4">
+            <div className="bg-emerald-100 dark:bg-emerald-900/50 p-2 rounded-full text-emerald-600 dark:text-emerald-400">
+                {icon}
+            </div>
+            <div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">{title}</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>
+            </div>
+        </div>
+        {children}
+    </div>
+);
+
+
 const DetailedProfileForm = ({ formData, setFormData }) => {
   const handleMultiSelectToggle = (key, value) => {
     setFormData(prev => {
@@ -62,6 +83,9 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
     });
   };
 
+  const dietaryOptions = ["Vegetarian", "Vegan", "Gluten-Free", "Dairy-Free", "Kosher", "Halal", "Nut-Free", "Pescatarian", "Low-Carb", "Keto", "None"];
+
+
   return (
     <motion.div
       initial={{ height: 0, opacity: 0 }}
@@ -69,49 +93,65 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
       exit={{ height: 0, opacity: 0 }}
       className="overflow-hidden"
     >
-      <div className="space-y-4 pt-6 border-t border-gray-200 dark:border-gray-700">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Where do you usually shop?</label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {["Woolworths", "Coles", "Aldi", "IGA"].map((shop) => (
-          <button
-            key={shop}
-            onClick={() => handleMultiSelectToggle('usual_shops', shop)}
-            className={`p-3 rounded-lg text-sm font-medium transition-colors ${
-          formData.usual_shops.includes(shop)
-            ? 'bg-emerald-600 text-white'
-            : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-white'
-            }`}
-          >
-            {shop}
-          </button>
-        ))}
+      <div className="space-y-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+        
+        {/* Dietary Preferences Card */}
+      <Card 
+          icon={<User size={20} />} 
+          title="Dietary Preferences" 
+          description="This helps us find recipes and specials that fit your lifestyle."
+      >
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            What are your dietary needs?
+          </label>
+          {/* START: Replace the <select> with this button grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {dietaryOptions.map((diet) => (
+                  <button
+                      key={diet}
+                      onClick={() => handleMultiSelectToggle('dietary_needs', diet)}
+                      className={`p-3 rounded-lg text-sm font-medium transition-colors shadow-sm ${
+                          formData.dietary_needs.includes(diet)
+                              ? 'bg-emerald-600 text-white shadow-md'
+                              : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-white'
+                      }`}
+                  >
+                      {diet}
+                  </button>
+              ))}
           </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">how important is reducing food waste to you?</label>
-          <select
-        value={formData.food_waste_frequency}
-        onChange={e => setFormData({ ...formData, food_waste_frequency: e.target.value })}
-        className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
-          >
-        <option value="">Select Importance...</option>
-        <option value="Very">Very</option>
-        <option value="Kind of Important">Kind of Important</option>
-        <option value="Not Important">Not Important</option>
-          </select>
-        </div>
+        </Card>
+
+        {/* Food Waste Card */}
+        <Card 
+            icon={<Leaf size={20} />} 
+            title="Food Waste" 
+            description="Help us help you reduce waste with personalized tips and tracking."
+        >
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How important is reducing food waste to you?</label>
+            <select
+                value={formData.food_waste_frequency}
+                onChange={e => setFormData({ ...formData, food_waste_frequency: e.target.value })}
+                className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+            >
+                <option value="">Select Importance...</option>
+                <option value="Very">Very</option>
+                <option value="Kind of Important">Kind of Important</option>
+                <option value="Not Important">Not Important</option>
+            </select>
+        </Card>
+
       </div>
     </motion.div>
   );
 };
+
 
 // --- Main Page Component ---
 
 export default function ProfilePage() {
   const router = useRouter();
   const { session, userId } = useSupabaseSession();
-  // FIX 2: Initialize the hook
   const isMobileApp = useIsMobileApp();
   
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -123,6 +163,7 @@ export default function ProfilePage() {
     specials_importance: "",
     usual_shops: [] as string[],
     food_waste_frequency: "",
+    dietary_needs: [] as string[] 
   });
   
   const [loading, setLoading] = useState(true);
@@ -150,7 +191,7 @@ export default function ProfilePage() {
         setLoading(true);
         const { data, error } = await supabase
           .from("users")
-          .select("user_nickname, avatar_url, location, specials_importance, usual_shops, food_waste_frequency, subscription_status, trial_ends_at")
+          .select("user_nickname, avatar_url, location, specials_importance, usual_shops, food_waste_frequency, dietary_needs, subscription_status, trial_ends_at")
           .eq("user_id", userId)
           .single();
 
@@ -162,6 +203,7 @@ export default function ProfilePage() {
             specials_importance: data.specials_importance || "",
             usual_shops: data.usual_shops || [],
             food_waste_frequency: data.food_waste_frequency || "",
+            dietary_needs: data.dietary_needs || [] 
           });
           setSubscriptionStatus(data.subscription_status);
           setTrialEndsAt(data.trial_ends_at);
@@ -193,6 +235,7 @@ export default function ProfilePage() {
         specials_importance: formData.specials_importance,
         usual_shops: formData.usual_shops,
         food_waste_frequency: formData.food_waste_frequency,
+        dietary_needs: formData.dietary_needs,
       }).eq('user_id', userId);
 
       if (error) throw error;
@@ -266,14 +309,12 @@ if (loading) {
       />
     
     <div className="flex h-screen pt-16">
-        {/* FIX 3: Conditionally render the Sidebar only if it's NOT the mobile app */}
         {!isMobileApp && (
           <div className="hidden lg:block">
             <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
           </div>
         )}
         
-        {/* FIX 4: Use conditional classNames for mobile-specific padding */}
         <main className={`flex-1 overflow-y-auto ${isMobileApp ? 'p-4' : 'p-6 lg:p-10'}`}>
           <div className="max-w-4xl mx-auto space-y-8">
             <div className="mb-8">
@@ -386,7 +427,6 @@ if (loading) {
               {isDeleting ? 'Deleting Account...' : 'Delete My Account'}
               </ActionButton>
             </SettingsCard>
-            {/* Add extra space at the bottom to prevent overlap with bottom bar */}
             <div className="h-24" />
              </div>
             </main>

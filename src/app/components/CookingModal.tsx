@@ -101,19 +101,31 @@ export default function CookingModal({ meal, onClose, session, onMealImageUpdate
     setCheckedIngredients(newChecked);
   };
 
-  const nextStep = () => {
-    if (currentStep < (meal?.instructions?.length || 0) - 1) {
-      setCurrentStep(prev => prev + 1);
-    } else {
-      setActiveTab('complete');
-    }
-  };
-
+ const nextStep = () => {
+  if (currentStep < totalSteps - 1) {
+    setCurrentStep(prev => prev + 1);
+  } else {
+    setActiveTab('complete');
+  }
+};
   const prevStep = () => setCurrentStep(prev => Math.max(0, prev - 1));
 
   if (!meal) return null;
 
-  const instructions = Array.isArray(meal.instructions) ? meal.instructions.filter(step => step && step.trim() !== '') : [];
+  let processedInstructions: string[] = [];
+  if (Array.isArray(meal.instructions)) {
+    // Handles the case where instructions are already a proper array.
+    processedInstructions = meal.instructions;
+  } else if (typeof meal.instructions === 'string') {
+    // Handles the case where instructions are a single string with newlines.
+    processedInstructions = meal.instructions.split('\n');
+  }
+
+  // Clean up the steps: remove whitespace, filter out empty lines, and remove numbered prefixes like "1. "
+  const instructions = processedInstructions
+    .map(step => step.trim().replace(/^\d+\.\s*/, ''))
+    .filter(step => step);
+
   const totalSteps = instructions.length;
 
   return (

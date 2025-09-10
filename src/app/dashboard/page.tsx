@@ -1,3 +1,5 @@
+// page.tsx
+
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -27,7 +29,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 
 const dashboardTourSteps: TourStep[] = [
     { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-    { emoji: "✨", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
+    { emoji: "💡", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
     { emoji: "📊", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
     { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
     { emoji: "🚀", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
@@ -39,7 +41,7 @@ const features = [
     description: "Shop smarter, compare prices, and get AI-powered predictions.",
     icon: ShoppingBasket,
     color: "from-blue-500 to-cyan-500",
-    action: (router: any, prefs: any) => {
+    action: (router, prefs) => {
       if (!prefs) { router.push("/auth/login"); return; }
       if (prefs.onboardingComplete && (prefs.subscriptionStatus === 'active' || prefs.subscriptionStatus === 'trialing')) {
         router.push("/smart_groceries");
@@ -55,7 +57,7 @@ const features = [
     description: "Plan meals, track nutrition, and discover healthy recipes.",
     icon: CookingPot,
     color: "from-amber-500 to-orange-500",
-    action: (router: any, prefs: any) => {
+    action: (router, prefs) => {
       if (!prefs) { router.push("/auth/login"); return; }
       if (prefs.onboardingComplete && (prefs.subscriptionStatus === 'active' || prefs.subscriptionStatus === 'trialing')) {
         router.push("/nutrition_dashboard");
@@ -88,13 +90,13 @@ export default function Dashboard() {
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [extensionInstalled, setExtensionInstalled] = useState(false);
-  const [rewardPoints, setRewardPoints] = useState<number | null>(null);
+  const [rewardPoints, setRewardPoints] = useState(null);
   const [loadingPoints, setLoadingPoints] = useState(true);
   const trialActivatedRef = useRef(false);
-  const [experiences, setExperiences] = useState<RewardExperience[]>([]);
+  const [experiences, setExperiences] = useState([]);
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
-  const [userLocation, setUserLocation] = useState<string | null>(null);  
+  const [userLocation, setUserLocation] = useState(null);  
   const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
 
   const setupCompleted = isMobileApp
@@ -124,7 +126,7 @@ export default function Dashboard() {
       if (invoicesRes.data) { setTotalInvoices(invoicesRes.data.length); }
       if (rewardsRes.data) { setRewardPoints(rewardsRes.data.reduce((sum, r) => sum + r.points, 0)); }
       if (groceryCountRes.count !== null) { setTotalGroceryItems(groceryCountRes.count); }
-      if (experiencesRes.data) { setExperiences(experiencesRes.data as RewardExperience[]); }
+      if (experiencesRes.data) { setExperiences(experiencesRes.data); }
 
     } catch (err) {
       console.error("Failed to load dashboard data:", err);
@@ -185,7 +187,7 @@ export default function Dashboard() {
       setExtensionInstalled(true);
       return;
     }
-    function handleExtensionMessage(e: MessageEvent) {
+    function handleExtensionMessage(e) {
       if (e.source === window && e.data?.action === "extensionLoaded") {
         setExtensionInstalled(true);
       }
@@ -207,8 +209,8 @@ export default function Dashboard() {
   const handleSubscribe = async () => { /* ... implementation ... */ };
   const handleManageSubscription = async () => { /* ... implementation ... */ };
   
-  const handleAlertsLoaded = useCallback((alerts: PriceAlert[]) => {
-      const newProducts: GroceryItem[] = alerts.map(alert => {
+  const handleAlertsLoaded = useCallback((alerts) => {
+      const newProducts = alerts.map(alert => {
         const priceNum = parseFloat(alert.price);
         return {
             id: alert.id,
@@ -219,8 +221,8 @@ export default function Dashboard() {
             woolworths_product_id: alert.vendor === 'woolworths' ? alert.product_id : undefined,
             coles_product_id: alert.vendor === 'coles' ? alert.product_id : undefined,
             prices: {
-                woolworths: alert.vendor === 'woolworths' ? [{ price: priceNum, source: 'woolworths' as const }] : [],
-                coles: alert.vendor === 'coles' ? [{ price: priceNum, source: 'coles' as const }] : [],
+                woolworths: alert.vendor === 'woolworths' ? [{ price: priceNum, source: 'woolworths' }] : [],
+                coles: alert.vendor === 'coles' ? [{ price: priceNum, source: 'coles' }] : [],
             },
             category: 'Specials',
         };
@@ -291,7 +293,7 @@ export default function Dashboard() {
                     Let's complete a few quick steps to unlock your personalized dashboard.
                   </p>
                   <SmartSetupSteps
-                    userId={userId as string}
+                    userId={userId}
                     extensionInstalled={extensionInstalled}
                     invoicesUploaded={totalInvoices > 0}
                     onboardingComplete={onboardingComplete}
@@ -308,7 +310,8 @@ export default function Dashboard() {
                 exit={{ opacity: 0 }} 
                 className="max-w-5xl mx-auto p-4 md:p-6"
               >
-                <div className="flex items-center justify-between mb-8">
+                {/* REVISED HEADER SECTION START */}
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-2 md:gap-0">
                   <h1 className="text-3xl font-bold text-emerald-500">
                     Welcome back, {userNickname || "Explorer"}!
                   </h1>
@@ -318,17 +321,22 @@ export default function Dashboard() {
                       <span>Go Premium (1-month free trial!)</span>
                     </motion.button>
                   ) : (
-                    <div className={`p-2 rounded-lg flex items-center ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`}>
-                      <Zap size={18} className={`mr-2 ${theme === 'dark' ? 'text-purple-400' : 'text-purple-600'}`} />
-                      <span className={`font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
-                        {isTrialActive() ? `Trial Active! Ends ${moment(trialEndsAt).format("MMM D")}` : "Premium Member"}
+                    <div className={`flex items-center justify-end md:justify-start gap-2 px-3 py-1 rounded-md ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-200'}`}>
+                      <Zap size={16} className={`hidden md:block ${theme === 'dark' ? 'text-purple-400' : 'text-purple-600'}`} />
+                      <span className={`text-sm font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
+                        {isTrialActive() ? `Trial ends ${moment(trialEndsAt).format("MMM D")}` : "Premium"}
                       </span>
-                      <motion.button onClick={handleManageSubscription} className="ml-4 text-sm bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white py-1 px-3 rounded-md shadow">
+                      <motion.button
+                        onClick={handleManageSubscription}
+                        className="text-xs bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-2 py-1 rounded shadow"
+                      >
                         Manage
                       </motion.button>
                     </div>
                   )}
                 </div>
+                {/* REVISED HEADER SECTION END */}
+                
                 <div id="stats-section">
                   <StatsSection totalInvoices={totalInvoices} totalGroceryItems={totalGroceryItems} />
                 </div>
@@ -342,35 +350,14 @@ export default function Dashboard() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-8 items-start">
                   <div className="flex flex-col gap-6">
-                  <MyCookbookCard userId={userId as string} theme={theme} />
+                  <MyCookbookCard userId={userId} theme={theme} />
                   <WrapUpCard />
                   
                   </div>
                   <div>
-                    <SocialPromo userId={userId as string} followLinkTwitter="https://twitter.com/wideawakebeets" shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" followLinkInstagram="https://www.instagram.com/enjoycovered/" followPointsTwitter={50} followPointsInstagram={75} sharePointsFacebook={60} sharePointsTwitterShare={70} />
+                    <SocialPromo userId={userId} followLinkTwitter="https://twitter.com/wideawakebeets" shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" followLinkInstagram="https://www.instagram.com/enjoycovered/" followPointsTwitter={50} followPointsInstagram={75} sharePointsFacebook={60} sharePointsTwitterShare={70} />
                   </div>
                 </div>
-                <section id="rewards-section" className={`p-6 rounded-xl shadow-lg ${theme === "dark" ? "bg-gray-800/80 backdrop-blur-md" : "bg-white/80 backdrop-blur-md"}`}>
-                  <div className="flex items-center justify-between mb-6">
-                    <h2 className={`text-2xl font-bold ${theme === "dark" ? "text-gray-100" : "text-gray-800"}`}>
-                      Reward Experiences
-                    </h2>
-                    <div className="flex items-center">
-                      <motion.div className={`flex items-center mr-4 ${theme === "dark" ? "bg-emerald-700/50" : "bg-emerald-100"} px-3 py-2 rounded-lg shadow`}>
-                        <Award className="text-emerald-500 mr-2" size={20} />
-                        <span className={`font-medium ${theme === "dark" ? "text-emerald-300" : "text-emerald-600"}`}>
-                          {loadingPoints ? "…" : `${rewardPoints ?? 0} Points`}
-                        </span>
-                      </motion.div>
-                    </div>
-                  </div>
-                  <RewardsTabs 
-                    userPoints={rewardPoints ?? 0} 
-                    availableExperiences={experiences} 
-                    theme={theme} 
-                    userLocation={userLocation} 
-                  />
-                </section>
               </motion.div>
             )}
           </AnimatePresence>
@@ -380,4 +367,3 @@ export default function Dashboard() {
   </>
 );
 }
-

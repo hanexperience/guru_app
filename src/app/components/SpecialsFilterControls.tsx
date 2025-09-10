@@ -86,7 +86,6 @@ const specialsFilterConfig = {
     big_discounts: { label: "Big Savings", icon: Percent, gradient: "from-red-500 to-pink-500", description: "Massive discounts" },
     new_deals: { label: "New Deals", icon: Gift, gradient: "from-blue-500 to-cyan-500", description: "Fresh offers" },
     clearance: { label: "Clearance", icon: Tag, gradient: "from-orange-500 to-red-600", description: "Last chance deals" },
-    past_orders: { label: "My Items", icon: Clock, gradient: "from-indigo-500 to-purple-500", description: "Items you've bought" },
     all: { label: "All Specials", icon: BadgePercent, gradient: "from-gray-500 to-gray-600", description: "Everything on sale" }
 };
 
@@ -172,33 +171,34 @@ export const DesktopSpecialsSection = ({
                 <button
                   key={filter}
                   onClick={() => setSpecialsFilter(filter)}
-                  className={`group relative p-3 rounded-xl border-2 transition-all duration-300 transform ${
-                    isActive 
-                      ? `border-transparent bg-gradient-to-br ${config.gradient} text-white shadow-lg scale-105` 
-                      : isDark 
-                        ? 'border-gray-600 bg-gray-700 hover:bg-gray-600 hover:border-gray-500 hover:scale-102' 
-                        : 'border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 hover:scale-102'
+                  className={`group relative p-1.5 rounded-xl border-2 transition-all duration-300 transform h-16 min-h-0 ${
+                  isActive 
+                    ? `border-transparent bg-gradient-to-br ${config.gradient} text-white shadow-lg scale-105` 
+                    : isDark 
+                    ? 'border-gray-600 bg-gray-700 hover:bg-gray-600 hover:border-gray-500 hover:scale-102' 
+                    : 'border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 hover:scale-102'
                   }`}
+                  style={{ height: '4.5rem' }} // ~40px, about half the original
                 >
                   <div className="flex flex-col items-center text-center">
-                    <div className={`p-2 rounded-lg mb-1.5 transition-all ${
-                      isActive 
-                        ? 'bg-white/20' 
-                        : isDark 
-                          ? 'bg-gray-600 group-hover:bg-gray-500' 
-                          : 'bg-gray-100 group-hover:bg-gray-200'
-                    }`}>
-                      <Icon size={18} className={isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
-                    </div>
-                    <span className={`font-semibold text-sm ${isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                      {config.label}
-                    </span>
-                    <span className={`text-xs mt-1 opacity-80 ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                      {config.description}
-                    </span>
+                  <div className={`p-1 rounded-lg mb-0.5 transition-all ${
+                    isActive 
+                    ? 'bg-white/20' 
+                    : isDark 
+                      ? 'bg-gray-600 group-hover:bg-gray-500' 
+                      : 'bg-gray-100 group-hover:bg-gray-200'
+                  }`}>
+                    <Icon size={16} className={isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
+                  </div>
+                  <span className={`font-semibold text-xs leading-tight ${isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                    {config.label}
+                  </span>
+                  <span className={`text-[10px] mt-0.5 opacity-80 leading-tight ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                    {config.description}
+                  </span>
                   </div>
                   {isActive && (
-                    <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
+                  <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
                   )}
                 </button>
               );
