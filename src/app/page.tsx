@@ -128,7 +128,8 @@ const HeroSection = () => {
     const heroRef = useRef(null);
     const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
     
-    const heroBackgroundImages = useMemo(() => ["/images/landingimage.png", "/images/landingimage6.png", "/images/landingimage3.png", "/images/shop_mobile.png", "/images/landingimage4.png"], []);
+    // Improved: Declare heroBackgroundImages as a constant
+    const heroBackgroundImages = ["/images/landingimage.png", "/images/landingimage6.png", "/images/landingimage3.png", "/images/shop_mobile.png", "/images/landingimage4.png"];
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
     const [showAppButtons, setShowAppButtons] = useState(false);
@@ -148,10 +149,13 @@ const HeroSection = () => {
                 />
             </AnimatePresence>
             <div className="absolute inset-0 bg-black/40"></div>
-            <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center text-left px-6">
-                <motion.div className="max-w-2xl" style={{ y: textY }}>
+            {/* Adjusted max-w to be smaller on larger screens */}
+            <div className="relative z-20 max-w-6xl mx-auto h-full flex items-center text-left px-6">
+                {/* Adjusted max-w to be smaller */}
+                <motion.div className="max-w-xl" style={{ y: textY }}>
                     <motion.h1 
-                        className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-6 text-white" 
+                        // Adjusted font sizes for larger screens
+                        className="text-5xl md:text-7xl lg:text-8xl xl:text-9xl font-black tracking-tighter mb-4 text-white" 
                     >
                         <motion.div 
                             className="flex flex-col"
@@ -159,37 +163,45 @@ const HeroSection = () => {
                             animate={{ opacity: 1, rotateX: 0 }} 
                             transition={{ duration: 1, delay: 0.2 }}
                         >
-                            <span className="text-white text-5xl md:text-7xl lg:text-8xl xl:text-9xl">Enjoy&nbsp;</span>
+                            <span className="text-white text-4xl md:text-6xl lg:text-7xl xl:text-8xl">Enjoy&nbsp;</span>
                             <span style={{color: '#00ff9f'}}>Covered</span>
                         </motion.div>
                     </motion.h1>
-                    <motion.p className="max-w-xl text-xl md:text-2xl lg:text-3xl text-slate-200 mb-12 leading-relaxed font-light" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.4 }}>
+                    <motion.p 
+                        // Adjusted font sizes for larger screens
+                        className="max-w-lg text-lg md:text-xl lg:text-2xl text-slate-200 mb-8 leading-relaxed font-light" 
+                        initial={{ opacity: 0, y: 30 }} 
+                        animate={{ opacity: 1, y: 0 }} 
+                        transition={{ duration: 0.8, delay: 0.4 }}
+                    >
                        From predicting your shopping list and comparing prices to planning your meals and reducing waste. <span className="font-semibold text-[#00ff9f]">We got you Covered</span>
                     </motion.p>
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} className="flex flex-col items-start gap-2 w-full">
                         {isMobileApp ? (
-                             <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4">
+                            // Consolidated mobile view buttons
+                            <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4">
                                 <AppStoreButton store="iOS" href="https://apps.apple.com" />
                                 <AppStoreButton store="Android" href="https://play.google.com" />
-                             </div>
+                            </div>
                         ) : (
                             <>
+                                {/* Consolidated desktop view buttons */}
                                 <div className="hidden md:flex flex-col items-start">
                                     <Link href="/auth/signup">
                                         <motion.button 
-                                            className="group relative inline-flex items-center justify-center px-12 py-5 text-xl font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" 
+                                            className="group relative inline-flex items-center justify-center px-10 py-4 text-lg font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" 
                                             whileHover={{ scale: 1.05 }} 
                                             whileTap={{ scale: 0.95 }}
                                         >
                                             <span className="relative flex items-center gap-4">
-                                                <Zap className="w-6 h-6" />
+                                                <Zap className="w-5 h-5" />
                                                 Sign Up for Early Access
                                             </span>
                                         </motion.button>
                                     </Link>
                                     <motion.button
                                         onClick={() => setShowAppButtons(true)}
-                                        className="mt-4 text-lg text-slate-200 hover:text-[#00ff9f] transition-colors flex items-center gap-2 font-semibold"
+                                        className="mt-4 text-md text-slate-200 hover:text-[#00ff9f] transition-colors flex items-center gap-2 font-semibold"
                                         whileHover={{ x: 3 }}
                                         animate={{ opacity: showAppButtons ? 0 : 1, y: showAppButtons ? -10 : 0 }}
                                         transition={{ duration: 0.3 }}
@@ -211,10 +223,7 @@ const HeroSection = () => {
                                         )}
                                     </AnimatePresence>
                                 </div>
-                                <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4 md:hidden">
-                                     <AppStoreButton store="iOS" href="https://apps.apple.com" />
-                                     <AppStoreButton store="Android" href="https://play.google.com" />
-                                </div>
+                                {/* Removed redundant mobile buttons for desktop view */}
                             </>
                         )}
                     </motion.div>
@@ -233,20 +242,23 @@ const FeaturesSection = () => {
     ], []);
 
     return (
-        <section id="features" className="relative z-10 max-w-7xl mx-auto px-6 py-24 bg-white">
-           <div className="text-center mb-20">
-            <motion.h2 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tighter mb-8 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
+        <section id="features" className="relative z-10 py-24 px-6 bg-white">
+           {/* New max-width container */}
+           <div className="max-w-6xl mx-auto">
+            <div className="text-center mb-16 md:mb-20">
+            <motion.h2 className="text-3xl md:text-5xl lg:text-6xl font-black tracking-tighter mb-6 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
                 <span className="text-slate-700">From Aisle to Plate, We've Got You&nbsp;</span>
                 <span style={{color: "#00ff9f"}}>Covered.</span>
             </motion.h2>
-            <motion.p className="text-xl md:text-2xl text-slate-600 max-w-3xl mx-auto leading-relaxed" initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
+            <motion.p className="text-lg md:text-xl text-slate-600 max-w-3xl mx-auto leading-relaxed" initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
                 We lift the mental load of the weekly grocery grind, so you can shop smart, eat well, and feel good.
             </motion.p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
             {infoFeatures.map((feature, index) => (
                 <InfoCard key={feature.title} {...feature} index={index}/>
             ))}
+        </div>
         </div>
     </section>
     );
@@ -255,23 +267,24 @@ const FeaturesSection = () => {
 const PricingSection = () => {
     return (
         <section id="pricing" className="relative py-24 px-6 bg-gray-100">
-            <div className="max-w-4xl mx-auto text-center">
-                <motion.h2 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tighter mb-8 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
+            {/* New max-width container */}
+            <div className="max-w-6xl mx-auto text-center">
+                <motion.h2 className="text-3xl md:text-5xl lg:text-6xl font-black tracking-tighter mb-6 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
                     <span className="text-slate-700">Simple Pricing. Complete&nbsp;</span>
                     <span style={{color: "#00ff9f"}}>Peace of Mind.</span>
                 </motion.h2>
                 <motion.div className="inline-block bg-white rounded-3xl p-8 md:p-12 border border-slate-200/50 shadow-2xl mt-8 w-full max-w-lg" initial={{ opacity: 0, y: 50, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
-                    <p className="text-xl font-semibold text-slate-800">Covered Premium</p>
-                    <p className="text-6xl md:text-7xl font-black tracking-tighter my-4 text-slate-900">$3.99<span className="text-2xl font-semibold text-slate-500">/month</span></p>
-                    <p className="text-lg text-emerald-600 font-semibold mb-6">Includes a 30-day free trial</p>
+                    <p className="text-lg md:text-xl font-semibold text-slate-800">Covered Premium</p>
+                    <p className="text-5xl md:text-6xl font-black tracking-tighter my-4 text-slate-900">$3.99<span className="text-xl font-semibold text-slate-500">/month</span></p>
+                    <p className="text-md md:text-lg text-emerald-600 font-semibold mb-6">Includes a 30-day free trial</p>
                     <div className="space-y-3 text-left my-8">
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Stay organised with lists that write themselves.</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Save time with shopping predictions.</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Save money with in-app price comparisons.</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Easily track and reduce your food waste.</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-6 h-6 text-[#00ff9f]" /><span>Unlock exclusive rewards from local shops.</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Stay organised with lists that write themselves.</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Save time with shopping predictions.</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Save money with in-app price comparisons.</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Easily track and reduce your food waste.</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Unlock exclusive rewards from local shops.</span></div>
                     </div>
-                    <Link href=""><motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-12 py-5 text-xl font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>Coming Soon</motion.button></Link>
+                    <Link href=""><motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-10 py-4 text-lg font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>Coming Soon</motion.button></Link>
                 </motion.div>
             </div>
         </section>
@@ -281,14 +294,15 @@ const PricingSection = () => {
 const CTASection = () => {
     return (
         <section className="relative py-24 px-6 text-center bg-gray-50">
-            <div className="max-w-4xl mx-auto">
+            {/* New max-width container */}
+            <div className="max-w-6xl mx-auto">
                 <motion.div className="bg-white rounded-3xl p-12 md:p-16 border border-slate-200/50 shadow-xl" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
-                    <motion.h2 className="text-4xl md:text-6xl font-black tracking-tighter mb-6" initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
+                    <motion.h2 className="text-4xl md:text-5xl font-black tracking-tighter mb-6" initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
                         <span className="text-slate-700">Ready to Get</span>
                         <span style={{color: "#00ff9f"}}> Covered?</span>
                     </motion.h2>
-                    <Link href=""><motion.button className="bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-12 py-5 text-xl font-bold text-slate-900 rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50 group" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} viewport={{ once: true }}>
-                        <span className="flex items-center gap-4"><Rocket className="w-6 h-6" />COMING SOON</span>
+                    <Link href=""><motion.button className="bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-10 py-4 text-lg font-bold text-slate-900 rounded-2xl shadow-2xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50 group" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} viewport={{ once: true }}>
+                        <span className="flex items-center gap-4"><Rocket className="w-5 h-5" />COMING SOON</span>
                     </motion.button></Link>
                </motion.div>
                <motion.div className="mt-8 text-center text-slate-500" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
