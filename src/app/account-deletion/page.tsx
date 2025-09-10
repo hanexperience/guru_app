@@ -52,13 +52,13 @@ const Header = ({ isVisible }) => {
                         </div>
                     </div>
                     <div>
-                        <Link href="">
+                        <Link href="https://www.enjoycovered.com/auth/login" target="_blank" rel="noopener noreferrer">
                             <motion.button
                                 className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40"
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
                             >
-                                COMING SOON
+                                LOGIN
                             </motion.button>
                         </Link>
                     </div>
@@ -71,12 +71,12 @@ const Header = ({ isVisible }) => {
 // New Hero section for Account Deletion
 const DeletionHero = () => {
     return (
-        <section className="relative h-[50vh] min-h-[400px]">
+        <section className="relative h-[28vh] min-h-[180px]">
             <div className="absolute inset-0 bg-black/70"></div>
             <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center text-left px-6">
                 <motion.div className="max-w-2xl">
                     <motion.h1 
-                        className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tighter mb-6 text-white" 
+                        className="text-5xl md:text-1xl lg:text-6xl font-black tracking-tighter mb-6 text-white" 
                         initial={{ opacity: 0, y: 50 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.8 }}
