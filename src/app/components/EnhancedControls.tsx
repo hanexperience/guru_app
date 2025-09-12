@@ -35,14 +35,14 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onS
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border transition-all duration-200 hover:scale-105 focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+        className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border transition-all duration-200 hover:scale-105 focus:ring-1 focus:ring-offset-2 focus:outline-none ${
           isDark
             ? "bg-gray-700 border-gray-600 hover:bg-gray-600 text-white focus:ring-blue-500"
             : "bg-white border-gray-300 hover:bg-gray-50 text-gray-800 focus:ring-blue-500 shadow-sm"
         }`}
       >
         <RefreshCw size={16} />
-        <span>Update History</span>
+        <span>Update Receipts</span>
       </button>
       
       <AnimatePresence>
@@ -119,10 +119,15 @@ interface EnhancedControlsProps {
   selectedSpecialsCategoryId: number | null;
   selectedSpecialsSubCategoryId: number | null;
   onSpecialsCategoryChange: (level: number, id: number | null) => void;
+  onCategorySelect: (suggestion: SearchSuggestion) => void;
   activeShopCategoryId: number | null;
   onSpecialsSearchSubmit: (query: string) => void;
   onStartWoolworthsSync: () => void;
   onStartColesSync: () => void;
+  shopSearchQuery: string;
+  onShopSearchQueryChange: (query: string) => void; 
+  specialsSearchQuery: string; 
+  onSpecialsSearchQueryChange: (query: string) => void; 
 }
 
 const DesktopContextHeader = ({
@@ -166,7 +171,7 @@ const DesktopContextHeader = ({
                   <button 
                     key={vendor} 
                     onClick={() => setPredictedVendorFilter(vendor)} 
-                    className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all duration-200 focus:ring-2 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${predictedVendorFilter === vendor ? `bg-blue-500 text-white focus:ring-blue-300` : isDarkTheme ? `text-gray-300 hover:bg-gray-700 focus:ring-blue-400` : `text-gray-700 hover:bg-gray-50 focus:ring-blue-400`}`}
+                    className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm border-b sm:border-b-0 sm:border-r last:border-r-0 last:border-b-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${predictedVendorFilter === vendor ? `bg-blue-500 text-white focus:ring-blue-300` : isDarkTheme ? `text-gray-300 hover:bg-gray-700 focus:ring-blue-400` : `text-gray-700 hover:bg-gray-50 focus:ring-blue-400`}`}
                   >
                     {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={18} height={18} />}
                     {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={18} height={18} />}
@@ -178,7 +183,7 @@ const DesktopContextHeader = ({
                   <button 
                     key={vendor} 
                     onClick={() => setShopVendor(vendor)} 
-                    className={`flex items-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-2 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${shopVendor === vendor ? 'bg-emerald-500 text-white focus:ring-emerald-300' : isDarkTheme ? 'text-gray-300 hover:bg-gray-700 focus:ring-emerald-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-emerald-400'}`}
+                    className={`flex items-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${shopVendor === vendor ? 'bg-emerald-500 text-white focus:ring-emerald-300' : isDarkTheme ? 'text-gray-300 hover:bg-gray-700 focus:ring-emerald-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-emerald-400'}`}
                   >
                     {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={18} height={18} />}
                     {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={18} height={18} />}
@@ -190,7 +195,7 @@ const DesktopContextHeader = ({
                   <button 
                     key={vendor} 
                     onClick={() => setSpecialsStore(vendor)} 
-                    className={`flex items-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-2 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${specialsStore === vendor ? 'bg-orange-500 text-white focus:ring-orange-300' : isDarkTheme ? 'text-gray-300 hover:bg-gray-700 focus:ring-orange-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-orange-400'}`}
+                    className={`flex items-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${specialsStore === vendor ? 'bg-orange-500 text-white focus:ring-orange-300' : isDarkTheme ? 'text-gray-300 hover:bg-gray-700 focus:ring-orange-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-orange-400'}`}
                   >
                     {vendor === 'woolworths' && <Image src={WoolLogo} alt="Woolworths" width={18} height={18} />}
                     {vendor === 'coles' && <Image src={ColesLogo} alt="Coles" width={18} height={18} />}
@@ -202,7 +207,7 @@ const DesktopContextHeader = ({
                   <button 
                     key={vendor} 
                     onClick={() => setComparisonStoreFilter(vendor)} 
-                    className={`flex items-center gap-3 px-4 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-2 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${comparisonStoreFilter === vendor ? `bg-purple-500 text-white focus:ring-purple-300` : isDarkTheme ? `text-gray-300 hover:bg-gray-700 focus:ring-purple-400` : `text-gray-700 hover:bg-gray-50 focus:ring-purple-400`}`}
+                    className={`flex items-center gap-3 px-4 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${comparisonStoreFilter === vendor ? `bg-purple-500 text-white focus:ring-purple-300` : isDarkTheme ? `text-gray-300 hover:bg-gray-700 focus:ring-purple-400` : `text-gray-700 hover:bg-gray-50 focus:ring-purple-400`}`}
                   >
                     {vendor !== 'all' && <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={18} height={18} />}
                     <span className="whitespace-nowrap font-medium">{comparisonFilterLabels[vendor]}</span>
@@ -216,14 +221,14 @@ const DesktopContextHeader = ({
             <button 
               onClick={handleSelectAll} 
               disabled={isPastOrdersView} 
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 focus:ring-2 focus:ring-offset-2 focus:outline-none ${!isPastOrdersView ? `bg-blue-500 hover:bg-blue-600 text-white focus:ring-blue-400 shadow-sm` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 focus:ring-1 focus:ring-offset-2 focus:outline-none ${!isPastOrdersView ? `bg-blue-500 hover:bg-blue-600 text-white focus:ring-blue-400 shadow-sm` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}
             >
               <CheckSquare size={16} /> 
               <span>All</span>
             </button>
             <button 
               onClick={handleSelectNone} 
-              className={`flex items-center gap-2 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-all duration-200 focus:ring-2 focus:ring-offset-2 focus:ring-red-400 focus:outline-none shadow-sm`}
+              className={`flex items-center gap-2 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-all duration-200 focus:ring-1 focus:ring-offset-2 focus:ring-red-400 focus:outline-none shadow-sm`}
             >
               <XSquare size={16} /> 
               <span>None</span>
@@ -261,6 +266,11 @@ export default function EnhancedControls({
   onSpecialsSearchSubmit,
   onStartWoolworthsSync,
   onStartColesSync,
+  shopSearchQuery,
+  onShopSearchQueryChange,
+  specialsSearchQuery,
+  onSpecialsSearchQueryChange,
+  onCategorySelect,
 }: EnhancedControlsProps) {
 
   const isMobileApp = useIsMobileApp();
@@ -410,7 +420,7 @@ export default function EnhancedControls({
                             <select 
                               value={filteredCategory} 
                               onChange={e => setFilteredCategory(e.target.value)} 
-                              className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
+                              className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-blue-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
                             >
                               {predictedCategories?.map(cat => (
                                 <option key={cat} value={cat} className={isDark ? 'bg-gray-700' : 'bg-white'}>
@@ -470,7 +480,7 @@ export default function EnhancedControls({
                               <select 
                                 value={selectedDepartmentId ?? ""} 
                                 onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                               >
                                 {departments.map(dept => (
                                   <option key={dept.id} value={dept.id}>{dept.name}</option>
@@ -481,7 +491,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedCategoryId ?? ""} 
                                   onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
                                   {categories.map(cat => (
@@ -494,7 +504,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedSubCategoryId ?? ""} 
                                   onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
                                   {subCategories.map(subCat => (
@@ -507,9 +517,18 @@ export default function EnhancedControls({
                           
                           <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Search Products</h4>
-                            <div className={`rounded-xl border-2 overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
-                              <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} categoryId={activeShopCategoryId} />
-                            </div>
+                              <div className={`rounded-xl border-2 focus-within:ring-1 focus-within:ring-emerald-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
+                              <GrocerySearch
+                                query={shopSearchQuery}
+                                onQueryChange={onShopSearchQueryChange}
+                                onCategorySelect={onCategorySelect} // <-- Pass prop
+                                mode={shopVendor}
+                                onSelect={(item) => onSearchSubmit(item.product_name)}
+                                onShowAll={onSearchSubmit}
+                                theme={theme}
+                                categoryId={activeShopCategoryId}
+                              />                          
+                              </div>
                           </div>
                         </div>
                       );
@@ -530,7 +549,7 @@ export default function EnhancedControls({
                               <select 
                                 value={selectedSpecialsDepartmentId ?? ""} 
                                 onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
+                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
                               >
                                 {specialsDepartments.map(dept => (
                                   <option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>
@@ -541,7 +560,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedSpecialsCategoryId ?? ""} 
                                   onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {specialsDepartments.find(d => d.id === selectedSpecialsDepartmentId)?.name}</option>
                                   {specialsCategories.map(cat => (
@@ -554,7 +573,7 @@ export default function EnhancedControls({
                                 <select 
                                   value={selectedSpecialsSubCategoryId ?? ""} 
                                   onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
-                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                  className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
                                 >
                                   <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
                                   {specialsSubCategories.map(subCat => (
@@ -567,8 +586,17 @@ export default function EnhancedControls({
                           
                           <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Search Specials</h4>
-                            <div className={`rounded-xl border-2 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
-                              <GrocerySearch mode={specialsStore} onSelect={(item) => onSpecialsSearchSubmit(item.product_name)} onShowAll={onSpecialsSearchSubmit} theme={theme} categoryId={null} />
+                            <div className={`rounded-xl border-2 focus-within:ring-1 focus-within:ring-orange-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
+                              <GrocerySearch
+                                query={specialsSearchQuery}
+                                onQueryChange={onSpecialsSearchQueryChange}
+                                mode={specialsStore}
+                                onSelect={(item) => onSpecialsSearchSubmit(item.product_name)}
+                                onShowAll={onSpecialsSearchSubmit}
+                                onCategorySelect={onCategorySelect} // <-- Pass prop
+                                theme={theme}
+                                categoryId={null}
+                              /> 
                             </div>
                           </div>
                         </div>
@@ -630,7 +658,7 @@ export default function EnhancedControls({
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
-                  className={`group relative overflow-hidden rounded-xl transition-all duration-300 transform focus:outline-none focus:ring-2 focus:ring-offset-1 ${
+                  className={`group relative overflow-hidden rounded-xl transition-all duration-300 transform focus:outline-none focus:ring-1 focus:ring-offset-1 ${
                     isActive
                       ? `scale-105 shadow-lg ${card.glowColor} bg-gradient-to-br ${card.gradient} focus:ring-white/50`
                       : `hover:scale-102 shadow-md hover:shadow-lg ${isDark ? 'bg-gradient-to-br from-gray-750 to-gray-700 hover:from-gray-700 hover:to-gray-650 focus:ring-gray-500/50' : 'bg-gradient-to-br from-gray-50 to-gray-100 hover:from-gray-100 hover:to-gray-150 focus:ring-gray-300/50'}`
@@ -710,7 +738,7 @@ export default function EnhancedControls({
                       id="predicted-category-filter" 
                       value={filteredCategory} 
                       onChange={e => setFilteredCategory(e.target.value)} 
-                      className={`p-3 border-2 rounded-xl text-sm focus:ring-2 w-full transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500 focus:border-transparent' : 'bg-white border-gray-300 text-gray-700 focus:ring-blue-500 focus:border-transparent shadow-sm'}`}
+                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 w-full transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500 focus:border-transparent' : 'bg-white border-gray-300 text-gray-700 focus:ring-blue-500 focus:border-transparent shadow-sm'}`}
                     >
                       {predictedCategories?.map(cat => (
                         <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
@@ -742,7 +770,7 @@ export default function EnhancedControls({
                   <select 
                     value={selectedDepartmentId ?? ""} 
                     onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                    className={`p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                    className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                   >
                     {departments.map(dept => (
                       <option key={dept.id} value={dept.id}>{dept.name}</option>
@@ -753,7 +781,7 @@ export default function EnhancedControls({
                     <select 
                       value={specialsSubFilter} 
                       onChange={e => onSpecialsSubFilterChange(e.target.value)} 
-                      className={`p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                     >
                       <option value="all_current_specials">All Specials</option>
                       <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
@@ -764,7 +792,7 @@ export default function EnhancedControls({
                     <select 
                       value={selectedCategoryId ?? ""} 
                       onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
-                      className={`p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                     >
                       <option value="">All in {departments.find(d => d.id === selectedDepartmentId)?.name}</option>
                       {categories.map(cat => (
@@ -777,7 +805,7 @@ export default function EnhancedControls({
                     <select 
                       value={selectedSubCategoryId ?? ""} 
                       onChange={e => onShopCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
-                      className={`p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                     >
                       <option value="">All in {categories.find(c => c.id === selectedCategoryId)?.name}</option>
                       {subCategories.map(subCat => (
@@ -787,8 +815,17 @@ export default function EnhancedControls({
                   )}
                   
                   <div className="flex-grow w-full lg:w-auto min-w-[300px]">
-                    <div className={`rounded-xl border-2 overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
-                      <GrocerySearch mode={shopVendor} onSelect={(item) => onSearchSubmit(item.product_name)} onShowAll={onSearchSubmit} theme={theme} categoryId={activeShopCategoryId} />
+                    <div className={`rounded-xl border-2 focus-within:ring-1 focus-within:ring-emerald-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
+                      <GrocerySearch
+                        query={shopSearchQuery}
+                        onQueryChange={onShopSearchQueryChange}
+                        onCategorySelect={onCategorySelect} // <-- Pass prop
+                        mode={shopVendor}
+                        onSelect={(item) => onSearchSubmit(item.product_name)}
+                        onShowAll={onSearchSubmit}
+                        theme={theme}
+                        categoryId={activeShopCategoryId}
+                      /> 
                     </div>
                   </div>
                 </div>
@@ -810,7 +847,7 @@ export default function EnhancedControls({
                   <select 
                     value={selectedSpecialsDepartmentId ?? ""} 
                     onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                    className={`p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                    className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                   >
                     {specialsDepartments.map(dept => (
                       <option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>
@@ -821,7 +858,7 @@ export default function EnhancedControls({
                     <select 
                       value={selectedSpecialsCategoryId ?? ""} 
                       onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
-                      className={`p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                     >
                       <option value="">All in {specialsDepartments.find(d => d.id === selectedSpecialsDepartmentId)?.name}</option>
                       {specialsCategories.map(cat => (
@@ -834,7 +871,7 @@ export default function EnhancedControls({
                     <select 
                       value={selectedSpecialsSubCategoryId ?? ""} 
                       onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
-                      className={`p-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                     >
                       <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
                       {specialsSubCategories.map(subCat => (
@@ -844,8 +881,17 @@ export default function EnhancedControls({
                   )}
                   
                   <div className="flex-grow w-full lg:w-auto min-w-[300px]">
-                    <div className={`rounded-xl border-2 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
-                      <GrocerySearch mode={specialsStore} onSelect={(item) => onSpecialsSearchSubmit(item.product_name)} onShowAll={onSpecialsSearchSubmit} theme={theme} categoryId={null} />
+                    <div className={`rounded-xl border-2 focus-within:ring-1 focus-within:ring-orange-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
+                        <GrocerySearch
+                        query={specialsSearchQuery}
+                        onQueryChange={onSpecialsSearchQueryChange}
+                        mode={specialsStore}
+                        onSelect={(item) => onSpecialsSearchSubmit(item.product_name)}
+                        onShowAll={onSpecialsSearchSubmit}
+                        onCategorySelect={onCategorySelect} // <-- Pass prop
+                        theme={theme}
+                        categoryId={null}
+                      />
                     </div>
                   </div>
                 </div>

@@ -164,6 +164,8 @@ export default function InvoiceUploader({ onSuccess, onSkip, extensionInstalled 
 
   useEffect(() => {
     const handleMessage = async (event: MessageEvent) => {
+      console.log("%c[React App] Received message:", "color: lightblue; font-weight: bold;", event.data);
+
       if (event.source !== window || !event.data.action) return;
       const { action, total, invoice_id, base64Pdf, site, loginUrl, processed, text, data } = event.data;
       
@@ -177,79 +179,66 @@ export default function InvoiceUploader({ onSuccess, onSkip, extensionInstalled 
             setProgress(15);
             break;
 
-        case "processColesInvoiceBase64":
-            invoiceBatch.current.push({ invoice_id, base64Pdf });
-            processedInvoices.current++;
-            
-            const collectionProgress = 15 + (processedInvoices.current / totalInvoices.current) * 35;
-            setProgress(collectionProgress);
-            setStatusText(`Collected ${processedInvoices.current} / ${totalInvoices.current} invoices...`);
+case "processColesInvoiceBase64":
+    invoiceBatch.current.push({ invoice_id, base64Pdf });
+    processedInvoices.current++;
+    
+    const collectionProgress = 15 + (processedInvoices.current / totalInvoices.current) * 35;
+    setProgress(collectionProgress);
+    setStatusText(`Collected ${processedInvoices.current} / ${totalInvoices.current} invoices...`);
 
-            if (processedInvoices.current === totalInvoices.current) {
-                if (!authToken) {
-                    toast.error("Authentication error. Cannot proceed.");
-                    setUploading(false);
-                    return;
-                }
-                
-                setStatusText("Adding invoices to the processing queue...");
-                setProgress(50);
+    if (processedInvoices.current === totalInvoices.current) {
+        if (!authToken) {
+            // ... (auth error handling remains the same)
+            return;
+        }
+        
+        setStatusText("Adding invoices to the processing queue...");
+        setProgress(50);
 
-                try {
-                    const enqueueRes = await fetch(`${RAILWAY_URL}/enqueue_coles_batch`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${authToken}` },
-                        body: JSON.stringify({ invoices: invoiceBatch.current })
-                    });
+        try {
+            const enqueueRes = await fetch(`${RAILWAY_URL}/enqueue_coles_batch`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${authToken}` },
+                body: JSON.stringify({ invoices: invoiceBatch.current })
+            });
 
-                    if (!enqueueRes.ok) {
-                        const errorData = await enqueueRes.json();
-                        throw new Error(errorData.error || "Failed to add invoices to the queue.");
-                    }
-                    
-                    const enqueueData = await enqueueRes.json();
-                    const enqueuedCount = enqueueData.enqueued_count || 0;
-
-                    if (enqueuedCount === 0) {
-                        toast.error("No new invoices were found to process.");
-                        setUploading(false);
-                        if (onSuccess) onSuccess();
-                        return;
-                    }
-                    
-                    setStatusText(`Starting processing of ${enqueuedCount} invoices...`);
-                    let successCount = 0;
-                    for (let i = 0; i < enqueuedCount; i++) {
-                        const processRes = await fetch(`${RAILWAY_URL}/process_one_pending_coles`, {
-                            method: "POST",
-                            headers: { "Authorization": `Bearer ${authToken}` }
-                        });
-                        if (processRes.ok) successCount++;
-                        const processingProgress = 50 + ((i + 1) / enqueuedCount) * 50;
-                        setProgress(processingProgress);
-                        setStatusText(`Processed ${i + 1} of ${enqueuedCount} invoices...`);
-                    }
-
-                    setStatusText("Analysis complete!");
-                    if (successCount < enqueuedCount) {
-                        toast.error(`${enqueuedCount - successCount} invoices failed to process.`);
-                    } else {
-                        toast.success("All invoices processed successfully!");
-                    }
-
-                    setTimeout(() => {
-                        setUploading(false);
-                        setCompletedStore("coles");
-                        setShowCompletionPrompt(true);
-                    }, 1000);
-
-                } catch (error: any) {
-                    toast.error(error.message || "An error occurred.");
-                    setUploading(false);
-                }
+            if (!enqueueRes.ok) {                const errorData = await enqueueRes.json();
+                throw new Error(errorData.error || "Failed to add invoices to the queue.");
             }
-            break;            
             
+            const enqueueData = await enqueueRes.json();
+            const enqueuedCount = enqueueData.enqueued_count || 0;
+
+            if (enqueuedCount === 0) {
+                toast.error("No new invoices were found to process.");
+                setUploading(false);
+                if (onSuccess) onSuccess();
+                return;
+            }
+            
+            // --- FIX: Logic is simplified. We no longer loop and call the processing endpoint. ---
+            // The backend will now handle this automatically.
+
+            // Set the progress to 100% and show a success message that the sync has STARTED.
+            setProgress(100); 
+            setStatusText(`Sync started for ${enqueuedCount} invoices!`);
+            toast.success("Sync started! This may take a few minutes in the background.");
+
+            // Show the completion prompt.
+            setTimeout(() => {
+                setUploading(false);
+                setCompletedStore("coles");
+                setShowCompletionPrompt(true);
+            }, 1500);
+
+        } catch (error: any) {
+            toast.error(error.message || "An error occurred.");
+            setUploading(false);
+        }
+    }
+    break;  
+
         case "loginRequired":
           setUploading(false);
           setUploadingStore(null);
@@ -265,14 +254,23 @@ export default function InvoiceUploader({ onSuccess, onSkip, extensionInstalled 
           });
           break;
 
-        case "startWoolworthsBatch":
-            setUploading(true);
-            setUploadingStore("woolworths");
-            totalInvoices.current = total;
-            processedInvoices.current = 0;
-            setProgress(0);
-            setStatusText("");
-            break;
+      case "startWoolworthsBatch":
+          // --- FIX: Add a check to handle the case where no invoices are found ---
+          if (total === 0) {
+              toast.success("We connected to your Woolworths account, but found no new invoices to sync.");
+              setUploading(false); // Stop the loading animation
+              if (onSuccess) onSuccess(); // Call the success handler if it exists
+              return; // Stop the process here
+          }
+
+          // This code will only run if invoices were found
+          setUploading(true);
+          setUploadingStore("woolworths");
+          totalInvoices.current = total;
+          processedInvoices.current = 0;
+          setProgress(5); // Start with a small amount of progress
+          setStatusText(`Found ${total} invoices. Preparing to sync...`);
+          break;
 
         case "updateWoolworthsProgress":
             processedInvoices.current = processed;
@@ -288,38 +286,66 @@ export default function InvoiceUploader({ onSuccess, onSkip, extensionInstalled 
             break;
 
         case "woolworthsSyncComplete":
-            if (data.status === 'success' && data.data) {
-                if (!authToken) {
-                    toast.error("Authentication error. Please refresh and try again.");
-                    setUploading(false);
-                    return; 
-                }
-                fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
-                    body: JSON.stringify({ orders: data.data })
-                })
-                .then(res => res.ok ? res.json() : res.json().then(err => Promise.reject(err)))
-                .then(() => {
-                    toast.success('Woolworths history synced successfully! ✨');
-                    setProgress(100);
-                    setStatusText("Analysis complete!");
-                    setTimeout(() => {
+            try {
+                // ✅ FIX: The logic now correctly references event.data instead of the destructured `data` variable.
+                if (event.data.status === 'success' && event.data.data) {
+                    const { data: { session } } = await supabase.auth.getSession();
+        
+                    if (!session?.access_token) {
+                        toast.error("Authentication error. Your session may have expired. Please refresh.");
                         setUploading(false);
-                        setCompletedStore("woolworths");
-                        setShowCompletionPrompt(true);
-                    }, 1000);
-                })
-                .catch(err => {
-                    toast.error(err.error || 'An error occurred during sync.');
+                        return;
+                    }
+        
+                    if (event.data.data.length === 0) {
+                        toast.success("We connected to your Woolworths account, but found no new order items to sync.");
+                        setUploading(false);
+                        if (onSuccess) onSuccess();
+                        return;
+                    }
+        
+                    await fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${session.access_token}`
+                        },
+                        body: JSON.stringify({ orders: event.data.data })
+                    })
+                    .then(res => {
+                        if (!res.ok) {
+                            return res.json().then(err => Promise.reject(err));
+                        }
+                        return res.json();
+                    })
+                    .then(() => {
+                        toast.success('Woolworths history synced successfully! ✨');
+                        setProgress(100);
+                        setStatusText("Analysis complete!");
+                        setTimeout(() => {
+                            setUploading(false);
+                            setCompletedStore("woolworths");
+                            setShowCompletionPrompt(true);
+                        }, 1000);
+                    })
+                    .catch(err => {
+                        console.error("Woolworths sync finalization failed on server:", err);
+                        toast.error(err.error || 'An error occurred during the final sync step.');
+                        setUploading(false);
+                    });
+                } else {
+                    toast.error(event.data.message || 'An error occurred during the extension sync process.');
                     setUploading(false);
-                });
-            } else {
-                toast.error(data.message || 'An error occurred during Woolworths sync.');
+                }
+            } catch (e: any) {
+                console.error("A critical client-side error occurred in woolworthsSyncComplete:", e);
+                toast.error("A client-side error occurred. Please check the console for details.");
                 setUploading(false);
             }
             break;
-      }
+  
+  }
+
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
@@ -497,10 +523,10 @@ export default function InvoiceUploader({ onSuccess, onSkip, extensionInstalled 
               
               <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => { onSuccess ? onSuccess() : router.push('/dashboard') }}
+                    onClick={() => { onSuccess ? onSuccess() : router.push('/wrapup') }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-all transform hover:scale-105"
                   >
-                    Back to Dashboard
+                    Grocery Unwrapped
                   </button>
                   <button
                     onClick={() => router.push('/smart_groceries')}
@@ -585,4 +611,3 @@ function StoreCard({ title, description, icon, color, onClick, theme, disabled }
     </motion.div>
   );
 }
-

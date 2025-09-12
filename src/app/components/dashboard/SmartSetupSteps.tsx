@@ -11,13 +11,12 @@ import {
   X 
 } from "lucide-react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import InvoiceUploader from "../invoices/InvoiceUploader";
 import Link from "next/link";
-
 import { supabase } from "@/lib/supabaseClient";
 import { awardPoints } from "@/lib/points";
-import { toast } from "react-hot-toast";
 
 
 interface SmartSetupStepsProps {
@@ -27,6 +26,8 @@ interface SmartSetupStepsProps {
   onboardingComplete: boolean;
   onUploadClick?: () => void;
   isMobileView?: boolean;
+  onSkip?: () => void;
+  onExtensionDetected?: () => void;
 }
 
 export default function SmartSetupSteps({
@@ -36,12 +37,15 @@ export default function SmartSetupSteps({
   onboardingComplete,
   onUploadClick,
   isMobileView = false,
+  onSkip,
+  onExtensionDetected,
 }: SmartSetupStepsProps) {
   const router = useRouter();
+  const [extensionSkipped, setExtensionSkipped] = useState(false);
 
   const effectiveOnboarding = onboardingComplete;
-  const effectiveExtension = extensionInstalled || isMobileView;
-  const effectiveInvoices = invoicesUploaded || isMobileView;
+  const effectiveExtension = extensionInstalled || isMobileView || extensionSkipped;
+  const effectiveInvoices = invoicesUploaded || isMobileView || extensionSkipped;
   
   const points = useMotionValue(0);
   const animated = useSpring(points, { stiffness: 100, damping: 12 });
@@ -57,56 +61,53 @@ export default function SmartSetupSteps({
     else setActiveStep(4);
   }, [effectiveOnboarding, effectiveExtension, effectiveInvoices]);
   
-  const handleSkip = async () => {
-    if (isSkipping) return;
-    setIsSkipping(true);
-    toast.loading("Saving your preference...", { id: "skipping-toast" });
-
-    try {
-        const { error } = await supabase
-            .from('users')
-            .update({ onboarding_complete: true, skipped_post_onboarding: true })
-            .eq('user_id', userId);
-
-        if (error) throw error;
-        
-        toast.success("Preference saved!", { id: "skipping-toast", duration: 1500 });
-        
-        // This is the key: we call the parent's data refresh function.
-        // This will trigger a re-render on the dashboard page with the new state,
-        // which will then show the main content instead of the setup steps.
-        if (onUploadClick) {
-          onUploadClick();
-        }
-
-    } catch (error: any) {
-        toast.error(`Error: ${error.message}`, { id: "skipping-toast" });
-        console.error("Error skipping step:", error);
-    } finally {
-        setIsSkipping(false);
+  const handleSkip = () => {
+    if (activeStep === 2) {
+      setExtensionSkipped(true);
+      toast.success("Extension step skipped.");
+    }
+    if (onSkip) {
+      onSkip();
     }
   };
 
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source === window && event.data?.action === "extensionLoaded") {
+        console.log("Extension response received! Informing parent component.");
+        if (onExtensionDetected) {
+          onExtensionDetected();
+        }
+      }
+    };
+    
+    window.addEventListener("message", handleMessage);
+
+    return () => {
+      window.removeEventListener("message", handleMessage);
+    };
+  }, [onExtensionDetected]);
+  
 
   useEffect(() => {
     if (effectiveOnboarding) {
       awardPoints(supabase, 50, "Completed onboarding");
     }
-    if (effectiveExtension && !isMobileView) {
+    if (effectiveExtension && !isMobileView && !extensionSkipped) {
       awardPoints(supabase, 50, "Installed extension");
     }
-    if (effectiveInvoices) {
+    if (effectiveInvoices && !extensionSkipped) {
       awardPoints(supabase, 50, "Synced invoices");
     }
-  }, [effectiveOnboarding, effectiveExtension, effectiveInvoices, isMobileView]);
+  }, [effectiveOnboarding, effectiveExtension, effectiveInvoices, isMobileView, extensionSkipped]);
 
   useEffect(() => {
     let totalPoints = 0;
     if (effectiveOnboarding) totalPoints += 50;
-    if (effectiveExtension && !isMobileView) totalPoints += 50;
-    if (effectiveInvoices) totalPoints += 50;
+    if (effectiveExtension && !isMobileView && !extensionSkipped) totalPoints += 50;
+    if (effectiveInvoices && !extensionSkipped) totalPoints += 50;
     points.set(totalPoints);
-  }, [effectiveOnboarding, effectiveExtension, effectiveInvoices, isMobileView, points]);
+  }, [effectiveOnboarding, effectiveExtension, effectiveInvoices, isMobileView, points, extensionSkipped]);
   
   const totalStepsForHeaderText = isMobileView ? "one" : "three";
 
@@ -127,7 +128,7 @@ export default function SmartSetupSteps({
           description: "Connect your shopping data seamlessly.",
           icon: <Chrome className="text-[#10b981]" size={28} />,
           action: effectiveExtension
-            ? { text: "Installed", icon: <CheckCircle size={20} /> }
+            ? { text: "Completed", icon: <CheckCircle size={20} /> }
             : { text: "Install", href: "https://chrome.google.com/webstore/detail/memhohcbdglbiihnajdhokkpaimcpkob" }
         };
       default:
@@ -160,7 +161,7 @@ export default function SmartSetupSteps({
             </span>
           </h2>
           
-          <p className="text-[#009e74] text-lg font-medium">
+          <p className="text-[#009e74] dark:text-emerald-300 text-lg font-medium">
             Start your smart grocery journey today
           </p>
         </motion.div>
@@ -180,7 +181,7 @@ export default function SmartSetupSteps({
           </motion.div>
         )}
 
-        {activeStep === 3 && effectiveOnboarding && effectiveExtension && !effectiveInvoices ? (
+        {activeStep === 3 && effectiveOnboarding && !effectiveInvoices ? (
           <div className="bg-white/95 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border-2 border-gray-200/80 dark:border-gray-700/50">
             <InvoiceUploader 
               extensionInstalled={effectiveExtension} 
@@ -207,9 +208,6 @@ export default function SmartSetupSteps({
                 [1].map((stepNum) => {
                   const stepContent = getStepContent(stepNum);
                   if (!stepContent) return null;
-                  const { title, description, icon, action } = stepContent;
-                  const isActive = stepNum === activeStep;
-                  const isCompleted = (stepNum === 1 && effectiveOnboarding);
                   return (
                     <motion.div key={stepNum} variants={{ hidden: { opacity: 0, y: 30, x: -20 }, visible: { opacity: 1, y: 0, x: 0 } }}>
                       {/* Mobile Step UI */}
@@ -226,7 +224,7 @@ export default function SmartSetupSteps({
 
                 return (
                   <motion.div key={stepNum} className="relative group" variants={{ hidden: { opacity: 0, y: 30, x: -20 }, visible: { opacity: 1, y: 0, x: 0 } }} transition={{ type: "spring", stiffness: 200, damping: 20 }} >
-                      <div className={`relative overflow-hidden rounded-2xl shadow-xl transition-all duration-500 ${isActive ? 'bg-white dark:bg-gray-800/90 backdrop-blur-sm border-l-4 border-[#10b981] shadow-2xl scale-[1.02] border-2 border-gray-200/80 dark:border-gray-700' : 'bg-white/80 dark:bg-gray-800/60 backdrop-blur-sm border-2 border-gray-200/60 dark:border-gray-700/50 hover:bg-white dark:hover:bg-gray-800/80 hover:border-gray-300/80' }`} >
+                      <div className={`relative overflow-hidden rounded-2xl transition-all duration-500 ${isActive ? 'bg-white dark:bg-gray-800/90 backdrop-blur-sm border-l-4 border-[#10b981] shadow-2xl scale-[1.02] border-2 border-emerald-300 dark:border-gray-700' : 'bg-white/70 dark:bg-gray-800/60 backdrop-blur-md border-2 border-gray-200/60 dark:border-gray-700/50 hover:bg-white dark:hover:bg-gray-800/80 hover:border-emerald-300/80 shadow-lg hover:shadow-xl' }`} >
                           <div className="flex items-center justify-between p-6">
                             <div className="flex items-center gap-6">
                                 <motion.div className={`relative p-4 rounded-2xl transition-all duration-300 shadow-md ${isActive || isCompleted ? 'bg-gradient-to-br from-[#10b981] to-[#3effb6] shadow-xl' : 'bg-gray-100 dark:bg-gray-700 shadow-sm' }`} whileHover={{ scale: 1.05, rotate: [0, -5, 5, 0] }} transition={{ type: "spring", stiffness: 400 }} >

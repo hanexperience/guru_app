@@ -163,6 +163,7 @@ export default function SmartGroceries() {
   const [shopVendor, setShopVendor] = useState<Vendor>('woolworths');
   const [shopCurrentPage, setShopCurrentPage] = useState(1);
   const [shopTotalPages, setShopTotalPages] = useState(1);
+  const [submittedShopQuery, setSubmittedShopQuery] = useState("");
   const [shopSearchQuery, setShopSearchQuery] = useState("");
   const [departments, setDepartments] = useState<ApiCategory[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
@@ -170,6 +171,7 @@ export default function SmartGroceries() {
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(SPECIALS_DEPARTMENT_ID);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
+  const [searchByCategoryId, setSearchByCategoryId] = useState<number | null>(null); // <-- Add this line
   const [activeShopCategoryId, setActiveShopCategoryId] = useState<number | null>(null);
   const [specialsSubFilter, setSpecialsSubFilter] = useState<string>("all_current_specials");
   const [pastOrderProductIds, setPastOrderProductIds] = useState<Set<string>>(new Set());
@@ -522,28 +524,48 @@ useEffect(() => {
       }).catch(err => console.error("Error fetching past orders:", err)).finally(() => setLoadingPastOrders(false));
   }, [userId]);
 
-  useEffect(() => {
+useEffect(() => {
     if (viewMode !== 'shop') return;
     if (specialsSubFilter === 'on_my_past_orders' && loadingPastOrders) return;
+    
     const controller = new AbortController();
     const signal = controller.signal;
+    
     const fetchProducts = async () => {
       setIsShopLoading(true);
       const limit = 20;
       let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
-      if (shopSearchQuery) url += `&query=${encodeURIComponent(shopSearchQuery)}`;
-      else if (activeShopCategoryId) url += `&category_db_id=${activeShopCategoryId}`;
+      
+      // --- Start of New, More Robust Logic ---
+
+      // Priority 1: A submitted text search.
+      if (submittedShopQuery) {
+        url += `&query=${encodeURIComponent(submittedShopQuery)}`;
+      }
+      // Priority 2: A category clicked from the search suggestions.
+      else if (searchByCategoryId) {
+        url += `&category_db_id=${searchByCategoryId}`;
+      }
+      // Priority 3: A regular category selected from the dropdowns.
+      else if (activeShopCategoryId) {
+        url += `&category_db_id=${activeShopCategoryId}`;
+      }
+      // Priority 4: The special "All Specials" category from the dropdown.
       else if (selectedDepartmentId === SPECIALS_DEPARTMENT_ID) {
         url += '&on_special=true';
-        if (specialsSubFilter === 'on_my_past_orders' && pastOrderProductIds.size > 0) url += `&past_order_ids=${Array.from(pastOrderProductIds).join(',')}`;
+        if (specialsSubFilter === 'on_my_past_orders' && pastOrderProductIds.size > 0) {
+          url += `&past_order_ids=${Array.from(pastOrderProductIds).join(',')}`;
+        }
       }
+      // --- End of New Logic ---
+
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
       if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
+      
       fetch(url, { headers, signal })
         .then(res => { if (!res.ok) throw new Error(`Request to ${res.url} failed with status ${res.status}`); return res.json(); })
         .then(data => {
           const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
-          // Set shop products for the view
           setShopProducts(results);
           handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
           setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
@@ -551,9 +573,11 @@ useEffect(() => {
         .catch(err => { if (err.name !== 'AbortError') setError(err.message) })
         .finally(() => setIsShopLoading(false));
     };
+    
     fetchProducts();
     return () => controller.abort();
-  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, shopSearchQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate]);
+    
+  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]);
   
   useEffect(() => {
     if (viewMode === 'compare' && itemsForComparison.length > 0) {
@@ -618,7 +642,7 @@ useEffect(() => {
           if (uploadTotal > 0) {
             const newProgress = 15 + (processed / total) * 60;
             setProgress(newProgress);
-            setStatusText(`Scraping ${processed} of ${total} invoices...`);
+            setStatusText(`Processing ${processed} of ${total} invoices...`);
           }
           break;
 
@@ -627,48 +651,54 @@ useEffect(() => {
           setProgress(75);
           break;
         
-        case "woolworthsSyncComplete":
-          if (status === 'success' && data) {
-            if (!session?.access_token) {
-              toast.error("Authentication error. Please refresh and try again.");
-              setUploading(false);
-              return; 
-            }
-            setStatusText("Saving scraped data to your account...");
-            setProgress(80);
-            fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-              body: JSON.stringify({ orders: data })
-            })
-            .then(res => {
-              if (!res.ok) return res.json().then(err => { throw new Error(err.error || 'Backend failed') });
-              return res.json();
-            })
-            .then(() => {
-              toast.success('Woolworths history synced successfully! ✨');
-              setProgress(100);
-              setStatusText("Analysis complete!");
-              
-              setTimeout(() => {
-                setUploading(false);
-                setCompletedStore("woolworths");
-                setShowCompletionPrompt(true);
-              }, 1000);
-              
-              handleSyncSuccess();
-            })
-            .catch(err => {
-              console.error("Error sending scraped data to backend:", err);
-              toast.error(err.message || 'An error occurred during sync.');
-              setUploading(false);
-            });
-          } else {
-            toast.error(message || 'An error occurred during Woolworths sync.');
+case "woolworthsSyncComplete":
+    if (data.status === 'success' && data.data) {
+        if (!authToken) {
+            toast.error("Authentication error. Please refresh and try again.");
             setUploading(false);
-          }
-          break;
+            return; 
+        }
+        
+        // This fetch call sends the scraped data to your backend for final processing
+        fetch(`${RAILWAY_URL}/sync_woolworths_past_shops`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+            body: JSON.stringify({ orders: data.data })
+        })
+        .then(res => {
+            if (!res.ok) {
+                // This makes sure we can see errors from the server
+                return res.json().then(err => Promise.reject(err));
+            }
+            return res.json();
+        })
+        .then(() => {
+            // This block runs only after the backend confirms success
+            toast.success('Woolworths history synced successfully! ✨');
+            setProgress(100);
+            setStatusText("Analysis complete!");
+            
+            // --- FIX: This logic shows the completion prompt ---
+            setTimeout(() => {
+                setUploading(false);                  // Hide the loading modal
+                setCompletedStore("woolworths");       // Set the prompt to show "Woolworths"
+                setShowCompletionPrompt(true);         // Show the completion prompt
+            }, 1000);                              // Wait 1 second before showing
+        })
+        .catch(err => {
+            // If this block runs, the prompt will NOT be shown.
+            // Check your console for errors.
+            console.error("Woolworths sync finalization failed:", err);
+            toast.error(err.error || 'An error occurred during the final sync step.');
+            setUploading(false);
+        });
+    } else {
+        toast.error(data.message || 'An error occurred during Woolworths sync.');
+        setUploading(false);
+    }
+    break;
 
+    
         case "loginRequired":
           setUploading(false);
           setUploadingStore(null);
@@ -762,25 +792,49 @@ const handleQuantityChange = useCallback(
     else if (level === 2) { setSelectedSpecialsSubCategoryId(id); }
   }, []);
 
+  
   const handleShopCategoryChange = useCallback((level: number, id: number | null) => {
     setIsShopLoading(true);
     setShopSearchQuery("");
-    if (level === 0) { setSelectedDepartmentId(id); setSelectedCategoryId(null); setSelectedSubCategoryId(null); }
-    else if (level === 1) { setSelectedCategoryId(id); setSelectedSubCategoryId(null); }
-    else if (level === 2) { setSelectedSubCategoryId(id); }
+    
+    // These two lines are the crucial fix. They reset the other search modes.
+    setSubmittedShopQuery(""); 
+    setSearchByCategoryId(null); 
+
+    if (level === 0) { 
+      setSelectedDepartmentId(id); 
+      setSelectedCategoryId(null); 
+      setSelectedSubCategoryId(null); 
+    }
+    else if (level === 1) { 
+      setSelectedCategoryId(id); 
+      setSelectedSubCategoryId(null); 
+    }
+    else if (level === 2) { 
+      setSelectedSubCategoryId(id); 
+    }
   }, []);
-  
-  const handleSearchSubmit = useCallback((query: string) => {
-    setShopSearchQuery(query);
-    setSelectedDepartmentId(null); setSelectedCategoryId(null); setSelectedSubCategoryId(null);
-  }, []);
+
+const handleSearchSubmit = useCallback((query: string) => {
+  setSubmittedShopQuery(query);
+  setSearchByCategoryId(null); // <-- Add this line
+  setSelectedDepartmentId(null);
+  setSelectedCategoryId(null);
+  setSelectedSubCategoryId(null);
+}, []);
 
   const handleSpecialsSearchSubmit = useCallback((query: string) => {
     setSpecialsSearchQuery(query);
   }, []);
 
-
-
+const handleCategorySelect = useCallback((suggestion: SearchSuggestion) => {
+  setSubmittedShopQuery('');         // Clear any text search state
+  setShopSearchQuery('');            // <-- This is the critical change: Clear the search bar
+  setSelectedDepartmentId(null);   // Clear dropdown selections
+  setSelectedCategoryId(null);
+  setSelectedSubCategoryId(null);
+  setSearchByCategoryId(suggestion.id); // Set the specific ID to filter by
+}, []);
 
   const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, newItem: CatalogEntry, originalPriceOfItemInCart: number, newItemPrice: number) => {
     setSelectedItems(prev => {
@@ -943,8 +997,8 @@ const handleQuantityChange = useCallback(
     }
     return (
         <div className="space-y-6">
-            {groupedPredictedItems.map(([cat, items]) => (
-                <div key={cat} className="mb-8">
+          {groupedPredictedItems.map(([cat, items], idx) => (
+              <div key={`${cat}-${idx}`} className="mb-8">
                     <h2 className={`text-xl font-bold mb-3 pl-2 border-l-4 ${theme === 'dark' ? 'border-emerald-500 text-gray-100' : 'border-emerald-500 text-gray-800'}`}>{cat}</h2>
                     <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
                       {items.map((item) => (
@@ -1110,7 +1164,7 @@ const handleQuantityChange = useCallback(
         )}
       </AnimatePresence>
 
-            <AnimatePresence>
+      <AnimatePresence>
         {showCompletionPrompt && completedStore && (
           <motion.div
             key="completion-prompt"
@@ -1149,13 +1203,13 @@ const handleQuantityChange = useCallback(
               
               <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => { window.location.href = '/wrapup'; }}
+                    onClick={() => { onSuccess ? onSuccess() : router.push('/wrapup') }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-all transform hover:scale-105"
                   >
-                    Check out Grocery Unwrapped
+                    Check Out Grocery Unwrapped
                   </button>
                   <button
-                    onClick={() => { window.location.href = '/smart_groceries'; }}
+                    onClick={() => router.push('/smart_groceries')}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white transition-all transform hover:scale-105"
                   >
                     Start Shopping
@@ -1170,61 +1224,76 @@ const handleQuantityChange = useCallback(
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingComplete} />
         </div>
-        <main className="flex-1 overflow-y-auto px-4 py-6">
-          <div className="max-w-7xl mx-auto">
-            <>
-               <div id="enhanced-controls-section">
-                 <EnhancedControls
-                    viewMode={viewMode} setViewMode={setViewMode} theme={theme}
-                    filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory}
-                    predictedCategories={allAvailableCategories}
-                    handleSelectAll={handleSelectAll}
-                    handleSelectNone={() => setSelectedItems({})}
-                    predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter}
-                    isPastOrdersView={isPastOrdersView} shopVendor={shopVendor} setShopVendor={setShopVendor}
-                    departments={departments} categories={categories} subCategories={subCategories}
-                    selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId}
-                    selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange}
-                    onSearchSubmit={handleSearchSubmit}
-                    onStartWoolworthsSync={startWoolworthsSyncForControls}
-                    onStartColesSync={startColesSyncForControls}
-                    activeShopCategoryId={activeShopCategoryId}
-                    comparisonStoreFilter={comparisonStoreFilter}
-                    setComparisonStoreFilter={setComparisonStoreFilter}
-                    onNavigateToCompare={handleNavigateToCompareView}
-                    specialsSubFilter={specialsSubFilter}
-                    onSpecialsSubFilterChange={setSpecialsSubFilter}
-                    pastOrderProductIds={pastOrderProductIds}
-                    loadingPastOrders={loadingPastOrders}
-                    userId={userId as string}
-                    specialsStore={specialsStore}
-                    setSpecialsStore={setSpecialsStore}
-                    specialsFilter={specialsFilter}
-                    setSpecialsFilter={setSpecialsFilter}
-                    specialsDepartments={specialsDepartments}
-                    specialsCategories={specialsCategories}
-                    specialsSubCategories={specialsSubCategories}
-                    selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
-                    selectedSpecialsCategoryId={selectedSpecialsCategoryId}
-                    selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
-                    onSpecialsCategoryChange={handleSpecialsCategoryChange}
-                    onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
-                  />
-               </div>
-              <div id="main-content-area">
-                {viewMode === 'predicted' && renderPredictedView()}
-                {/* FIX: Use the correct product source and loading state for the shop view */}
-                {viewMode === 'shop' && <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} />}
-                {viewMode === 'specials' && renderSpecialsView()}
-                {viewMode === 'compare' && renderPriceComparisonView()}
-                {viewMode === 'specials' && (
-                  <RelatedSpecials products={relatedSpecials} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} theme={theme} />
-                )}
-              </div>
-            </>
-            {error && <div className="text-red-500 text-center">Error: {error}</div>}
-          </div>
-        </main>
+  <main className="flex-1 overflow-y-auto px-4 py-6">
+    <div className="max-w-7xl mx-auto">
+      <div id="enhanced-controls-section" className="relative z-20">
+      <EnhancedControls
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        theme={theme}
+        filteredCategory={filteredCategory}
+        setFilteredCategory={setFilteredCategory}
+        predictedCategories={allAvailableCategories}
+        handleSelectAll={handleSelectAll}
+        handleSelectNone={() => setSelectedItems({})}
+        predictedVendorFilter={predictedVendorFilter}
+        setPredictedVendorFilter={setPredictedVendorFilter}
+        isPastOrdersView={isPastOrdersView}
+        shopVendor={shopVendor}
+        setShopVendor={setShopVendor}
+        departments={departments}
+        categories={categories}
+        subCategories={subCategories}
+        selectedDepartmentId={selectedDepartmentId}
+        selectedCategoryId={selectedCategoryId}
+        selectedSubCategoryId={selectedSubCategoryId}
+        onShopCategoryChange={handleShopCategoryChange}
+        onStartWoolworthsSync={startWoolworthsSyncForControls}
+        onStartColesSync={startColesSyncForControls}
+        activeShopCategoryId={activeShopCategoryId}
+        comparisonStoreFilter={comparisonStoreFilter}
+        setComparisonStoreFilter={setComparisonStoreFilter}
+        onNavigateToCompare={handleNavigateToCompareView}
+        specialsSubFilter={specialsSubFilter}
+        onSearchSubmit={handleSearchSubmit}
+        shopSearchQuery={shopSearchQuery}
+        onShopSearchQueryChange={setShopSearchQuery}
+        specialsSearchQuery={specialsSearchQuery}
+        onSpecialsSearchQueryChange={setSpecialsSearchQuery}
+        onSpecialsSubFilterChange={setSpecialsSubFilter}
+        pastOrderProductIds={pastOrderProductIds}
+        loadingPastOrders={loadingPastOrders}
+        userId={userId as string}
+        specialsStore={specialsStore}
+        setSpecialsStore={setSpecialsStore}
+        specialsFilter={specialsFilter}
+        setSpecialsFilter={setSpecialsFilter}
+        specialsDepartments={specialsDepartments}
+        specialsCategories={specialsCategories}
+        specialsSubCategories={specialsSubCategories}
+        selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
+        selectedSpecialsCategoryId={selectedSpecialsCategoryId}
+        selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
+        onSpecialsCategoryChange={handleSpecialsCategoryChange}
+        onCategorySelect={handleCategorySelect} 
+        onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
+      />
+    </div>
+    <div id="main-content-area">
+      {viewMode === 'predicted' && renderPredictedView()}
+      {viewMode === 'shop' && <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} />}
+      {viewMode === 'specials' && renderSpecialsView()}
+      {viewMode === 'compare' && renderPriceComparisonView()}
+      {viewMode === 'specials' && (
+        <RelatedSpecials products={relatedSpecials} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} theme={theme} />
+      )}
+    </div>
+    
+    {/* The stray </> tag that was here has been removed. */}
+
+    {error && <div className="text-red-500 text-center">Error: {error}</div>}
+  </div>
+</main>
       </div>
     </div>
   );

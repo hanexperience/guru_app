@@ -24,7 +24,7 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
 import MyCookbookCard from "../components/MyCookbookCard"; 
-
+import { toast } from "react-hot-toast";
 import { useUserData } from "@/contexts/UserDataContext";
 
 const dashboardTourSteps: TourStep[] = [
@@ -135,6 +135,28 @@ export default function Dashboard() {
       setIsSetupLoading(false);
     }
   }, [userId]);
+
+    const handleSetupSkipped = async () => {
+    if (!userId) return;
+    const toastId = "skipping-toast";
+    toast.loading("Saving your preference...", { id: toastId });
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ skipped_post_onboarding: true })
+        .eq('user_id', userId);
+      if (error) throw error;
+      
+      toast.success("Preference saved!", { id: toastId, duration: 2000 });
+      
+      // Refresh the dashboard data to reflect the change and switch views
+      await loadDashboardData();
+    } catch (error: any) {
+      toast.error(`Error: ${error.message}`, { id: toastId });
+      console.error("Error skipping setup:", error);
+    }
+  };
+
 
   useEffect(() => {
     if (sessionLoading || !userId) {
@@ -299,6 +321,7 @@ export default function Dashboard() {
                     onboardingComplete={onboardingComplete}
                     isMobileView={isMobileApp}
                     onUploadClick={loadDashboardData}
+                    onSkip={handleSetupSkipped}
                   />
                 </div>
               </motion.div>
