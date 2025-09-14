@@ -10,19 +10,28 @@ export default function CompleteProfilePage() {
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState(null);
 
-  // Check if the user is logged in when the page loads
+  // --- THIS IS THE CORRECTED CODE BLOCK ---
   useEffect(() => {
-    const checkUser = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (data.user) {
-        setUser(data.user);
+    // onAuthStateChange is the recommended way to handle auth state.
+    // It creates a listener that fires whenever the user signs in or out.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        // When the invite token is processed, a SIGNED_IN event fires
+        // and this block will run, setting the user and showing the form.
+        setUser(session.user);
       } else {
-        // If no user is logged in, they can't be here. Redirect them.
+        // If the auth state ever becomes "no user" (e.g., invalid token, sign out),
+        // we redirect to the login page.
         router.replace('/auth/login');
       }
+    });
+
+    // The cleanup function unsubscribes from the listener when the component unmounts.
+    return () => {
+      subscription.unsubscribe();
     };
-    checkUser();
   }, [router]);
+  // --- END OF CORRECTION ---
 
   const handleSetPassword = async (e) => {
     e.preventDefault();
@@ -41,12 +50,10 @@ export default function CompleteProfilePage() {
       setLoading(false);
     } else {
       toast.success('Password set successfully! Redirecting...');
-      // Redirect to the main dashboard after success
       router.replace('/dashboard');
     }
   };
   
-  // Don't render the form until we've confirmed a user is logged in
   if (!user) {
     return (
         <div className="min-h-screen flex items-center justify-center">
