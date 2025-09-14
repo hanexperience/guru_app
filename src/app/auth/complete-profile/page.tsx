@@ -12,27 +12,44 @@ export default function CompleteProfilePage() {
 
   // --- THIS IS THE CORRECTED CODE BLOCK ---
   useEffect(() => {
-    // onAuthStateChange is the recommended way to handle auth state.
-    // It creates a listener that fires whenever the user signs in or out.
+    console.log('--- DEBUG: CompleteProfilePage has mounted. ---');
+    console.log('--- DEBUG: Current URL hash:', window.location.hash);
+
+    // Add a debugger statement. Your browser's DevTools MUST be open for this to work.
+    // The code will pause execution on this line.
+    debugger;
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.user) {
-        // When the invite token is processed, a SIGNED_IN event fires
-        // and this block will run, setting the user and showing the form.
+      // This will log EVERY auth event that the Supabase client fires.
+      console.log(`--- DEBUG: Supabase auth event: ${event} ---`, { session });
+
+      if (event === 'INITIAL_SESSION' && session?.user) {
+        console.log('[DEBUG] Initial session found from existing cookie, setting user.');
         setUser(session.user);
-      } else {
-        // If the auth state ever becomes "no user" (e.g., invalid token, sign out),
-        // we redirect to the login page.
+      } else if (event === 'SIGNED_IN' && session?.user) {
+        console.log('[DEBUG] SIGNED_IN event received from URL token, setting user.');
+        setUser(session.user);
+      } else if (event === 'SIGNED_OUT') {
+        console.log('[DEBUG] SIGNED_OUT event received, redirecting to login.');
         router.replace('/auth/login');
       }
     });
 
-    // The cleanup function unsubscribes from the listener when the component unmounts.
+    // Also check the session once right away.
+    supabase.auth.getSession().then(({ data: { session } }) => {
+        console.log('--- DEBUG: Initial getSession() result ---', { session });
+        if (!session && !window.location.hash.includes('access_token')) {
+            console.log('[DEBUG] No session and no token in URL, redirecting.');
+            router.replace('/auth/login');
+        }
+    });
+
     return () => {
+      console.log('--- DEBUG: Unsubscribing from auth state changes. ---');
       subscription.unsubscribe();
     };
   }, [router]);
-  // --- END OF CORRECTION ---
-
+  
   const handleSetPassword = async (e) => {
     e.preventDefault();
     if (password.length < 6) {
