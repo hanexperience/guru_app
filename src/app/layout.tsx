@@ -1,7 +1,6 @@
 // /app/layout.tsx
 "use client";
 import React, { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
@@ -10,11 +9,13 @@ import "./globals.css";
 import { Toaster } from 'react-hot-toast';
 import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
-import { ChatProvider } from "@/contexts/ChatContext";
+import { ChatProvider } from '@/contexts/ChatContext';
 import { UserDataProvider } from '@/contexts/UserDataContext';
 import AppShell from "./AppShell";
-import SessionListener from "./components/SessionListener"; // Correct path to your listener
 import dynamic from "next/dynamic";
+
+// --- CHANGE 1: Import the new SupabaseProvider ---
+import SupabaseProvider from './supabase-provider'; 
 
 const AppInitializer = dynamic(() => import("./components/AppInitializer"), {
   ssr: false, 
@@ -32,18 +33,13 @@ const geistMono = Geist_Mono({
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const isMobileApp = useIsMobileApp();
 
-  // The 'pathname' and 'isAuthPage' checks have been removed as they are no longer needed
-  // for the SessionListener.
-
   return (
     <UserDataProvider>
       <CreditsProvider>
         <ChatProvider>
           <CartProvider>
-            {/* --- CHANGE --- */}
-            {/* The SessionListener is now here, ensuring it runs on every page */}
-            {/* to handle auth events like SIGNED_IN and SIGNED_OUT globally. */}
-            <SessionListener />
+            
+            {/* --- CHANGE 2: The SessionListener component is now removed from here --- */}
 
             {isMobileApp ? (
               <AppInitializer>
