@@ -1,15 +1,17 @@
+// app/supabase-provider.tsx (Final Corrected Version)
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
-import { SupabaseClient } from '@supabase/supabase-js';
+import { SupabaseClient, Session, SupabaseClientOptions } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
+import { CapacitorStorageAdapter } from '@/lib/CapacitorStorageAdapter';
 
 type SupabaseContext = {
   supabase: SupabaseClient;
+  session: Session | null;
 };
 
-// Create the context
 export const Context = createContext<SupabaseContext | undefined>(undefined);
 
 export default function SupabaseProvider({
@@ -17,38 +19,51 @@ export default function SupabaseProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [supabase] = useState(() =>
-    createBrowserClient(
+  const [session, setSession] = useState<Session | null>(null);
+  const router = useRouter(); // We keep useRouter for potential future use
+
+  const [supabase] = useState(() => {
+    const authOptions: SupabaseClientOptions<"public">["auth"] = {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+    };
+
+    if (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform()) {
+      authOptions.storage = CapacitorStorageAdapter;
+    }
+    
+    return createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    )
-  );
-  const router = useRouter();
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { auth: authOptions }
+    );
+  });
 
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      // This will refresh the page on any auth change, ensuring server components
-      // get the latest session information. This is a robust pattern.
-      router.refresh();
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // The only job of this listener is to update our client-side session state.
+      setSession(session);
+      
+      // --- THIS LINE IS NOW REMOVED ---
+      // router.refresh(); 
     });
 
     return () => {
       subscription.unsubscribe();
     };
-  }, [router, supabase]);
+  }, [supabase]); // We can remove router from the dependency array
 
-  return <Context.Provider value={{ supabase }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ supabase, session }}>{children}</Context.Provider>;
 }
 
-// Custom hook to use the Supabase client in your components
+// Custom hook to easily access the Supabase client and session
 export const useSupabase = () => {
   const context = useContext(Context);
-
   if (context === undefined) {
     throw new Error('useSupabase must be used inside SupabaseProvider');
   }
-
   return context;
 };

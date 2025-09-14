@@ -13,8 +13,8 @@ import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
 import AppShell from "./AppShell";
-import SessionListener from "./components/SessionListener"; // Correct path to your listener
 import dynamic from "next/dynamic";
+import SupabaseProvider from './supabase-provider'; // Make sure this is imported
 
 const AppInitializer = dynamic(() => import("./components/AppInitializer"), {
   ssr: false, 
@@ -40,10 +40,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <CreditsProvider>
         <ChatProvider>
           <CartProvider>
-            {/* --- CHANGE --- */}
-            {/* The SessionListener is now here, ensuring it runs on every page */}
-            {/* to handle auth events like SIGNED_IN and SIGNED_OUT globally. */}
-            <SessionListener />
+
 
             {isMobileApp ? (
               <AppInitializer>
@@ -85,13 +82,17 @@ export default function RootLayout({
     return (
         <html lang="en">
             <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-                {(isLoading && isMobileApp) ? (
-                    <SplashScreen />
-                ) : (
-                    <AppLayout>{children}</AppLayout>
-                )}
-                <Toaster position="top-right" />
-                <div id="modal-root"></div>
+
+                <SupabaseProvider>
+                    {(isLoading && isMobileApp) ? (
+                        <SplashScreen />
+                    ) : (
+                        <AppLayout>{children}</AppLayout>
+                    )}
+                    <Toaster position="top-right" />
+                    <div id="modal-root"></div>
+                </SupabaseProvider>
+
             </body>
         </html>
     );
