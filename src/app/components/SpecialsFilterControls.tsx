@@ -84,6 +84,10 @@ const specialsFilterConfig = {
     trending: { label: "Trending", icon: TrendingUp, gradient: "from-green-500 to-emerald-500", description: "Popular right now" },
     half_price: { label: "Half Price", icon: Zap, gradient: "from-yellow-500 to-orange-500", description: "50% off deals" },
     big_discounts: { label: "Big Savings", icon: Percent, gradient: "from-red-500 to-pink-500", description: "Massive discounts" },
+    
+    // --- ADD THIS NEW ENTRY ---
+    past_orders: { label: "Past Orders", icon: Clock, gradient: "from-teal-500 to-cyan-500", description: "Deals on your items" },
+    
     new_deals: { label: "New Deals", icon: Gift, gradient: "from-blue-500 to-cyan-500", description: "Fresh offers" },
     clearance: { label: "Clearance", icon: Tag, gradient: "from-orange-500 to-red-600", description: "Last chance deals" },
     all: { label: "All Specials", icon: BadgePercent, gradient: "from-gray-500 to-gray-600", description: "Everything on sale" }

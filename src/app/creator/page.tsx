@@ -26,7 +26,8 @@ import {
   DollarSign,
   Sparkles,
   Crown,
-  Camera
+  Camera,
+  Mail
 } from 'lucide-react';
 
 // Interfaces for data types
@@ -45,8 +46,11 @@ interface RecipeCsvRow {
   price?: string;
 }
 
+// ... (CreateRecipeModal and BulkRecipeUpload components are unchanged)
+// --- PASTE UNCHANGED CreateRecipeModal and BulkRecipeUpload COMPONENTS HERE ---
+// NOTE: For brevity, I've omitted the unchanged components. Please ensure they are included in your final file.
 // =========================================================================
-// CREATE RECIPE MODAL COMPONENT
+// CREATE RECIPE MODAL COMPONENT (UNCHANGED)
 // =========================================================================
 const CreateRecipeModal = ({ isOpen, onClose, session, onRecipeCreated, isCreator = false }) => {
   const [recipeName, setRecipeName] = useState('');
@@ -457,9 +461,8 @@ const CreateRecipeModal = ({ isOpen, onClose, session, onRecipeCreated, isCreato
     </AnimatePresence>
   );
 };
-
 // =========================================================================
-// BULK RECIPE UPLOAD COMPONENT
+// BULK RECIPE UPLOAD COMPONENT (UNCHANGED)
 // =========================================================================
 const BulkRecipeUpload = ({ session, onUploadComplete }) => {
     const [isLoading, setIsLoading] = useState(false);
@@ -586,23 +589,31 @@ const BulkRecipeUpload = ({ session, onUploadComplete }) => {
 };
 
 // =========================================================================
-// APPLICATION FORM COMPONENT
+// APPLICATION FORM COMPONENT (MODIFIED)
 // =========================================================================
-const ApplicationForm = () => {
+const ApplicationForm = ({ session }) => {
+    const [email, setEmail] = useState('');
     const [bio, setBio] = useState('');
     const [socials, setSocials] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
+    
+    // Pre-fill email if user is already logged in
+    useEffect(() => {
+        if (session?.user?.email) {
+            setEmail(session.user.email);
+        }
+    }, [session]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!bio) {
-            return toast.error("Please tell us about your culinary journey.");
+        if (!bio || !email) {
+            return toast.error("Please fill out your email and culinary story.");
         }
         setIsLoading(true);
         try {
             const { error } = await supabase.functions.invoke('apply-to-be-creator', {
-                body: { bio, socialLink: socials },
+                body: { email, bio, socialLink: socials },
             });
             if (error) throw error;
             toast.success("Application submitted successfully!");
@@ -658,6 +669,23 @@ const ApplicationForm = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+                {/* NEW: Email Field */}
+                <div className="space-y-2">
+                    <label className="text-sm font-bold text-emerald-700 flex items-center gap-2">
+                        <Mail size={16} />
+                        Your Email Address
+                    </label>
+                    <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="w-full p-4 bg-white/50 backdrop-blur-sm border border-emerald-200/50 rounded-2xl focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20 transition-all duration-300 placeholder-emerald-400 disabled:bg-emerald-50/50 disabled:cursor-not-allowed"
+                        placeholder="your.email@example.com"
+                        required
+                        disabled={!!session} // Disable if the user is already logged in
+                    />
+                </div>
+
                 <div className="space-y-2">
                     <label className="text-sm font-bold text-emerald-700 flex items-center gap-2">
                         <Sparkles size={16} />
@@ -667,13 +695,14 @@ const ApplicationForm = () => {
                         value={bio}
                         onChange={(e) => setBio(e.target.value)}
                         className="w-full p-4 bg-white/50 backdrop-blur-sm border border-emerald-200/50 rounded-2xl min-h-[140px] focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20 transition-all duration-300 placeholder-emerald-400"
-                        placeholder="Share your cooking journey, signature style, culinary achievements, or what makes your recipes special. What unique perspective do you bring to the kitchen?"
+                        placeholder="Share your cooking journey, signature style, culinary achievements, or what makes your recipes special."
+                        required
                     />
                 </div>
                 <div className="space-y-2">
                     <label className="text-sm font-bold text-emerald-700 flex items-center gap-2">
                         <TrendingUp size={16} />
-                        Social Media & Portfolio
+                        Social Media & Portfolio (Optional)
                     </label>
                     <input
                         type="text"
@@ -690,22 +719,10 @@ const ApplicationForm = () => {
                         Creator Benefits
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                        <div className="flex items-center gap-2 text-emerald-700">
-                            <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                            Earn from premium recipes
-                        </div>
-                        <div className="flex items-center gap-2 text-emerald-700">
-                            <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                            Featured creator spotlight
-                        </div>
-                        <div className="flex items-center gap-2 text-emerald-700">
-                            <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                            Analytics dashboard
-                        </div>
-                        <div className="flex items-center gap-2 text-emerald-700">
-                            <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                            Bulk upload tools
-                        </div>
+                        <div className="flex items-center gap-2 text-emerald-700"><div className="w-2 h-2 bg-emerald-500 rounded-full"></div>Earn from premium recipes</div>
+                        <div className="flex items-center gap-2 text-emerald-700"><div className="w-2 h-2 bg-emerald-500 rounded-full"></div>Featured creator spotlight</div>
+                        <div className="flex items-center gap-2 text-emerald-700"><div className="w-2 h-2 bg-emerald-500 rounded-full"></div>Analytics dashboard</div>
+                        <div className="flex items-center gap-2 text-emerald-700"><div className="w-2 h-2 bg-emerald-500 rounded-full"></div>Bulk upload tools</div>
                     </div>
                 </div>
 
@@ -716,15 +733,9 @@ const ApplicationForm = () => {
                         className="w-full px-8 py-4 rounded-2xl text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 font-bold flex items-center justify-center gap-3 disabled:opacity-50 shadow-lg shadow-emerald-500/25 transition-all duration-300"
                     >
                         {isLoading ? (
-                            <>
-                                <Loader2 className="animate-spin" size={20} /> 
-                                Submitting Application...
-                            </>
+                            <><Loader2 className="animate-spin" size={20} /> Submitting Application...</>
                         ) : (
-                            <>
-                                <Send size={20} />
-                                Submit Creator Application
-                            </>
+                            <><Send size={20} /> Submit Creator Application</>
                         )}
                     </button>
                 </div>
@@ -733,8 +744,9 @@ const ApplicationForm = () => {
     );
 };
 
+
 // =========================================================================
-// DASHBOARD VIEW COMPONENT
+// DASHBOARD VIEW COMPONENT (UNCHANGED)
 // =========================================================================
 const DashboardView = ({ creator, session, refreshDashboard }) => {
     const [isConnecting, setIsConnecting] = useState(false);
@@ -855,7 +867,7 @@ const DashboardView = ({ creator, session, refreshDashboard }) => {
 };
 
 // =========================================================================
-// MAIN PAGE COMPONENT
+// MAIN PAGE COMPONENT (MODIFIED)
 // =========================================================================
 export default function CreatorDashboardPage() {
     const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
@@ -863,22 +875,22 @@ export default function CreatorDashboardPage() {
     const [session, setSession] = useState(null);
 
     const checkCreatorStatus = async () => {
-        const { data: { user }, error: userError } = await supabase.auth.getUser();
-        if (userError || !user) {
-            setIsLoading(false);
-            return;
-        }
-        setSession({ user });
+        setIsLoading(true);
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        
+        if (session) {
+            setSession(session);
+            const { user } = session;
+            const { data } = await supabase
+                .from('creators')
+                .select('payout_account_id')
+                .eq('user_id', user.id)
+                .eq('is_verified', true)
+                .single();
 
-        const { data } = await supabase
-            .from('creators')
-            .select('payout_account_id')
-            .eq('user_id', user.id)
-            .eq('is_verified', true)
-            .single();
-
-        if (data) {
-            setCreatorProfile(data);
+            if (data) {
+                setCreatorProfile(data);
+            }
         }
         setIsLoading(false);
     };
@@ -917,10 +929,13 @@ export default function CreatorDashboardPage() {
                 >
                     <h1 className="text-5xl md:text-6xl font-bold bg-gradient-to-r from-emerald-600 via-teal-600 to-green-600 bg-clip-text text-transparent mb-4 flex items-center justify-center gap-4">
                         <Crown className="text-emerald-500" size={48} />
-                        Creator Hub
+                        {creatorProfile ? "Creator Hub" : "Become a Creator"}
                     </h1>
                     <p className="text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-                        Where culinary artists build their empire. Share your passion, inspire others, and earn from your creativity.
+                        {creatorProfile 
+                            ? "Where culinary artists build their empire. Share your passion, inspire others, and earn from your creativity."
+                            : "Join our community of elite chefs and food lovers. Share your recipes and start earning today."
+                        }
                     </p>
                 </motion.div>
                 
@@ -932,7 +947,7 @@ export default function CreatorDashboardPage() {
                     />
                 ) : (
                     <div className="max-w-2xl mx-auto">
-                        <ApplicationForm />
+                        <ApplicationForm session={session} />
                     </div>
                 )}
             </div>
