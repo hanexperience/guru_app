@@ -32,7 +32,7 @@ export default function Home() {
         const checkUser = async () => {
             const { data: { session } } = await supabase.auth.getSession();
             
-            // 3. Add the exception to the condition
+            // 3. This condition now prevents the redirect on the complete-profile page
             if (session && pathname !== '/auth/complete-profile') {
                 router.replace('/smart_groceries');
             } else {
@@ -43,7 +43,7 @@ export default function Home() {
     }, [router, pathname]); // 4. Add pathname to the dependency array
 
     if (loading) {
-        return <div className="flex items-center justify-center h-screen">Loading...</div>;
+        return <div className="flex items-center justify-center h-screen text-slate-800">Loading...</div>;
     }
 
     return <MarketingPageContent />;
