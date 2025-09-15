@@ -394,8 +394,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
                     const currentDayData = weekData[currentDayIndex];
                     const absoluteDayIndex = currentDayData.backendIndex;
-                    const mealForThisCard = mealPlan?.[mealType]?.[absoluteDayIndex];
-                    // --- FIX: Use the new helper function ---
+                    const mealForThisCard = mealPlan?.[mealType.toLowerCase()]?.[absoluteDayIndex] || mealPlan?.[mealType]?.[absoluteDayIndex];
                     const dateString = getLocalDateString(currentDayData.date);
                     return (
                         <EnhancedMealCard
@@ -410,7 +409,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                             session={session}
                             mealRatings={mealRatings}
                             setMealRatings={setMealRatings}
-                            onMealImageUpdate={() => {}}
+                            onMealImageUpdate={handleMealImageUpdate} 
                         />
                     );
                 })}

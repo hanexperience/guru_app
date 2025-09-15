@@ -3,7 +3,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState, useEffect } from "react";
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation'; 
 import { supabase } from '@/lib/supabaseClient';
 import {
     motion,
@@ -23,25 +23,27 @@ import AnimatedLogo from "../components/AnimatedLogo";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 
 
-// --- MAIN PAGE COMPONENT ---
 export default function Home() {
     const router = useRouter();
+    const pathname = usePathname(); // 2. Get the current path
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const checkUser = async () => {
             const { data: { session } } = await supabase.auth.getSession();
-            if (session) {
+            
+            // 3. Add the exception to the condition
+            if (session && pathname !== '/auth/complete-profile') {
                 router.replace('/smart_groceries');
             } else {
                 setLoading(false);
             }
         };
         checkUser();
-    }, [router]);
+    }, [router, pathname]); // 4. Add pathname to the dependency array
 
     if (loading) {
-        return <div className="flex items-center justify-center h-screen text-slate-800">Loading...</div>;
+        return <div className="flex items-center justify-center h-screen">Loading...</div>;
     }
 
     return <MarketingPageContent />;

@@ -518,23 +518,23 @@ case "processColesInvoiceBase64":
                 {completedStore} Sync Complete!
               </h2>
               <p className="text-gray-600 dark:text-gray-300 mb-6">
-                Your purchase history has been successfully analyzed. What would you like to do next?
+                Your invoices are being analysed. They will show up in your Grocery Hub in a couple of minutes. What would you like to do next?
               </p>
               
               <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => { onSuccess ? onSuccess() : router.push('/wrapup') }}
+                    onClick={() => { if (onSuccess) onSuccess(); router.push('/'); }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-all transform hover:scale-105"
                   >
-                    Grocery Unwrapped
+                    Check out Dashboard
                   </button>
                   <button
-                    onClick={() => router.push('/smart_groceries')}
+                    onClick={() => { if (onSuccess) onSuccess(); router.push('/smart_groceries'); }}
                     className="w-full text-center px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white transition-all transform hover:scale-105"
                   >
                     Start Shopping
-                  </button>
-              </div>
+                  </button>              
+                </div>
             </motion.div>
           </motion.div>
         )}

@@ -34,92 +34,72 @@ function HealthNutritionDashboard() {
   const [pantryItems, setPantryItems] = useState([]);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
   
-  const hasFetchedPlan = useRef(false);
+const refreshMealPlan = useCallback(async () => {
+  if (!userId || !session?.access_token) return;
 
-  // --- Stable Data Fetching Functions ---
-  const fetchDashboardData = useCallback(async () => {
-    if (!userId) return;
+  setIsPlanLoading(true);
+  try {
+    const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
+      headers: { 'Authorization': `Bearer ${session.access_token}` },
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error('Failed to refresh meal plan');
+    const data = await response.json();
+    setMealPlan(data.meals || {});
+  } catch (error) {
+    console.error("Error refreshing meal plan:", error);
+    toast.error("Could not refresh your meal plan.");
+  } finally {
+    setIsPlanLoading(false);
+  }
+}, [userId, session]);
 
-    try {
+  useEffect(() => {
+    if (sessionLoading || !userId) {
+      return; // Wait for session to be ready
+    }
+
+    // This function now only fetches data that doesn't change often
+    const loadCoreData = async () => {
+      try {
         const [profileRes, pantryRes, ratingsRes] = await Promise.all([
             supabase.from('users').select('*').eq('user_id', userId).single(),
             supabase.from('predicted_groceries').select('name:item_name').eq('user_id', userId),
             supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId)
         ]);
         
-        if (profileRes.error) throw profileRes.error;
+        // Process results...
         if (profileRes.data) {
-            setUserProfile(profileRes.data);
-            if (!profileRes.data.nutrition_onboarding_complete) {
-                setIsGoalsModalOpen(true);
-            }
+          setUserProfile(profileRes.data);
+          // If onboarding is complete, trigger the initial meal plan fetch
+          if (profileRes.data.nutrition_onboarding_complete) {
+            refreshMealPlan(); // <-- CALL THE NEW REFRESH FUNCTION HERE
+          } else {
+            setIsGoalsModalOpen(true);
+            setIsPlanLoading(false); // Make sure to stop loading if we don't fetch a plan
+          }
         }
-
-        if (pantryRes.error) throw pantryRes.error;
         if (pantryRes.data) setPantryItems(pantryRes.data);
-        
-        if (ratingsRes.error) throw ratingsRes.error;
         if (ratingsRes.data) {
-            const ratingsMap = ratingsRes.data.reduce((acc, rating) => {
-                acc[rating.meal_id] = rating.rating;
-                return acc;
-            }, {});
-            setMealRatings(ratingsMap);
+          const ratingsMap = ratingsRes.data.reduce((acc, rating) => {
+              acc[rating.meal_id] = rating.rating;
+              return acc;
+          }, {});
+          setMealRatings(ratingsMap);
         }
+      } catch (err) {
+        toast.error("Could not load your dashboard data.");
+      }
+    };
 
-    } catch (err) {
-        console.error("Could not fetch dashboard data:", err);
-        toast.error("Could not load your profile and pantry.");
-    }
-  }, [userId]);
-
-  const fetchMealPlan = useCallback(async () => {
-    if (!userId || !session?.access_token || hasFetchedPlan.current) return;
-    
-    setIsPlanLoading(true);
-    hasFetchedPlan.current = true;
-
-    try {
-      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
-        headers: { 'Authorization': `Bearer ${session.access_token}` }
-      });
-      if (!response.ok) throw new Error('Failed to fetch meal plan');
-      const data = await response.json();
-      setMealPlan(data.meals || {});
-    } catch (error) {
-      console.error("Error fetching meal plan:", error);
-      toast.error("Could not load your meal plan.");
-    } finally {
-      setIsPlanLoading(false);
-    }
-  }, [userId, session]);
-
-  // --- useEffect Hooks ---
-  useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
-
-  useEffect(() => {
-    // Fetch meal plan only after the profile is loaded and onboarding is complete
-    if (userProfile?.nutrition_onboarding_complete) {
-      fetchMealPlan();
-    }
-  }, [userProfile, fetchMealPlan]);
+    loadCoreData();
+  }, [userId, sessionLoading, refreshMealPlan]);
   
   const handleOnboardingComplete = (updatedProfile) => {
       setUserProfile(updatedProfile);
       setIsGoalsModalOpen(false);
   };
-  
-  // A function to refresh the meal plan after an update
-  const refreshMealPlan = () => {
-      hasFetchedPlan.current = false; // Allow refetching
-      fetchMealPlan();
-  };
 
-  if (sessionLoading || isUserDataLoading || !userProfile) {
-    return <div className="flex items-center justify-center h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
-  }
 
  return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen`}>
@@ -145,7 +125,7 @@ function HealthNutritionDashboard() {
           />
           
           {/* Show a loading overlay on top if the plan is generating */}
-          {isPlanLoading && userProfile.nutrition_onboarding_complete && (
+          {isPlanLoading && userProfile?.nutrition_onboarding_complete && (
             <div className="absolute inset-0 bg-gray-50/80 backdrop-blur-sm flex items-center justify-center z-10">
                 <div className="text-center">
                     <Loader size={40} className="animate-spin text-emerald-500 mx-auto" />
