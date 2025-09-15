@@ -15,6 +15,7 @@ import {
   Calendar,
   Salad,
   ChevronRight,
+  Crown, // Import the Crown icon
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
@@ -35,7 +36,7 @@ interface SidebarProps {
   isMobileView?: boolean;
   onClose?: () => void;
   userName?: string;
-  onboardingComplete?: boolean; // This prop can now be considered supplemental
+  onboardingComplete?: boolean;
   subscriptionStatus?: string | null;
   trialEndsAt?: string | null;
 }
@@ -49,13 +50,21 @@ const navItems = [
   { icon: <Receipt size={24} />, label: 'Insights', href: '/journeypage', description: 'Track your journey' }
 ];
 
+// Define the creator-specific nav item
+const creatorNavItem = {
+  icon: <Crown size={24} />,
+  label: 'Creator Hub',
+  href: '/creator',
+  description: 'Manage recipes & earnings'
+};
+
 export default function Sidebar({
   theme,
   stats,
   isMobileView = false,
   onClose,
   userName,
-  onboardingComplete: initialOnboardingComplete, // Rename prop to avoid conflict
+  onboardingComplete: initialOnboardingComplete,
 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -66,8 +75,10 @@ export default function Sidebar({
   const [hasUploadedInvoices, setHasUploadedInvoices] = useState(false);
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
-  // FIX: Add local state for onboarding complete status
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete || false);
+  
+  // FIX: Added state to track if the user is a verified creator
+  const [isCreator, setIsCreator] = useState(false);
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -76,27 +87,40 @@ export default function Sidebar({
 
         const userId = session.user.id;
 
-        // FIX: Fetch onboarding_complete along with other user details
-        const { data: userInfo, error: userError } = await supabase
-            .from('users')
-            .select('user_nickname, subscription_status, trial_ends_at, onboarding_complete')
-            .eq('user_id', userId)
-            .maybeSingle();
+        // Fetch user info and creator status in parallel
+        const [userPromise, creatorPromise, invoiceCountPromise] = [
+            supabase
+                .from('users')
+                .select('user_nickname, subscription_status, trial_ends_at, onboarding_complete')
+                .eq('user_id', userId)
+                .maybeSingle(),
+            supabase
+                .from('creators')
+                .select('is_verified')
+                .eq('user_id', userId)
+                .maybeSingle(),
+            supabase
+                .from('invoices')
+                .select('id', { head: true, count: 'exact' })
+                .eq('user_id', userId)
+        ];
 
-        if (userError) {
-            console.error("Error fetching user info for sidebar:", userError.message);
-        } else if (userInfo) {
+        const [{ data: userInfo, error: userError }, { data: creatorInfo, error: creatorError }, invoiceCountRes] = await Promise.all([userPromise, creatorPromise, invoiceCountPromise]);
+
+        if (userError) console.error("Error fetching user info for sidebar:", userError.message);
+        if (creatorError) console.error("Error fetching creator status for sidebar:", creatorError.message);
+        
+        if (userInfo) {
             setUserNickname(userInfo.user_nickname ?? '');
             setSubscriptionStatus(userInfo.subscription_status || null);
             setTrialEndsAt(userInfo.trial_ends_at || null);
-            // FIX: Set the local state with the fetched value
             setOnboardingComplete(userInfo.onboarding_complete || false);
         }
-
-        const invoiceCountRes = await supabase
-            .from('invoices')
-            .select('id', { head: true, count: 'exact' })
-            .eq('user_id', userId);
+        
+        // FIX: Set creator status based on fetched data
+        if (creatorInfo && creatorInfo.is_verified) {
+            setIsCreator(true);
+        }
 
         const count = invoiceCountRes.count ?? 0;
         setHasUploadedInvoices(count > 0);
@@ -160,16 +184,14 @@ export default function Sidebar({
   };
   
   const isFeatureLocked = (href: string) => {
-    // Dashboard is always available.
     if (href === '/dashboard') return false;
-    
-    // Everything else requires onboarding to be complete.
     return !onboardingComplete;
   };
 
+  // Combine regular nav items with the creator item if applicable
+  const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
 
   if (isMobileView) {
-    // Mobile view implementation... (no changes needed here, logic is the same)
     return (
         <motion.div
         initial={{ x: "-100%", opacity: 0 }}
@@ -179,11 +201,11 @@ export default function Sidebar({
           backgroundColor:
             theme === 'dark'
               ? 'rgba(17, 24, 39, 0.95)'
+              // FIX: Corrected typo for light theme transparency
               : 'rgba(255, 255, 255, 0.95)',
         }}
         >
         <div className="flex flex-col h-full">
-          {/* Header Section */}
           <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
             <div className="flex items-center space-x-4">
               <div className="w-12 h-12">
@@ -202,10 +224,9 @@ export default function Sidebar({
             </button>
           </div>
 
-          {/* Navigation Section */}
           <div className="flex-1 overflow-y-auto px-4 py-6">
             <nav className="space-y-3">
-              {navItems.map((item) => {
+              {allNavItems.map((item) => {
                 const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
                 const disabled = isFeatureLocked(item.href);
 
@@ -317,6 +338,7 @@ export default function Sidebar({
           theme === 'dark'
             ? 'rgba(17, 24, 39, 0.9)'
             : 'rgba(255, 255, 255, 0.9)',
+        borderColor: theme === 'dark' ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.5)'
       }}
     >
       <div className="p-4">
@@ -333,7 +355,7 @@ export default function Sidebar({
         </div>
 
         <nav className="space-y-1">
-          {navItems.map((item) => {
+          {allNavItems.map((item) => {
             const isActive =
               pathname === item.href ||
               (item.href !== '/' && pathname.startsWith(item.href));
