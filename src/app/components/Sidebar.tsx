@@ -41,6 +41,13 @@ interface SidebarProps {
   trialEndsAt?: string | null;
 }
 
+
+const creatorNavItem = {
+  icon: <Crown size={24} />,
+  label: 'Creator Hub',
+  href: '/creator',
+  description: 'Manage recipes & earnings'
+};
 const navItems = [
   { icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
   { icon: <ShoppingCart size={24} />, label: 'My Grocery Hub', href: '/smart_groceries', description: 'Smart shopping lists' },
@@ -51,12 +58,7 @@ const navItems = [
 ];
 
 // Define the creator-specific nav item
-const creatorNavItem = {
-  icon: <Crown size={24} />,
-  label: 'Creator Hub',
-  href: '/creator',
-  description: 'Manage recipes & earnings'
-};
+
 
 export default function Sidebar({
   theme,
