@@ -1,56 +1,19 @@
+// /app/auth/complete-profile/page.tsx (Corrected Version)
+
 'use client';
-import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabaseClient';
+
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSupabase } from '@/app/supabase-provider'; // 1. Import the hook
 import toast from 'react-hot-toast';
 
 export default function CompleteProfilePage() {
   const router = useRouter();
+  const { session, supabase } = useSupabase(); // 2. Get the session directly from the context
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [user, setUser] = useState(null);
 
-  // --- THIS IS THE CORRECTED CODE BLOCK ---
-  useEffect(() => {
-    console.log('--- DEBUG: CompleteProfilePage has mounted. ---');
-    console.log('--- DEBUG: Current URL hash:', window.location.hash);
-
-    // Add a debugger statement. Your browser's DevTools MUST be open for this to work.
-    // The code will pause execution on this line.
-    debugger;
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      // This will log EVERY auth event that the Supabase client fires.
-      console.log(`--- DEBUG: Supabase auth event: ${event} ---`, { session });
-
-      if (event === 'INITIAL_SESSION' && session?.user) {
-        console.log('[DEBUG] Initial session found from existing cookie, setting user.');
-        setUser(session.user);
-      } else if (event === 'SIGNED_IN' && session?.user) {
-        console.log('[DEBUG] SIGNED_IN event received from URL token, setting user.');
-        setUser(session.user);
-      } else if (event === 'SIGNED_OUT') {
-        console.log('[DEBUG] SIGNED_OUT event received, redirecting to login.');
-        router.replace('/auth/login');
-      }
-    });
-
-    // Also check the session once right away.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-        console.log('--- DEBUG: Initial getSession() result ---', { session });
-        if (!session && !window.location.hash.includes('access_token')) {
-            console.log('[DEBUG] No session and no token in URL, redirecting.');
-            router.replace('/auth/login');
-        }
-    });
-
-    return () => {
-      console.log('--- DEBUG: Unsubscribing from auth state changes. ---');
-      subscription.unsubscribe();
-    };
-  }, [router]);
-  
-  const handleSetPassword = async (e) => {
+  const handleSetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) {
       toast.error('Password must be at least 6 characters long.');
@@ -64,29 +27,41 @@ export default function CompleteProfilePage() {
 
     if (error) {
       toast.error(error.message);
-      setLoading(false);
     } else {
-      toast.success('Password set successfully! Redirecting...');
-      router.replace('/dashboard');
+      toast.success('Profile complete! Redirecting...');
+      // Use router.refresh() to ensure the server knows about the new session state
+      router.refresh(); 
+      router.replace('/smart_groceries');
     }
+    setLoading(false);
   };
-  
-  if (!user) {
+
+  // 3. The loading state is now very simple.
+  // We just wait for the session object to be populated by the SupabaseProvider.
+  if (!session) {
     return (
-        <div className="min-h-screen flex items-center justify-center">
-            <p>Verifying your session...</p>
-        </div>
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-lg font-medium">Verifying your session...</p>
+      </div>
     );
   }
 
+  // 4. Once the session exists, we show the form.
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-lg">
         <h2 className="text-2xl font-bold text-center mb-2">Complete Your Account</h2>
-        <p className="text-center text-gray-600 mb-6">Welcome! Please create a password to secure your account.</p>
+        <p className="text-center text-gray-600 mb-6">
+          Welcome! Please create a password to secure your account.
+        </p>
         <form onSubmit={handleSetPassword} className="space-y-4">
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700">New Password</label>
+            <label
+              htmlFor="password"
+              className="block text-sm font-medium text-gray-700"
+            >
+              New Password
+            </label>
             <input
               id="password"
               type="password"

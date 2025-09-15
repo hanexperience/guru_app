@@ -1,10 +1,9 @@
-// app/supabase-provider.tsx (Final Corrected Version)
+// app/supabase-provider.tsx (with debugging)
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { SupabaseClient, Session, SupabaseClientOptions } from '@supabase/supabase-js';
-import { useRouter } from 'next/navigation';
 import { CapacitorStorageAdapter } from '@/lib/CapacitorStorageAdapter';
 
 type SupabaseContext = {
@@ -20,7 +19,6 @@ export default function SupabaseProvider({
   children: React.ReactNode;
 }) {
   const [session, setSession] = useState<Session | null>(null);
-  const router = useRouter(); // We keep useRouter for potential future use
 
   const [supabase] = useState(() => {
     const authOptions: SupabaseClientOptions<"public">["auth"] = {
@@ -44,17 +42,16 @@ export default function SupabaseProvider({
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // The only job of this listener is to update our client-side session state.
+      // --- THIS IS THE DEBUGGING LOG ---
+      console.log(`SupabaseProvider Auth Event: ${event}`, { session });
+      // ---------------------------------
       setSession(session);
-      
-      // --- THIS LINE IS NOW REMOVED ---
-      // router.refresh(); 
     });
 
     return () => {
       subscription.unsubscribe();
     };
-  }, [supabase]); // We can remove router from the dependency array
+  }, [supabase]);
 
   return <Context.Provider value={{ supabase, session }}>{children}</Context.Provider>;
 }
