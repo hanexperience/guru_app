@@ -79,7 +79,7 @@ const Header = ({ isVisible }) => {
                        </div>
                     </div>
                     <div>
-                        <Link href=""><motion.button className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>COMING SOON</motion.button></Link>
+                        <Link href="http://127.0.0.1:3000/auth/signup"><motion.button className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>Join Covered (Free Trial)</motion.button></Link>
                     </div>
                 </div>
             </div>
@@ -286,7 +286,7 @@ const PricingSection = () => {
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Easily track and reduce your food waste.</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Unlock exclusive rewards from local shops.</span></div>
                     </div>
-                    <Link href=""><motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-10 py-4 text-lg font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>Coming Soon</motion.button></Link>
+                    <Link href="http://127.0.0.1:3000/auth/signup"><motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-10 py-4 text-lg font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>Free Trial</motion.button></Link>
                 </motion.div>
             </div>
         </section>
