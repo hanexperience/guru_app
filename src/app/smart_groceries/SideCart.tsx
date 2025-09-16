@@ -11,13 +11,12 @@ import type { SideCartProps as ExternalSideCartProps } from './types'
 import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
-// <<< ADDED Download icon
 import { ArrowLeft, RefreshCw, ShoppingCart, Download } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import { useCart } from '@/contexts/CartContext';
 import { useCredits } from '@/contexts/CreditsContext';
-import CreditsDisplay from '../components/CreditsDisplay';
 import toast from 'react-hot-toast';
+import CreditsDisplay from '../components/CreditsDisplay';
 
 const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/detail/covered/memhohcbdglbiihnajdhokkpaimcpkob";
 
@@ -25,8 +24,6 @@ type SelectedItem = CartSelectedItemLocal;
 type Vendor = AppVendorFromTypes;
 const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const
 type Axis   = typeof allAxes[number]
-
-
 
 export interface SideCartProps extends ExternalSideCartProps {
     onAddDynamicProducts: (products: GroceryItem[]) => void;
@@ -67,7 +64,6 @@ interface AnalyzeResponse {
   recommendations: RecommendationFromAnalysis[];
 }
 
-
 export default function SideCart(props: ExternalSideCartProps) {
   const {
     isOpen,
@@ -88,7 +84,6 @@ export default function SideCart(props: ExternalSideCartProps) {
   
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser } = useCredits();
 
-
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
   const [promptConfig, setPromptConfig] = useState<{
     title: string; message: React.ReactNode; gradientClass?: string; onConfirm: () => void;
@@ -100,8 +95,6 @@ export default function SideCart(props: ExternalSideCartProps) {
   const { handleSwap, logSavingEvent, adjustCurrentSessionSavings } = useCart(); 
 
   const isMobileApp = useIsMobileApp();
-
-  // <<< ADDED This effect pings the extension and listens for its response
 
    const hideRecommendationsPanel = () => {
     setIsRecsPanelVisible(false);
@@ -169,7 +162,6 @@ export default function SideCart(props: ExternalSideCartProps) {
     }
   }, [vendorTabs, vendorFilter, setVendorFilter]);
 
-  // New helper function to determine which store(s) an item belongs to
   const getItemStore = (item: any): 'woolworths' | 'coles' | 'both' | 'none' => {
       if (!item) return 'none';
       const isWoolies = !!(item.vendor === 'woolworths' || item.store === 'woolworths' || item.woolworths_product_id);
@@ -181,17 +173,14 @@ export default function SideCart(props: ExternalSideCartProps) {
       return 'none';
   };
 
-  // Refactored logic for filtering cart entries
   const filteredCartEntries = useMemo(() => cartEntries.filter(({ db_id }) => {
     const item = getItemData(db_id);
     if (vendorFilter === 'all') return true;
     
     const store = getItemStore(item);
-    // An item is included if its store matches the filter, or if it's available at both stores.
     return store === vendorFilter || store === 'both';
   }), [cartEntries, getItemData, vendorFilter]);
 
-  // Refactored logic for filtering recommendations
   const filteredRecommendations = useMemo(() => {
     return analysis?.recommendations?.filter(rec => {
       const originalItem = getItemData(rec.original_item.db_id);
@@ -297,9 +286,17 @@ const closeRecommendations = () => {
       if (!code) {
         return null;
       }
-      if (store === 'coles' && code.includes('_')) {
-        code = code.split('_')[0];
+      // FIX: Add a simple validation check for the code
+      const sanitizedCode = typeof code === 'string' ? code.trim() : '';
+      if (sanitizedCode.length === 0) {
+          return null; // Don't send empty codes
       }
+      if (store === 'coles' && sanitizedCode.includes('_')) {
+        code = sanitizedCode.split('_')[0];
+      } else {
+        code = sanitizedCode;
+      }
+
       return { vendor_product_code: code, quantity: quantity, item_name: item.item_name };
     }).filter((x): x is { vendor_product_code: string; quantity: number; item_name?: string } => x !== null);
 
@@ -648,7 +645,6 @@ return (
                 <div className="flex flex-col items-end space-y-1">
                   {extensionInstalled ? (
                     <>
-                      {/* --- This is the original logic, which now only shows if the extension IS installed --- */}
                       {vendorFilter === 'all' || !vendorTabs.includes(vendorFilter as ('woolworths'|'coles')) ? (
                         <button disabled className="flex items-center space-x-2 bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition-all cursor-not-allowed w-full justify-center">
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
@@ -666,7 +662,6 @@ return (
                     </>
                   ) : (
                     <>
-                      {/* --- This new button shows if the extension IS NOT installed --- */}
                       <button
                         onClick={() => window.open(CHROME_EXTENSION_URL, '_blank')}
                         className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors w-full justify-center"

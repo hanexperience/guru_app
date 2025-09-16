@@ -36,7 +36,7 @@ const useIsMobileApp = () => {
 };
 
 type PantryItem = {
-  name: string;
+  item_name: string;
   expiration_date: string | null;
   last_purchased: string | null;
   is_estimate: boolean;
@@ -135,22 +135,30 @@ export default function PantryManager({ isActive }) {
       fetchPantryItems();
   }
 
-  const updateItemExpiration = () => {
-    if (!editing) return;
-    setItems(curr => curr.map(i => i.name === editing ? { ...i, expiration_date: newDate, is_estimate: false } : i));
+const updateItemExpiration = () => {
+  if (!editing) return;
+  setItems(curr => curr.map(i => i.item_name === editing ? { ...i, expiration_date: newDate, is_estimate: false } : i));
+  setEditing(null);
+  // Ensure the payload matches the server's expectation.
+  // The server expects a key called 'item_name'
+  callApi({ item_name: editing, expiration_date: newDate || null });
+};
+
+const removeItem = (itemName: string) => {
+  setItems(curr => curr.filter(i => i.item_name !== itemName));
+  // The server expects keys 'item_name' and 'remove'.
+  callApi({ item_name: itemName, remove: true });
+};
+  const resetItemToEstimate = (itemName: string) => {
     setEditing(null);
-    callApi({ item_name: editing, expiration_date: newDate || null });
+    callApi({ item_name: itemName, expiration_date: null }, fetchPantryItems);
   };
   
-  const resetItemToEstimate = (name: string) => {
-    setEditing(null);
-    callApi({ item_name: name, expiration_date: null }, fetchPantryItems);
-  };
-
   const addNewItem = () => {
     if (!newItemName.trim()) return;
     const newItem: PantryItem = { 
-        name: newItemName, 
+        // Use item_name here
+        item_name: newItemName, 
         expiration_date: newItemDate, 
         is_estimate: !newItemDate,
         last_purchased: new Date().toISOString().split('T')[0]
@@ -161,11 +169,7 @@ export default function PantryManager({ isActive }) {
     setNewItemDate("");
     callApi({ item_name: newItemName, expiration_date: newItemDate || null }, manualRefetch);
   };
-
-  const removeItem = (name: string) => {
-    setItems(curr => curr.filter(i => i.name !== name));
-    callApi({ item_name: name, remove: true });
-  };
+  
 
   const list = Array.isArray(items) ? items : [];
   const expiredItems = list.filter(i => i.expiration_date && isBefore(parseISO(i.expiration_date), today));
@@ -176,7 +180,7 @@ export default function PantryManager({ isActive }) {
     if (!b.expiration_date) return -1;
     return new Date(a.expiration_date).getTime() - new Date(b.expiration_date).getTime()
   });
-
+  
   const getExpirationBadge = (date: string | null) => {
     if (!date) return null;
     const days = differenceInDays(parseISO(date), today);
@@ -201,10 +205,10 @@ export default function PantryManager({ isActive }) {
     }
 
     if (isMobileApp) {
-      return (<div className="space-y-3">{dataSet.map((item) => (<PantryItemCard key={item.name} {...item} editing={editing === item.name} onEditClick={() => { setEditing(item.name); setNewDate(item.expiration_date || ""); }} onRemoveClick={() => removeItem(item.name)} onSaveClick={updateItemExpiration} onCancelClick={() => setEditing(null)} onResetClick={() => resetItemToEstimate(item.name)} newDate={newDate} setNewDate={setNewDate} badge={getExpirationBadge(item.expiration_date)}/>))}</div>);
+      return (<div className="space-y-3">{dataSet.map((item) => (<PantryItemCard key={item.item_name} {...item} editing={editing === item.item_name} onEditClick={() => { setEditing(item.item_name); setNewDate(item.expiration_date || ""); }} onRemoveClick={() => removeItem(item.item_name)} onSaveClick={updateItemExpiration} onCancelClick={() => setEditing(null)} onResetClick={() => resetItemToEstimate(item.item_name)} newDate={newDate} setNewDate={setNewDate} badge={getExpirationBadge(item.expiration_date)}/>))}</div>);
     }
     
-    return (<table className="w-full text-sm border-collapse"><thead><tr className="bg-gray-50 text-left text-gray-600 font-semibold"><th className="p-3">Item</th><th className="p-3">Expiration Date</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr></thead><tbody>{dataSet.map((item) => (<PantryItemRow key={item.name} {...item} editing={editing === item.name} onEditClick={() => { setEditing(item.name); setNewDate(item.expiration_date || ""); }} onRemoveClick={() => removeItem(item.name)} onSaveClick={updateItemExpiration} onCancelClick={() => setEditing(null)} onResetClick={() => resetItemToEstimate(item.name)} newDate={newDate} setNewDate={setNewDate} badge={getExpirationBadge(item.expiration_date)}/>))}</tbody></table>);
+    return (<table className="w-full text-sm border-collapse"><thead><tr className="bg-gray-50 text-left text-gray-600 font-semibold"><th className="p-3">Item</th><th className="p-3">Expiration Date</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr></thead><tbody>{dataSet.map((item) => (<PantryItemRow key={item.item_name} {...item} editing={editing === item.item_name} onEditClick={() => { setEditing(item.item_name); setNewDate(item.expiration_date || ""); }} onRemoveClick={() => removeItem(item.item_name)} onSaveClick={updateItemExpiration} onCancelClick={() => setEditing(null)} onResetClick={() => resetItemToEstimate(item.item_name)} newDate={newDate} setNewDate={setNewDate} badge={getExpirationBadge(item.expiration_date)}/>))}</tbody></table>);
   };
   
   if (authLoading || dataLoading) return <Spinner />;
@@ -244,11 +248,76 @@ export default function PantryManager({ isActive }) {
   );
 }
 
-function PantryItemRow({ name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
-  return (<tr className="border-t border-gray-200 hover:bg-gray-50 transition-colors"><td className="p-3"><div className="flex items-center gap-4"><img src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff`} alt={name} className="w-12 h-12 rounded-lg object-cover bg-gray-100"/><div className="flex flex-col"><span className="font-medium text-gray-800">{name}</span>{last_purchased && <span className="text-xs text-gray-500">Purchased: {format(parseISO(last_purchased), "MMM d, yyyy")}</span>}</div></div></td><td className="p-3">{editing ? (<input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 w-full"/>) : (<div className="flex items-center gap-2"><span className="font-mono text-gray-700">{expiration_date ? format(parseISO(expiration_date), "MMM d, yyyy") : "—"}</span>{is_estimate && expiration_date && (<span title="This is an automatically generated estimate." className="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full cursor-help">ESTIMATE</span>)}</div>)}</td><td className="p-3">{badge}</td><td className="p-3 text-right">{editing ? (<div className="flex justify-end gap-2"><button onClick={onSaveClick} className="p-2 bg-green-100 text-green-600 rounded-lg hover:bg-green-200" title="Save"><Check size={16} /></button>{!is_estimate && <button onClick={onResetClick} className="p-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200" title="Reset to Estimate"><RefreshCcw size={16} /></button>}<button onClick={onCancelClick} className="p-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200" title="Cancel"><X size={16} /></button></div>) : (<div className="flex justify-end gap-2"><button onClick={onEditClick} className="p-2 text-gray-500 rounded-lg hover:bg-gray-100" title="Edit"><Edit2 size={16} /></button><button onClick={onRemoveClick} className="p-2 text-red-500 rounded-lg hover:bg-red-100" title="Mark as Used"><Trash2 size={16} /></button></div>)}</td></tr>);
+function PantryItemRow({ item_name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
+  return (
+    <tr className="border-t border-gray-200 hover:bg-gray-50 transition-colors">
+      <td className="p-3">
+        <div className="flex items-center gap-4">
+          <img src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item_name)}&background=random&color=fff`} alt={item_name} className="w-12 h-12 rounded-lg object-cover bg-gray-100"/>
+          <div className="flex flex-col">
+            <span className="font-medium text-gray-800">{item_name}</span>
+            {last_purchased && <span className="text-xs text-gray-500">Purchased: {format(parseISO(last_purchased), "MMM d, yyyy")}</span>}
+          </div>
+        </div>
+      </td>
+      <td className="p-3">
+        {editing ? (
+          <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 w-full"/>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-gray-700">{expiration_date ? format(parseISO(expiration_date), "MMM d, yyyy") : "—"}</span>
+            {is_estimate && expiration_date && (<span title="This is an automatically generated estimate." className="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full cursor-help">ESTIMATE</span>)}
+          </div>
+        )}
+      </td>
+      <td className="p-3">{badge}</td>
+      <td className="p-3 text-right">
+        {editing ? (
+          <div className="flex justify-end gap-2">
+            <button onClick={onSaveClick} className="p-2 bg-green-100 text-green-600 rounded-lg hover:bg-green-200" title="Save"><Check size={16} /></button>
+            {!is_estimate && <button onClick={onResetClick} className="p-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200" title="Reset to Estimate"><RefreshCcw size={16} /></button>}
+            <button onClick={onCancelClick} className="p-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200" title="Cancel"><X size={16} /></button>
+          </div>
+        ) : (
+          <div className="flex justify-end gap-2">
+            <button onClick={onEditClick} className="p-2 text-gray-500 rounded-lg hover:bg-gray-100" title="Edit"><Edit2 size={16} /></button>
+            <button onClick={onRemoveClick} className="p-2 text-red-500 rounded-lg hover:bg-red-100" title="Mark as Used"><Trash2 size={16} /></button>
+          </div>
+        )}
+      </td>
+    </tr>
+  );
 }
 
-function PantryItemCard({ name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
-  return (<div className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm"><div className="flex items-center gap-4"><img src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff`} alt={name} className="w-14 h-14 rounded-lg object-cover bg-gray-100"/><div className="flex-grow"><span className="font-medium text-gray-800 leading-tight">{name}</span>{last_purchased && <span className="text-xs text-gray-500 block">Purchased: {format(parseISO(last_purchased), "MMM d, yyyy")}</span>}</div><div className="flex flex-col items-end gap-2">{badge}<div className="flex gap-2"><button onClick={onEditClick} className="p-2 text-gray-500 rounded-lg hover:bg-gray-100" title="Edit"><Edit2 size={16} /></button><button onClick={onRemoveClick} className="p-2 text-red-500 rounded-lg hover:bg-red-100" title="Mark as Used"><Trash2 size={16} /></button></div></div></div>{editing && (<motion.div initial={{opacity: 0, height: 0}} animate={{opacity:1, height: 'auto'}} className="mt-3 pt-3 border-t border-gray-200"><label className="text-xs text-gray-500 block mb-1">Set Expiration Date:</label><div className="flex items-center gap-2"><input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 w-full"/><button onClick={onSaveClick} className="p-2 bg-green-100 text-green-600 rounded-lg hover:bg-green-200" title="Save"><Check size={16} /></button><button onClick={onCancelClick} className="p-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200" title="Cancel"><X size={16} /></button></div>{!is_estimate && <button onClick={onResetClick} className="text-xs text-blue-500 hover:underline mt-2 w-full text-left">Reset to estimate</button>}</motion.div>)}</div>);
+// Replace the entire PantryItemCard function
+function PantryItemCard({ item_name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm">
+      <div className="flex items-center gap-4">
+        <img src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item_name)}&background=random&color=fff`} alt={item_name} className="w-14 h-14 rounded-lg object-cover bg-gray-100"/>
+        <div className="flex-grow">
+          <span className="font-medium text-gray-800 leading-tight">{item_name}</span>
+          {last_purchased && <span className="text-xs text-gray-500 block">Purchased: {format(parseISO(last_purchased), "MMM d, yyyy")}</span>}
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          {badge}
+          <div className="flex gap-2">
+            <button onClick={onEditClick} className="p-2 text-gray-500 rounded-lg hover:bg-gray-100" title="Edit"><Edit2 size={16} /></button>
+            <button onClick={onRemoveClick} className="p-2 text-red-500 rounded-lg hover:bg-red-100" title="Mark as Used"><Trash2 size={16} /></button>
+          </div>
+        </div>
+      </div>
+      {editing && (
+        <motion.div initial={{opacity: 0, height: 0}} animate={{opacity:1, height: 'auto'}} className="mt-3 pt-3 border-t border-gray-200">
+          <label className="text-xs text-gray-500 block mb-1">Set Expiration Date:</label>
+          <div className="flex items-center gap-2">
+            <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 w-full"/>
+            <button onClick={onSaveClick} className="p-2 bg-green-100 text-green-600 rounded-lg hover:bg-green-200" title="Save"><Check size={16} /></button>
+            <button onClick={onCancelClick} className="p-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200" title="Cancel"><X size={16} /></button>
+          </div>
+          {!is_estimate && <button onClick={onResetClick} className="text-xs text-blue-500 hover:underline mt-2 w-full text-left">Reset to estimate</button>}
+        </motion.div>
+      )}
+    </div>
+  );
 }
-

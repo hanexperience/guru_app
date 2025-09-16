@@ -232,7 +232,7 @@ const CreateRecipeModal = ({ isOpen, onClose, session, onRecipeCreated, isCreato
                   </div>
                   {isPremium && (
                     <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-                      <label htmlFor="price" className="text-sm font-semibold text-purple-700">Set Price (USD)</label>
+                      <label htmlFor="price" className="text-sm font-semibold text-purple-700">Set Price (AUS)</label>
                       <input type="number" id="price" value={price} onChange={(e) => setPrice(e.target.value)} className="mt-1 w-full p-3 border border-purple-300 rounded-lg" placeholder="9.99" step="0.01" />
                     </motion.div>
                   )}
@@ -723,9 +723,9 @@ export default function CreatorPage() {
                           transition={{ duration: 0.5 }}
                           className="mb-8"
                         >
-                            <h1 className="text-4xl font-bold text-gray-800 dark:text-white flex items-center gap-3">
-                                <Crown className="text-emerald-500" />
-                                {creatorProfile ? "Creator Hub" : "Become a Creator"}
+                            <h1 className="text-4xl font-bold text-emerald-600 flex items-center gap-3">
+                              <Crown className="text-emerald-500" />
+                              {creatorProfile ? "Creator Hub" : "Become a Creator"}
                             </h1>
                             <p className="text-lg text-gray-600 dark:text-gray-400 mt-2">
                                 {creatorProfile 

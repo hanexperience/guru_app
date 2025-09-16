@@ -1,13 +1,6 @@
-import { supabase } from './supabaseClient'; // Make sure you have a file that exports your supabase client
+import { supabase } from './supabaseClient';
 import toast from 'react-hot-toast';
 
-/**
- * Follows or unfollows a user based on the current follow state.
- * @param followingId - The ID of the user to be followed/unfollowed.
- * @param followerId - The ID of the current user performing the action.
- * @param wasFollowing - A boolean indicating if the user was being followed before the click.
- * @returns {Promise<boolean>} - True for success, false for failure.
- */
 export const toggleFollowUser = async (
   followingId: string,
   followerId: string,
@@ -15,8 +8,7 @@ export const toggleFollowUser = async (
 ): Promise<boolean> => {
   try {
     if (wasFollowing) {
-      // --- UNFOLLOW LOGIC ---
-      // If they were already being followed, delete the relationship.
+      // --- UNFOLLOW LOGIC (This part is fine) ---
       const { error } = await supabase
         .from('user_follows')
         .delete()
@@ -27,15 +19,23 @@ export const toggleFollowUser = async (
       toast.success('Unfollowed user.');
 
     } else {
-      // --- FOLLOW LOGIC ---
-      // If they were not being followed, create a new relationship.
+      // --- MODIFIED FOLLOW LOGIC (The Fix) ---
+      // We use 'upsert' with 'ignoreDuplicates: true'.
+      // This tells Supabase to attempt an insert, but if a row with the
+      // same primary key already exists, do nothing and do not return an error.
       const { error } = await supabase
         .from('user_follows')
-        .insert({
-          follower_id: followerId,
-          following_id: followingId,
-        });
-      
+        .upsert(
+          {
+            follower_id: followerId,
+            following_id: followingId,
+          },
+          {
+            onConflict: 'follower_id, following_id', // Specify the primary key columns
+            ignoreDuplicates: true, // This is the key change
+          }
+        );
+
       if (error) throw error;
       toast.success('Followed user!');
     }

@@ -65,33 +65,33 @@ export default function CookbookPage() {
   const [purchasedRecipeIds, setPurchasedRecipeIds] = useState<string[]>([]);
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
-  const fetchAllCookbookData = useCallback(async () => {
+
+const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
+    
+    console.log("Fetching cookbook data for userId:", userId, "Type:", typeof userId);
 
     try {
-      console.log("Attempting to call RPC: get_my_cookbook");
-      console.log("With arguments:", { p_user_id: userId });
       const [
         cookbookResult,
         communityMealsResult,
         followingMealsResult,
-        followingUsersResult,
+        followingUsersResult, // This will be our single source of truth
         recommendedUsersResult,
         ratingsResult,
-        followingListResult,
         purchasesResult,
         creatorStatusResult
       ] = await Promise.allSettled([ 
         supabase.rpc('get_my_cookbook', { p_user_id: userId }),
         supabase.rpc('get_top_liked_meals', { limit_count: 20 }),
         supabase.rpc('get_following_meals', { follower_id_param: userId }),
+        // We fetch the full user data only once here
         supabase.rpc('get_following_list', { current_user_id: userId }),
         supabase.rpc('get_recommended_users', { current_user_id: userId }),
         supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId),
-        supabase.from('user_follows').select('following_id').eq('follower_id', userId),
+        // The second, redundant query for user_follows is removed
         supabase.from('recipe_purchases').select('recipe_id').eq('user_id', userId),
-        // FIX: This query was missing
         supabase.from('creators').select('id').eq('user_id', userId).eq('is_verified', true).single(),
       ]);
       if (cookbookResult.status === 'fulfilled' && !cookbookResult.value.error) {
@@ -103,9 +103,18 @@ export default function CookbookPage() {
       if (followingMealsResult.status === 'fulfilled' && !followingMealsResult.value.error) {
         setFollowingMeals(followingMealsResult.value.data || []);
       }
+
+      // This is the new, corrected logic
       if (followingUsersResult.status === 'fulfilled' && !followingUsersResult.value.error) {
-        setFollowingUsers(followingUsersResult.value.data || []);
+        const followingUsersData = followingUsersResult.value.data || [];
+        // 1. Set the state for displaying the user profiles
+        setFollowingUsers(followingUsersData);
+        // 2. Derive the list of IDs from the same data to be used by our follow/unfollow logic
+        setFollowingList(followingUsersData.map(user => user.id));
       }
+
+      // ... (handling for all other results remains the same)
+
       if (recommendedUsersResult.status === 'fulfilled' && !recommendedUsersResult.value.error) {
         setRecommendedUsers(recommendedUsersResult.value.data || []);
       }
@@ -116,16 +125,10 @@ export default function CookbookPage() {
           }, {});
           setMealRatings(ratingsMap);
       }
-      if (followingListResult.status === 'fulfilled' && !followingListResult.value.error) {
-          setFollowingList(followingListResult.value.data.map(f => f.following_id));
+      if (purchasesResult.status === 'fulfilled' && !purchasesResult.value.error) {
+          const ids = purchasesResult.value.data.map(p => String(p.recipe_id));
+          setPurchasedRecipeIds(ids);
       }
-        if (purchasesResult.status === 'fulfilled' && !purchasesResult.value.error) {
-            // FIX 2: Ensure the IDs are mapped to strings
-            const ids = purchasesResult.value.data.map(p => String(p.recipe_id));
-            setPurchasedRecipeIds(ids);
-            console.log("✅ Fetched purchased recipe IDs:", ids); 
-
-        }
       if (creatorStatusResult.status === 'fulfilled' && creatorStatusResult.value.data) {
         setIsCreator(true);
       }
@@ -136,7 +139,8 @@ export default function CookbookPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [userId]);
+}, [userId]);
+
 
     useEffect(() => {
     setRefreshCookbook(() => fetchAllCookbookData);
@@ -158,14 +162,21 @@ export default function CookbookPage() {
     setIsCookingModalOpen(false);
     setSelectedMeal(null);
     };
-  const handleAuthorClick = async (author) => {
-    if (!author) return;
+const handleAuthorClick = async (author) => {
+    // Guard against clicks on meals with no author
+    if (!author || !author.id) {
+        toast.error("Author information is not available for this meal.");
+        return;
+    }
+
+    // 1. Open the modal and set the initial, partial data so the user sees something immediately.
     setIsProfileModalOpen(true);
     setIsAuthorDetailsLoading(true);
     setSelectedUser(author);
-    setAuthorMeals([]);
+    setAuthorMeals([]); // Clear out previous user's meals
 
     try {
+        // 2. Fetch all the missing details in parallel.
         const [statsResult, mealsResult] = await Promise.all([
             supabase.rpc('get_user_profile_stats', { user_id_param: author.id }),
             supabase.rpc('get_meals_by_author', { author_id_param: author.id, limit_count: 4 })
@@ -174,15 +185,25 @@ export default function CookbookPage() {
         if (statsResult.error) throw statsResult.error;
         if (mealsResult.error) throw mealsResult.error;
 
-        setSelectedUser(prev => ({ ...prev, ...statsResult.data }));
+        // 3. THIS IS THE FIX: Create a new, complete object by merging the initial
+        //    'author' data with the freshly fetched 'stats' data.
+        const completeUser = {
+            ...author,
+            ...statsResult.data
+        };
+        
+        // 4. Update the state once with the complete, final data.
+        setSelectedUser(completeUser);
         setAuthorMeals(mealsResult.data || []);
+
     } catch (error) {
         toast.error("Could not load this user's profile.");
+        // Close the modal on error to prevent showing an empty/broken state
+        setIsProfileModalOpen(false);
     } finally {
         setIsAuthorDetailsLoading(false);
     }
-  };
-
+};
     useEffect(() => {
     const purchaseStatus = searchParams.get('purchase');
 
@@ -231,6 +252,54 @@ const handlePurchase = async (recipeId: number | string, recipeName: string) => 
   }
 };
 
+const handleMealImageUpdate = async (mealId: string, newImageUrl: string) => {
+    // --- Step 1: OPTIMISTIC UI UPDATE ---
+    // This provides the instant visual feedback for the open modal and the lists.
+
+    // Update the meal inside the currently open modal
+    setSelectedMeal(prevMeal => 
+        prevMeal && prevMeal.id === mealId ? { ...prevMeal, image: newImageUrl } : prevMeal
+    );
+
+    // Update the meal in your main data lists
+    const updateMealInList = (list: Meal[]) => 
+        list.map(meal => 
+            meal.id === mealId ? { ...meal, image: newImageUrl } : meal
+        );
+
+    setCookbookMeals(updateMealInList);
+    setCommunityMeals(updateMealInList);
+    setFollowingMeals(updateMealInList);
+
+    // --- Step 2: SAVE TO DATABASE ---
+    // We use the same secure update flow we built before.
+    const toastId = toast.loading("Saving image...");
+    try {
+        // NOTE: This assumes you have an edge function for updating a meal's image.
+        // We can reuse the one from the meal planner if it's generic enough,
+        // or you might have a specific one for cookbook meals.
+        const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json', 
+                'Authorization': `Bearer ${session.access_token}`
+            },
+            body: JSON.stringify({ mealId, newImageUrl }),
+        });
+        
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.error || "Failed to save image.");
+        }
+        
+        toast.success("Image saved!", { id: toastId });
+        
+    } catch (error) {
+        toast.error(`Save failed: ${error.message}`, { id: toastId });
+        // If the save fails, you might want to revert the optimistic update
+        // by calling fetchAllCookbookData() here.
+    }
+};
 
 async function getFontEmbedCss() {
   try {
@@ -282,23 +351,36 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
     }
 };
   
-  const handleFollowToggle = async (userIdToToggle: string) => {
+const handleFollowToggle = async (userIdToToggle: string) => {
+    // --- THIS IS THE FIX ---
+    // Add this check at the very top of the function.
+    if (!userIdToToggle) {
+      console.error("Follow failed: No user ID was provided to the handler.");
+      toast.error("Could not follow user: User ID is missing.");
+      return; // Stop the function here if the ID is null or undefined
+    }
+    // --- END OF FIX ---
+
     if (!userId || isFollowLoading) return;
 
     setIsFollowLoading(true);
     const wasFollowing = followingList.includes(userIdToToggle);
 
+    // This is the optimistic UI update
     setFollowingList(prev => wasFollowing ? prev.filter(id => id !== userIdToToggle) : [...prev, userIdToToggle]);
 
     const success = await toggleFollowUser(userIdToToggle, userId, wasFollowing);
 
     if (success) {
+        // On success, refetch all data to confirm the change
         await fetchAllCookbookData();
     } else {
+        // On failure, revert the optimistic UI update
         setFollowingList(prev => wasFollowing ? [...prev, userIdToToggle] : prev.filter(id => id !== userIdToToggle));
     }
     setIsFollowLoading(false);
-  };  
+};
+
 
   if (sessionLoading || !userId) {
     return <div className="flex items-center justify-center h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
@@ -352,7 +434,7 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
         meal={selectedMeal}
         onClose={handleCloseCookingModal}
         session={session}
-        onMealImageUpdate={() => fetchAllCookbookData()}
+        onMealImageUpdate={handleMealImageUpdate}
         />
       <UserProfileModal
         author={selectedUser}

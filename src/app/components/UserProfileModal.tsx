@@ -48,6 +48,9 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
   recentMeals = [],
   onGoToAuthorPage,
 }) => {
+
+  console.log("UserProfileModal rendered. isFollowLoading prop:", isFollowLoading);
+
   if (!author || !isOpen) return null;
 
   return (

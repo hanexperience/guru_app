@@ -19,15 +19,15 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    // --- Keep all your validation logic ---
     if (!file.type.startsWith('image/')) {
       toast.error('Only image files are allowed.');
       return;
     }
-
     if (file.size > 2 * 1024 * 1024) { // 2MB limit
       toast.error('File size must be less than 2MB.');
       return;
@@ -35,29 +35,24 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
     
     setIsLoading(true);
     const toastId = toast.loading('Uploading image...');
-
     const filePath = `meal_photos/${mealId}/${Date.now()}_${file.name}`;
 
     try {
+      // 1. Upload the file to storage
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('meal-images')
         .upload(filePath, file);
 
       if (uploadError) throw uploadError;
 
+      // 2. Get the public URL
       const { data: publicUrlData } = supabase.storage
         .from('meal-images')
         .getPublicUrl(filePath);
-
+        
       const publicUrl = publicUrlData.publicUrl;
 
-      const { error: updateError } = await supabase
-        .from('meals')
-        .update({ image: publicUrl })
-        .eq('id', mealId);
-
-      if (updateError) throw updateError;
-      
+      // 3. Pass the URL to the parent and show success. The parent will handle the DB update.
       onUploadSuccess(publicUrl);
       toast.success('Image uploaded successfully!', { id: toastId });
 
@@ -68,7 +63,6 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
       setIsLoading(false);
     }
   };
-
   // Define styles based on the variant prop
   const buttonStyles = {
     card: {

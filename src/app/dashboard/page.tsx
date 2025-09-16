@@ -1,5 +1,4 @@
 // page.tsx
-
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,16 +22,16 @@ import moment from "moment";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
-import MyCookbookCard from "../components/MyCookbookCard"; 
+import MyCookbookCard from "../components/MyCookbookCard";
 import { toast } from "react-hot-toast";
 import { useUserData } from "@/contexts/UserDataContext";
 
 const dashboardTourSteps: TourStep[] = [
     { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-    { emoji: "💡", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
-    { emoji: "📊", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
-    { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
-    { emoji: "🚀", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
+    { emoji: "🚀", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
+    { emoji: "📈", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
+    { emoji: "🎁", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
+    { emoji: "🎉", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
 ];
 
 const features = [
@@ -96,9 +95,10 @@ export default function Dashboard() {
   const [experiences, setExperiences] = useState([]);
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
-  const [userLocation, setUserLocation] = useState(null);  
+  const [userLocation, setUserLocation] = useState(null);
   const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
-
+  
+  // Conditionally set upCompleted based on mobile vs desktop
   const setupCompleted = isMobileApp
     ? onboardingComplete
     : onboardingComplete && ((extensionInstalled && totalInvoices > 0) || postOnboardingSkipped);
@@ -136,7 +136,7 @@ export default function Dashboard() {
     }
   }, [userId]);
 
-    const handleSetupSkipped = async () => {
+  const handleSetupSkipped = async () => {
     if (!userId) return;
     const toastId = "skipping-toast";
     toast.loading("Saving your preference...", { id: toastId });
@@ -149,7 +149,6 @@ export default function Dashboard() {
       
       toast.success("Preference saved!", { id: toastId, duration: 2000 });
       
-      // Refresh the dashboard data to reflect the change and switch views
       await loadDashboardData();
     } catch (error: any) {
       toast.error(`Error: ${error.message}`, { id: toastId });
@@ -165,6 +164,13 @@ export default function Dashboard() {
     }
     loadDashboardData();
   }, [userId, sessionLoading, loadDashboardData]);
+
+useEffect(() => {
+
+  if (isMobileApp && !isSetupLoading && !onboardingComplete) {
+    router.replace('/grocery-onboarding');
+  }
+}, [isMobileApp, isSetupLoading, onboardingComplete, router]);
 
   useEffect(() => {
     if (setupCompleted && !hasSeenTour && !isSetupLoading) {
@@ -219,15 +225,6 @@ export default function Dashboard() {
     return () => window.removeEventListener("message", handleExtensionMessage);
   }, [isMobileApp]);
 
-  useEffect(() => {
-    if (sessionLoading) return;
-    const hasRedirected = localStorage.getItem('postSetupRedirectComplete');
-    if (setupCompleted && !hasRedirected) {
-      localStorage.setItem('postSetupRedirectComplete', 'true');
-      router.push('/smart_groceries');
-    }
-  }, [setupCompleted, sessionLoading, router]);
-
   const handleSubscribe = async () => { /* ... implementation ... */ };
   const handleManageSubscription = async () => { /* ... implementation ... */ };
   
@@ -266,6 +263,17 @@ export default function Dashboard() {
         <Loader size={48} className="animate-spin text-emerald-500" />
       </div>
     );
+  }
+
+  // If on mobile and onboarding is not complete, redirect happens in useEffect.
+  // We can just return a loading screen here.
+  if (isMobileApp && !onboardingComplete) {
+      return (
+          <div className={`fixed inset-0 flex flex-col items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+              <Loader size={48} className="animate-spin text-emerald-500 mb-4" />
+              <p className={`text-lg font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Redirecting to setup...</p>
+          </div>
+      );
   }
 
   return (
@@ -308,29 +316,23 @@ export default function Dashboard() {
                 exit={{ opacity: 0, y: -20 }}
               >
                 <div className="max-w-4xl mx-auto p-4 md:p-6">
-                  <h1 className="text-3xl font-bold mb-2">
-                    Welcome, {userNickname || "Explorer"}!
-                  </h1>
-                  <p className={`mb-8 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
-                    Let's complete a few quick steps to unlock your personalized dashboard.
-                  </p>
+
                   <SmartSetupSteps
                     userId={userId}
                     extensionInstalled={extensionInstalled}
                     invoicesUploaded={totalInvoices > 0}
                     onboardingComplete={onboardingComplete}
-                    isMobileView={isMobileApp}
                     onUploadClick={loadDashboardData}
                     onSkip={handleSetupSkipped}
                   />
                 </div>
               </motion.div>
             ) : (
-              <motion.div 
-                key="dashboard" 
-                initial={{ opacity: 0 }} 
-                animate={{ opacity: 1 }} 
-                exit={{ opacity: 0 }} 
+              <motion.div
+                key="dashboard"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 className="max-w-5xl mx-auto p-4 md:p-6"
               >
                 {/* REVISED HEADER SECTION START */}
@@ -364,8 +366,8 @@ export default function Dashboard() {
                   <StatsSection totalInvoices={totalInvoices} totalGroceryItems={totalGroceryItems} />
                 </div>
                 <div className="my-8">
-                  <PriceAlerts 
-                    theme={theme} 
+                  <PriceAlerts
+                    theme={theme}
                     onAlertsLoaded={handleAlertsLoaded}
                     selectedItems={selectedItems}
                     onQuantityChange={handleQuantityChange}

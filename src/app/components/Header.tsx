@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
-  ListChecks, Salad, Backpack, User, BookOpenText
+  ListChecks, Salad, Backpack, User, BookOpenText, Crown // FIX: Import Crown icon
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -34,11 +34,9 @@ interface NavBarProps {
 }
 
 export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt }: NavBarProps) {
-  console.log("Header component received subscriptionStatus:", subscriptionStatus);
-
   const router = useRouter();
   const pathname = usePathname();
-  const { toggleCart, selectedItems, currentSessionSavings } = useCart(); // MODIFIED
+  const { toggleCart, selectedItems, currentSessionSavings } = useCart();
   const isMobileApp = useIsMobileApp();
   const cartCount = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
   const [cartBounce, setCartBounce] = React.useState(false);
@@ -47,6 +45,47 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [listCount, setListCount] = useState(0);
   const { toggleChat } = useChat();
   const [isRedirecting, setIsRedirecting] = useState(false);
+  
+  // FIX: Added state to track if the user is a verified creator
+  const [isCreator, setIsCreator] = useState(false);
+
+  // FIX: useEffect to check the user's creator status
+  useEffect(() => {
+    const checkCreatorStatus = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: creatorData, error } = await supabase
+          .from('creators')
+          .select('is_verified')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+        if (error) {
+          console.error("Header error fetching creator status:", error.message);
+        }
+        
+        // Set state to true only if the user has a record and is_verified is true
+        setIsCreator(creatorData?.is_verified || false);
+      } else {
+        // If there's no user, they can't be a creator
+        setIsCreator(false);
+      }
+    };
+
+    checkCreatorStatus();
+    
+    // Re-check status on login/logout
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        checkCreatorStatus();
+      }
+    });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
 
   useEffect(() => {
     const fetchListCount = async () => {
@@ -65,7 +104,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       }
     };
     
-    // Fetch the count when the component mounts and on login/logout
     fetchListCount();
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
@@ -111,53 +149,42 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const isTrialing = subscriptionStatus === 'trialing';
   const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
 
-const getPremiumTooltip = () => {
-  // If the user has an active subscription, show "Premium User"
-  if (isSubscribed) {
-    return "Premium User";
-  }
-  
-
-  // For everyone else (trial ended or never subscribed), show "Go Premium!"
-  return "Go Premium!";
-};
-
- const handlePremiumClick = async () => {
+  const getPremiumTooltip = () => {
     if (isSubscribed) {
-      // For active subscribers, trigger the customer portal session
-      try {
-        const currentUser = await supabase.auth.getUser();
-        const userId = currentUser.data?.user?.id;
-        const userEmail = currentUser.data?.user?.email;
-
-        if (userId) {
-          const response = await fetch(`${API_URL}/create-customer-portal-session`, { // ✅ Ensure API_URL is used here
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: userId }),
-            credentials: "include",
-          });
-          const data = await response.json();
-          if (response.ok && data.url) {
-            window.location.href = data.url; // Redirect to Stripe Customer Portal
-          } else {
-            console.error('Failed to get Stripe Customer Portal URL:', data.error);
-            // Optionally show an error message to the user
-          }
-        } else {
-          console.error("User ID not available for customer portal.");
-          router.push("/auth/login");
-        }
-      } catch (error) {
-        console.error("Error creating customer portal session:", error);
-      }
-    } else {
-      setShowUpgradePopup(true);
+      return "Premium User";
     }
-    // (Implementation unchanged)
+    return "Go Premium!";
   };
 
-const handleUpgradeNowClick = async () => {
+  const handlePremiumClick = async () => {
+      if (isSubscribed) {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session) {
+            const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+              method: 'POST',
+              headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.access_token}`
+               },
+              body: JSON.stringify({ return_url: window.location.href }),
+            });
+            const data = await response.json();
+            if (response.ok && data.url) {
+              window.location.href = data.url;
+            } else {
+              toast.error(data.error || 'Failed to open billing page.');
+            }
+          }
+        } catch (error) {
+          toast.error('Could not connect to billing.');
+        }
+      } else {
+        setShowUpgradePopup(true);
+      }
+  };
+
+  const handleUpgradeNowClick = async () => {
     setShowUpgradePopup(false);
     setIsRedirecting(true);
 
@@ -172,7 +199,7 @@ const handleUpgradeNowClick = async () => {
             'Authorization': `Bearer ${session.access_token}`,
         };
 
-        const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create-checkout-session`, {
+        const response = await fetch(`${API_URL}/create-checkout-session`, {
             method: 'POST',
             headers: headers,
             body: JSON.stringify({}), 
@@ -181,51 +208,36 @@ const handleUpgradeNowClick = async () => {
         const data = await response.json();
       
         if (response.ok && data.url) {
-            // 2. Check if the app is running on a native mobile platform
-            if (Capacitor.isNativePlatform()) {
-                // Mobile-specific logic
+            if (isMobileApp) { // useIsMobileApp hook determines this
                 await Browser.open({ url: data.url });
             } else {
-                // Web-specific logic for desktop browsers
                 window.location.href = data.url;
             }
-            setIsRedirecting(false);
-
         } else {
             throw new Error(data.error || 'Failed to create a checkout session.');
         }
     } catch (error: any) {
-        console.error("Error creating Stripe checkout session:", error);
-        alert(`Failed to start subscription: ${error.message}`);
-        setIsRedirecting(false);
+        toast.error(`Failed to start subscription: ${error.message}`);
+    } finally {
+      setIsRedirecting(false);
     }
-};
+  };
 
-  const navItems = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
-    { href: "/smart_groceries", label: "Grocery Hub", icon: ShoppingBasket },
-    { href: "/nutrition_dashboard", label: "Prep", icon: Salad },
+  const mobileNavItems = [
+    { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
+    { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
+    { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
+    { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
     { href: "/rewards", label: "Rewards", icon: Award },
-    { href: "/profile", label: "Profile", icon: User },
-    { href: "/journeypage", label: "Insights", icon: BarChart2 },
   ];
 
-  // 2. Create a new array for mobile navigation
-const mobileNavItems = [
-  { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
-  { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
-   { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
-  { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
-  { href: "/rewards", label: "Rewards", icon: Award },
-
-
-];
   return (
     <>
       <nav className="fixed top-0 w-full backdrop-blur-md z-40" style={{
         backgroundColor: theme === "dark" ? "rgba(17,24,39,0.75)" : "rgba(255,255,255,0.75)",
+        borderBottom: `1px solid ${theme === 'dark' ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.75)'}`
       }}>
-        <div className="max-w-7xl mx-auto flex items-center justify-between px-10 py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3">
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -240,41 +252,36 @@ const mobileNavItems = [
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 onClick={handlePremiumClick}
-                // FIX: Simplified class names to always account for text
                 className={`relative flex items-center justify-center p-2 px-3 transition-colors group rounded-full ${
                   isSubscribed 
-                  ? "bg-purple-600 hover:bg-purple-700" // Style for active subscribers
-                  : "bg-emerald-500 hover:bg-emerald-600" // Style for trialing or inactive
+                  ? "bg-purple-600 hover:bg-purple-700"
+                  : "bg-emerald-500 hover:bg-emerald-600"
                 }`}
                 title={getPremiumTooltip()}
               >
-                {/* This "days left" badge logic remains correct and unchanged */}
                 {isTrialing && daysLeft !== null && daysLeft > 0 && (
                     <motion.span
-                    key={daysLeft}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="absolute top-7 text-xs font-bold bg-yellow-400 text-gray-900 rounded-full px-2 py-0.5 whitespace-nowrap"
+                      key={daysLeft}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="absolute -top-2 -right-2 text-xs font-bold bg-yellow-400 text-gray-900 rounded-full px-1.5 py-0.5"
                     >
-                    {daysLeft} day{daysLeft !== 1 ? 's' : ''} left
+                      {daysLeft}
                     </motion.span>
                 )}
 
                 <Zap size={20} className="text-white flex-shrink-0" />
                 
-                {/* FIX: Replaced the text logic to match your new requirements */}
-                <span className="ml-1.5 text-sm font-bold text-white whitespace-nowrap">
-                  {isSubscribed ? "Premium User" : "Go Premium"}
+                <span className="hidden sm:inline ml-1.5 text-sm font-bold text-white whitespace-nowrap">
+                  {isSubscribed ? "Premium" : "Go Premium"}
                 </span>
 
-                {/* The tooltip can remain for hover information */}
-                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
                   {getPremiumTooltip()}
                 </div>
               </motion.button>
-            {/* --- Desktop-Only Icons --- */}
+              
             <div className="hidden lg:flex items-center space-x-2 sm:space-x-4">
               <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
                 {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
@@ -282,45 +289,57 @@ const mobileNavItems = [
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>
                 <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               </motion.button>
-                            <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
+              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
                 <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               </motion.button>
             </div>
             
-                        {isMobileApp && (
+            {isMobileApp && (
               <motion.button
-              whileHover={{ scale: 1.05 }}
-              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
-              onClick={() => router.push("/dashboard")}
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                onClick={() => router.push("/dashboard")}
               >
-              <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               </motion.button>
             )}
-                                    {isMobileApp && (
+            {isMobileApp && (
               <motion.button
-              whileHover={{ scale: 1.05 }}
-              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
-              onClick={() => router.push("/profile")}
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                onClick={() => router.push("/profile")}
               >
-              <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+              </motion.button>
+            )}
+            {isMobileApp && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                onClick={() => router.push("/journeypage")}
+              >
+                <Backpack size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               </motion.button>
             )}
 
-                        {isMobileApp && (
+            {/* FIX: Conditionally render the Creator Hub icon for creators on the mobile app */}
+            {isMobileApp && isCreator && (
               <motion.button
-              whileHover={{ scale: 1.05 }}
-              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
-              onClick={() => router.push("/journeypage")}
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                onClick={() => router.push("/creator")}
+                title="Creator Hub"
               >
-              <Backpack size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                <Crown size={20} className={theme === "dark" ? "text-amber-300" : "text-amber-500"} />
               </motion.button>
             )}
+            
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={toggleCart}
-              animate={cartBounce ? { boxShadow: "0 0 10px 2px #22c55e" } : { boxShadow: "none" }}
-              transition={{ duration: 0.6 }}
-              className={`relative flex items-center p-2 rounded-full transition-colors ${
+              animate={cartBounce ? { y: -2 } : { y: 0 }}
+              transition={{ type: "spring", stiffness: 500, damping: 15 }}
+              className={`relative p-2 rounded-full transition-colors ${
                 cartCount > 0 ? "bg-green-500 hover:bg-green-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-700"
               }`}
             >
@@ -330,36 +349,35 @@ const mobileNavItems = [
                 <ShoppingCart size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               )}
               {cartCount > 0 && (
-                <motion.span key={cartCount} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.3 }} className="ml-1 text-sm">
+                <motion.span 
+                  key={cartCount} 
+                  initial={{ scale: 0 }} 
+                  animate={{ scale: 1 }} 
+                  className="absolute -top-1 -right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full"
+                >
                   {cartCount}
                 </motion.span>
               )}
               
-              {/* NEW: Display current session savings next to cart count on mobile */}
               {isMobileApp && currentSessionSavings > 0 && (
                 <motion.span
                   key={`savings-${currentSessionSavings}`}
                   initial={{ x: 10, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
-                  transition={{ duration: 0.3 }}
-                  className="absolute -bottom-2 -left-2 bg-yellow-400 text-yellow-900 text-[0.6rem] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap shadow"
+                  className="absolute -bottom-2 -left-2 bg-yellow-400 text-yellow-900 text-[0.6rem] font-bold px-1.5 py-0.5 rounded-full shadow"
                 >
                   Save ${currentSessionSavings.toFixed(2)}
                 </motion.span>
               )}
             </motion.button>
 
-
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-700" onClick={handleSignOut} title="Sign Out">
               <LogOut size={20} className={theme === "dark" ? "text-red-400" : "text-red-600"} />
             </motion.button>
-
-                      
           </div>
         </div>
       </nav>
 
-      {/* --- 3. Update the Mobile Navigation Bar --- */}
       <nav className="lg:hidden fixed bottom-0 w-full border-t z-40"
         style={{
           backgroundColor: theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(255, 255, 255)',
@@ -369,13 +387,11 @@ const mobileNavItems = [
         <div className="flex justify-around items-center h-16">
           {mobileNavItems.map((item) => {
             const isActive = pathname === item.href;
-            const handleClick = item.action ? item.action : () => router.push(item.href);
-
             const isListsIcon = item.href === '/shopping-lists';
             return (
               <button
                 key={item.label}
-                onClick={handleClick}
+                onClick={() => router.push(item.href)}
                 className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
                   isActive
                     ? 'text-emerald-500'
@@ -385,7 +401,6 @@ const mobileNavItems = [
                 <item.icon size={24} strokeWidth={isActive ? 2.5 : 2} />
                 <span className="text-xs font-medium mt-1">{item.label}</span>
                 
-                {/* Add the badge to the "My Lists" icon */}
                 {isListsIcon && listCount > 0 && (
                   <motion.div
                     key={listCount}
@@ -401,7 +416,6 @@ const mobileNavItems = [
           })}
         </div>
       </nav>
-
 
       <UpgradePopup
         isOpen={showUpgradePopup}

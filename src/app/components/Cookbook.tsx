@@ -377,7 +377,6 @@ const Cookbook: React.FC<CookbookProps> = ({
                     <motion.button whileHover={{ scale: 1.05 }} onClick={() => searchTerm ? setSearchTerm('') : setActiveView('community')} className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-2xl font-semibold shadow-lg">{searchTerm ? 'Clear Search' : 'Discover Recipes'}</motion.button>
                 </motion.div>
             )}
-            <UserProfileModal author={selectedAuthor} isOpen={isProfileModalOpen} onClose={() => setIsProfileModalOpen(false)} /* ... all other props ... */ />
 
             {/* ADD THIS AT THE END: The call to the new modal */}
             <CreateRecipeModal

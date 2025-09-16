@@ -7,10 +7,11 @@ import { supabase } from '@/lib/supabaseClient';
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import type { GroceryItem, SelectedItem, SideCartProps as ExternalSideCartProps, Vendor } from './types'; // Adjust import paths
+// FIX: Added `adjustCurrentSessionSavings` to the import from `useCart`.
 import { useCart } from '@/contexts/CartContext'; 
 import { Settings, Trash2 } from 'lucide-react';
-import { useCredits } from '@/contexts/CreditsContext'; // Import useCredits
-import CreditsDisplay from '../components/CreditsDisplay'; // Import CreditsDisplay
+import { useCredits } from '@/contexts/CreditsContext'; 
+import CreditsDisplay from '../components/CreditsDisplay';
 import toast from 'react-hot-toast';
 
 // --- TYPE DEFINITIONS (from original SideCart) ---
@@ -71,9 +72,8 @@ export default function MobileSideCart(props: MobileSideCartProps) {
 
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser } = useCredits();
 
-  const isDark = false; // Assuming a light theme for mobile cart for now
+  const isDark = false; 
 
-  // --- STATE MANAGEMENT (from original SideCart) ---
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
@@ -83,12 +83,11 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
   const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet', 'budget', 'allergies']);
   const [appliedSwaps, setAppliedSwaps] = useState<Record<number, { replacement_db_id: number; price: number, replacement_vendor_sku: string }>>({});
-  const { handleSwap } = useCart();
-  // State for the save list feature
+  // FIX: Added `adjustCurrentSessionSavings` to the import from `useCart`.
+  const { handleSwap, adjustCurrentSessionSavings } = useCart();
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // --- MEMOIZED HOOKS & HELPERS (from original SideCart) ---
   const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
     const foundInGrocery = groceryItems.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
@@ -98,8 +97,6 @@ export default function MobileSideCart(props: MobileSideCartProps) {
             if (rec.original_item.db_id === target_db_id) {
                 return { ...rec.original_item, item_name: rec.original_item.name };
             }
-            // FIX: The lookup for an alternative item was failing here.
-            // It was looking for `a.db_id`, but the alternative item object has an `id` property.
             const altMatch = rec.alternatives.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
             if (altMatch) {
                 return { ...altMatch, item_name: altMatch.name };
@@ -145,17 +142,14 @@ export default function MobileSideCart(props: MobileSideCartProps) {
       return 'none';
   };
 
-  // Refactored logic for filtering cart entries
   const filteredCartEntries = useMemo(() => cartEntries.filter(({ db_id }) => {
     const item = getItemData(db_id);
     if (vendorFilter === 'all') return true;
     
     const store = getItemStore(item);
-    // An item is included if its store matches the filter, or if it's available at both stores.
     return store === vendorFilter || store === 'both';
   }), [cartEntries, getItemData, vendorFilter]);
   
-  // Refactored logic for filtering recommendations
   const filteredRecommendations = useMemo(() => {
     return analysis?.recommendations?.filter(rec => {
       const originalItem = getItemData(rec.original_item.db_id);
@@ -170,7 +164,6 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const cartTotal = useMemo(() => filteredCartEntries.reduce((sum, { price, quantity }) => sum + (price * quantity), 0), [filteredCartEntries]);
   const itemCount = useMemo(() => filteredCartEntries.reduce((sum, { quantity }) => sum + quantity, 0), [filteredCartEntries]);
 
-  // --- LOGIC FUNCTIONS (from original SideCart) ---
   const hideRecommendationsPanel = () => setIsRecsPanelVisible(false);
   const toggleAxis = (axis: Axis) => setSelectedAxes(prev => prev.includes(axis) ? prev.filter(a => a !== axis) : [...prev, axis]);
   
@@ -233,9 +226,8 @@ async function handleAnalyze() {
 
         if (resultData && resultData.recommendations) {
             const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
-            // FIX: This section was trying to use `alt.db_id` which was undefined.
             const newProductsForContext: GroceryItem[] = allAlternatives.map((alt: AlternativeFromAnalysis) => ({
-                id: (alt as any).db_id || (alt as any).id, // Correctly access the ID
+                id: (alt as any).db_id || (alt as any).id,
                 item_name: alt.name,
                 price: alt.price,
                 vendor: alt.store,
@@ -261,31 +253,24 @@ async function handleAnalyze() {
 
 
 async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
-    console.log('[Debug] onAcceptSwap called in MobileSideCart.tsx', { originalItem, replacementAlternative });
     if (!analysis || !analysis.analysisId) {
-        console.log('[Debug] onAcceptSwap returning early: no analysis or analysisId.');
         return;
     }
 
     const originalDbId = originalItem.db_id;
-
-    // FIX: The replacement item's ID might be in an 'id' property instead of 'db_id'.
     const replacementDbId = (replacementAlternative as any).db_id || (replacementAlternative as any).id;
 
     if (!replacementDbId) {
-        console.error("[Debug] CRITICAL: replacementDbId is undefined. The alternative item object is missing its ID. Object:", replacementAlternative);
+        console.error("CRITICAL: replacementDbId is undefined. The alternative item object is missing its ID.", replacementAlternative);
         return;
     }
 
     const originalCartItem = selectedItems[originalDbId];
     if (!originalCartItem) {
-        console.log(`[Debug] onAcceptSwap returning early: originalCartItem with ID ${originalDbId} not found in selectedItems.`, selectedItems);
         return;
     }
 
     const quantityToSwap = originalCartItem.quantity;
-    console.log(`[Debug] Calling onSwap with: originalId=${originalDbId}, replacementId=${replacementDbId}, price=${replacementAlternative.price}, qty=${quantityToSwap}`);
-
     onSwap(originalDbId, replacementDbId, replacementAlternative.price, quantityToSwap);
 
     const newSwapInfo = {
@@ -319,61 +304,7 @@ async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementA
     }
 }
 
-// REPLACE your existing handleSwapBack function with this one
-
-async function handleSwapBack(originalItemDbId: number) {
-    console.log(`[Debug] handleSwapBack called in MobileSideCart.tsx for original ID: ${originalItemDbId}`); // <-- ADD DEBUG
-    if (!analysis || !analysis.analysisId) {
-        console.log('[Debug] handleSwapBack returning early: no analysis or analysisId.'); // <-- ADD DEBUG
-        return;
-    }
-    const swapToUndo = appliedSwaps[originalItemDbId];
-    const recommendation = analysis.recommendations.find(rec => rec.original_item.db_id === originalItemDbId);
-    if (!swapToUndo || !recommendation) {
-        console.log('[Debug] handleSwapBack returning early: no swapToUndo or recommendation found.'); // <-- ADD DEBUG
-        return;
-    }
-
-    const { replacement_db_id } = swapToUndo;
-    const { original_item } = recommendation;
-
-    const replacementCartItem = selectedItems[replacement_db_id];
-    if (!replacementCartItem) {
-        console.log(`[Debug] handleSwapBack returning early: replacementCartItem with ID ${replacement_db_id} not found in selectedItems.`, selectedItems); // <-- ADD DEBUG
-        return;
-    }
-
-    const quantityToSwap = replacementCartItem.quantity;
-    
-    console.log(`[Debug] Calling onSwap to revert: originalId=${replacement_db_id}, replacementId=${originalItemDbId}, price=${original_item.price}, qty=${quantityToSwap}`); // <-- ADD DEBUG
-    onSwap(replacement_db_id, originalItemDbId, original_item.price, quantityToSwap);
-
-    // This part that adjusts savings is correct
-    if (replacementCartItem.price < original_item.price && quantityToSwap > 0) {
-        const lostSavingAmount = (original_item.price - replacementCartItem.price) * quantityToSwap;
-        // NOTE: 'adjustCurrentSessionSavings' is not defined in MobileSideCart.tsx
-        // You may need to pull it from useCart() context for this to work.
-        // adjustCurrentSessionSavings(-lostSavingAmount); 
-    }
-
-    const newAppliedSwaps = { ...appliedSwaps };
-    delete newAppliedSwaps[originalItemDbId];
-    setAppliedSwaps(newAppliedSwaps);
-    
-    // The backend logic to update the analysis log remains the same
-    try {
-        const { data: analysisRow, error: fetchErr } = await supabase.from('cart_analyses').select('applied_swaps').eq('id', analysis.analysisId).single();
-        if (fetchErr) throw fetchErr;
-        const currentSwaps = (analysisRow?.applied_swaps as any[]) || [];
-        const updatedSwaps = currentSwaps.filter(s => s.original_db_id !== originalItemDbId);
-        const { error: updateError } = await supabase.from('cart_analyses').update({ applied_swaps: updatedSwaps }).eq('id', analysis.analysisId);
-        if (updateError) throw updateError;
-    } catch (error) {
-        console.error('Failed to remove swap from DB:', error);
-    }
-}
-// REPLACE your existing handleSwapBack function with this one
-
+// FIX: This entire function has been updated to correctly import and use `adjustCurrentSessionSavings`.
 async function handleSwapBack(originalItemDbId: number) {
     if (!analysis || !analysis.analysisId) return;
     const swapToUndo = appliedSwaps[originalItemDbId];
@@ -388,20 +319,21 @@ async function handleSwapBack(originalItemDbId: number) {
 
     const quantityToSwap = replacementCartItem.quantity;
 
-    // This is the corrected line, within the full function
     onSwap(replacement_db_id, originalItemDbId, original_item.price, quantityToSwap);
 
-    // This part that adjusts savings is correct
     if (replacementCartItem.price < original_item.price && quantityToSwap > 0) {
         const lostSavingAmount = (original_item.price - replacementCartItem.price) * quantityToSwap;
-        adjustCurrentSessionSavings(-lostSavingAmount);
+        if (typeof adjustCurrentSessionSavings === 'function') {
+             adjustCurrentSessionSavings(-lostSavingAmount);
+        } else {
+             console.warn("adjustCurrentSessionSavings is not a function. Savings not adjusted.");
+        }
     }
 
     const newAppliedSwaps = { ...appliedSwaps };
     delete newAppliedSwaps[originalItemDbId];
     setAppliedSwaps(newAppliedSwaps);
     
-    // The backend logic to update the analysis log remains the same
     try {
         const { data: analysisRow, error: fetchErr } = await supabase.from('cart_analyses').select('applied_swaps').eq('id', analysis.analysisId).single();
         if (fetchErr) throw fetchErr;
@@ -421,7 +353,6 @@ async function onApplyAll() {
     let allSwapsForDbUpdate: any[] = []; 
     const newAppliedSwapsState: typeof appliedSwaps = {};
 
-    // This part that updates the local state remains the same
     for (const rec of filteredRecommendations) {
       if (rec.alternatives.length > 0) {
         const bestAlternative = rec.alternatives[0];
@@ -439,7 +370,6 @@ async function onApplyAll() {
     }
     setAppliedSwaps(newAppliedSwapsState);
 
-    // --- THIS IS THE UPDATED FETCH CALL ---
     if (allSwapsForDbUpdate.length > 0) {
         try {
             const { data: { session } } = await supabase.auth.getSession();
@@ -453,8 +383,8 @@ async function onApplyAll() {
                 },
                 body: JSON.stringify({
                   analysis_id: analysis.analysisId,
-                  action: 'log_swaps', // Specify the action
-                  payload: { // Send the required data in the payload
+                  action: 'log_swaps',
+                  payload: {
                     applied_swaps: allSwapsForDbUpdate 
                   }
                 })
@@ -500,8 +430,6 @@ async function onApplyAll() {
       }
 
       const data = await response.json();
-      
-      // FIX: Add this line to save the analysis results to the component's state
       setAnalysis(data);
 
     } catch (e: any) {
@@ -511,7 +439,8 @@ async function onApplyAll() {
       setLoadingAnalysis(false);
     }
   };
-  // --- UPDATED SAVE LIST FUNCTION ---
+  
+  // FIX: This function has been updated to sanitize the `listName` input.
   const handleSaveList = async () => {
     setIsSaving(true);
     setSaveStatus(null);
@@ -529,7 +458,14 @@ async function onApplyAll() {
 
     const defaultListName = vendorFilter === 'all' ? 'My Shopping List' : `${vendorFilter.charAt(0).toUpperCase() + vendorFilter.slice(1)} List`;
     const listName = prompt("Please enter a name for your list:", defaultListName);
-    if (!listName) { setIsSaving(false); return; }
+
+    // FIX: Input sanitization check
+    if (!listName || listName.trim() === '' || listName.length > 100) {
+        setSaveStatus({ type: 'error', message: 'Invalid list name. Please enter a name up to 100 characters.' });
+        setIsSaving(false);
+        return;
+    }
+    const sanitizedListName = listName.trim();
 
     const itemsToSave = filteredCartEntries.map(({ db_id, quantity, price }) => {
       const itemData = getItemData(db_id) as GroceryItem;
@@ -545,15 +481,15 @@ async function onApplyAll() {
 
     const { error } = await supabase.from('shopping_lists').insert({
         user_id: user.id,
-        list_name: listName,
+        list_name: sanitizedListName, // Use the sanitized name
         items: itemsToSave,
-        vendor: vendorFilter // <-- Save the current vendor filter
+        vendor: vendorFilter 
     });
     
     if (error) {
       setSaveStatus({ type: 'error', message: `Failed to save: ${error.message}` });
     } else {
-      setSaveStatus({ type: 'success', message: `List "${listName}" saved!` });
+      setSaveStatus({ type: 'success', message: `List "${sanitizedListName}" saved!` });
       onClearAll();
       setTimeout(() => onClose(), 2000);
     }
@@ -606,7 +542,6 @@ async function onApplyAll() {
     </div>
   );
   
-  // --- JSX ---
   return (
     <>
       <RecommendationsOverlay

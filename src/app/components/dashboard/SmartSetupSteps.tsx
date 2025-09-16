@@ -44,6 +44,7 @@ export default function SmartSetupSteps({
   const [extensionSkipped, setExtensionSkipped] = useState(false);
 
   const effectiveOnboarding = onboardingComplete;
+  // This logic correctly marks the extension step as complete for mobile
   const effectiveExtension = extensionInstalled || isMobileView || extensionSkipped;
   const effectiveInvoices = invoicesUploaded || isMobileView || extensionSkipped;
   
@@ -117,7 +118,7 @@ export default function SmartSetupSteps({
         return {
           title: "Complete Onboarding",
           description: "Answer a few quick questions to personalize your experience.",
-          icon: <BadgeCheck className="text-[#10b981]" size={28} />,
+          icon: <BadgeCheck className="text-white" size={32} />, // Icon color updated for better contrast on gradient
           action: effectiveOnboarding
             ? { text: "Completed", icon: <CheckCircle size={20} /> }
             : { text: "Start", href: "/grocery-onboarding" }
@@ -154,7 +155,7 @@ export default function SmartSetupSteps({
           >
             Get 1 month free in{" "}
             <span className="relative bg-gradient-to-r from-[#10b981] to-[#3effb6] bg-clip-text text-transparent">
-              {totalStepsForHeaderText} easy steps
+              {totalStepsForHeaderText} easy step
               <motion.div className="absolute -top-2 -right-2" animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.1, 1] }} transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }} >
                 <Sparkles className="text-[#3effb6]" size={20} />
               </motion.div>
@@ -205,15 +206,52 @@ export default function SmartSetupSteps({
                 </motion.button>
               </motion.div>
             ) : isMobileView ? ( 
+                // ===================================================================
+                // START: NEW MOBILE VIEW UI
+                // ===================================================================
                 [1].map((stepNum) => {
                   const stepContent = getStepContent(stepNum);
                   if (!stepContent) return null;
+                  const { title, description, icon, action } = stepContent;
+                  
                   return (
-                    <motion.div key={stepNum} variants={{ hidden: { opacity: 0, y: 30, x: -20 }, visible: { opacity: 1, y: 0, x: 0 } }}>
-                      {/* Mobile Step UI */}
+                    <motion.div 
+                      key={stepNum}
+                      className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-3xl p-8 text-center flex flex-col items-center shadow-2xl border border-white/50"
+                      variants={{ hidden: { opacity: 0, y: 50 }, visible: { opacity: 1, y: 0 } }}
+                      transition={{ type: "spring", stiffness: 100, damping: 20 }}
+                    >
+                      <motion.div 
+                        className="p-5 mb-6 bg-gradient-to-br from-[#10b981] to-[#3effb6] rounded-full shadow-lg"
+                        animate={{ scale: [1, 1.1, 1] }}
+                        transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+                      >
+                        {icon}
+                      </motion.div>
+                      
+                      <h3 className="text-3xl font-bold text-[#009e74] dark:text-emerald-300 tracking-wide mb-4">
+                        {title}
+                      </h3>
+                      
+                      <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed mb-8 max-w-sm">
+                        {description}
+                      </p>
+
+                      <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="w-full">
+                        <Link 
+                          href={action.href!} 
+                          className="group relative flex items-center justify-center gap-3 w-full max-w-xs mx-auto px-8 py-4 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] text-gray-800 rounded-2xl text-lg font-bold shadow-xl hover:shadow-2xl transition-all duration-300"
+                        >
+                          <span className="relative z-10">{action.text}</span>
+                          <ChevronRight size={22} className="relative z-10 group-hover:translate-x-1.5 transition-transform duration-300" />
+                        </Link>
+                      </motion.div>
                     </motion.div>
                   )
                 })
+                // ===================================================================
+                // END: NEW MOBILE VIEW UI
+                // ===================================================================
             ) : ( // DESKTOP VIEW
               [1, 2].map((stepNum) => {
                 const stepContent = getStepContent(stepNum);
@@ -288,4 +326,3 @@ export default function SmartSetupSteps({
     </div>
   );
 }
-

@@ -193,16 +193,57 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         }
     };
 
-    const handleMealImageUpdate = async (mealId, newImageUrl) => {
-        const { error } = await supabase.from('meals').update({ image: newImageUrl }).eq('id', mealId);
-        if (error) {
-            toast.error("Could not update image.");
-            return;
+
+
+const handleMealImageUpdate = async (mealId, newImageUrl) => {
+    // --- Step 1: OPTIMISTIC UI UPDATE ---
+    // This provides the instant visual feedback, making the image appear immediately.
+    setMealPlan(currentPlan => {
+        const newPlan = JSON.parse(JSON.stringify(currentPlan)); // Deep copy
+        for (const mealType in newPlan) {
+            if (Array.isArray(newPlan[mealType])) {
+                newPlan[mealType] = newPlan[mealType].map(dayMeal => {
+                    if (dayMeal && dayMeal.id === mealId) {
+                        return { ...dayMeal, image: newImageUrl };
+                    }
+                    return dayMeal;
+                });
+            }
         }
-        toast.success("Image updated!");
-        onPlanUpdate(true);
-    };
-    
+        return newPlan;
+    });
+
+    setCookingModeMeal(prevMeal => {
+        if (prevMeal && prevMeal.id === mealId) {
+            return { ...prevMeal, image: newImageUrl };
+        }
+        return prevMeal;
+    });
+
+    const toastId = toast.loading("Saving image...");
+    try {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json', 
+                'Authorization': `Bearer ${session.access_token}`
+            },
+            body: JSON.stringify({ mealId, newImageUrl }),
+        });
+        
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.error || "Failed to save image.");
+        }
+        
+        toast.success("Image saved!", { id: toastId });
+        
+    } catch (error) {
+        toast.error(`Save failed: ${error.message}`, { id: toastId });
+        // In a production app, you might add code here to revert the optimistic change on failure.
+    }
+};
+
     const handleGeneratePlan = async (options) => {
         const creditsNeeded = options.mealTypes.length * options.days.length;
         if (isTrialUser && mealPlannerCredits < creditsNeeded) {
