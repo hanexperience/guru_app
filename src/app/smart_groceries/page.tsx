@@ -168,8 +168,9 @@ export default function SmartGroceries() {
   const isFirstCheck = useRef(true);
 
   const handleSyncSuccess = useCallback(() => {
-    toast.success("Data refreshed successfully!");
-    window.location.reload(); 
+    // --- FIX: Set the flag in localStorage when sync starts ---
+    localStorage.setItem('invoices_processing', 'true');
+    toast.success("Sync started! This may take a few minutes in the background.");
   }, []);
 
   // --- THIS IS THE CONTROLLER ---
@@ -234,23 +235,61 @@ export default function SmartGroceries() {
 
   useEffect(() => {
 
-    if (showCompletionPrompt) {
+    const isProcessing = localStorage.getItem('invoices_processing');
+    if (isProcessing === 'true') {
+      setHasPendingInvoices(true);
+    }
+    const checkPendingStatus = async () => {
+      if (!userId) return;
 
-      const checkPendingStatus = async () => {
-        if (!userId) return;
-        const { count } = await supabase
+      try {
+        const { count, error } = await supabase
           .from('invoices')
           .select('id', { head: true, count: 'exact' })
           .eq('user_id', userId)
           .in('status', ['pending', 'processing']);
-        if ((count ?? 0) > 0) {
-          setHasPendingInvoices(true);
+
+        if (error) {
+          console.error("Error polling for invoice status:", error);
+          if (pollerRef.current) clearInterval(pollerRef.current); // Stop on error
+          return;
         }
-      };
-      checkPendingStatus();
-    }
-  }, [showCompletionPrompt, userId]);  
-  
+
+        const isCurrentlyProcessing = (count ?? 0) > 0;
+
+        // This is the key logic: detect when processing has FINISHED
+        if (hasPendingInvoices && !isCurrentlyProcessing) {
+          toast.success("Sync complete! Your groceries are updated.");
+
+          localStorage.removeItem('invoices_processing');
+
+          setTimeout(() => {
+            window.location.reload();
+          }, 1500);
+           if (pollerRef.current) clearInterval(pollerRef.current); // Stop polling
+        }
+        
+        setHasPendingInvoices(isCurrentlyProcessing);
+
+      } catch (e) {
+        console.error("Failed to check pending status:", e);
+        if (pollerRef.current) clearInterval(pollerRef.current);
+      }
+    };
+
+    // Stop any existing poller before starting a new one
+    if (pollerRef.current) clearInterval(pollerRef.current);
+
+    // Start polling immediately and then every 7 seconds
+    checkPendingStatus(); 
+    pollerRef.current = setInterval(checkPendingStatus, 7000);
+
+    // Cleanup on component unmount
+    return () => {
+      if (pollerRef.current) clearInterval(pollerRef.current);
+    };
+  }, [userId, hasPendingInvoices]);
+
   useEffect(() => {
     if (sessionLoading) return;
     if (!isMobileApp && viewMode === null) {
@@ -434,8 +473,30 @@ export default function SmartGroceries() {
         const results = rawData.results || [];
         const totalCount = rawData.total_count || 0;
         const filteredResults = results.filter(p => p.price && p.price > 0);
-        const standardizedData = filteredResults.map((p: any) => ({ ...p, db_id: p.id, item_name: p.product_name, vendor: p.store, woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined, coles_product_id: p.store === 'coles' ? p.product_id : undefined, }));
-        setSpecialsProducts(standardizedData);
+        const standardizedData = filteredResults.map((p: any) => ({
+          // --- Explicitly define all properties for clarity and correctness ---
+
+          // For ShopProductCard (and general use)
+          id: p.id, // The numeric database ID, which is needed by the cart context
+          db_id: p.id,
+          product_name: p.product_name,
+          vendor: p.store,
+          price: p.price,
+          image_url: p.image_url,
+          was_price: p.was_price,
+          save_amount: p.save_amount,
+          size: p.size,
+          category_path: p.canonical_department || p.category || 'Specials', // Solves "Uncategorized"
+
+          // Aliases/duplicates for CartContext (GroceryItem type)
+          item_name: p.product_name, // Solves "Unnamed Product" in SideCart
+          category: p.canonical_department || p.category || 'Specials',
+          
+          // For sending to the extension
+          woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
+          coles_product_id: p.store === 'coles' ? p.product_id : undefined,
+        }));
+        setSpecialsProducts(standardizedData as any); // Cast to 'any' to satisfy ShopProduct[] type, which expects a string id
         setSpecialsTotalPages(Math.ceil(totalCount / limit));
         if (standardizedData.length > 0) addDynamicProducts(standardizedData);
       } catch (err: any) {
@@ -746,23 +807,26 @@ export default function SmartGroceries() {
   }, [selectedItems, currentSessionSavings, totalLifetimeSavings]);
 
   const renderPredictedView = () => {
+    // --- FIX: This state now drives the "processing" view ---
     if (hasPendingInvoices) {
       return (
         <motion.div
+          key="syncing-view"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50' : 'bg-gray-100/50'}`}
         >
           <Loader size={52} className="mx-auto mb-6 text-emerald-500 animate-spin" />
           <h3 className={`text-2xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>
-            Invoices are syncing...
+            Processing your new invoices...
           </h3>
           <p className={`mt-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
-            This may take a few minutes. This page will automatically update when it's done.
+            This may take a minute. The page will automatically refresh when it's all done.
           </p>
         </motion.div>
       );
     }
+
     if (showUploadPrompt) return (
         <InvoiceUploadPrompt 
             theme={theme} 
@@ -771,6 +835,7 @@ export default function SmartGroceries() {
             onStartColesSync={startColesSync}
         />
     );
+    
     if (isLoadingGroceries) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
     if (groupedPredictedItems.length === 0) {
         return (

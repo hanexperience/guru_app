@@ -97,6 +97,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [guidedStore, setGuidedStore] = useState<Exclude<Vendor, "all">>('woolworths');
   const [currentSessionSavings, setCurrentSessionSavings] = useState<number>(0);
   const [totalLifetimeSavings, setTotalLifetimeSavings] = useState<number>(0);
+  const [unavailableProductIds, setUnavailableProductIds] = useState<Set<string>>(new Set());
 
   // --- (All useEffects remain the same) ---
   useEffect(() => {
@@ -257,7 +258,18 @@ const sendToStore = useCallback(
     }); 
   }, []);
   
-
+    const addUnavailableProductId = useCallback((productId: string) => {
+        if (!productId) return;
+        setUnavailableProductIds(prevSet => {
+            if (prevSet.has(productId)) {
+                return prevSet; // No change needed
+            }
+            const newSet = new Set(prevSet);
+            newSet.add(productId);
+            console.log('[CartContext] Added to unavailable list:', productId, 'New list:', Array.from(newSet));
+            return newSet;
+        });
+    }, []);
 
 
 const handleQuantityChange = useCallback((canonicalId: number, change: number, price: number, wasPrice?: number) => {
@@ -377,7 +389,9 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
       currentSessionSavings, 
       totalLifetimeSavings, 
       logSavingEvent,
-      adjustCurrentSessionSavings
+      adjustCurrentSessionSavings,
+      addUnavailableProductId,  
+      unavailableProductIds,
     }}>
       {children}
     </CartContext.Provider>
