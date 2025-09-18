@@ -152,23 +152,33 @@ const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, ex
         );
     }
     
-    // Complete / Partial Success State
     if (status.status === 'complete' || status.status === 'partial') {
         return (
-            <div className="p-4 space-y-3 text-center">
-                <div className="flex items-center justify-center space-x-2 text-green-600">
+            <div className="p-4 space-y-3">
+                <div className="flex items-center justify-center space-x-2 text-green-600 dark:text-green-400">
                     <CheckCircle size={20} />
-                    <span className="font-semibold">
-                        {status.successCount} of {status.successCount + status.failCount} items sent to {storeName}!
-                    </span>
+                    <p className="font-semibold text-center">
+                        {status.successCount} of {status.successCount + (status.failCount || 0)} items in {storeName} cart!
+                    </p>
                 </div>
+                {/* Now shows Clear, Send, and Checkout buttons */}
                 <div className="flex space-x-2">
-                    <button onClick={onReset} className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700">
-                        Done
+                    <button onClick={onClear} className="px-3 py-2 text-sm font-semibold rounded-lg bg-red-500 hover:bg-red-600 text-white">
+                      Clear
                     </button>
+                    {canSend ? (
+                         <button onClick={onSend} className="flex-1 flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold">
+                            <ArrowRight size={16} />
+                            <span>Send</span>
+                        </button>
+                    ) : (
+                        <button onClick={onReset} className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700">
+                            Done
+                        </button>
+                    )}
                     <button 
                         onClick={() => window.open(STORE_URLS[status.store]?.cartUrl, '_blank')}
-                        className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center space-x-2"
+                        className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-green-600 hover:bg-green-700 text-white flex items-center justify-center space-x-2"
                     >
                         <span>Checkout</span>
                         <ExternalLink size={16} />
@@ -177,7 +187,7 @@ const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, ex
             </div>
         );
     }
-    
+
     // Default Idle State
     return (
         <div className={`p-4 border-t flex items-center justify-between`}>
@@ -237,7 +247,15 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const { handleSwap: contextHandleSwap, logSavingEvent, adjustCurrentSessionSavings, unavailableProductIds, addUnavailableProductId  } = useCart(); 
+  const { 
+    handleSwap: contextHandleSwap, 
+    logSavingEvent, 
+    adjustCurrentSessionSavings, 
+    unavailableProductIds, 
+    addUnavailableProductId,
+    clearSuccessfulItems,
+    dynamicProducts
+  } = useCart(); 
   const [injectionStatus, setInjectionStatus] = useState<InjectionStatus>({ status: 'idle' });
 
   const [failedItemRecommendations, setFailedItemRecommendations] = useState<RecommendationFromAnalysis[]>([]);
@@ -255,8 +273,15 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
     [selectedItems]
   );
   const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
+    // 1. Look in the main grocery list from props
     const foundInGrocery = groceryItems.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
+
+    // --- NEW: Look in the list of dynamically added alternative products ---
+    const foundInDynamic = dynamicProducts.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
+    if (foundInDynamic) return foundInDynamic;
+
+    // 3. Look in the 'smart recommendations' analysis results
     if (analysis) {
         for (const rec of analysis.recommendations) {
             if (rec.original_item.db_id === target_db_id) {
@@ -269,7 +294,7 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
         }
     }
     return undefined;
-  }, [groceryItems, analysis]);
+  }, [groceryItems, analysis, dynamicProducts]);
 
 const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
       setIsFindingReplacements(true);
@@ -278,20 +303,23 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
           const { data: { session } } = await supabase.auth.getSession();
           if (!session) throw new Error("Authentication session not found.");
           
-          // Create a Set of failed product codes for easy lookup
           const failedVendorCodes = new Set(failedItems.map(item => item.vendor_product_code));
           
-          // Enrich failed items with full data from the cart
           const itemsForApi = cartEntries
               .map(cartItem => {
                   const itemData = getItemData(cartItem.db_id);
                   if (!itemData) return null;
 
-                  const itemVendorCode = vendorFilter === 'woolworths' 
+                  let itemVendorCode = vendorFilter === 'woolworths' 
                     ? itemData.woolworths_product_id 
                     : itemData.coles_product_id;
 
-                  // Check if this cart item is one of the ones that failed
+                  // --- THIS IS THE FIX ---
+                  // Sanitize the Coles ID from your cart state to ensure it can be matched.
+                  if (vendorFilter === 'coles' && itemVendorCode) {
+                      itemVendorCode = itemVendorCode.split('_')[0];
+                  }
+
                   if (itemVendorCode && failedVendorCodes.has(itemVendorCode)) {
                       return {
                           id: itemData.id,
@@ -299,8 +327,8 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
                           woolworths_product_id: itemData.woolworths_product_id,
                           coles_product_id: itemData.coles_product_id,
                           quantity: cartItem.quantity,
-                          price: itemData.price, // <-- CORRECT PRICE
-                          image_url: itemData.image_url // <-- CORRECT IMAGE
+                          price: itemData.price,
+                          image_url: itemData.image_url
                       };
                   }
                   return null;
@@ -312,6 +340,8 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
               setIsFindingReplacements(false);
               return;
           }
+          // --- THIS IS THE CRUCIAL LOG WE NEED TO SEE ---
+          console.log('%c[SideCart] Sending this payload to /find_alternatives:', 'color: blue; font-weight: bold;', { items: itemsForApi, storeFilter: vendorFilter });
 
           const res = await fetch(`${API_URL}/find_alternatives`, {
               method: 'POST',
@@ -323,16 +353,39 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
           });
           const resultData = await res.json();
           if (!res.ok) throw new Error(resultData.error || 'Failed to find alternatives');
-
-          const alternatives = resultData.alternatives || [];
-          if (alternatives.length > 0) {
-              const allAlternatives = alternatives.flatMap((rec: any) => rec.alternatives);
-              onAddDynamicProducts(allAlternatives);
-              setFailedItemRecommendations(alternatives);
-              setIsFailedItemsOverlayVisible(true);
-          } else {
-              toast.error("No alternatives found for unavailable items.");
+          
+          if (resultData.alternatives) {
+              resultData.alternatives.forEach((rec: RecommendationFromAnalysis) => {
+                  rec.alternatives = rec.alternatives.filter(alt => 
+                      !unavailableProductIds.has(alt.product_id)
+                  );
+              });
+              resultData.alternatives = resultData.alternatives.filter(
+                  (rec: RecommendationFromAnalysis) => rec.alternatives.length > 0
+              );
           }
+
+      const alternatives = resultData.alternatives || [];
+      if (alternatives.length > 0) {
+          const allAlternatives = alternatives.flatMap((rec: any) => rec.alternatives);
+
+          const newProductsForContext = allAlternatives.map((alt: AlternativeFromAnalysis) => ({
+              id: (alt as any).db_id || (alt as any).id,
+              item_name: alt.name, // The crucial mapping
+              price: alt.price,
+              vendor: alt.store,
+              image_url: alt.image_url ?? undefined,
+              woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
+              coles_product_id: alt.store === 'coles' ? alt.product_id : undefined,
+          }));
+
+          onAddDynamicProducts(newProductsForContext); // Pass the correctly formatted products
+          
+          setFailedItemRecommendations(alternatives);
+          setIsFailedItemsOverlayVisible(true);
+      } else {
+          toast.error("No alternatives found for the unavailable item.");
+      }
 
       } catch (error: any) {
           console.error("Failed to fetch replacements:", error);
@@ -340,7 +393,7 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
       } finally {
           setIsFindingReplacements(false);
       }
-  }, [vendorFilter, onAddDynamicProducts, cartEntries, getItemData]); // <-- Ensure all dependencies are included
+}, [vendorFilter, onAddDynamicProducts, cartEntries, getItemData, unavailableProductIds]);
 
   // --- NEW EFFECT --- This hook listens for the "reportFailedItems" message from the extension
   useEffect(() => {
@@ -349,9 +402,11 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
         if (event.source !== window || !action) return;
 
         // --- CORRECTED LOGIC ---
-        // This 'if' block handles the failed items overlay
+        // Each 'if' statement is now separate, allowing each message type to be handled correctly.
+
         if (action === 'reportFailedItems') {
             const failedItems = data.items || [];
+            console.log("[SideCart] Handling 'reportFailedItems' message with items:", failedItems);
             if (failedItems.length > 0) {
                 failedItems.forEach(item => {
                     if(item.vendor_product_code) {
@@ -359,43 +414,44 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
                     }
                 });
                 findAlternativesForItems(failedItems);
+                clearSuccessfulItems(failedItems, groceryItems);
             }
         }
         
-        // This 'if' block handles the status updates for the footer
         if (action === 'injectionStatusUpdate') {
+            console.log("[SideCart] Handling 'injectionStatusUpdate' message:", data);
             setInjectionStatus({
                 status: data.status,
                 successCount: data.successCount,
                 failCount: data.failCount,
                 store: data.store,
             });
+
+            // --- THIS IS THE FIX ---
+            // If the send was 100% successful (not partial), clear the cart.
+            if (data.status === 'complete') {
+                onClearAll();
+            }
         }
     };
 
     window.addEventListener('message', handleExtensionMessages);
     return () => window.removeEventListener('message', handleExtensionMessages);
-  }, [addUnavailableProductId, findAlternativesForItems]);
+  }, [addUnavailableProductId, findAlternativesForItems, clearSuccessfulItems, onClearAll]); // <-- Add onClearAll
   
-  const handleSwapAndClear = (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
-    // --- START DEBUG LOGS ---
-    console.log('%c--- SWAP DEBUG: Step 1 ---', 'color: cyan; font-weight: bold;');
-    console.log('handleSwapAndClear was called in SideCart.');
-    console.log({
-        originalId_to_remove: originalId,
-        replacementId_to_add: replacementId,
-        replacementPrice: replacementPrice,
-        quantity: quantity
-    });
-    // --- END DEBUG LOGS ---
 
-    // This is the function passed from the parent component
+  const handleSwapAndClear = (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
     onSwap(originalId, replacementId, replacementPrice, quantity);
     
-    setFailedItemRecommendations(prev => 
-        prev.filter(rec => rec.original_item.db_id !== originalId)
-    );
-};
+    setFailedItemRecommendations(prev => {
+        const newRecommendations = prev.filter(rec => rec.original_item.db_id !== originalId);
+        if (newRecommendations.length === 0) {
+            setIsFailedItemsOverlayVisible(false);
+        }
+        return newRecommendations;
+    });
+
+  };
 
   const hideRecommendationsPanel = () => {
     setIsRecsPanelVisible(false);
@@ -576,6 +632,9 @@ const closeRecommendations = () => {
       }
       return { vendor_product_code: code, quantity: quantity, item_name: item.item_name };
     }).filter((x): x is { vendor_product_code: string; quantity: number; item_name?: string } => x !== null);
+    
+      console.log(`[SideCart] Preparing to send these items to ${store}:`, itemsToSend);
+
     if (itemsToSend.length === 0) {
       alert(`No items for ${store} to send.`);
       return;
@@ -595,6 +654,8 @@ const closeRecommendations = () => {
         },
       });
     }  };
+
+
   async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
     if (!analysis || !analysis.analysisId) return;
     const originalDbId = originalItem.db_id;

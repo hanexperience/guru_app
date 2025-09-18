@@ -371,6 +371,35 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
       return Object.values(uniqueMap); 
 }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
 
+  const clearSuccessfulItems = useCallback((failedItems, allGroceryItems) => {
+    const failedItemIds = new Set(failedItems.map(item => {
+        const found = allGroceryItems.find(g => {
+            if (!g || !item.vendor_product_code) return false;
+            // --- THIS IS THE FIX ---
+            // We compare both IDs as strings to avoid type mismatches.
+            return String(g.woolworths_product_id) === String(item.vendor_product_code) || 
+                   String(g.coles_product_id) === String(item.vendor_product_code);
+        });
+        return found ? found.id : null;
+    }).filter(Boolean));
+
+    setSelectedItems(prevItems => {
+        const newSelectedItems = {};
+        for (const id of failedItemIds) {
+            if (prevItems[id]) {
+                newSelectedItems[id] = prevItems[id];
+            }
+        }
+        return newSelectedItems;
+    });
+  }, []);
+
+// Then, add the new function to the context value
+const value = {
+    // ...your existing values
+    clearSuccessfulItems,
+};
+
   return (
     <CartContext.Provider value={{
       selectedItems, setSelectedItems, allProductsForCart, cartOpen, toggleCart,
@@ -392,6 +421,7 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
       adjustCurrentSessionSavings,
       addUnavailableProductId,  
       unavailableProductIds,
+      clearSuccessfulItems,
     }}>
       {children}
     </CartContext.Provider>
