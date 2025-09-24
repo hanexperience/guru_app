@@ -9,6 +9,7 @@ import SideCart from "@/app/smart_groceries/SideCart";
 import MobileSideCart from "@/app/smart_groceries/MobileSideCart";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { GuidedSearchModal } from "@/components/GuidedSearchModal";
+import { usePathname } from 'next/navigation';
 
 // 1. Import the chat components and hook
 import ChatWindow from "@/components/ChatWindow";
@@ -38,6 +39,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   } = cartContextValue;
 
   const [extensionInstalled, setExtensionInstalled] = useState(false);
+  const pathname = usePathname(); 
+
+  const chatHiddenPaths = [
+    '/', // The homepage
+    '/auth/login',
+    '/auth/signup'
+  ];
+
+  const shouldShowChat = !chatHiddenPaths.includes(pathname);   
   
 useEffect(() => {
   // The message listener is the same
@@ -129,11 +139,15 @@ useEffect(() => {
         />
       )}
 
-      {/* --- 3. Add the Global Chat Components Here --- */}
-      
-      {/* The Chat Window now lives here and will work on every page */}
-      <ChatWindow />
+     {shouldShowChat && (
+        <>
+          {/* The Chat Window now lives here and will be hidden on the correct pages */}
+          <ChatWindow />
 
+          {/* You might also want to hide your chat toggle button */}
+          {/* <button onClick={toggleChat} ... > ... </button> */}
+        </>
+      )}
    
     </>
   );

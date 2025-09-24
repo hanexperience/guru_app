@@ -584,6 +584,7 @@ export default function SmartGroceries() {
       const limit = 20;
       let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
       
+      // MODIFIED LOGIC: Prioritize search query over any category
       if (submittedShopQuery) {
         url += `&query=${encodeURIComponent(submittedShopQuery)}`;
       } else if (searchByCategoryId) {
@@ -616,7 +617,8 @@ export default function SmartGroceries() {
     return () => controller.abort();
     
   }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]);
-  
+
+
   useEffect(() => {
     if (viewMode === 'compare' && itemsForComparison.length > 0) {
       setLoadingAlternatives(true);
@@ -685,14 +687,22 @@ export default function SmartGroceries() {
 
   const handleSearchSubmit = useCallback((query: string) => {
     setSubmittedShopQuery(query);
-    setSearchByCategoryId(null);
+    // Explicitly clear all category filters to ensure search takes priority
     setSelectedDepartmentId(null);
     setSelectedCategoryId(null);
     setSelectedSubCategoryId(null);
+    setActiveShopCategoryId(null); // Clear the active ID as well
+    setSearchByCategoryId(null); // Clear category suggestions search
+    setShopCurrentPage(1); // Reset to the first page for new search results
   }, []);
 
   const handleSpecialsSearchSubmit = useCallback((query: string) => {
     setSpecialsSearchQuery(query);
+    // FIX: Clear category selections to search across ALL specials
+    setSelectedSpecialsDepartmentId(null);
+    setSelectedSpecialsCategoryId(null);
+    setSelectedSpecialsSubCategoryId(null);
+    setSpecialsCurrentPage(1); // Reset to first page
   }, []);
 
   const handleCategorySelect = useCallback((suggestion: any) => {

@@ -60,21 +60,21 @@ export default function SignUpPage() {
   };
 
   // Mobile-first layout
-  if (isMobileApp) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-emerald-500 to-green-600 flex flex-col">
-        {/* Top section with logo and branding */}
-        <div className="flex-1 flex flex-col items-center justify-center px-6 pt-12 pb-8">
-          <div className="w-32 h-32 mb-6">
-            <AnimatedLogo />
-          </div>
-          <h1 className="text-3xl font-bold text-white mb-2">
-            Get <span className="text-emerald-200">Covered</span>
-          </h1>
-          <p className="text-emerald-100 text-center text-lg">
-            Save money to enrich your life.
-          </p>
+if (isMobileApp) {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-emerald-500 to-green-600 flex flex-col">
+      {/* Top section with logo and branding */}
+      <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
+        <div className="w-24 h-24 mb-4">
+          <AnimatedLogo />
         </div>
+        <h1 className="text-3xl font-bold text-white mb-2">
+          Get <span className="text-emerald-200">Covered</span>
+        </h1>
+        <p className="text-emerald-100 text-center text-lg">
+          Save money to enrich your life.
+        </p>
+      </div>
 
         {/* Bottom form section */}
         <div className="bg-white rounded-t-3xl px-6 py-8 min-h-[65vh]">

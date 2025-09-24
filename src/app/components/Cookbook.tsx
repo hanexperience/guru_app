@@ -311,32 +311,67 @@ const Cookbook: React.FC<CookbookProps> = ({
     );
     return (
         <div className="space-y-8">
-            <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-                <div><h2 className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-2">{currentTitle}</h2><p className="text-gray-600">Discover, save, and create amazing meals</p></div>
-                              <div className="flex items-center gap-4">
-                    <div className="relative">
-                        <Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input type="text" placeholder="Search recipes..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-12 pr-4 py-3 w-full lg:w-80 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-200" />
-                    </div>
+
+        <motion.div 
+            key={currentTitle} // This makes it re-animate when the title changes
+            initial={{ opacity: 0, y: -20 }} 
+            animate={{ opacity: 1, y: 0 }}
+        >
+            <h2 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-green-500 to-teal-500 bg-clip-text text-transparent mb-1">
+                {currentTitle}
+            </h2>
+            <p className="text-gray-500">Discover, save, and create amazing meals</p>
+        </motion.div>
+            {activeView !== 'author' ? (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
+                {/* This single div now acts as our main toolbar */}
+                <div className="p-1 bg-gray-100 rounded-2xl flex items-center gap-2 shadow-inner overflow-x-auto">
                     
-                    {/* The New "Create Recipe" Button */}
+                    {/* --- TABS --- */}
+                    {/* These buttons are now slightly smaller to fit better in the bar */}
+                    <button onClick={() => setActiveView('personal')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'personal' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                        <BookOpen size={16} />
+                        <span className="hidden sm:inline">My Cookbook</span>
+                    </button>
+                    <button onClick={() => setActiveView('community')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'community' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                        <Users size={16} />
+                        <span className="hidden sm:inline">Community</span>
+                    </button>
+                    <button onClick={() => setActiveView('following')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'following' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                        <Heart size={16} />
+                        <span className="hidden sm:inline">Following</span>
+                    </button>
+
+                    {/* --- SPACER --- */}
+                    {/* This div will push the search and create button to the right on larger screens */}
+                    <div className="flex-grow h-full min-w-[24px]"></div>
+
+                    {/* --- SEARCH INPUT --- */}
+                    <div className="relative flex-shrink-0">
+                        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+                        <input 
+                            type="text" 
+                            placeholder="Search..." 
+                            value={searchTerm} 
+                            onChange={(e) => setSearchTerm(e.target.value)} 
+                            className="pl-9 pr-3 py-2 text-sm w-32 sm:w-40 bg-white/60 border border-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-300 transition-all focus:w-48 sm:focus:w-56"
+                        />
+                    </div>
+
+                    {/* --- CREATE BUTTON --- */}
                     <motion.button 
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => setIsCreateModalOpen(true)}
-                        className="px-5 py-3 bg-gradient-to-r from-green-500 to-teal-500 text-white font-semibold rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center gap-2 whitespace-nowrap"
+                        className="px-3 sm:px-4 py-2 bg-gradient-to-r from-green-500 to-teal-500 text-white font-semibold rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-2 flex-shrink-0"
                     >
-                        <Sparkles size={18} />
-                        Create Recipe
+                        <Sparkles size={16} />
+                        <span className="hidden md:inline">Create</span>
                     </motion.button>
                 </div>
-                {/* --- END AMENDED SECTION --- */}
-
             </motion.div>
-
-            {activeView !== 'author' ? (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-center"><div className="p-1 bg-gray-100 rounded-2xl flex items-center gap-2 shadow-inner"><button onClick={() => setActiveView('personal')} className={`px-6 py-3 rounded-xl text-sm font-medium transition-all flex items-center gap-2 ${activeView === 'personal' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}><BookOpen size={16} /> My Cookbook</button><button onClick={() => setActiveView('community')} className={`px-6 py-3 rounded-xl text-sm font-medium transition-all flex items-center gap-2 ${activeView === 'community' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}><Users size={16} /> Community</button><button onClick={() => setActiveView('following')} className={`px-6 py-3 rounded-xl text-sm font-medium transition-all flex items-center gap-2 ${activeView === 'following' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}><Heart size={16} /> Following</button></div></motion.div>
-            ) : (
+                          
+                ) : (
                 <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => setActiveView('community')} className="px-4 py-2 text-sm text-gray-600 rounded-lg flex items-center gap-2 hover:bg-gray-100"><ArrowLeft size={16} /> Back to Community</motion.button>
             )}
 
@@ -345,7 +380,8 @@ const Cookbook: React.FC<CookbookProps> = ({
             {activeView === 'following' && (<div className="flex justify-center"><div className="p-1 bg-gray-100 rounded-xl flex items-center gap-1"><button onClick={() => setFollowingView('recipes')} className={`px-5 py-2 rounded-lg text-sm font-medium ${followingView === 'recipes' ? 'bg-white shadow' : 'text-gray-500'}`}>Recipes</button><button onClick={() => setFollowingView('people')} className={`px-5 py-2 rounded-lg text-sm font-medium ${followingView === 'people' ? 'bg-white shadow' : 'text-gray-500'}`}>People ({followingUsers.length})</button></div></div>)}
 
             {activeView === 'following' && followingView === 'people' ? (<FollowingUserList users={followingUsers} onUnfollow={onFollowToggle} />) : filteredMeals.length > 0 ? (
-                <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+               
+               <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                     {filteredMeals.map(meal => {
                     console.log(`Checking meal: "${meal.name}" | ID: ${meal.id} (type: ${typeof meal.id})`);
                     return (

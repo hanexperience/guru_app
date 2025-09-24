@@ -54,6 +54,7 @@ interface CartContextType {
   setPredictedItemsInContext: (items: GroceryItem[]) => void;
   setOrderedItemsInContext: (items: GroceryItem[]) => void;
   addDynamicProducts: (newProducts: GroceryItem[]) => void;
+  dynamicProducts: GroceryItem[]; 
   loginRequest: { store: 'woolworths' | 'coles' } | null;
   clearLoginRequest: () => void;
   isGuidedSearchActive: boolean;
@@ -371,13 +372,17 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
       return Object.values(uniqueMap); 
 }, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
 
-  const clearSuccessfulItems = useCallback((failedItems, allGroceryItems) => {
+
+// In CartContext.tsx
+
+const clearSuccessfulItems = useCallback((failedItems, allGroceryItems) => {
     const failedItemIds = new Set(failedItems.map(item => {
-        const found = allGroceryItems.find(g => {
+        // FIX 4: Add ?. to allGroceryItems
+        const found = allGroceryItems?.find(g => {
             if (!g || !item.vendor_product_code) return false;
             // --- THIS IS THE FIX ---
             // We compare both IDs as strings to avoid type mismatches.
-            return String(g.woolworths_product_id) === String(item.vendor_product_code) || 
+            return String(g.woolworths_product_id) === String(item.vendor_product_code) ||
                    String(g.coles_product_id) === String(item.vendor_product_code);
         });
         return found ? found.id : null;
@@ -392,7 +397,7 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
         }
         return newSelectedItems;
     });
-  }, []);
+}, []);
 
 // Then, add the new function to the context value
 const value = {
@@ -408,7 +413,7 @@ const value = {
       handleQuantityChange, 
       handleSwap,
       clearAll,
-      setPredictedItemsInContext, setOrderedItemsInContext, addDynamicProducts,
+      setPredictedItemsInContext, setOrderedItemsInContext, addDynamicProducts, dynamicProducts,
       loginRequest, clearLoginRequest, isGuidedSearchActive,
       guidedItems,
       currentGuidedItemIndex,

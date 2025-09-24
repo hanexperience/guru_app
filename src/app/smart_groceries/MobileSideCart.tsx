@@ -1,5 +1,5 @@
-// src/app/smart_groceries/MobileSideCart.tsx
-'use client'
+"use client"; 
+
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
@@ -13,6 +13,17 @@ import { Settings, Trash2 } from 'lucide-react';
 import { useCredits } from '@/contexts/CreditsContext'; 
 import CreditsDisplay from '../components/CreditsDisplay';
 import toast from 'react-hot-toast';
+import { Browser } from '@capacitor/browser';
+import { InAppBrowser } from '@awesome-cordova-plugins/in-app-browser';
+import UpgradePopup from '../components/UpgradePopup'; // Import the popup
+import { loadStripe } from "@stripe/stripe-js";
+import { API_URL } from '@/lib/config';
+
+
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
+  : Promise.resolve(null);
 
 // --- TYPE DEFINITIONS (from original SideCart) ---
 const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
@@ -70,9 +81,22 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     onSwap,
   } = props;
 
-  const { recommendationCredits, decrementRecommendationCredits, isTrialUser } = useCredits();
+  const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits(); // FIX: Add trialEndsAt
 
   const isDark = false; 
+  const [showUpgradePopup, setShowUpgradePopup] = useState(false); // FIX: State for popup visibility
+  const [isRedirecting, setIsRedirecting] = useState(false); // FIX: State for redirecting status
+  const [isTrialEnded, setIsTrialEnded] = useState(false); // FIX: State for trial status
+
+  // FIX: Add useEffect to check trial status
+  useEffect(() => {
+    if (isTrialUser && trialEndsAt) {
+      const trialEndDate = moment(trialEndsAt);
+      const now = moment();
+      const diffDays = trialEndDate.diff(now, 'days');
+      setIsTrialEnded(diffDays <= 0);
+    }
+  }, [isTrialUser, trialEndsAt]);
 
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
@@ -88,8 +112,9 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
-    const foundInGrocery = groceryItems.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
+const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
+    // FIX 1: Add ?. to groceryItems
+    const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
 
     if (analysis) {
@@ -97,14 +122,15 @@ export default function MobileSideCart(props: MobileSideCartProps) {
             if (rec.original_item.db_id === target_db_id) {
                 return { ...rec.original_item, item_name: rec.original_item.name };
             }
-            const altMatch = rec.alternatives.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
+            // FIX 2: Add ?. to rec.alternatives
+            const altMatch = rec.alternatives?.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
             if (altMatch) {
                 return { ...altMatch, item_name: altMatch.name };
             }
         }
     }
     return undefined;
-  }, [groceryItems, analysis]);
+}, [groceryItems, analysis]);
 
   const cartEntries = useMemo(() => Object.entries(selectedItems).filter(([, { quantity }]) => quantity > 0).map(([idStr, data]) => ({ db_id: Number(idStr), ...data })), [selectedItems]);
   const vendorsInCart = useMemo(() => {
@@ -167,6 +193,52 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const hideRecommendationsPanel = () => setIsRecsPanelVisible(false);
   const toggleAxis = (axis: Axis) => setSelectedAxes(prev => prev.includes(axis) ? prev.filter(a => a !== axis) : [...prev, axis]);
   
+  const handleUpgradeClick = async () => {
+    setShowUpgradePopup(false); // Close the popup
+    setIsRedirecting(true);
+
+    try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session) {
+            throw new Error("User not authenticated. Please log in again.");
+        }
+        
+        const stripe = await stripePromise;
+        if (!stripe) {
+            throw new Error("Payment service is not ready. Please try again in a moment.");
+        }
+        
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        };
+
+        const returnUrl = isMobileApp
+          ? 'com.enjoycovered.app://dashboard' // Your app's deep link
+          : window.location.href; // Regular URL for desktop
+
+        const response = await fetch(`${API_URL}/create-checkout-session`, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            returnUrl: returnUrl
+          }),
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.url) {
+            await Browser.open({ url: data.url }); // Use Browser.open for mobile apps
+        } else {
+            throw new Error(data.error || 'Failed to create a checkout session.');
+        }
+    } catch (error: any) {
+        console.error("Error creating Stripe checkout session:", error);
+        toast.error(`Failed to start subscription: ${error.message}`);
+    } finally {
+        setIsRedirecting(false);
+    }
+  };
 
 async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {
@@ -308,19 +380,17 @@ async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementA
 async function handleSwapBack(originalItemDbId: number) {
     if (!analysis || !analysis.analysisId) return;
     const swapToUndo = appliedSwaps[originalItemDbId];
-    const recommendation = analysis.recommendations.find(rec => rec.original_item.db_id === originalItemDbId);
+    // FIX 3: Add ?. to analysis.recommendations
+    const recommendation = analysis?.recommendations?.find(rec => rec.original_item.db_id === originalItemDbId);
     if (!swapToUndo || !recommendation) return;
 
+    // ... rest of the function is the same
     const { replacement_db_id } = swapToUndo;
     const { original_item } = recommendation;
-
     const replacementCartItem = selectedItems[replacement_db_id];
     if (!replacementCartItem) return;
-
     const quantityToSwap = replacementCartItem.quantity;
-
     onSwap(replacement_db_id, originalItemDbId, original_item.price, quantityToSwap);
-
     if (replacementCartItem.price < original_item.price && quantityToSwap > 0) {
         const lostSavingAmount = (original_item.price - replacementCartItem.price) * quantityToSwap;
         if (typeof adjustCurrentSessionSavings === 'function') {
@@ -329,11 +399,9 @@ async function handleSwapBack(originalItemDbId: number) {
              console.warn("adjustCurrentSessionSavings is not a function. Savings not adjusted.");
         }
     }
-
     const newAppliedSwaps = { ...appliedSwaps };
     delete newAppliedSwaps[originalItemDbId];
     setAppliedSwaps(newAppliedSwaps);
-    
     try {
         const { data: analysisRow, error: fetchErr } = await supabase.from('cart_analyses').select('applied_swaps').eq('id', analysis.analysisId).single();
         if (fetchErr) throw fetchErr;
@@ -345,7 +413,6 @@ async function handleSwapBack(originalItemDbId: number) {
         console.error('Failed to remove swap from DB:', error);
     }
 }
-
 
 async function onApplyAll() {
     if (!analysis || !analysis.recommendations || !analysis.analysisId) return;
@@ -394,6 +461,55 @@ async function onApplyAll() {
         }
     }
   }
+
+
+// Add this function within the MobileSideCart component, before the return statement
+
+
+
+const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
+    // --- All of your item filtering and URL creation logic stays exactly the same ---
+    const itemsToSend = filteredCartEntries
+        .map(({ db_id, quantity }) => {
+            const item = getItemData(db_id);
+            if (!item) return null;
+            let code;
+            if (store === 'woolworths' && 'woolworths_product_id' in item) {
+                code = item.woolworths_product_id;
+            } else if (store === 'coles' && 'coles_product_id' in item) {
+                code = item.coles_product_id;
+            }
+            if (!code || quantity <= 0) {
+                return null;
+            }
+            return `${code}_${quantity}`;
+        })
+        .filter(Boolean) as string[];
+
+    if (itemsToSend.length === 0) {
+        toast.error(`No items for ${store.charAt(0).toUpperCase() + store.slice(1)} to send.`);
+        return;
+    }
+
+    const cartUrl = store === 'woolworths'
+        ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsToSend.join(',')}`
+        : `https://www.coles.com.au/ext-cart?product_ids=${itemsToSend.join(',')}`;
+
+
+    // --- NEW FALLBACK LOGIC ---
+    try {
+        // 1. TRY the advanced InAppBrowser first. It's better at rendering mobile sites.
+        console.log('[MobileSideCart] Attempting to open with InAppBrowser...');
+        // The 'location=yes' option gives the user a toolbar with a Done button.
+        const browser = InAppBrowser.create(cartUrl, '_blank', { location: 'yes' });
+
+    } catch (error) {
+        // 2. CATCH any error and FALL BACK to the basic browser.
+        console.warn('[MobileSideCart] InAppBrowser failed, falling back to basic browser. Error:', error);
+        toast.success(`Opening ${store.charAt(0).toUpperCase() + store.slice(1)} cart...`);
+        await Browser.open({ url: cartUrl });
+    }
+}, [filteredCartEntries, getItemData]);
 
     const handleAnalyzeCart = async () => {
     setLoadingAnalysis(true);
@@ -543,6 +659,7 @@ async function onApplyAll() {
   );
   
   return (
+    
     <>
       <RecommendationsOverlay
         show={isRecsPanelVisible && !!analysis}
@@ -555,6 +672,13 @@ async function onApplyAll() {
         appliedSwaps={appliedSwaps}
         selectedItems={selectedItems}
         isDark={isDark}
+      />
+        <UpgradePopup
+        isOpen={showUpgradePopup}
+        onClose={() => setShowUpgradePopup(false)}
+        onUpgradeClick={handleUpgradeClick}
+        isTrialEnded={isTrialEnded}
+        isRedirecting={isRedirecting}
       />
       <AnimatePresence>
         {isOpen && (
@@ -588,62 +712,82 @@ async function onApplyAll() {
               <main className="flex-1 overflow-y-auto space-y-3 p-4">
                 {filteredCartEntries.length > 0 ? filteredCartEntries.map(({ db_id, ...selData }) => <ProductCard key={db_id} id={db_id} sel={selData as SelectedItem} />) : <div className="text-center py-20 text-gray-500"><p>Your cart is empty.</p></div>}
               </main>
-              <footer className="p-4 border-t bg-white space-y-3">
 
-                <AnimatePresence>
-                  {isAnalysisOptionsVisible && (
-                    <motion.div
-                        key="axis-selector"
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                    >
-                        <AxisSelector />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+      <footer className="p-4 border-t bg-white space-y-3">
+          {/* Analysis and recommendations buttons (unchanged) */}
+          <AnimatePresence>
+            {isAnalysisOptionsVisible && (
+              <motion.div
+                  key="axis-selector"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+              >
+                  <AxisSelector />
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {analysis && !isRecsPanelVisible && (
+              <button onClick={() => setIsRecsPanelVisible(true)} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-blue-500 to-cyan-500">Show Recommendations</button>
+          )}
+          {isTrialUser && (
+              <div className="flex items-center justify-between text-xs px-1">
+                <p className="text-gray-600">
+                  You have <span className="font-bold text-indigo-600">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left.
+                </p>
+                <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:text-indigo-700">Go Premium</button>
+              </div>
+          )}
+                            <div className="flex items-center gap-2">
+                      <button 
+                        onClick={handleAnalyze} 
+                        disabled={analysisLoading} 
+                        className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:bg-gray-400"
+                      >
+                        {analysisLoading ? 'Analyzing...' : (analysis ? 'Re-analyze Cart' : 'Get Smart Recommendations')}
+                      </button>
+                      <button
+                          onClick={() => setIsAnalysisOptionsVisible(p => !p)}
+                          className={`flex-shrink-0 p-3 rounded-xl transition-colors ${isAnalysisOptionsVisible ? 'bg-indigo-100 text-indigo-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                          title="Analysis Options"
+                      >
+                          <Settings size={20} />
+                      </button>
+                  </div>
+                  
+                  <div className="flex flex-col gap-2">
+                      {/* New "Send to" buttons using the deep link approach */}
+                      {vendorsInCart.includes('woolworths') && (
+                          <button
+                              onClick={() => handleSend('woolworths')}
+                              className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-green-600 hover:bg-green-700 disabled:bg-gray-400"
+                              disabled={filteredCartEntries.length === 0}
+                          >
+                              Send to Woolworths
+                          </button>
+                      )}
+                      {vendorsInCart.includes('coles') && (
+                          <button
+                              onClick={() => handleSend('coles')}
+                              className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-red-600 hover:bg-red-700 disabled:bg-gray-400"
+                              disabled={filteredCartEntries.length === 0}
+                          >
+                              Send to Coles
+                          </button>
+                      )}
+                  </div>
 
-                {analysis && !isRecsPanelVisible && (
-                    <button onClick={() => setIsRecsPanelVisible(true)} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-blue-500 to-cyan-500">Show Recommendations</button>
-                )}
+                  {/* The "Save List" button you want to keep */}
+                  <button 
+                    onClick={handleSaveList} 
+                    disabled={isSaving || filteredCartEntries.length === 0} 
+                    className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400"
+                  >
+                    {isSaving ? 'Saving...' : `Save ${vendorFilter !== 'all' ? vendorFilter : ''} List`}
+                  </button>
 
-                {isTrialUser && (
-                    <div className="flex items-center justify-between text-xs px-1">
-                      <p className="text-gray-600">
-                        You have <span className="font-bold text-indigo-600">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left.
-                      </p>
-                      <a href="/pricing" className="font-semibold text-indigo-600 hover:text-indigo-700">
-                        Go Premium
-                      </a>
-                    </div>
-                )}
-                
-                <div className="flex items-center gap-2">
-                    <button 
-                      onClick={handleAnalyze} 
-                      disabled={analysisLoading} 
-                      className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:bg-gray-400"
-                    >
-                      {analysisLoading ? 'Analyzing...' : (analysis ? 'Re-analyze Cart' : 'Get Smart Recommendations')}
-                    </button>
-                    <button
-                        onClick={() => setIsAnalysisOptionsVisible(p => !p)}
-                        className={`flex-shrink-0 p-3 rounded-xl transition-colors ${isAnalysisOptionsVisible ? 'bg-indigo-100 text-indigo-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
-                        title="Analysis Options"
-                    >
-                        <Settings size={20} />
-                    </button>
-                </div>
+                  {saveStatus && <p className={`text-sm text-center ${saveStatus.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{saveStatus.message}</p>}
 
-                <button 
-                  onClick={handleSaveList} 
-                  disabled={isSaving || filteredCartEntries.length === 0} 
-                  className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400"
-                >
-                  {isSaving ? 'Saving...' : `Save ${vendorFilter !== 'all' ? vendorFilter : ''} List`}
-                </button>
-                
-                {saveStatus && <p className={`text-sm text-center ${saveStatus.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{saveStatus.message}</p>}
               </footer>
             </motion.div>
           </>

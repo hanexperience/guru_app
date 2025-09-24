@@ -66,47 +66,52 @@ const CreditsDisplay: React.FC<CreditsDisplayProps> = ({ creditCount, featureNam
   };
 
   // Function to handle the upgrade button click from the popup
-  const handleUpgradeNowClick = async () => {
-    setShowUpgradePopup(false); // Close the popup immediately
-    setIsLoading(true); // Show loading state on the button
+const handleUpgradeNowClick = async () => {
+  setShowUpgradePopup(false); // Close the popup immediately
+  setIsLoading(true); // Show loading state on the button
 
-    try {
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !session) {
-        throw new Error("User not authenticated. Please log in again.");
-      }
-
-      const stripe = await stripePromise;
-      if (!stripe) {
-        throw new Error("Payment service is not ready. Please try again in a moment.");
-      }
-      
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${session.access_token}`,
-      };
-
-      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/create-checkout-session`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({}), 
-      });
-
-      const data = await response.json();
-      
-      if (response.ok && data.sessionId) {
-        stripe.redirectToCheckout({ sessionId: data.sessionId });
-      } else {
-        throw new Error(data.error || 'Failed to create a checkout session.');
-      }
-    } catch (error: any) {
-      console.error("Error creating Stripe checkout session:", error);
-      toast.error(`Failed to start subscription: ${error.message}`);
-    } finally {
-        setIsLoading(false); // Reset loading state
+  try {
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session) {
+      throw new Error("User not authenticated. Please log in again.");
     }
-  };
 
+    const stripe = await stripePromise;
+    if (!stripe) {
+      throw new Error("Payment service is not ready. Please try again in a moment.");
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`,
+    };
+
+    // FIX: Use the imported API_URL instead of the hardcoded one.
+    const response = await fetch(`${API_URL}/create-checkout-session`, {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({}),
+    });
+
+    const data = await response.json();
+    
+    if (response.ok && data.url) { // FIX: Check for data.url instead of data.sessionId
+      if (typeof window !== 'undefined') {
+        window.location.href = data.url;
+      } else {
+        // Handle server-side redirection if necessary, or log a warning
+        console.warn('Cannot redirect on server. Checkout URL:', data.url);
+      }
+    } else {
+      throw new Error(data.error || 'Failed to create a checkout session.');
+    }
+  } catch (error: any) {
+    console.error("Error creating Stripe checkout session:", error);
+    toast.error(`Failed to start subscription: ${error.message}`);
+  } finally {
+    setIsLoading(false); // Reset loading state
+  }
+};
 
   if (creditCount === 'unlimited') {
     return null; // Don't show for premium users
@@ -139,7 +144,8 @@ const CreditsDisplay: React.FC<CreditsDisplayProps> = ({ creditCount, featureNam
       <UpgradePopup
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}
-        onUpgrade={handleUpgradeNowClick}
+        onUpgradeClick={handleUpgradeNowClick} // FIX: Correct prop name
+        isRedirecting={isLoading}
       />
     </>
   );

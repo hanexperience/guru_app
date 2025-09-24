@@ -19,7 +19,7 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { MessageSquare } from 'lucide-react';
 import { useChat } from "@/contexts/ChatContext";
 import { Browser } from '@capacitor/browser';
-
+import toast from 'react-hot-toast';
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY

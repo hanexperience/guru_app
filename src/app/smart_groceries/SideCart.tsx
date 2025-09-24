@@ -19,8 +19,15 @@ import toast from 'react-hot-toast';
 import CreditsDisplay from '../components/CreditsDisplay';
 import { API_URL } from '@/lib/config';
 import { FailedItemsOverlay } from '../components/FailedItemsOverlay'; // Adjust path if needed
+import UpgradePopup from '../components/UpgradePopup'; // Import the popup
+import { loadStripe } from "@stripe/stripe-js";
 
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
+  : Promise.resolve(null);
 
+  
 const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/detail/covered/memhohcbdglbiihnajdhokkpaimcpkob";
 
 type SelectedItem = CartSelectedItemLocal;
@@ -241,7 +248,7 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
 
   
   const isDark = false; // Assuming you have a theme context, otherwise hardcode for now
-  const { recommendationCredits, decrementRecommendationCredits, isTrialUser } = useCredits();
+  const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits(); // FIX: Add trialEndsAt
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
   const [promptConfig, setPromptConfig] = useState<{ title: string; message: React.ReactNode; gradientClass?: string; onConfirm: () => void; } | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
@@ -263,7 +270,19 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
   const [isFailedItemsOverlayVisible, setIsFailedItemsOverlayVisible] = useState(false); // <-- ADD THIS
 
   const isMobileApp = useIsMobileApp();
+ const [showUpgradePopup, setShowUpgradePopup] = useState(false); // FIX: State for popup visibility
+  const [isRedirecting, setIsRedirecting] = useState(false); // FIX: State for redirecting status
+  const [isTrialEnded, setIsTrialEnded] = useState(false); // FIX: State for trial status
 
+  // FIX: Add useEffect to check trial status
+  useEffect(() => {
+    if (isTrialUser && trialEndsAt) {
+      const trialEndDate = moment(trialEndsAt);
+      const now = moment();
+      const diffDays = trialEndDate.diff(now, 'days');
+      setIsTrialEnded(diffDays <= 0);
+    }
+  }, [isTrialUser, trialEndsAt]);
 
 
   const cartEntries = useMemo(() =>
@@ -272,13 +291,14 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
     .map(([idStr, data]) => ({ db_id: Number(idStr), ...data })),
     [selectedItems]
   );
-  const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
+
+const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
     // 1. Look in the main grocery list from props
-    const foundInGrocery = groceryItems.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
+    const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
 
-    // --- NEW: Look in the list of dynamically added alternative products ---
-    const foundInDynamic = dynamicProducts.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
+    // FIX: Add the optional chaining operator (?.) here
+    const foundInDynamic = dynamicProducts?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInDynamic) return foundInDynamic;
 
     // 3. Look in the 'smart recommendations' analysis results
@@ -287,14 +307,14 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
             if (rec.original_item.db_id === target_db_id) {
                 return { ...rec.original_item, item_name: rec.original_item.name };
             }
-            const altMatch = rec.alternatives.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
+            const altMatch = rec.alternatives?.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
             if (altMatch) {
                 return { ...altMatch, item_name: altMatch.name };
             }
         }
     }
     return undefined;
-  }, [groceryItems, analysis, dynamicProducts]);
+}, [groceryItems, analysis, dynamicProducts]);
 
 const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
       setIsFindingReplacements(true);
@@ -511,6 +531,59 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
 
+
+  const handleUpgradeClick = async () => {
+    setShowUpgradePopup(false); // Close the popup
+    setIsRedirecting(true);
+
+    try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session) {
+            throw new Error("User not authenticated. Please log in again.");
+        }
+        
+        const stripe = await stripePromise;
+        if (!stripe) {
+            throw new Error("Payment service is not ready. Please try again in a moment.");
+        }
+        
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        };
+
+        const returnUrl = isMobileApp
+          ? 'com.enjoycovered.app://dashboard' // Your app's deep link
+          : window.location.href; // Regular URL for desktop
+
+        const response = await fetch(`${API_URL}/create-checkout-session`, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            returnUrl: returnUrl
+          }),
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.url) {
+            if (isMobileApp) {
+                await Browser.open({ url: data.url });
+            } else {
+                window.location.href = data.url;
+            }
+        } else {
+            throw new Error(data.error || 'Failed to create a checkout session.');
+        }
+    } catch (error: any) {
+        console.error("Error creating Stripe checkout session:", error);
+        toast.error(`Failed to start subscription: ${error.message}`);
+    } finally {
+        setIsRedirecting(false);
+    }
+  };
+
+  
 async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {
         toast.error("You are out of recommendation credits for today.");
@@ -870,6 +943,13 @@ return (
     onClear={onClearAll}
     onReset={() => setInjectionStatus({ status: 'idle' })}
   />
+      <UpgradePopup
+        isOpen={showUpgradePopup}
+        onClose={() => setShowUpgradePopup(false)}
+        onUpgradeClick={handleUpgradeClick}
+        isTrialEnded={isTrialEnded}
+        isRedirecting={isRedirecting}
+      />
 
       <AnimatePresence>
         {isOpen && (
@@ -970,7 +1050,7 @@ return (
                   )}
                 </div>
                 <AxisSelector />
-                   <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
+                    <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
                       {isMobileApp && analysis && !isRecsPanelVisible ? (
                         <motion.button
                           onClick={() => setIsRecsPanelVisible(true)}

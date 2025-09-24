@@ -51,7 +51,7 @@ export default function Home() {
 
 // --- HELPER COMPONENTS (UNCHANGED) ---
 
-const Header = ({ isVisible }) => {
+const Header = ({ isVisible, isMobileApp  }) => {
     return (
         <motion.header
             className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-slate-200/50 shadow-sm"
@@ -65,22 +65,26 @@ const Header = ({ isVisible }) => {
                         <div className="w-10 h-10"><AnimatedLogo /></div>
                         <span className="font-bold text-xl text-slate-800">Covered</span>
                     </div>
+                    {/* Navigation links for desktop */}
                     <div className="hidden md:flex gap-10 text-slate-700 font-medium">
                         <a href="#features" className="hover:text-[#00ff9f] transition-colors">Features</a>
                         <a href="#pricing" className="hover:text-[#00ff9f] transition-colors">Pricing</a>
                         <a href="#" className="hover:text-[#00ff9f] transition-colors">About</a>
-                            <div className="flex items-center gap-4 text-slate-600">
-                               <a href="https://www.facebook.com/people/Enjoy-Covered/61577642515594/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-                                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
-                               </a>
-                                <a href="https://www.instagram.com/enjoycovered/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.5" y1="6.5" y2="6.5"/></svg>
-                                </a>                     
-                       </div>
                     </div>
-                    <div>
-                        <Link href="http://127.0.0.1:3000/auth/signup"><motion.button className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>Join Covered (Free Trial)</motion.button></Link>
-                    </div>
+                    {/* Social links visible on all screen sizes */}
+                    <div className="flex items-center gap-4 text-slate-600">
+                       <a href="https://www.facebook.com/people/Enjoy-Covered/61577642515594/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+                           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
+                       </a>
+                        <a href="https://www.instagram.com/enjoycovered/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.5" y1="6.5" y2="6.5"/></svg>
+                        </a>                     
+                   </div>
+                    {!isMobileApp && (
+                        <div>
+                            <Link href="http://127.0.0.1:3000/auth/signup"><motion.button className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>2 Week Free Trial</motion.button></Link>
+                        </div>
+                    )}
                 </div>
             </div>
         </motion.header>
@@ -130,7 +134,6 @@ const HeroSection = () => {
     const heroRef = useRef(null);
     const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
     
-    // Improved: Declare heroBackgroundImages as a constant
     const heroBackgroundImages = ["/images/landingimage.png", "/images/landingimage6.png", "/images/landingimage3.png", "/images/shop_mobile.png", "/images/landingimage4.png"];
     const [activeBgIndex] = useFeatureCycle(heroBackgroundImages.length, 5000);
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
@@ -180,10 +183,18 @@ const HeroSection = () => {
                     </motion.p>
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} className="flex flex-col items-start gap-2 w-full">
                         {isMobileApp ? (
-                            // Consolidated mobile view buttons
-                            <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4">
-                                <AppStoreButton store="iOS" href="https://apps.apple.com" />
-                                <AppStoreButton store="Android" href="https://play.google.com" />
+                            // --- THIS IS THE UPDATED PART FOR THE MOBILE APP ---
+                            <div className="w-full flex flex-col sm:flex-row items-start gap-4 mt-4">
+                                <Link href="/auth/login">
+                                    <motion.button className="px-8 py-4 text-lg font-bold text-white bg-emerald-500 rounded-xl shadow-lg hover:bg-emerald-600" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                                        Log In
+                                    </motion.button>
+                                </Link>
+                                <Link href="/auth/signup">
+                                    <motion.button className="px-8 py-4 text-lg font-bold text-emerald-100 bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                                        Sign Up
+                                    </motion.button>
+                                </Link>
                             </div>
                         ) : (
                             <>
@@ -266,9 +277,9 @@ const FeaturesSection = () => {
     );
 };
 
-const PricingSection = () => {
+const PricingSection = ({ isMobileApp }) => {
     return (
-        <section id="pricing" className="relative py-24 px-6 bg-gray-100">
+        <section id="pricing" className={`relative px-6 bg-gray-100 ${isMobileApp ? 'py-16' : 'py-24'}`}>
             {/* New max-width container */}
             <div className="max-w-6xl mx-auto text-center">
                 <motion.h2 className="text-3xl md:text-5xl lg:text-6xl font-black tracking-tighter mb-6 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
@@ -278,7 +289,7 @@ const PricingSection = () => {
                 <motion.div className="inline-block bg-white rounded-3xl p-8 md:p-12 border border-slate-200/50 shadow-2xl mt-8 w-full max-w-lg" initial={{ opacity: 0, y: 50, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
                     <p className="text-lg md:text-xl font-semibold text-slate-800">Covered Premium</p>
                     <p className="text-5xl md:text-6xl font-black tracking-tighter my-4 text-slate-900">$3.99<span className="text-xl font-semibold text-slate-500">/month</span></p>
-                    <p className="text-md md:text-lg text-emerald-600 font-semibold mb-6">Includes a 30-day free trial</p>
+                    <p className="text-md md:text-lg text-emerald-600 font-semibold mb-6">Includes a 2 week free trial</p>
                     <div className="space-y-3 text-left my-8">
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Stay organised with lists that write themselves.</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Save time with shopping predictions.</span></div>
@@ -286,16 +297,16 @@ const PricingSection = () => {
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Easily track and reduce your food waste.</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Unlock exclusive rewards from local shops.</span></div>
                     </div>
-                    <Link href="http://127.0.0.1:3000/auth/signup"><motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-10 py-4 text-lg font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>Free Trial</motion.button></Link>
+                    <Link href="http://127.00.01:3000/auth/signup"><motion.button className="w-full bg-gradient-to-r from-[#00ff9f] to-[#3effb6] px-10 py-4 text-lg font-bold text-slate-900 rounded-2xl shadow-xl shadow-[#00ff9f]/30 hover:shadow-[#00ff9f]/50" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>Free Trial</motion.button></Link>
                 </motion.div>
             </div>
         </section>
     );
 };
 
-const CTASection = () => {
+const CTASection = ({ isMobileApp }) => {
     return (
-        <section className="relative py-24 px-6 text-center bg-gray-50">
+        <section className={`relative px-6 text-center bg-gray-50 ${isMobileApp ? 'py-16' : 'py-24'}`}>
             {/* New max-width container */}
             <div className="max-w-6xl mx-auto">
                 <motion.div className="bg-white rounded-3xl p-12 md:p-16 border border-slate-200/50 shadow-xl" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
@@ -316,8 +327,10 @@ const CTASection = () => {
 };
 
 // --- SIMPLIFIED MARKETING PAGE CONTAINER ---
+
 const MarketingPageContent = () => {
     const [showNav, setShowNav] = useState(false);
+    const isMobileApp = useIsMobileApp(); // Get the mobile status here
 
     useEffect(() => {
         const handleScroll = () => { setShowNav(window.scrollY > 100); };
@@ -327,11 +340,12 @@ const MarketingPageContent = () => {
 
     return (
         <div style={{ scrollBehavior: 'smooth' }}>
-            <Header isVisible={showNav} />
+            {/* Pass isMobileApp as a prop to the child components */}
+            <Header isVisible={showNav} isMobileApp={isMobileApp} />
             <HeroSection />
             <FeaturesSection />
-            <PricingSection />
-            <CTASection />
+            <PricingSection isMobileApp={isMobileApp} />
+            <CTASection isMobileApp={isMobileApp} />
         </div>
     );
 };

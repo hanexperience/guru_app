@@ -25,6 +25,15 @@ import GuidedTour, { type TourStep } from "../components/GuidedTour";
 import MyCookbookCard from "../components/MyCookbookCard";
 import { toast } from "react-hot-toast";
 import { useUserData } from "@/contexts/UserDataContext";
+import { API_URL } from '@/lib/config';
+import { loadStripe } from "@stripe/stripe-js";
+
+
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
+  : Promise.resolve(null);
+
 
 const dashboardTourSteps: TourStep[] = [
     { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
@@ -225,8 +234,48 @@ useEffect(() => {
     return () => window.removeEventListener("message", handleExtensionMessage);
   }, [isMobileApp]);
 
-  const handleSubscribe = async () => { /* ... implementation ... */ };
-  const handleManageSubscription = async () => { /* ... implementation ... */ };
+  const handleSubscribe = async () => {
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session) {
+        toast.error("User not authenticated. Please log in again.");
+        return;
+    }
+    
+    const toastId = toast.loading("Redirecting to subscription page...");
+    try {
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        };
+
+        const returnUrl = isMobileApp
+          ? 'com.enjoycovered.app://dashboard' // Your app's deep link
+          : window.location.href; // Regular URL for desktop
+
+        const response = await fetch(`${API_URL}/create-checkout-session`, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            returnUrl: returnUrl
+          }),
+        });
+
+        const data = await response.json();
+      
+        if (response.ok && data.url) {
+            window.location.href = data.url;
+        } else {
+            throw new Error(data.error || 'Failed to create a checkout session.');
+        }
+    } catch (error: any) {
+        toast.error(`Failed to start subscription: ${error.message}`, { id: toastId });
+    }
+  };
+
+  const handleManageSubscription = async () => { 
+    // This is already implemented in Header, but if you want it here, you'd copy it.
+    // For now, it's not a priority since the main goal is subscription.
+  };
   
   const handleAlertsLoaded = useCallback((alerts) => {
       const newProducts = alerts.map(alert => {
@@ -343,7 +392,7 @@ useEffect(() => {
                   {!isSubscribed() ? (
                     <motion.button onClick={handleSubscribe} className="ml-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-2 px-4 rounded-lg flex items-center shadow-md hover:shadow-lg transition-all duration-300">
                       <Zap size={18} className="mr-2" />
-                      <span>Go Premium (1-month free trial!)</span>
+                      <span>Go Premium ( 2 weeks free trial!)</span>
                     </motion.button>
                   ) : (
                     <div className={`flex items-center justify-end md:justify-start gap-2 px-3 py-1 rounded-md ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-200'}`}>

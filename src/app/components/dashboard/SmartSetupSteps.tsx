@@ -153,7 +153,7 @@ export default function SmartSetupSteps({
           <h2
             className="text-3xl md:text-4xl font-bold mb-3 text-[#009e74] dark:text-gray-500"
           >
-            Get 1 month free in{" "}
+            Get 2 week free in{" "}
             <span className="relative bg-gradient-to-r from-[#10b981] to-[#3effb6] bg-clip-text text-transparent">
               {totalStepsForHeaderText} easy step
               <motion.div className="absolute -top-2 -right-2" animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.1, 1] }} transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }} >
