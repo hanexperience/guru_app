@@ -16,6 +16,7 @@ import {
   Download
 } from 'lucide-react';
 
+// ... (PriceHistoryEntry and Props interfaces remain the same)
 export type PriceHistoryEntry = {
   price: number;
   was_price: number | null;
@@ -33,6 +34,30 @@ interface Props {
 
 type ViewMode = 'list' | 'chart';
 type TimeFilter = 'all' | '7d' | '30d' | '90d';
+
+// --- NEW HELPER FUNCTION ---
+/**
+ * Calculates the median of an array of numbers.
+ * @param numbers The array of numbers.
+ * @returns The median value.
+ */
+const calculateMedian = (numbers: number[]): number => {
+    if (numbers.length === 0) return 0;
+    
+    // 1. Sort the array
+    const sorted = [...numbers].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    
+    // 2. Check if the length is odd or even
+    if (sorted.length % 2 === 1) {
+        // Odd length: return the middle element
+        return sorted[middle];
+    } else {
+        // Even length: return the average of the two middle elements
+        return (sorted[middle - 1] + sorted[middle]) / 2;
+    }
+};
+// ----------------------------
 
 export default function PriceHistoryModal({ 
   isOpen, 
@@ -82,6 +107,7 @@ const filteredHistory = useMemo(() => {
     if (!filteredHistory || filteredHistory.length === 0) {
       return {
         average: 0,
+        median: 0, // ADDED MEDIAN
         lowest: 0,
         highest: 0,
         current: 0,
@@ -93,6 +119,7 @@ const filteredHistory = useMemo(() => {
 
     const prices = filteredHistory.map(item => item.price);
     const average = prices.reduce((sum, price) => sum + price, 0) / prices.length;
+    const median = calculateMedian(prices); // CALCULATE MEDIAN
     const lowest = Math.min(...prices);
     const highest = Math.max(...prices);
     const current = filteredHistory[0]?.price || 0;
@@ -105,6 +132,7 @@ const filteredHistory = useMemo(() => {
 
     return {
       average: Number(average.toFixed(2)),
+      median: Number(median.toFixed(2)), // RETURN MEDIAN
       lowest,
       highest,
       current,
@@ -231,7 +259,8 @@ const filteredHistory = useMemo(() => {
                   <h2 className="text-xl font-bold mb-1 truncate">{productName}</h2>
                   <div className="flex items-center gap-4 text-sm">
                     <span className="text-gray-500 dark:text-gray-400">
-                      Average: <span className="font-semibold text-emerald-500">${stats.average}</span>
+                      {/* UPDATED: Changed Average to Median */}
+                      Median: <span className="font-semibold text-emerald-500">${stats.median}</span> 
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">
                       Range: <span className="font-semibold">${stats.lowest} - ${stats.highest}</span>
@@ -346,13 +375,15 @@ const filteredHistory = useMemo(() => {
                 <div className="p-6">
                   {/* Statistics cards */}
                   <div className="grid grid-cols-3 gap-3 mb-6">
+                    {/* UPDATED: Change Current card to Median */}
                     <div className={`p-3 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
                       <div className="flex items-center gap-2 mb-1">
                         <DollarSign size={14} className="text-emerald-500" />
-                        <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Current</span>
+                        <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Median</span>
                       </div>
-                      <p className="text-lg font-bold">${stats.current.toFixed(2)}</p>
+                      <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">${stats.median.toFixed(2)}</p>
                     </div>
+
                     <div className={`p-3 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
                       <div className="flex items-center gap-2 mb-1">
                         <TrendingDown size={14} className="text-green-500" />
@@ -368,20 +399,7 @@ const filteredHistory = useMemo(() => {
                       <p className="text-lg font-bold text-red-600">${stats.highest.toFixed(2)}</p>
                     </div>
                   </div>
-
-                  {/* Total savings indicator */}
-                  {stats.totalSavings > 0 && (
-                    <div className={`mb-4 p-3 rounded-lg border ${
-                      theme === 'dark' 
-                        ? 'bg-green-900/20 border-green-800 text-green-300' 
-                        : 'bg-green-50 border-green-200 text-green-700'
-                    }`}>
-                      <p className="text-sm font-medium">
-                        💰 Total savings from sales: <span className="font-bold">${stats.totalSavings.toFixed(2)}</span>
-                      </p>
-                    </div>
-                  )}
-
+                  
                   {/* Chart or List view */}
                   <div className="h-64 overflow-hidden">
                     {viewMode === 'chart' ? (
