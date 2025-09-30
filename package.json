@@ -13,6 +13,7 @@
     "build:extension": "npm run prepare:extension:prod && zip -r extension.zip extension"
   },
   "dependencies": {
+    "@awesome-cordova-plugins/core": "^8.1.0",
     "@awesome-cordova-plugins/in-app-browser": "^8.1.0",
     "@capacitor-community/http": "^1.4.1",
     "@capacitor/android": "^6.0.0",
