@@ -935,28 +935,9 @@ export default function SmartGroceries() {
                 Get Better Comparisons
               </h3>
               <p className={`mb-6 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
-                Sync your latest purchase history to ensure our price comparison tool has the most accurate data to find you the best savings.
+                Add items to the cart from the sections above to get price comparisons.
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                  <motion.button
-                      onClick={startWoolworthsSync}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors transform"
-                  >
-                      <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />
-                      <span>Sync Woolworths</span>
-                  </motion.button>
-                  <motion.button
-                      onClick={startColesSync}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors transform"
-                  >
-                      <Image src={ColesLogo} alt="Coles" width={16} height={16} />
-                      <span>Sync Coles</span>
-                  </motion.button>
-              </div>
+            
             </motion.div>
         );
     }

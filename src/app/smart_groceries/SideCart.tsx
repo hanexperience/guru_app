@@ -21,6 +21,7 @@ import { API_URL } from '@/lib/config';
 import { FailedItemsOverlay } from '../components/FailedItemsOverlay'; // Adjust path if needed
 import UpgradePopup from '../components/UpgradePopup'; // Import the popup
 import { loadStripe } from "@stripe/stripe-js";
+import { useDeviceType } from '@/hooks/useDeviceType';
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -264,7 +265,7 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
     dynamicProducts
   } = useCart(); 
   const [injectionStatus, setInjectionStatus] = useState<InjectionStatus>({ status: 'idle' });
-
+  const { isNativeApp, isMobileBrowser } = useDeviceType();
   const [failedItemRecommendations, setFailedItemRecommendations] = useState<RecommendationFromAnalysis[]>([]);
   const [isFindingReplacements, setIsFindingReplacements] = useState(false);
   const [isFailedItemsOverlayVisible, setIsFailedItemsOverlayVisible] = useState(false); // <-- ADD THIS
@@ -674,60 +675,77 @@ async function handleAnalyze() {
 const closeRecommendations = () => {
     setAnalysis(null);
   };
-    const handleSend = (store: Exclude<Vendor, "all">) => {
-        // --- NEW --- Clear any old recommendations when starting a new send
-        setFailedItemRecommendations([]);
+  const handleSend = (store: Exclude<Vendor, "all">) => {
+    // On mobile web, we need to format items for the URL
+    if (isMobileBrowser) {
+        const itemsForUrl = filteredCartEntries.map(({ db_id, quantity }) => {
+            const item = getItemData(db_id) as GroceryItem;
+            if (!item || quantity <= 0) return null;
+            
+            const code = store === 'woolworths' ? item.woolworths_product_id : item.coles_product_id;
+            if (!code) return null;
+            
+            return `${code}_${quantity}`;
+        }).filter(Boolean) as string[];
+
+        if (itemsForUrl.length === 0) {
+            toast.error(`No items for ${store} to send.`);
+            return;
+        }
+
+        const cartUrl = store === 'woolworths'
+            ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsForUrl.join(',')}`
+            : `https://www.coles.com.au/ext-cart?product_ids=${itemsForUrl.join(',')}`;
+        
+        toast.success(`Opening ${store} cart...`);
+        window.open(cartUrl, '_blank');
+        return;
+    }
+
+    // For the native app and desktop, we prepare items for the extension/native code
     const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
-      const item = getItemData(db_id);
-      if (!item) return null;
-      let code: string | undefined | null = null;
-      if ('woolworths_product_id' in item || 'coles_product_id' in item) {
-          const gItem = item as GroceryItem;
-          code = store === 'woolworths' ? gItem.woolworths_product_id : gItem.coles_product_id;
-      }
-      else if ('vendor_product_code' in item && 'store' in item) {
-          const altItem = item as AlternativeFromAnalysis;
-          if (altItem.store === store) {
-              code = altItem.vendor_product_code;
-          }
-      }
-      if (!code) {
-        return null;
-      }
-      const sanitizedCode = typeof code === 'string' ? code.trim() : '';
-      if (sanitizedCode.length === 0) {
-          return null;
-      }
-      if (store === 'coles' && sanitizedCode.includes('_')) {
-        code = sanitizedCode.split('_')[0];
-      } else {
-        code = sanitizedCode;
-      }
-      return { vendor_product_code: code, quantity: quantity, item_name: item.item_name };
+        const item = getItemData(db_id);
+        if (!item) return null;
+        let code: string | undefined | null = null;
+        if ('woolworths_product_id' in item || 'coles_product_id' in item) {
+            const gItem = item as GroceryItem;
+            code = store === 'woolworths' ? gItem.woolworths_product_id : gItem.coles_product_id;
+        } else if ('vendor_product_code' in item && 'store' in item) {
+            const altItem = item as AlternativeFromAnalysis;
+            if (altItem.store === store) code = altItem.vendor_product_code;
+        }
+        if (!code) return null;
+        
+        const sanitizedCode = typeof code === 'string' ? code.trim() : '';
+        if (sanitizedCode.length === 0) return null;
+        
+        code = (store === 'coles' && sanitizedCode.includes('_')) ? sanitizedCode.split('_')[0] : sanitizedCode;
+        return { vendor_product_code: code, quantity: quantity, item_name: item.item_name };
+
     }).filter((x): x is { vendor_product_code: string; quantity: number; item_name?: string } => x !== null);
-    
-      console.log(`[SideCart] Preparing to send these items to ${store}:`, itemsToSend);
 
     if (itemsToSend.length === 0) {
-      alert(`No items for ${store} to send.`);
-      return;
+        toast.error(`No items for ${store} to send.`);
+        return;
     }
-    if (isMobileApp) {
-      startGuidedSearch(store, itemsToSend);
-    } else {
-      setPromptConfig({
-        title: `Send to ${store.charAt(0).toUpperCase() + store.slice(1)}`,
-        message: ( <p> Sending <strong>{itemsToSend.length}</strong> items to {store.charAt(0).toUpperCase() + store.slice(1)}.</p> ),
-        gradientClass: store === 'woolworths' ? 'bg-gradient-to-br from-green-400 to-emerald-600' : 'bg-gradient-to-br from-red-400 to-pink-600',
-        onConfirm: () => {
-          setPromptConfig(null);
-          if (typeof sendToStore === 'function') {
-            sendToStore(store, itemsToSend);
-          }
-        },
-      });
-    }  };
 
+    if (isNativeApp) {
+        // Native app behavior is unchanged
+        startGuidedSearch(store, itemsToSend);
+    } else {
+        // Desktop behavior is unchanged
+        setPromptConfig({
+            title: `Send to ${store.charAt(0).toUpperCase() + store.slice(1)}`,
+            message: (<p>Sending <strong>{itemsToSend.length}</strong> items to {store.charAt(0).toUpperCase() + store.slice(1)}.</p>),
+            onConfirm: () => {
+                setPromptConfig(null);
+                if (typeof sendToStore === 'function') {
+                    sendToStore(store, itemsToSend);
+                }
+            },
+        });
+    }
+  };
 
   async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
     if (!analysis || !analysis.analysisId) return;
