@@ -11,7 +11,7 @@ import type { SideCartProps as ExternalSideCartProps } from './types'
 import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
-import { ArrowLeft, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight   } from 'lucide-react';
+import { ArrowLeft, Trash2, Settings, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight   } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import { useCart } from '@/contexts/CartContext';
 import { useCredits } from '@/contexts/CreditsContext';
@@ -141,62 +141,25 @@ type InjectionStatus = {
   store?: 'woolworths' | 'coles';
 };
 
-const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, extensionInstalled }) => {
+const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, extensionInstalled, isMobileBrowser }) => {
     const STORE_URLS = {
         woolworths: { name: 'Woolworths', cartUrl: 'https://www.woolworths.com.au/shop/cart' },
         coles: { name: 'Coles', cartUrl: 'https://www.coles.com.au/cart' }
     };
     const storeName = STORE_URLS[store]?.name || store.charAt(0).toUpperCase() + store.slice(1);
-
-    // Sending State
-    if (status.status === 'sending') {
-        return (
-            <div className="p-4 text-center">
-                <div className="flex items-center justify-center space-x-2 text-gray-500">
-                    <RefreshCw size={18} className="animate-spin" />
-                    <span className="font-semibold">Sending items to {storeName}...</span>
-                </div>
-            </div>
-        );
-    }
     
+    // The "Send to Store" button should be visible if you're on a mobile browser OR on desktop with the extension.
+    const showSendButton = isMobileBrowser || extensionInstalled;
+
+    // The rest of the component for 'sending' and 'complete' statuses remains the same...
+    if (status.status === 'sending') {
+        return ( <div className="p-4 text-center"><div className="flex items-center justify-center space-x-2 text-gray-500"><RefreshCw size={18} className="animate-spin" /><span className="font-semibold">Sending items to {storeName}...</span></div></div> );
+    }
     if (status.status === 'complete' || status.status === 'partial') {
-        return (
-            <div className="p-4 space-y-3">
-                <div className="flex items-center justify-center space-x-2 text-green-600 dark:text-green-400">
-                    <CheckCircle size={20} />
-                    <p className="font-semibold text-center">
-                        {status.successCount} of {status.successCount + (status.failCount || 0)} items in {storeName} cart!
-                    </p>
-                </div>
-                {/* Now shows Clear, Send, and Checkout buttons */}
-                <div className="flex space-x-2">
-                    <button onClick={onClear} className="px-3 py-2 text-sm font-semibold rounded-lg bg-red-500 hover:bg-red-600 text-white">
-                      Clear
-                    </button>
-                    {canSend ? (
-                         <button onClick={onSend} className="flex-1 flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold">
-                            <ArrowRight size={16} />
-                            <span>Send</span>
-                        </button>
-                    ) : (
-                        <button onClick={onReset} className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700">
-                            Done
-                        </button>
-                    )}
-                    <button 
-                        onClick={() => window.open(STORE_URLS[status.store]?.cartUrl, '_blank')}
-                        className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-green-600 hover:bg-green-700 text-white flex items-center justify-center space-x-2"
-                    >
-                        <span>Checkout</span>
-                        <ExternalLink size={16} />
-                    </button>
-                </div>
-            </div>
-        );
+        return ( <div className="p-4 space-y-3"><div className="flex items-center justify-center space-x-2 text-green-600 dark:text-green-400"><CheckCircle size={20} /><p className="font-semibold text-center">{status.successCount} of {status.successCount + (status.failCount || 0)} items in {storeName} cart!</p></div><div className="flex space-x-2"><button onClick={onClear} className="px-3 py-2 text-sm font-semibold rounded-lg bg-red-500 hover:bg-red-600 text-white">Clear</button>{canSend ? (<button onClick={onSend} className="flex-1 flex items-center justify-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold"><ArrowRight size={16} /><span>Send</span></button>) : (<button onClick={onReset} className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700">Done</button>)}<button onClick={() => window.open(STORE_URLS[status.store]?.cartUrl, '_blank')} className="flex-1 py-2 px-4 text-sm font-semibold rounded-lg bg-green-600 hover:bg-green-700 text-white flex items-center justify-center space-x-2"><span>Checkout</span><ExternalLink size={16} /></button></div></div> );
     }
 
-    // Default Idle State
+    // Default Idle State with updated logic
     return (
         <div className={`p-4 border-t flex items-center justify-between`}>
             <button onClick={onClear} className="flex items-center space-x-2 text-sm bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium">
@@ -204,7 +167,7 @@ const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, ex
               <span>Clear</span>
             </button>
             <div className="flex flex-col items-end space-y-1">
-                {extensionInstalled ? (
+                {showSendButton ? (
                     canSend ? (
                         <button onClick={onSend} className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium">
                           <ArrowRight size={16} />
@@ -216,6 +179,7 @@ const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, ex
                         </button>
                     )
                 ) : (
+                    // This will now ONLY show on desktop when the extension isn't installed.
                     <button
                       onClick={() => window.open(CHROME_EXTENSION_URL, '_blank')}
                       className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium"
@@ -269,7 +233,7 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
   const [failedItemRecommendations, setFailedItemRecommendations] = useState<RecommendationFromAnalysis[]>([]);
   const [isFindingReplacements, setIsFindingReplacements] = useState(false);
   const [isFailedItemsOverlayVisible, setIsFailedItemsOverlayVisible] = useState(false); // <-- ADD THIS
-
+  const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
   const isMobileApp = useIsMobileApp();
  const [showUpgradePopup, setShowUpgradePopup] = useState(false); // FIX: State for popup visibility
   const [isRedirecting, setIsRedirecting] = useState(false); // FIX: State for redirecting status
@@ -747,6 +711,22 @@ const closeRecommendations = () => {
     }
   };
 
+const handleClearAndReset = () => {
+  // Call the original function to clear the items from the parent state
+  onClearAll();
+
+  // Reset all local analysis states
+  setAnalysis(null);
+  setAnalysisError(null);
+  setIsRecsPanelVisible(false);
+  setIsAnalysisOptionsVisible(false);
+  setAppliedSwaps({});
+  setFailedItemRecommendations([]);
+  setInjectionStatus({ status: 'idle' });
+
+  toast.success("Cart cleared and reset!");
+};
+
   async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
     if (!analysis || !analysis.analysisId) return;
     const originalDbId = originalItem.db_id;
@@ -758,7 +738,7 @@ const closeRecommendations = () => {
     const originalCartItem = selectedItems[originalDbId];
     if (!originalCartItem) return;
     const quantityToSwap = originalCartItem.quantity;
-    handleSwap(originalDbId, replacementDbId, replacementAlternative.price, quantityToSwap);
+  contextHandleSwap(originalDbId, replacementDbId, replacementAlternative.price, quantityToSwap);
     const newSwapInfo = {
         replacement_db_id: replacementDbId,
         price: replacementAlternative.price,
@@ -937,30 +917,31 @@ return (
         />
       )}
 
-      {isMobileApp && (
-          <RecommendationsOverlay
-            show={isRecsPanelVisible && !!analysis}
-            recommendations={filteredRecommendations}
-            analysis={analysis}
-            onClose={hideRecommendationsPanel}
-            onAcceptSwap={onAcceptSwap}
-            onSwapBack={handleSwapBack}
-            onApplyAll={onApplyAll}
-            appliedSwaps={appliedSwaps}
-            selectedItems={selectedItems}
-            isDark={isDark}
-          />
-      )}
+    {(isMobileApp || isMobileBrowser) && (
+        <RecommendationsOverlay
+          show={isRecsPanelVisible && !!analysis}
+          recommendations={filteredRecommendations}
+          analysis={analysis}
+          onClose={hideRecommendationsPanel}
+          onAcceptSwap={onAcceptSwap}
+          onSwapBack={handleSwapBack}
+          onApplyAll={onApplyAll}
+          appliedSwaps={appliedSwaps}
+          selectedItems={selectedItems}
+          isDark={isDark}
+        />
+    )}
 
-  <SendStatusFooter
+<SendStatusFooter
     status={injectionStatus}
     store={vendorFilter}
     canSend={vendorFilter !== 'all' && vendorTabs.includes(vendorFilter)}
     extensionInstalled={extensionInstalled}
+    isMobileBrowser={isMobileBrowser} // <-- ADD THIS LINE
     onSend={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)}
-    onClear={onClearAll}
+    onClick={handleClearAndReset} 
     onReset={() => setInjectionStatus({ status: 'idle' })}
-  />
+/>
       <UpgradePopup
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}
@@ -1033,13 +1014,27 @@ return (
                   </div>
                 </motion.div>
               )}
-              <motion.div className={`w-96 flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`}>
+              <motion.div className={`${isMobileBrowser ? 'w-full max-w-md' : 'w-96'} flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`}>
                 <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
-                  <div className="flex items-center justify-between">
-                    <div><h3 className="text-xl font-bold">Your Cart</h3><p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p></div>
-                    <button onClick={onClose} className="bg-white/20 hover:bg-white/30 rounded-full p-2 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
+                      <div className="flex items-center justify-between">
+                          <div>
+                              <h3 className="text-xl font-bold">Your Cart</h3>
+                              <p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                              <button 
+                                  onClick={handleClearAndReset}  
+                                  className="p-2 bg-white/10 hover:bg-white/20 rounded-full text-sm font-medium flex items-center gap-1.5 px-3"
+                                  disabled={itemCount === 0}
+                              >
+                                  <Trash2 size={16} />
+                                  Clear
+                              </button>
+                              <button onClick={onClose} className="p-2 bg-white/20 rounded-full w-8 h-8 flex items-center justify-center transition-colors">&times;</button>
+                          </div>
+                      </div>
                   </div>
-                </div>
+
                 <div className={`p-4 border-b ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
                   <div className={`flex p-1 rounded-lg ${isDark ? 'bg-gray-800' : 'bg-white shadow-sm'}`}>
                     {vendorTabs.map(v => (
@@ -1067,37 +1062,88 @@ return (
                     </div>
                   )}
                 </div>
-                <AxisSelector />
-                    <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-white border-gray-200'}`}>
-                      {isMobileApp && analysis && !isRecsPanelVisible ? (
-                        <motion.button
-                          onClick={() => setIsRecsPanelVisible(true)}
-                          className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-lg hover:shadow-xl`}
-                          whileTap={{ scale: 0.95 }}
-                        >
-                          Show Recommendations
-                        </motion.button>
-                      ) : (
-                        <motion.button
-                          onClick={handleAnalyze}
-                          disabled={visibleEntries.length === 0 || analysisLoading}
-                          className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 ${ visibleEntries.length === 0 || analysisLoading ? `${isDark ? 'bg-gray-700 text-gray-500' : 'bg-gray-300 text-gray-500'} cursor-not-allowed` : `bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl` }`}
-                          whileTap={{ scale: 0.95 }}
-                        >
-                          {analysisLoading ? 'Analyzing...' : 'Get Smart Recommendations'}
-                        </motion.button>
-                      )}
-                      {analysisError && ( <p className="text-red-500 text-sm mt-2 text-center">{analysisError}</p> )}
-                    </div>
-                        <SendStatusFooter
-                            status={injectionStatus}
-                            store={vendorFilter}
-                            canSend={vendorFilter !== 'all' && vendorTabs.includes(vendorFilter)}
-                            extensionInstalled={extensionInstalled}
-                            onSend={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)}
-                            onClear={onClearAll}
-                            onReset={() => setInjectionStatus({ status: 'idle' })}
-                        />
+                {/* --- NEW CONDITIONAL FOOTER AREA --- */}
+<div className="mt-auto">
+    <div className="p-4 border-t space-y-3 bg-white dark:bg-gray-850 dark:border-gray-700">
+        
+        {/* Conditionally rendered Analysis Options and Credits */}
+        <AnimatePresence>
+            {isAnalysisOptionsVisible && (
+                <motion.div
+                    key="axis-selector"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                >
+                    <AxisSelector />
+                </motion.div>
+            )}
+        </AnimatePresence>
+
+        {/* "Show Recommendations" button appears after analysis */}
+        {analysis && !isRecsPanelVisible && (
+          <button onClick={() => setIsRecsPanelVisible(true)} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-blue-500 to-cyan-500">
+            Show Recommendations
+          </button>
+        )}
+
+        {/* Credits and Go Premium button for Trial Users */}
+        {isTrialUser && (
+          <div className="flex items-center justify-between text-xs px-1">
+            <p className="text-gray-600 dark:text-gray-400">
+              You have <span className="font-bold text-indigo-600 dark:text-indigo-400">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left.
+            </p>
+            <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Go Premium</button>
+          </div>
+        )}
+
+        {/* Main Action Buttons */}
+        <div className="flex items-center gap-2">
+            <button 
+                onClick={handleAnalyze} 
+                disabled={visibleEntries.length === 0 || analysisLoading} 
+                className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+                {analysisLoading ? 'Analyzing...' : (analysis ? 'Re-analyze' : 'Get Smart Recommendations')}
+            </button>
+            <button
+                onClick={() => setIsAnalysisOptionsVisible(p => !p)}
+                className={`flex-shrink-0 p-3 rounded-xl transition-colors ${isAnalysisOptionsVisible ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                title="Analysis Options"
+            >
+                <Settings size={20} />
+            </button>
+        </div>
+
+        {/* --- DEVICE-SPECIFIC SEND BUTTONS --- */}
+        {isMobileBrowser ? (
+            <div className="flex flex-col gap-2">
+                {canSendToWoolworths && (
+                    <button onClick={() => handleSend('woolworths')} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-green-600 hover:bg-green-700" disabled={!canSendToWoolworths}>
+                        Send to Woolworths
+                    </button>
+                )}
+                {canSendToColes && (
+                    <button onClick={() => handleSend('coles')} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-red-600 hover:bg-red-700" disabled={!canSendToColes}>
+                        Send to Coles
+                    </button>
+                )}
+            </div>
+        ) : (
+            <SendStatusFooter
+                status={injectionStatus}
+                store={vendorFilter}
+                canSend={vendorFilter !== 'all' && vendorTabs.includes(vendorFilter)}
+                extensionInstalled={extensionInstalled}
+                isMobileBrowser={isMobileBrowser}
+                onSend={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)}
+                onClear={handleClearAndReset}
+                onReset={() => setInjectionStatus({ status: 'idle' })}
+            />
+        )}
+    </div>
+</div>
               </motion.div>
             </motion.div>
             {promptConfig && (

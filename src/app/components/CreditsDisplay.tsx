@@ -121,25 +121,7 @@ const handleUpgradeNowClick = async () => {
 
   return (
     <>
-      <motion.div 
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-r from-blue-50 to-indigo-100 border border-blue-200 text-blue-800 rounded-lg p-3 text-sm flex items-center justify-between shadow-sm mb-4"
-      >
-        <div className="flex items-center gap-2">
-          <Icon size={16} className="text-blue-500" />
-          <p>
-            You have <strong>{creditCount}</strong> {featureName} credits left today.
-          </p>
-        </div>
-        <button 
-          onClick={handleGoPremium}
-          disabled={isLoading}
-          className="font-semibold text-blue-600 hover:underline text-xs disabled:opacity-50 disabled:cursor-wait"
-        >
-          {isLoading ? 'Redirecting...' : 'Go Premium'}
-        </button>
-      </motion.div>
+
 
       <UpgradePopup
         isOpen={showUpgradePopup}
