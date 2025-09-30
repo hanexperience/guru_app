@@ -81,6 +81,7 @@ const normalizeName = (name: string | null | undefined): string => {
 export default function SmartGroceries() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
+  const [isMobile, setIsMobile] = useState(false); // --- FIX: State for mobile view
   const firstTimeShopView = useRef(true);
 
   // All non-sync-related state remains
@@ -290,12 +291,23 @@ export default function SmartGroceries() {
     };
   }, [userId, hasPendingInvoices]);
 
+  // --- FIX: Add screen size detection ---
+  useEffect(() => {
+    const checkSize = () => setIsMobile(isMobileApp || window.innerWidth < 1024);
+    checkSize();
+    window.addEventListener('resize', checkSize);
+    return () => window.removeEventListener('resize', checkSize);
+  }, [isMobileApp]);
+  // --- END FIX ---
+
   useEffect(() => {
     if (sessionLoading) return;
-    if (!isMobileApp && viewMode === null) {
+    // --- FIX: Use `isMobile` to set default view mode ---
+    if (!isMobile && viewMode === null) {
       setViewMode("predicted");
     }
-  }, [isMobileApp, viewMode, sessionLoading]);
+  }, [isMobile, viewMode, sessionLoading]);
+
 
   useEffect(() => {
     if (!userId) return;
@@ -956,7 +968,8 @@ export default function SmartGroceries() {
   }
 
   if (!onboardingComplete) {
-      return <SmartSetupSteps userId={userId as string} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices > 0} onboardingComplete={onboardingComplete} onUploadClick={() => {}} isMobileView={isMobileApp} />;
+      // --- FIX: Pass `isMobile` to the setup steps ---
+      return <SmartSetupSteps userId={userId as string} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices > 0} onboardingComplete={onboardingComplete} onUploadClick={() => {}} isMobileView={isMobile} />;
   }
 
   return (

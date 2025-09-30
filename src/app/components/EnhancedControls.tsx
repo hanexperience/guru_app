@@ -3,7 +3,7 @@
 import React, { useState, FC, useRef, useEffect } from "react";
 import Image from 'next/image';
 import { Sparkles, CheckSquare, XSquare, ShoppingCart, TrendingUp, BarChart3, ChevronRight, RefreshCw } from "lucide-react";
-import GrocerySearch from "../components/groceries/GrocerySearch";
+import GrocerySearch, { SearchSuggestion } from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "../smart_groceries/ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { DesktopSpecialsSection, MobileSpecialsSection } from './SpecialsFilterControls';
@@ -274,9 +274,21 @@ export default function EnhancedControls({
 }: EnhancedControlsProps) {
 
   const isMobileApp = useIsMobileApp();
+  const [isMobileSize, setIsMobileSize] = useState(false);
   const [activeView, setActiveView] = useState<AppViewMode | null>(null);
   const isShowingSpecials = selectedDepartmentId === -1;
   const isDark = theme === 'dark';
+
+  // --- FIX: Logic to determine if we should show mobile UI ---
+  useEffect(() => {
+    const checkSize = () => setIsMobileSize(window.innerWidth < 1024);
+    checkSize(); // Initial check
+    window.addEventListener('resize', checkSize);
+    return () => window.removeEventListener('resize', checkSize);
+  }, []);
+
+  const isMobile = isMobileApp || isMobileSize;
+  // --- END FIX ---
 
   const mobileCards = [
     { id: "shop" as AppViewMode, title: "Browse Store", description: "Browse products online", icon: ShoppingCart, gradient: "from-emerald-500 via-green-500 to-teal-400", glowColor: "shadow-emerald-500/25" },
@@ -291,7 +303,8 @@ export default function EnhancedControls({
     if (cardId === "compare") onNavigateToCompare();
   };
   
-  if (isMobileApp) {
+  // --- FIX: Swapped `isMobileApp` for `isMobile` ---
+  if (isMobile) {
     const activeCardData = mobileCards.find(c => c.id === activeView);
     const animationVariants = {
       enter: { opacity: 1, x: 0 },
@@ -303,7 +316,8 @@ export default function EnhancedControls({
     };
 
     return (
-      <div className="relative w-full overflow-hidden">
+       // --- FIX: Removed `overflow-hidden` to allow search dropdown to appear ---
+      <div className="relative w-full">
         <AnimatePresence initial={false} mode="wait">
           {!activeView ? (
             <motion.div
