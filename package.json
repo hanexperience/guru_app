@@ -57,6 +57,7 @@
     "react-hot-toast": "^2.5.2",
     "react-social-media-embed": "^2.5.18",
     "react-use": "^17.6.0",
+    "rxjs": "^7.8.2",
     "stripe": "^18.2.1",
     "zod": "^3.25.67"
   },
