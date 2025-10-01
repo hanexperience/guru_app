@@ -89,7 +89,7 @@ export default function CookbookPage() {
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
 
-  const fetchAllCookbookData = useCallback(async () => {
+const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
     try {
@@ -97,13 +97,23 @@ export default function CookbookPage() {
       const bigIntId = profileData?.id;
       if (bigIntId) { setUserBigIntId(bigIntId); }
 
+      // This block is now clean and fetches everything correctly.
       const [
-        myMealsResult, communityCookbooksResult, myCookbooksResult, foodieRecipesResult, myFoodiesResult,
-        ratingsResult, purchasesResult, creatorStatusResult, pendingRequestsResult, savedCookbooksResult
+        myMealsResult,
+        communityCookbooksResult,
+        myCreatedCookbooksResult,
+        foodieRecipesResult,
+        myFoodiesResult,
+        ratingsResult,
+        purchasesResult,
+        creatorStatusResult,
+        pendingRequestsResult,
+        savedCookbooksResult
       ] = await Promise.allSettled([
         supabase.rpc('get_my_cookbook', { p_user_id: userId }),
         supabase.rpc('get_community_cookbooks'),
-        supabase.rpc('get_my_created_cookbooks'),
+        // This is the direct query for the cookbooks you created
+        supabase.from('cookbooks').select('*, users (user_nickname, avatar_url, user_id)').eq('author_id', bigIntId),
         supabase.rpc('get_foodie_recipes'),
         supabase.rpc('get_my_foodies'),
         supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId),
@@ -113,9 +123,10 @@ export default function CookbookPage() {
         supabase.rpc('get_my_saved_cookbooks')
       ]);
 
+      // This block now correctly handles all the results.
       if (myMealsResult.status === 'fulfilled' && !myMealsResult.value.error) setMyMeals(myMealsResult.value.data || []);
       if (communityCookbooksResult.status === 'fulfilled' && !communityCookbooksResult.value.error) setCommunityCookbooks(communityCookbooksResult.value.data || []);
-      if (myCookbooksResult.status === 'fulfilled' && !myCookbooksResult.value.error) setMyCookbooks(myCookbooksResult.value.data || []);
+      if (myCreatedCookbooksResult.status === 'fulfilled' && !myCreatedCookbooksResult.value.error) setMyCookbooks(myCreatedCookbooksResult.value.data || []);
       if (foodieRecipesResult.status === 'fulfilled' && !foodieRecipesResult.value.error) setFollowingMeals(foodieRecipesResult.value.data || []);
       if (myFoodiesResult.status === 'fulfilled' && !myFoodiesResult.value.error) {
         const foodiesData = myFoodiesResult.value.data || [];
@@ -148,11 +159,13 @@ export default function CookbookPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [userId]);
+}, [userId]);
 
-  useEffect(() => {
+useEffect(() => {
     if (userId) { fetchAllCookbookData(); }
   }, [userId, fetchAllCookbookData]);
+
+  
   const handleSelectCookbook = async (cookbook: CookbookType) => {
     setSelectedCookbook(cookbook);
     setActiveView('cookbookDetail');

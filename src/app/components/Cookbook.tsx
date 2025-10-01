@@ -468,10 +468,11 @@ const Cookbook: React.FC<CookbookProps> = ({
                     alt={user.nickname}
                     className="w-12 h-12 rounded-full object-cover"
                 />
-                <div>
-                    <h4 className="font-bold text-gray-800">{user.nickname}</h4>
-                    <p className="text-sm text-gray-500 line-clamp-1">{user.bio || 'No bio available.'}</p>
-                </div>
+            <div>
+                {/* FIX: Use user_nickname to display the name */}
+                <h4 className="font-bold text-gray-800">{user.user_nickname}</h4>
+                <p className="text-sm text-gray-500 line-clamp-1">{user.bio || 'No bio available.'}</p>
+            </div>
             </div>
             <span className="text-sm text-gray-400">&rarr;</span>
         </motion.div>
@@ -503,7 +504,8 @@ const renderContent = () => {
     switch (activeView) {
 case 'community':
     // Filter community cookbooks to exclude ones that are already saved
-    const filteredCommunity = filteredCommunityCookbooks.filter(cb => !savedCookbookIds.has(cb.id));
+    const otherUsersCookbooks = filteredCommunityCookbooks.filter(cb => cb.author.user_id !== session.user.id);
+
 
     return (
         <div className="space-y-12">
@@ -533,7 +535,7 @@ case 'community':
             <div>
                 <h3 className="text-2xl font-bold mb-4 text-gray-800">Community Cookbooks</h3>
                 <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                    {filteredCommunity.map(cookbook => (
+                    {otherUsersCookbooks.map(cookbook => (
                         <CommunityCookbookCard
                             key={cookbook.id}
                             cookbook={cookbook}
@@ -677,7 +679,25 @@ case 'following':
                 <div className="space-y-10">
                     <div>
                         <h3 className="text-2xl font-bold mb-4 text-gray-800">My Created Cookbooks</h3>
-                        {/* ... (This section for My Created Cookbooks remains the same) ... */}
+                        {myCookbooks.length > 0 ? (
+                            <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                                {myCookbooks.map(cookbook => (
+                                    <CommunityCookbookCard 
+                                        key={cookbook.id} 
+                                        cookbook={cookbook} 
+                                        onSelect={onSelectCookbook}
+                                        isPurchased={true} 
+                                        onAuthorClick={onAuthorClick}
+                                        showEditButton={true}
+                                        
+                                        // --- ADD THESE THREE MISSING PROPS ---
+                                        isSaved={savedCookbookIds.has(cookbook.id)}
+                                        onSave={onSaveCookbook}
+                                        onUnsave={onUnsaveCookbook}
+                                    />
+                                ))}
+                            </motion.div>
+                        ) : ( <p className="text-gray-500">You haven't created any cookbooks yet. Click 'My Cookbooks' in the toolbar to start.</p> )}
                     </div>
 
                     {/* --- THIS IS THE UPDATED SECTION --- */}

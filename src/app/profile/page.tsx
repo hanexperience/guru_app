@@ -158,6 +158,7 @@ export default function ProfilePage() {
 
   const [formData, setFormData] = useState({
     user_nickname: "",
+    bio: "",
     location: "",
     avatar_url: "",
     specials_importance: "",
@@ -191,7 +192,7 @@ export default function ProfilePage() {
         setLoading(true);
         const { data, error } = await supabase
           .from("users")
-          .select("user_nickname, avatar_url, location, specials_importance, usual_shops, food_waste_frequency, dietary_needs, subscription_status, trial_ends_at")
+          .select("user_nickname, avatar_url, location, bio, specials_importance, usual_shops, food_waste_frequency, dietary_needs, subscription_status, trial_ends_at")
           .eq("user_id", userId)
           .single();
 
@@ -199,6 +200,7 @@ export default function ProfilePage() {
           setFormData({
             user_nickname: data.user_nickname || "",
             avatar_url: data.avatar_url || "",
+            bio:data.bio || "",
             location: data.location || "",
             specials_importance: data.specials_importance || "",
             usual_shops: data.usual_shops || [],
@@ -232,6 +234,7 @@ export default function ProfilePage() {
       const { error } = await supabase.from('users').update({
         user_nickname: formData.user_nickname,
         location: formData.location,
+        bio: formData.bio,
         specials_importance: formData.specials_importance,
         usual_shops: formData.usual_shops,
         food_waste_frequency: formData.food_waste_frequency,
@@ -343,6 +346,17 @@ if (loading) {
                   className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
                   />
                 </div>
+              <div>
+                <label htmlFor="bio" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bio / Description</label>
+                <textarea
+                  id="bio"
+                  rows={3}
+                  value={formData.bio}
+                  onChange={e => handleChange("bio", e.target.value)}
+                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                  placeholder="Tell others a little about yourself..."
+                />
+              </div>                
                 </div>
                 <div className="space-y-4">
                 <div>
