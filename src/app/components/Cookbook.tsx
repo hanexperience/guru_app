@@ -5,7 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    BookOpen, Users, Bookmark, Heart, Search, Sparkles, Pencil, ArrowLeft, Book, DollarSign, Loader, CheckCircle, Flame, Clock, ThumbsUp, ThumbsDown, UserPlus, UserCheck, Share2, X
+    BookOpen, Users, Bookmark, Heart, Search, Trash2, Sparkles, Pencil, ArrowLeft, Book, DollarSign, Loader, CheckCircle, Flame, Clock, ThumbsUp, ThumbsDown, UserPlus, UserCheck, Share2, X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
@@ -345,11 +345,26 @@ const CookbookManagerModal = ({ isOpen, onClose, onDataRefresh }) => {
           toast.success(`Cookbook "${data.cookbook.name}" created!`);
           onDataRefresh(); // Refresh the main list
           onClose();
-          router.push(`/creator/cookbooks/edit?id=${data.cookbook.id}`); // Navigate to edit page
+          router.push(`/cookbook/edit?id=${data.cookbook.id}`); // Navigate to edit page
       }
       setIsSaving(false);
     };
 
+    const handleDeleteCookbook = async (e: React.MouseEvent, cookbookId: string, cookbookName: string) => {
+        e.stopPropagation(); // Stop the link from being clicked
+        e.preventDefault();
+
+        if (confirm(`Are you sure you want to delete "${cookbookName}"?`)) {
+            const { error } = await supabase.from('cookbooks').delete().eq('id', cookbookId);
+            if (error) {
+                toast.error(error.message);
+            } else {
+                toast.success(`"${cookbookName}" was deleted.`);
+                setCookbooks(prev => prev.filter(cb => cb.id !== cookbookId)); // Update UI
+                onDataRefresh(); // Refresh the main page data
+            }
+        }
+    };
   if (!isOpen) return null;
 
   return (
@@ -385,36 +400,39 @@ const CookbookManagerModal = ({ isOpen, onClose, onDataRefresh }) => {
         </form>
 
         <h3 className="font-semibold mb-2 text-gray-800">Your Existing Cookbooks:</h3>
-        {isLoading ? <div className="flex justify-center py-4"><Loader size={24} className="animate-spin" /></div> : (
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
-            {/* --- FIX: Filter out any null/undefined cookbooks or those without an ID --- */}
-            {cookbooks
-              .filter(cb => cb && cb.id) 
-              .map(cb => (
-                <Link
-                    href={`/cookbook/edit?id=${cb.id}`}
-                    key={cb.id}
-                    onClick={onClose}
-                    className="flex justify-between items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
-                    >
-                <div>
-                    <span className="font-medium text-gray-800">{cb.name}</span>
-                    {cb.is_published
-                    ? <span className="block text-xs text-green-700">Published</span>
-                    : <span className="block text-xs text-amber-700">Draft</span>
-                    }
-                </div>
-                <span className="text-sm text-gray-500">Edit &rarr;</span>
-                </Link>
-            ))}
-            {cookbooks.length === 0 && <p className="text-sm text-gray-500 text-center py-4">You haven't created any cookbooks yet.</p>}
-            </div>
-        )}
-      </motion.div>
-    </motion.div>
-  );
+              {isLoading ? <div /> : (
+                    <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
+                    {cookbooks.map(cb => (
+                        <Link
+                            href={`/cookbook/edit?id=${cb.id}`}
+                            key={cb.id}
+                            onClick={onClose}
+                            className="flex justify-between items-center p-3 group bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                        >
+                            <div>
+                                <span className="font-medium text-gray-800">{cb.name}</span>
+                                {cb.is_published 
+                                    ? <span className="block text-xs text-green-700">Published</span> 
+                                    : <span className="block text-xs text-amber-700">Draft</span>
+                                }
+                            </div>
+                            
+                            {/* THIS IS THE NEW DELETE BUTTON */}
+                            <button 
+                                onClick={(e) => handleDeleteCookbook(e, cb.id, cb.name)}
+                                className="p-2 rounded-full text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-red-100 hover:text-red-600"
+                            >
+                                <Trash2 size={16} />
+                            </button>
+                        </Link>
+                    ))}
+                    {cookbooks.length === 0 && <p>You haven't created any cookbooks yet.</p>}
+                    </div>
+                )}
+            </motion.div>
+        </motion.div>
+    );
 };
-
 
 const Cookbook: React.FC<CookbookProps> = ({
     myMeals, myCookbooks, communityCookbooks, followingMeals, followingUsers, pendingRequests,
@@ -743,7 +761,8 @@ case 'following':
                 <CookbookManagerModal
                     isOpen={isCookbookManagerOpen}
                     onClose={() => setIsCookbookManagerOpen(false)}
-                    onCookbookCreated={onDataRefresh}
+                    onDataRefresh={onDataRefresh} // <-- FIX: Use the correct prop name
+                    userBigIntId={userBigIntId}
                 />
               )}
             </AnimatePresence>

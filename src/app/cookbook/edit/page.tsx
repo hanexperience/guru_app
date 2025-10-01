@@ -2,20 +2,38 @@
 
 "use client";
 
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation'; // Import useRouter
 import CookbookEditorForm from "@/app/cookbook/components/CookbookEditorForm";
 import { Suspense } from 'react';
 import { Loader } from 'lucide-react';
+import { supabase } from '@/lib/supabaseClient'; // Import supabase
+import toast from 'react-hot-toast'; // Import toast
 
 function EditCookbookPageContent() {
     const searchParams = useSearchParams();
+    const router = useRouter(); // Initialize router
     const cookbookId = searchParams.get('id');
 
+    const handleDelete = async (id: string) => {
+        if (confirm("Are you sure you want to permanently delete this cookbook?")) {
+            const toastId = toast.loading("Deleting cookbook...");
+            const { error } = await supabase.from('cookbooks').delete().eq('id', id);
+
+            if (error) {
+                toast.error(`Error: ${error.message}`, { id: toastId });
+            } else {
+                toast.success("Cookbook deleted.", { id: toastId });
+                router.push('/cookbook'); // Navigate back to the main cookbook page
+            }
+        }
+    };
+
     if (!cookbookId) {
-        return <div className="text-center p-8">Invalid cookbook ID. Please go back and try again.</div>;
+        return <div className="text-center p-8">Invalid cookbook ID.</div>;
     }
 
-    return <CookbookEditorForm cookbookId={cookbookId} />;
+    // Pass the new handleDelete function as the onDelete prop
+    return <CookbookEditorForm cookbookId={cookbookId} onDelete={handleDelete} />;
 }
 
 export default function EditCookbookPage() {

@@ -13,9 +13,9 @@ import useSupabaseSession from '@/lib/useSupabaseSession';
 
 // Define the props for our form component
 interface CookbookEditorFormProps {
-  cookbookId?: string; // Optional: If provided, we're in "edit" mode
+  cookbookId?: string;
+  onDelete?: (cookbookId: string) => void; // ADD THIS LINE
 }
-
 // Reusable custom toggle switch component
 const ToggleSwitch = ({ enabled, setEnabled }: { enabled: boolean, setEnabled: (enabled: boolean) => void }) => (
   <button
@@ -27,7 +27,7 @@ const ToggleSwitch = ({ enabled, setEnabled }: { enabled: boolean, setEnabled: (
   </button>
 );
 
-export default function CookbookEditorForm({ cookbookId }: CookbookEditorFormProps) {
+export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEditorFormProps) {
   const router = useRouter();
   const { userId } = useSupabaseSession();
   const [name, setName] = useState('');
@@ -222,15 +222,27 @@ export default function CookbookEditorForm({ cookbookId }: CookbookEditorFormPro
         {cookbookId && <RecipeManager cookbookId={cookbookId} />}
 
       {/* ## Form Actions ## */}
-      <div className="pt-5 border-t border-gray-200 flex justify-end gap-3">
-        <button type="button" onClick={() => router.back()} className="px-4 py-2 bg-white border border-gray-300 rounded-md shadow-sm text-sm font-medium hover:bg-gray-50">
-          Cancel
-        </button>
-        <button type="submit" disabled={isSaving} className="px-4 py-2 bg-emerald-600 border border-transparent rounded-md shadow-sm text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50 flex items-center gap-2">
-          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-          {isSaving ? 'Saving...' : 'Save Cookbook'}
-        </button>
-      </div>
-    </form>
-  );
+            <div className="pt-5 border-t border-gray-200 flex justify-between items-center">
+                {/* THIS IS THE NEW DELETE BUTTON */}
+                {cookbookId && onDelete && (
+                    <button
+                        type="button"
+                        onClick={() => onDelete(cookbookId)}
+                        className="px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md"
+                    >
+                        Delete Cookbook
+                    </button>
+                )}
+
+                <div className="flex justify-end gap-3 flex-grow">
+                    <button type="button" onClick={() => router.back()} className="...">
+                        Cancel
+                    </button>
+                    <button type="submit" disabled={isSaving} className="...">
+                        {isSaving ? 'Saving...' : 'Save Cookbook'}
+                    </button>
+                </div>
+            </div>
+        </form>
+    );
 }
