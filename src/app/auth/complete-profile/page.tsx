@@ -31,7 +31,7 @@ export default function CompleteProfilePage() {
       toast.success('Profile complete! Redirecting...');
       // Use router.refresh() to ensure the server knows about the new session state
       router.refresh(); 
-      router.replace('/smart_groceries');
+      router.replace('/dashboard');
     }
     setLoading(false);
   };
