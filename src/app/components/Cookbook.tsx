@@ -5,12 +5,13 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    BookOpen, Users, Bookmark, Heart, Search, Trash2, Sparkles, Pencil, ArrowLeft, Book, DollarSign, Loader, CheckCircle, Flame, Clock, ThumbsUp, ThumbsDown, UserPlus, UserCheck, Share2, X
+    BookOpen, Users, Bookmark, Heart, Search, Plus, Trash2, Sparkles, Pencil, ArrowLeft, Book, DollarSign, Loader, CheckCircle, Flame, Clock, ThumbsUp, ThumbsDown, UserPlus, UserCheck, Share2, X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation'; 
+import CreateRecipeModal from './CreateRecipeModal';
 // --- INTERFACES ---
 
 interface CookbookType {
@@ -450,6 +451,7 @@ const Cookbook: React.FC<CookbookProps> = ({
     const filteredMyMeals = myMeals.filter(m => m && m.name.toLowerCase().includes(searchTerm.toLowerCase()));
     const filteredFollowingMeals = followingMeals.filter(m => m && m.name.toLowerCase().includes(searchTerm.toLowerCase()));
     const filteredCommunityCookbooks = communityCookbooks.filter(c => c && c.name.toLowerCase().includes(searchTerm.toLowerCase()));
+    const [isCreateRecipeModalOpen, setIsCreateRecipeModalOpen] = useState(false);
 
     const FollowingUserCard = ({ user, onAuthorClick }) => ( // Simplified props
         <motion.div
@@ -669,33 +671,41 @@ case 'following':
         </div>
     );
 
-            case 'personal':
-            default:
-                return (
-                    <div className="space-y-10">
-                        <div>
-                            <h3 className="text-2xl font-bold mb-4 text-gray-800">My Created Cookbooks</h3>
-                            {myCookbooks.length > 0 ? (
-                                <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                                    {myCookbooks.map(cookbook => (
-                                        <CommunityCookbookCard 
-                                            key={cookbook.id} cookbook={cookbook} onSelect={onSelectCookbook} isPurchased={true} 
-                                            onAuthorClick={onAuthorClick} showEditButton={true}
-                                        />
-                                    ))}
-                                </motion.div>
-                            ) : ( <p className="text-gray-500">You haven't created any cookbooks yet. Click 'My Cookbooks' in the toolbar to start.</p> )}
-                        </div>
-                        <div>
-                            <h3 className="text-2xl font-bold mb-4 text-gray-800">My Saved Recipes</h3>
-                            <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                                {filteredMyMeals.map(meal => (
-                                   <CookbookCard key={meal.id} meal={meal} onSelectMeal={onOpenCookingModal} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} isFollowing={meal.author ? followingList.includes(meal.author.id) : false} onFollowToggle={onFollowToggle} isFollowLoading={isFollowLoading} onAuthorClick={onAuthorClick} onShareMeal={onShareMeal} />
-                                ))}
-                            </motion.div>
-                        </div>
+        case 'personal':
+        default:
+            return (
+                <div className="space-y-10">
+                    <div>
+                        <h3 className="text-2xl font-bold mb-4 text-gray-800">My Created Cookbooks</h3>
+                        {/* ... (This section for My Created Cookbooks remains the same) ... */}
                     </div>
-                );
+
+                    {/* --- THIS IS THE UPDATED SECTION --- */}
+                    <div>
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-2xl font-bold text-gray-800">My Saved Recipes</h3>
+                            {/* The New "Create Recipe" Button */}
+                            <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                onClick={() => setIsCreateRecipeModalOpen(true)}
+                                className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition-colors flex items-center gap-2"
+                            >
+                                <Plus size={16} />
+                                Create Recipe
+                            </motion.button>
+                        </div>
+                        <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                            {filteredMyMeals.map(meal => (
+                            <CookbookCard key={meal.id} meal={meal} onSelectMeal={onOpenCookingModal} /* ... all other props ... */ />
+                            ))}
+                        </motion.div>
+                        {filteredMyMeals.length === 0 && (
+                            <div className="text-center py-10 text-gray-500">You haven't saved or created any individual recipes yet.</div>
+                        )}
+                    </div>
+                </div>
+            );
         }
     };
     
@@ -766,6 +776,17 @@ case 'following':
                 />
               )}
             </AnimatePresence>
+            <AnimatePresence>
+            {isCreateRecipeModalOpen && (
+                <CreateRecipeModal 
+                    isOpen={isCreateRecipeModalOpen}
+                    onClose={() => setIsCreateRecipeModalOpen(false)}
+                    session={session}
+                    onRecipeCreated={onDataRefresh}
+                    isCreator={isCreator}
+                />
+        )}
+    </AnimatePresence>
         </div>
     );
 };

@@ -142,38 +142,7 @@ const handleSaveRecipe = async () => {
                                     </div>
                                     <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/png, image/jpeg" className="hidden" />
                                 </div>
-                                               {isCreator && (
-                    <div className="p-4 border border-purple-200 bg-purple-50 rounded-lg space-y-4">
-                        <h3 className="font-semibold text-purple-800">Creator Options</h3>
-                        <div className="flex items-center gap-3">
-                            <input
-                                type="checkbox"
-                                id="isPremium"
-                                checked={isPremium}
-                                onChange={(e) => setIsPremium(e.target.checked)}
-                                className="h-5 w-5 rounded text-purple-600 focus:ring-purple-500"
-                            />
-                            <label htmlFor="isPremium" className="font-medium text-gray-700">Make this a premium recipe</label>
-                        </div>
-                        {isPremium && (
-                            <div>
-                                <label htmlFor="price" className="text-sm font-semibold text-gray-600">Price (USD)</label>
-                                <div className="relative mt-1">
-                                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-500">$</span>
-                                    <input
-                                        type="number"
-                                        id="price"
-                                        value={price}
-                                        onChange={(e) => setPrice(e.target.value)}
-                                        className="w-full p-3 pl-7 border border-gray-300 rounded-lg"
-                                        placeholder="e.g., 2.99"
-                                        step="0.01"
-                                    />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                )}
+
                             </div>
 
                             {/* Right Column: Ingredients & Instructions */}
