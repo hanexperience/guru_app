@@ -9,6 +9,7 @@ import { Loader2, UploadCloud, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
 import RecipeManager from './RecipeManager';
+import useSupabaseSession from '@/lib/useSupabaseSession';
 
 // Define the props for our form component
 interface CookbookEditorFormProps {
@@ -28,16 +29,33 @@ const ToggleSwitch = ({ enabled, setEnabled }: { enabled: boolean, setEnabled: (
 
 export default function CookbookEditorForm({ cookbookId }: CookbookEditorFormProps) {
   const router = useRouter();
+  const { userId } = useSupabaseSession();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('0.00');
   const [is_published, setIsPublished] = useState(false);
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
-
+  const [isCreator, setIsCreator] = useState(false);
   const [isLoading, setIsLoading] = useState(!!cookbookId); // Load if in edit mode
   const [isSaving, setIsSaving] = useState(false);
 
+
+  useEffect(() => {
+    const checkCreatorStatus = async () => {
+      if (!userId) return;
+      const { data } = await supabase
+        .from('creators')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('is_verified', true)
+        .single();
+      setIsCreator(!!data);
+    };
+    checkCreatorStatus();
+  }, [userId]);
+
+  
   // If in "edit" mode, fetch the cookbook data
   useEffect(() => {
     if (cookbookId) {
@@ -105,7 +123,7 @@ export default function CookbookEditorForm({ cookbookId }: CookbookEditorFormPro
     const cookbookData = {
       name,
       description,
-      price: parseFloat(price),
+      price: isCreator ? parseFloat(price) : 0,
       is_published,
       cover_image_url: finalImageUrl,
     };
@@ -137,7 +155,7 @@ export default function CookbookEditorForm({ cookbookId }: CookbookEditorFormPro
       } else {
         toast.success("Cookbook created! Now add some recipes.");
         // Redirect to the editor for the new cookbook to add recipes
-        router.push(`/creator/cookbooks/${data.id}`);
+        router.push(`/creator/cookbooks/edit?id=${data.id}`);
       }
     }
     setIsSaving(false);
@@ -183,10 +201,14 @@ export default function CookbookEditorForm({ cookbookId }: CookbookEditorFormPro
             <label htmlFor="description" className="block text-sm font-medium text-gray-700">Description</label>
             <textarea id="description" value={description} onChange={e => setDescription(e.target.value)} rows={4} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"></textarea>
           </div>
-          <div>
-            <label htmlFor="price" className="block text-sm font-medium text-gray-700">Price ($)</label>
-            <input type="number" id="price" value={price} onChange={e => setPrice(e.target.value)} step="0.01" min="0" required className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
-          </div>
+          
+           {isCreator && (
+            <div>
+              <label htmlFor="price" className="block text-sm font-medium text-gray-700">Price ($)</label>
+              <input type="number" id="price" value={price} onChange={e => setPrice(e.target.value)} step="0.01" min="0" required className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+            </div>
+          )}
+          
           <div className="flex items-center justify-between bg-gray-50 p-4 rounded-lg">
             <div>
               <h4 className="font-medium text-gray-900">Publish Cookbook</h4>

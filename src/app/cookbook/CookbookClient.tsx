@@ -5,21 +5,13 @@ import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
 import { Loader } from 'lucide-react';
-import { API_URL } from '@/lib/config';
-import ShareableMealCard from '../components/ShareableMealCard';
-import { toPng } from 'html-to-image';
-// FIX 1: Change the imported name to PascalCase
-import SharePreviewModal from '../components/sharePreviewModal';
-import { useSearchParams } from 'next/navigation';
-// Import your existing components
-import Sidebar from '../components/Sidebar';
-import NavBar from '../components/Header';
 import Cookbook from '../components/Cookbook';
 import UserProfileModal from '../components/UserProfileModal';
 import CookingModal from '../components/CookingModal';
-import { toggleFollowUser } from '@/lib/userActions';
 import { useUserData } from "@/contexts/UserDataContext";
-import { useChat } from "@/contexts/ChatContext";
+import { useSearchParams } from 'next/navigation';
+import SharePreviewModal from '../components/sharePreviewModal';
+import { toggleFollowUser } from '@/lib/userActions';
 
 interface CookbookType {
   id: string;
@@ -55,109 +47,100 @@ interface Meal {
 
 export default function CookbookPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
-  const { theme, toggleTheme, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt } = useUserData();
+  const { theme } = useUserData();
 
   const [isLoading, setIsLoading] = useState(true);
-  const [cookbookMeals, setCookbookMeals] = useState<Meal[]>([]);
+  const [communityCookbooks, setCommunityCookbooks] = useState<CookbookType[]>([]);
+  const [myCookbooks, setMyCookbooks] = useState<CookbookType[]>([]);
   const [followingMeals, setFollowingMeals] = useState<Meal[]>([]);
   const [followingUsers, setFollowingUsers] = useState([]);
-  const [recommendedUsers, setRecommendedUsers] = useState([]);
   const [isFollowLoading, setIsFollowLoading] = useState(false); 
   const [followingList, setFollowingList] = useState<string[]>([]);
-  const shareCardRef = useRef<HTMLDivElement>(null);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
-    // NEW: State for the "Cookbook Detail" view
   const [activeView, setActiveView] = useState<'personal' | 'community' | 'following' | 'cookbookDetail'>('personal');
   const [selectedCookbook, setSelectedCookbook] = useState<CookbookType | null>(null);
+  const [myMeals, setMyMeals] = useState<Meal[]>([]);
   const [selectedCookbookRecipes, setSelectedCookbookRecipes] = useState<Meal[]>([]);
   const [isCookbookDetailLoading, setIsCookbookDetailLoading] = useState(false);
-  const [communityCookbooks, setCommunityCookbooks] = useState<CookbookType[]>([]);
-  const [userBigIntId, setUserBigIntId] = useState<number | null>(null); // ADD THIS NEW STATE
-
-  // CHANGED: We now track purchased *cookbooks*
+  const [userBigIntId, setUserBigIntId] = useState<number | null>(null);
   const [purchasedCookbookIds, setPurchasedCookbookIds] = useState<string[]>([]);
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
-  
+  const searchParams = useSearchParams();
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [mealToShare, setMealToShare] = useState<Meal | null>(null);
-  const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
-  const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
-  const searchParams = useSearchParams();
+  const [globalUserSearchTerm, setGlobalUserSearchTerm] = useState('');
+  const [userSearchResults, setUserSearchResults] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+  // State for Profile Modal
+  const [savedCookbooks, setSavedCookbooks] = useState<CookbookType[]>([]);
+  const [savedCookbookIds, setSavedCookbookIds] = useState(new Set<string>());
   const [selectedUser, setSelectedUser] = useState(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [authorMeals, setAuthorMeals] = useState([]);
+  const [authorCookbooks, setAuthorCookbooks] = useState([]);
   const [isAuthorDetailsLoading, setIsAuthorDetailsLoading] = useState(false);
-  const { setRefreshCookbook } = useChat(); 
+  const [relationshipStatus, setRelationshipStatus] = useState<'not_friends' | 'pending_them' | 'pending_me' | 'friends' | null>(null);
+  
+  // State for "Foodie Requests"
+  const [pendingRequests, setPendingRequests] = useState([]);
 
-const fetchAllCookbookData = useCallback(async () => {
+  // State for Cooking Modal
+  const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+  const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
+
+  const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
-    
     try {
       const { data: profileData } = await supabase.from('users').select('id').eq('user_id', userId).single();
-      
-      // --- ADD THIS LOG ---
-      console.log("DEBUG #1 (Client Fetch): Got numerical Profile ID:", profileData?.id);
+      const bigIntId = profileData?.id;
+      if (bigIntId) { setUserBigIntId(bigIntId); }
 
-      if (profileData) {
-        setUserBigIntId(profileData.id);
-      }
       const [
-        cookbookResult,
-        // CHANGED: Call a new RPC to get community cookbooks
-        communityCookbooksResult, 
-        followingMealsResult,
-        followingUsersResult,
-        recommendedUsersResult,
-        ratingsResult,
-        // CHANGED: Fetch from a new `cookbook_purchases` table
-        purchasesResult,
-        creatorStatusResult
-      ] = await Promise.allSettled([ 
+        myMealsResult, communityCookbooksResult, myCookbooksResult, foodieRecipesResult, myFoodiesResult,
+        ratingsResult, purchasesResult, creatorStatusResult, pendingRequestsResult, savedCookbooksResult
+      ] = await Promise.allSettled([
         supabase.rpc('get_my_cookbook', { p_user_id: userId }),
-        // ASSUMPTION: You will create a new RPC 'get_community_cookbooks'
-        supabase.rpc('get_community_cookbooks'), 
-        supabase.rpc('get_following_meals', { follower_id_param: userId }),
-        supabase.rpc('get_following_list', { current_user_id: userId }),
-        supabase.rpc('get_recommended_users', { current_user_id: userId }),
+        supabase.rpc('get_community_cookbooks'),
+        supabase.rpc('get_my_created_cookbooks'),
+        supabase.rpc('get_foodie_recipes'),
+        supabase.rpc('get_my_foodies'),
         supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId),
-        // ASSUMPTION: You will have a new table 'cookbook_purchases'
-        supabase.from('cookbook_purchases').select('cookbook_id').eq('user_id', userId),
+        supabase.from('cookbook_purchases').select('cookbook_id').eq('user_id', bigIntId),
         supabase.from('creators').select('id').eq('user_id', userId).eq('is_verified', true).single(),
+        supabase.rpc('get_pending_foodie_requests'),
+        supabase.rpc('get_my_saved_cookbooks')
       ]);
 
-      if (cookbookResult.status === 'fulfilled' && !cookbookResult.value.error) {
-        setCookbookMeals(cookbookResult.value.data || []);
-      }
-      // UPDATED: Set the community cookbooks state
-      if (communityCookbooksResult.status === 'fulfilled' && !communityCookbooksResult.value.error) {
-        setCommunityCookbooks(communityCookbooksResult.value.data || []);
-      }
-      if (followingMealsResult.status === 'fulfilled' && !followingMealsResult.value.error) {
-        setFollowingMeals(followingMealsResult.value.data || []);
-      }
-      // ... (rest of the data handling is mostly the same)
-      if (followingUsersResult.status === 'fulfilled' && !followingUsersResult.value.error) {
-        const followingUsersData = followingUsersResult.value.data || [];
-        setFollowingUsers(followingUsersData);
-        setFollowingList(followingUsersData.map(user => user.id));
+      if (myMealsResult.status === 'fulfilled' && !myMealsResult.value.error) setMyMeals(myMealsResult.value.data || []);
+      if (communityCookbooksResult.status === 'fulfilled' && !communityCookbooksResult.value.error) setCommunityCookbooks(communityCookbooksResult.value.data || []);
+      if (myCookbooksResult.status === 'fulfilled' && !myCookbooksResult.value.error) setMyCookbooks(myCookbooksResult.value.data || []);
+      if (foodieRecipesResult.status === 'fulfilled' && !foodieRecipesResult.value.error) setFollowingMeals(foodieRecipesResult.value.data || []);
+      if (myFoodiesResult.status === 'fulfilled' && !myFoodiesResult.value.error) {
+        const foodiesData = myFoodiesResult.value.data || [];
+        setFollowingUsers(foodiesData);
+        setFollowingList(foodiesData.map(user => user.user_id));
       }
       if (ratingsResult.status === 'fulfilled' && !ratingsResult.value.error) {
-          const ratingsMap = ratingsResult.value.data.reduce((acc, rating) => {
-              acc[rating.meal_id] = rating.rating;
-              return acc;
-          }, {});
-          setMealRatings(ratingsMap);
+        const ratingsMap = ratingsResult.value.data.reduce((acc, rating) => { acc[rating.meal_id] = rating.rating; return acc; }, {});
+        setMealRatings(ratingsMap);
       }
-      // UPDATED: Set the purchased cookbook IDs
+      if (savedCookbooksResult.status === 'fulfilled' && !savedCookbooksResult.value.error) {
+        const savedData = savedCookbooksResult.value.data || [];
+        setSavedCookbooks(savedData);
+        setSavedCookbookIds(new Set(savedData.map(cb => cb.id)));
+      }
       if (purchasesResult.status === 'fulfilled' && !purchasesResult.value.error) {
+        if (Array.isArray(purchasesResult.value.data)) {
           const ids = purchasesResult.value.data.map(p => String(p.cookbook_id));
           setPurchasedCookbookIds(ids);
+        } else {
+          setPurchasedCookbookIds([]);
+        }
       }
-      if (creatorStatusResult.status === 'fulfilled' && creatorStatusResult.value.data) {
-        setIsCreator(true);
-      }
+      if (creatorStatusResult.status === 'fulfilled' && creatorStatusResult.value.data) setIsCreator(true);
+      if (pendingRequestsResult.status === 'fulfilled' && !pendingRequestsResult.value.error) setPendingRequests(pendingRequestsResult.value.data || []);
 
     } catch (error) {
       toast.error("Could not load cookbook data.");
@@ -165,15 +148,11 @@ const fetchAllCookbookData = useCallback(async () => {
     } finally {
       setIsLoading(false);
     }
-}, [userId]);
+  }, [userId]);
 
   useEffect(() => {
-    if (userId) {
-      fetchAllCookbookData();
-    }
+    if (userId) { fetchAllCookbookData(); }
   }, [userId, fetchAllCookbookData]);
-
-  
   const handleSelectCookbook = async (cookbook: CookbookType) => {
     setSelectedCookbook(cookbook);
     setActiveView('cookbookDetail');
@@ -209,49 +188,86 @@ const fetchAllCookbookData = useCallback(async () => {
     setIsCookingModalOpen(false);
     setSelectedMeal(null);
     };
+
+
 const handleAuthorClick = async (author) => {
-    // Guard against clicks on meals with no author
-    if (!author || !author.id) {
-        toast.error("Author information is not available for this meal.");
-        return;
+    if (!author || !author.user_id) {
+      toast.error("Author information is not available.");
+      return;
     }
 
-    // 1. Open the modal and set the initial, partial data so the user sees something immediately.
-    setIsProfileModalOpen(true);
     setIsAuthorDetailsLoading(true);
     setSelectedUser(author);
-    setAuthorMeals([]); // Clear out previous user's meals
+    setAuthorMeals([]);
+    setAuthorCookbooks([]);
+    setRelationshipStatus(null);
 
     try {
-        // 2. Fetch all the missing details in parallel.
-        const [statsResult, mealsResult] = await Promise.all([
-            supabase.rpc('get_user_profile_stats', { user_id_param: author.id }),
-            supabase.rpc('get_meals_by_author', { author_id_param: author.id, limit_count: 4 })
-        ]);
+      // Fetch all data in parallel
+      const [statsResult, mealsResult, cookbooksResult, relationshipResult] = await Promise.all([
+        supabase.rpc('get_user_profile_stats', { user_id_param: author.user_id }), 
+        supabase.rpc('get_meals_by_author', { author_id_param: author.user_id, limit_count: 2 }), // Fetches 2 meals to make space for cookbooks
+        supabase.rpc('get_user_cookbooks', { p_user_id: author.user_id }),
+        supabase.from('foodie_requests')
+          .select('status, requester_id')
+          .or(`and(requester_id.eq.${userId},recipient_id.eq.${author.user_id}),and(requester_id.eq.${author.user_id},recipient_id.eq.${userId})`)
+          .single()
+      ]);
 
-        if (statsResult.error) throw statsResult.error;
-        if (mealsResult.error) throw mealsResult.error;
+      // THIS IS THE FIX: The variables now correctly match the order of the calls above.
 
-        // 3. THIS IS THE FIX: Create a new, complete object by merging the initial
-        //    'author' data with the freshly fetched 'stats' data.
-        const completeUser = {
-            ...author,
-            ...statsResult.data
-        };
-        
-        // 4. Update the state once with the complete, final data.
-        setSelectedUser(completeUser);
-        setAuthorMeals(mealsResult.data || []);
+      if (statsResult.error) throw statsResult.error;
+      if (mealsResult.error) throw mealsResult.error;
+      if (cookbooksResult.error) throw cookbooksResult.error;
+      
+      // Process relationship status
+      if (relationshipResult.error || !relationshipResult.data) {
+        setRelationshipStatus('not_friends');
+      } else if (relationshipResult.data.status === 'accepted') {
+        setRelationshipStatus('friends');
+      } else if (relationshipResult.data.status === 'pending') {
+        if (relationshipResult.data.requester_id === userId) {
+          setRelationshipStatus('pending_them');
+        } else {
+          setRelationshipStatus('pending_me');
+        }
+      }
 
+      // Combine and set all the final data
+      const completeUser = { ...author, ...statsResult.data };
+      setSelectedUser(completeUser);
+      setAuthorMeals(mealsResult.data || []);
+      setAuthorCookbooks(cookbooksResult.data || []);
+
+      setIsProfileModalOpen(true);
     } catch (error) {
-        toast.error("Could not load this user's profile.");
-        // Close the modal on error to prevent showing an empty/broken state
-        setIsProfileModalOpen(false);
+      console.error("Error loading profile:", error);
+      toast.error("Could not load this user's profile.");
+      setIsProfileModalOpen(false);
     } finally {
-        setIsAuthorDetailsLoading(false);
+      setIsAuthorDetailsLoading(false);
     }
-};
+  };
+
     useEffect(() => {
+        // This is a "debounce" to prevent searching on every keystroke
+        const searchTimeout = setTimeout(async () => {
+            if (globalUserSearchTerm.trim().length > 1) {
+                setIsSearching(true);
+                const { data, error } = await supabase.rpc('search_users', { p_search_term: globalUserSearchTerm });
+                if (data) {
+                    setUserSearchResults(data);
+                }
+                setIsSearching(false);
+            } else {
+                setUserSearchResults([]);
+            }
+        }, 300); // Wait 300ms after user stops typing
+
+        return () => clearTimeout(searchTimeout);
+    }, [globalUserSearchTerm]);
+
+  useEffect(() => {
     const purchaseStatus = searchParams.get('purchase');
 
     if (purchaseStatus) { // This block only runs if a 'purchase' param exists in the URL
@@ -278,7 +294,7 @@ const handleAuthorClick = async (author) => {
 
     try {
       // ASSUMPTION: Your edge function is updated to handle 'cookbook_id'
-      const { data, error } = await supabase.functions.invoke('create-cookbook-checkout', {
+      const { data, error } = await supabase.functions.invoke('create-cookbook', {
         body: { cookbook_id: cookbookId },
       });
       if (error) throw error;
@@ -423,80 +439,143 @@ const handleFollowToggle = async (userIdToToggle: string) => {
     setIsFollowLoading(false);
 };
 
+const handleSaveCookbook = async (cookbook: CookbookType) => {
+    const { error } = await supabase.from('saved_cookbooks').insert({
+      user_id: userId,
+      cookbook_id: cookbook.id
+    });
 
+    if (error) {
+      // The error is likely 'duplicate key', so we just refresh to sync the state
+      toast.error("Could not save cookbook. Please try again.");
+      console.error(error.message);
+    }
+    
+    // Re-fetch all data to get the latest state from the database
+    await fetchAllCookbookData();
+};
+
+// REPLACE your existing handleUnsaveCookbook function with this one
+const handleUnsaveCookbook = async (cookbookId: string) => {
+    const { error } = await supabase.from('saved_cookbooks')
+      .delete()
+      .eq('user_id', userId)
+      .eq('cookbook_id', cookbookId);
+
+    if (error) {
+      toast.error("Failed to unsave cookbook.");
+      console.error(error.message);
+    }
+
+    // Re-fetch all data to get the latest state from the database
+    await fetchAllCookbookData();
+};
+
+const handleRelationshipAction = async (action: 'request' | 'accept' | 'reject' | 'remove', otherUser: any) => {
+    if (!otherUser) return;
+    
+    setIsFollowLoading(true);
+    let success = false;
+    
+    if (action === 'request') {
+      const { error } = await supabase.from('foodie_requests').insert({ requester_id: userId, recipient_id: otherUser.user_id });
+      if (!error) { setRelationshipStatus('pending_them'); toast.success('Request sent!'); success = true; }
+    } 
+    else if (action === 'accept') {
+      const { error } = await supabase.from('foodie_requests').update({ status: 'accepted' }).eq('id', otherUser.request_id);
+      if (!error) { toast.success('Request accepted!'); success = true; }
+    }
+    else if (action === 'reject' || action === 'remove') { // 'remove' and 'reject' both just delete the row
+        const requestId = otherUser.request_id || (await supabase.from('foodie_requests').select('id').or(`and(requester_id.eq.${userId},recipient_id.eq.${otherUser.user_id}),and(requester_id.eq.${otherUser.user_id},recipient_id.eq.${userId})`).single()).data?.id;
+        if (requestId) {
+            const { error } = await supabase.from('foodie_requests').delete().eq('id', requestId);
+            if (!error) { 
+                toast.success(action === 'reject' ? 'Request declined.' : 'Foodie removed.'); 
+                setRelationshipStatus('not_friends');
+                success = true;
+            }
+        }
+    }
+
+    if (success) {
+        fetchAllCookbookData(); // Refresh all data to update lists
+    }
+    setIsFollowLoading(false);
+};
+  
   if (sessionLoading || !userId) {
     return <div className="flex items-center justify-center h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
   }
 
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen`}>
-      <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
-      <div className="flex h-screen pt-16">
-        <div className="hidden lg:block">
-          <Sidebar theme={theme} userName={userNickname} onboardingComplete={onboardingComplete} stats={{}} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
-        </div>
-        <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
-           <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>}>
-
+      <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto pt-8">
+        <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>}>
           {isLoading ? (
             <div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>
           ) : (
               <Cookbook
-              // --- PASSING UPDATED AND NEW PROPS ---
-              myMeals={cookbookMeals}
-              communityCookbooks={communityCookbooks} // Pass cookbooks
-              followingMeals={followingMeals}
-              followingUsers={followingUsers}
-              session={session}
-              // Pass view management state and handlers
-              activeView={activeView}
-              setActiveView={setActiveView}
-              selectedCookbook={selectedCookbook}
-              selectedCookbookRecipes={selectedCookbookRecipes}
-              isCookbookDetailLoading={isCookbookDetailLoading}
-              onSelectCookbook={handleSelectCookbook}
-              onBackToCommunity={handleBackToCommunity}
-              // Pass updated purchase logic state
-              purchasedCookbookIds={purchasedCookbookIds}
-              isPurchasing={isPurchasing}
-              // Other props remain the same
-              onOpenCookingModal={handleOpenCookingModal}
-              mealRatings={mealRatings}
-              followingList={followingList}
-              onRateMeal={handleRateMeal}
-              onFollowToggle={handleFollowToggle}
-              isFollowLoading={isFollowLoading}
-              onAuthorClick={handleAuthorClick}
-              onShareMeal={handleOpenSharePreview}
-              onPurchase={handlePurchase}
-              isCreator={isCreator} 
-              userBigIntId={userBigIntId}
-              onAuthorClick={handleAuthorClick}
-              onDataRefresh={fetchAllCookbookData} 
+                myMeals={myMeals}
+                myCookbooks={myCookbooks}
+                communityCookbooks={communityCookbooks}
+                followingMeals={followingMeals}
+                followingUsers={followingUsers}
+                pendingRequests={pendingRequests} // Pass requests
+                session={session}
+                activeView={activeView}
+                setActiveView={setActiveView}
+                selectedCookbook={selectedCookbook}
+                selectedCookbookRecipes={selectedCookbookRecipes}
+                isCookbookDetailLoading={isCookbookDetailLoading}
+                onSelectCookbook={handleSelectCookbook}
+                onBackToCommunity={handleBackToCommunity}
+                purchasedCookbookIds={purchasedCookbookIds}
+                onPurchase={handlePurchase}
+                isPurchasing={isPurchasing}
+                onOpenCookingModal={ (meal) => { setSelectedMeal(meal); setIsCookingModalOpen(true); } }
+                mealRatings={mealRatings}
+                followingList={followingList}
+                onRateMeal={handleRateMeal}
+                onFollowToggle={handleFollowToggle}
+                isFollowLoading={isFollowLoading}
+                onAuthorClick={handleAuthorClick}
+                onShareMeal={() => {}} // Placeholder
+                onDataRefresh={fetchAllCookbookData} 
+                isCreator={isCreator} 
+                userBigIntId={userBigIntId}
+                onRelationshipAction={handleRelationshipAction}
+                globalUserSearchTerm={globalUserSearchTerm}
+                setGlobalUserSearchTerm={setGlobalUserSearchTerm}
+                userSearchResults={userSearchResults}
+                isSearching={isSearching}
+                savedCookbooks={savedCookbooks}
+                savedCookbookIds={savedCookbookIds}
+                onSaveCookbook={handleSaveCookbook}
+                onUnsaveCookbook={handleUnsaveCookbook}
             />
           )}
-          </Suspense>
-        </main>
-         <div className="fixed -left-[9999px] top-0">
-        {mealToShare && <ShareableMealCard ref={shareCardRef} meal={mealToShare} />}
-      </div>
-      </div>
-
+        </Suspense>
+      </main>
+      
       <CookingModal
         meal={selectedMeal}
+        // THIS IS THE FIX: The 'isOpen' prop should be explicitly controlled
+        isOpen={isCookingModalOpen}
         onClose={handleCloseCookingModal}
         session={session}
         onMealImageUpdate={handleMealImageUpdate}
-        />
+    />
+
       <UserProfileModal
         author={selectedUser}
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
         currentUserId={userId}
         recentMeals={authorMeals}
+        authorCookbooks={authorCookbooks}
         onGoToAuthorPage={() => setIsProfileModalOpen(false)}
-        isFollowing={selectedUser ? followingList.includes(selectedUser.id) : false}
-        onFollowToggle={() => selectedUser && handleFollowToggle(selectedUser.id)}
+        relationshipStatus={relationshipStatus}
+        onRelationshipAction={(action) => handleRelationshipAction(action, selectedUser)}
         isFollowLoading={isAuthorDetailsLoading || isFollowLoading}        
       />
       {/* FIX 2: Change the component tag to PascalCase */}

@@ -20,12 +20,13 @@ interface Meal {
 
 interface Props {
   meal: Meal | null;
+  isOpen: boolean;
   onClose: () => void;
   session: any;
   onMealImageUpdate: (mealId: string, newImageUrl: string) => void;
 }
 
-export default function CookingModal({ meal, onClose, session, onMealImageUpdate }: Props) {
+export default function CookingModal({ meal, isOpen, onClose, session, onMealImageUpdate }: Props) {
   const [activeTab, setActiveTab] = useState('overview');
   const [currentStep, setCurrentStep] = useState(0);
   const [checkedIngredients, setCheckedIngredients] = useState(new Set<number>());
@@ -110,7 +111,7 @@ export default function CookingModal({ meal, onClose, session, onMealImageUpdate
 };
   const prevStep = () => setCurrentStep(prev => Math.max(0, prev - 1));
 
-  if (!meal) return null;
+  if (!isOpen || !meal) return null;
 
   let processedInstructions: string[] = [];
   if (Array.isArray(meal.instructions)) {
