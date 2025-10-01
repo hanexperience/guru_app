@@ -65,7 +65,7 @@ const OverviewTab = ({ creator }) => {
                   className="bg-white p-6 rounded-2xl shadow-lg border"
                 >
                     <h2 className="text-xl font-bold text-gray-800 mb-4">Monetization</h2>
-                    {creator.payout_account_id ? (
+                    {creator.payouts_enabled ? (
                         <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
                             <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
                             <div>
@@ -75,16 +75,19 @@ const OverviewTab = ({ creator }) => {
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            <p className="text-gray-600">
-                                Connect with Stripe to start earning from your premium recipes.
-                            </p>
+                          <p className="text-gray-600">
+                              {creator.payout_account_id 
+                                  ? "Your Stripe account is almost ready. Complete the onboarding process to activate payouts."
+                                  : "Connect with Stripe to start earning from your premium recipes."
+                              }
+                          </p>
                             <button 
                                 onClick={handleConnectStripe} 
                                 disabled={isConnecting}
                                 className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
                             >
-                                {isConnecting ? <Loader2 className="animate-spin" size={20} /> : <ArrowRight size={20} />}
-                                {isConnecting ? 'Connecting...' : 'Connect with Stripe'}
+                                {creator.payout_account_id ? 'Continue Onboarding' : 'Connect with Stripe'}
+
                             </button>
                         </div>
                     )}

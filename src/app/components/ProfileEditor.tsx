@@ -17,6 +17,8 @@ export default function ProfileEditor() {
     
     // Form State
     const [bio, setBio] = useState('');
+    const [nickname, setNickname] = useState(''); // ADD THIS LINE
+
     const [socials, setSocials] = useState({ instagram: '', youtube: '', website: '' });
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -27,7 +29,7 @@ export default function ProfileEditor() {
         setIsLoading(true);
         const { data, error } = await supabase
             .from('users')
-            .select('bio, social_links, avatar_url')
+            .select('bio, social_links, avatar_url, user_nickname')
             .eq('user_id', userId)
             .single();
 
@@ -35,6 +37,7 @@ export default function ProfileEditor() {
             toast.error("Could not load your profile data.");
         } else if (data) {
             setBio(data.bio || '');
+            setNickname(data.user_nickname || '');
             setSocials(data.social_links || { instagram: '', youtube: '', website: '' });
             setAvatarUrl(data.avatar_url);
         }
@@ -83,6 +86,7 @@ export default function ProfileEditor() {
             const { error: updateError } = await supabase
                 .from('users')
                 .update({
+                    user_nickname: nickname,
                     bio: bio,
                     social_links: socials,
                     avatar_url: finalAvatarUrl
@@ -116,6 +120,16 @@ export default function ProfileEditor() {
                 </div>
                 {/* Bio & Socials */}
                 <div className="md:col-span-2 space-y-4">
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700">Display Name</label>
+                        <input 
+                            type="text" 
+                            value={nickname} 
+                            onChange={e => setNickname(e.target.value)}
+                            className="mt-1 w-full p-2 border border-gray-300 rounded-md focus:ring-emerald-500 focus:border-emerald-500"
+                            placeholder="Your creator name" 
+                        />
+                    </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700">Your Bio</label>
                         <textarea value={bio} onChange={e => setBio(e.target.value)} rows={4}
