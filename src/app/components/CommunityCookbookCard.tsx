@@ -25,7 +25,7 @@ export default function CommunityCookbookCard({ cookbook, onSelect, onAuthorClic
                     </button>
                 )}
                 {showEditButton && (
-                    <Link href={`/creator/cookbooks/edit?id=${cookbook.id}`} onClick={(e) => e.stopPropagation()} className="absolute top-2 right-2 bg-white/80 backdrop-blur-sm text-gray-800 p-2 rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white" aria-label="Edit Cookbook">
+                    <Link href={`/creator/cookbooks/edit?id=${cookbook.id}`} onClick={(e) => e.stopPropagation()} className="absolute top-2 right-2 bg-white/80 backdrop-blur-sm text-emerald-500 p-2 rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white" aria-label="Edit Cookbook">
                         <Pencil size={14} />
                     </Link>
                 )}

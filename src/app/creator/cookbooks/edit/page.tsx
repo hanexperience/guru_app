@@ -3,7 +3,7 @@
 "use client";
 
 import { useSearchParams, useRouter } from 'next/navigation'; // Import useRouter
-import CookbookEditorForm from "@/app/cookbook/components/CookbookEditorForm";
+import CookbookEditorForm from "@/app/creator//cookbooks/components/CookbookEditorForm";
 import { Suspense } from 'react';
 import { Loader } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient'; // Import supabase
@@ -41,7 +41,7 @@ export default function EditCookbookPage() {
     // The main layout is now handled by layout.tsx
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="pb-6 border-b border-gray-200 dark:border-gray-700">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Edit Cookbook</h1>
+        <h1 className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">Edit Cookbook</h1>
         <p className="mt-1 text-md text-gray-500 dark:text-gray-400">
           Make changes to your cookbook and manage its recipes.
         </p>
