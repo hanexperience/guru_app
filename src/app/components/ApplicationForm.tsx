@@ -1,6 +1,7 @@
 "use client";
 
-import React, from 'react';
+import React, { useState, useEffect} from 'react';
+
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
