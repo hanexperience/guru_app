@@ -17,13 +17,23 @@ import BulkRecipeUpload from '../components/BulkRecipeUpload';
 import ApplicationForm from '../components/ApplicationForm'; 
 import RecipeCard from '../components/RecipeCard';
 import CommunityCookbookCard from '../components/CommunityCookbookCard'; // ADD THIS IMPORT
+import ProfileEditor from '../components/ProfileEditor'; // ADD THIS IMPORT
 
 // --- Interfaces ---
 interface CreatorProfile { payout_account_id: string | null; is_verified: boolean; }
 interface CookbookType { id: string; name: string; is_published: boolean; created_at: string; recipe_count?: number; }
 interface Meal { id: string; name: string; image?: string; }
 
-
+    const ProfileTab = () => {
+    return (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            {/* The Stripe section can live here on the profile page */}
+            <OverviewTab creator={{ payout_account_id: 'dummy' }} /> 
+            <ProfileEditor />
+        </motion.div>
+    );
+};
+    
 // =========================================================================
 // TAB CONTENT COMPONENTS
 // =========================================================================
@@ -47,7 +57,7 @@ const OverviewTab = ({ creator }) => {
         }
     };
 
-    
+
     return (
                 <motion.div 
                   initial={{ opacity: 0, x: -20 }}
@@ -253,6 +263,8 @@ export default function CreatorPage() {
         }
 
         switch(activeTab) {
+            case 'profile': // 4. ADD THIS CASE
+                return <ProfileTab />;
             case 'cookbooks':
                 return <CookbooksTab />;
             case 'recipes':
@@ -284,13 +296,14 @@ export default function CreatorPage() {
                 {creatorProfile && (
                     <div className="mb-8 border-b border-gray-200">
                         <nav className="-mb-px flex space-x-6" aria-label="Tabs">
+                            <button onClick={() => setActiveTab('profile')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Profile</button>
                             <button onClick={() => setActiveTab('cookbooks')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Cookbooks</button>
                             <button onClick={() => setActiveTab('recipes')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Recipes</button>
-                            <button onClick={() => setActiveTab('Stripe details')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'stripe' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Stripe</button>
 
                         </nav>
                     </div>
                 )}
+                
                 
                 {renderContent()}
             </main>
