@@ -11,7 +11,7 @@ import type { SideCartProps as ExternalSideCartProps } from './types'
 import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
 import { RecommendationsOverlay } from '../components/RecommendationsOverlay'; 
-import { ArrowLeft, Trash2, Settings, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight   } from 'lucide-react';
+import { ArrowLeft, AlertTriangleIcon, Trash2, Settings, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight   } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import { useCart } from '@/contexts/CartContext';
 import { useCredits } from '@/contexts/CreditsContext';
@@ -40,6 +40,7 @@ export interface SideCartProps extends ExternalSideCartProps {
     onAddDynamicProducts: (products: GroceryItem[]) => void;
     startGuidedSearch: (store: Exclude<Vendor, "all">, items: any[]) => void;
     onSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void;
+    onShowHistory: (id: number, name: string) => void;
 }
 
 // --- NEW --- Types for the new recommendation flow
@@ -209,6 +210,7 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
     onSwap, // This will now be correctly passed and defined
     startGuidedSearch,
     extensionInstalled,
+    onShowHistory,
   } = props;
 
   
@@ -226,8 +228,12 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
     unavailableProductIds, 
     addUnavailableProductId,
     clearSuccessfulItems,
-    dynamicProducts
+    dynamicProducts,
+    priceAnalysis,
   } = useCart(); 
+    
+  console.log('[DEBUG 6] SideCart component received priceAnalysis state:', priceAnalysis);
+
   const [injectionStatus, setInjectionStatus] = useState<InjectionStatus>({ status: 'idle' });
   const { isNativeApp, isMobileBrowser } = useDeviceType();
   const [failedItemRecommendations, setFailedItemRecommendations] = useState<RecommendationFromAnalysis[]>([]);
@@ -847,9 +853,17 @@ async function onApplyAll() {
       return savings;
     }, 0);
   }, [selectedItems]);
-  const ProductCard = ({ id: db_id_str, sel }: { id: string, sel: SelectedItem }) => {
+  
+  const ProductCard = ({ id: db_id_str, sel, onShowHistory }: { 
+    id: string, 
+    sel: SelectedItem, 
+    onShowHistory: (id: number, name: string) => void 
+  }) => {
     const numericId = Number(db_id_str);
     const item = getItemData(numericId);
+    
+    const analysisResult = priceAnalysis[numericId];
+
     if (!item) {
       return (
         <motion.div layout className={`p-4 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
@@ -863,28 +877,55 @@ async function onApplyAll() {
         </motion.div>
       );
     }
+
     const imageUrl = item.image_url || (item.woolworths_product_id ? `https://cdn0.woolworths.media/content/wowproductimages/large/${item.woolworths_product_id}.jpg` : '/api/placeholder/400/400');
     const displayName = item.item_name || 'Unnamed Product';
+    
     return (
       <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className={`p-4 rounded-xl border shadow-sm hover:shadow-md transition-all duration-200 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
         <div className="flex items-start space-x-4">
-          <div className="relative w-20 h-20 flex-shrink-0"><Image src={imageUrl} alt={displayName} fill className="object-contain rounded-lg" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'}/></div>
+          <div className="relative w-20 h-20 flex-shrink-0">
+            <Image src={imageUrl} alt={displayName} fill className="object-contain rounded-lg" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'}/>
+          </div>
           <div className="flex-1 min-w-0">
-            <h4 className={`font-semibold text-sm L2 MB1 ${isDark ? 'text-white' : 'text-gray-900'}`}>{displayName}</h4>
-            <p className={`SM MB3 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>${(sel.price ?? 0).toFixed(2)} each</p>
-            <div className="flex items-center justify-between">
-              <div className={`flex items-center RNDLG ${isDark ? 'bg-gray-700' : 'bg-gray-50'}`}>
-                <button onClick={() => onQuantityChange(numericId, -1, sel.price)} className={`P2 RNDL TAC D:OP50 ${isDark ? 'HBG6 DTG5' : 'HBG2 DTG4'}`} disabled={sel.quantity <= 0}><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M18 12H6"/></svg></button>
-                <span className={`PX4 PY2 SM Semibold MINW3R TAC ${isDark ? 'text-white' : 'text-gray-700'}`}>{sel.quantity}</span>
-                <button onClick={() => onQuantityChange(numericId, 1, sel.price)} className={`P2 RNDR TAC ${isDark ? 'HBG6' : 'HBG2'}`}><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg></button>
+            <h4 className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>{displayName}</h4>
+            
+            {analysisResult?.isPriceHigh && (
+              <div 
+                onClick={() => onShowHistory(numericId, displayName)}
+                className="flex items-center text-xs mt-1.5 cursor-pointer group"
+              >
+                <AlertTriangleIcon className="w-4 h-4 text-amber-500 mr-1.5 flex-shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="text-gray-600 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-gray-200 transition-colors">
+                  Price may drop to ~<span className="font-semibold">${analysisResult.medianPrice.toFixed(2)}</span> around <span className="font-semibold">{analysisResult.predictedDate}</span>
+                </span>
               </div>
-              <div className="text-right"><p className={`Semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>${(sel.price * sel.quantity).toFixed(2)}</p></div>
+            )}
+
+            <p className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>${(sel.price ?? 0).toFixed(2)} each</p>
+            
+            <div className="flex items-center justify-between mt-2">
+              <div className={`flex items-center rounded-lg ${isDark ? 'bg-gray-700' : 'bg-gray-50'}`}>
+                <button onClick={() => onQuantityChange(numericId, -1, sel.price)} className={`p-2 transition-opacity rounded-l-lg ${isDark ? 'hover:bg-gray-600' : 'hover:bg-gray-200'} disabled:opacity-50`} disabled={sel.quantity <= 0}>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18 12H6"/></svg>
+                </button>
+                <span className={`px-4 py-2 text-sm font-semibold min-w-[3rem] text-center ${isDark ? 'text-white' : 'text-gray-700'}`}>{sel.quantity}</span>
+                <button onClick={() => onQuantityChange(numericId, 1, sel.price)} className={`p-2 transition-opacity rounded-r-lg ${isDark ? 'hover:bg-gray-600' : 'hover:bg-gray-200'}`}>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                </button>
+              </div>
+              <div className="text-right">
+                <p className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>${(sel.price * sel.quantity).toFixed(2)}</p>
+              </div>
             </div>
+
           </div>
         </div>
       </motion.div>
     );
   };
+  
+  
   const AxisSelector = () => (
     <div className={`p-4 border-t ${isDark ? 'bg-gray-850 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
       <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
@@ -1053,12 +1094,17 @@ return (
                     </div>
                   ) : (
                     <div className="p-4 space-y-3">
-                      <AnimatePresence>
-                        {visibleEntries.map(({ db_id, ...selData }) => {
-                          if (typeof db_id !== 'number') return null;
-                          return (<ProductCard key={`cart-item-${db_id}`} id={String(db_id)} sel={selData as SelectedItem} />);
-                        })}
-                      </AnimatePresence>
+                  <AnimatePresence>
+                    {visibleEntries.map(({ db_id, ...selData }) => {
+                      if (typeof db_id !== 'number') return null;
+                      return (<ProductCard 
+                                key={`cart-item-${db_id}`} 
+                                id={String(db_id)} 
+                                sel={selData as SelectedItem} 
+                                onShowHistory={onShowHistory} // <-- ADD THIS LINE
+                             />);
+                    })}
+                  </AnimatePresence>
                     </div>
                   )}
                 </div>

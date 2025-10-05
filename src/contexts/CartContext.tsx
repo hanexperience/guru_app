@@ -26,11 +26,18 @@ import type {
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
+import { calculateMedian, predictNextDropDate } from '@/lib/utils';
+
 
 export type SelectedItem = PageSelectedItem;
 export type GroceryItem = PageGroceryItem;
 export type ShopProduct = ContextShopProduct;
 export type Vendor = AppVendor;
+
+export interface PriceAnalysis {
+  isPriceHigh: boolean;
+  medianPrice: number;
+}
 
 // --- (Interface remains the same) ---
 interface CartContextType {
@@ -65,6 +72,7 @@ interface CartContextType {
   endGuidedSearch: () => void;
   currentSessionSavings: number; 
   totalLifetimeSavings: number; 
+  priceAnalysis: Record<number, PriceAnalysis>;
   logSavingEvent: (
     type: 'item_on_sale' | 'price_comparison_swap' | 'recommendation_swap' | 'session_total', 
     itemId: number | null, 
@@ -99,6 +107,43 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [currentSessionSavings, setCurrentSessionSavings] = useState<number>(0);
   const [totalLifetimeSavings, setTotalLifetimeSavings] = useState<number>(0);
   const [unavailableProductIds, setUnavailableProductIds] = useState<Set<string>>(new Set());
+  const [priceAnalysis, setPriceAnalysis] = useState<Record<number, PriceAnalysis>>({});
+
+const allProductsForCart: GroceryItem[] = useMemo(() => { 
+      const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { 
+          if (typeof p.db_id !== 'number') return null; 
+          const price = typeof p.price === 'number' ? p.price : 0; 
+          return { 
+              // FIX: Use p.db_id as the canonical ID
+              id: p.db_id, 
+              db_id: p.db_id, // Ensure both ID properties are set for clarity
+              item_name: p.product_name ?? 'Unknown', 
+              price, 
+              category: p.category_path ?? 'Shop', 
+              image_url: p.image_url ?? undefined, 
+              woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
+              coles_product_id: p.vendor === 'coles' ? p.id : undefined, 
+              vendor: p.vendor, 
+              prices: { 
+                  woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], 
+                  coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] 
+              }, 
+              was_price: p.was_price ?? undefined 
+          }; 
+      }).filter((item): item is GroceryItem => item !== null); 
+      
+      const uniqueMap: Record<number, GroceryItem> = {}; 
+      [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { 
+          // Use a consistent, canonical ID for all items.
+          const canonicalId = item.db_id || item.id;
+          if (canonicalId) { 
+              const existing = uniqueMap[canonicalId] || {}; 
+              uniqueMap[canonicalId] = { ...existing, ...item }; 
+          } 
+      }); 
+      return Object.values(uniqueMap); 
+}, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
+
 
   // --- (All useEffects remain the same) ---
   useEffect(() => {
@@ -155,7 +200,59 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     console.log('[CartContext] The dynamicProducts state has been updated to:', dynamicProducts);
   }, [dynamicProducts]);
 
-  
+
+
+
+  const analyzePrice = useCallback(async (itemId: number, currentPrice: number) => {
+    if (priceAnalysis[itemId]) return; // Don't re-analyze
+    console.log(`[DEBUG A] Starting analysis for item: ${itemId}`);
+
+    try {
+        const itemDetails = allProductsForCart.find(p => p.id === itemId);
+        if (!itemDetails) return;
+        const vendorProductId = itemDetails.woolworths_product_id || itemDetails.coles_product_id;
+        const store = itemDetails.woolworths_product_id ? 'woolworths' : 'coles';
+        if (!vendorProductId || !store) return;
+        const { data: productData, error: lookupError } = await supabase.from('grocery_products').select('id').eq('product_id', vendorProductId).eq('store', store).limit(1).single();
+        if (lookupError || !productData) return;
+        const finalProductId = productData.id;
+
+        const { data: historyData, error } = await supabase.rpc('get_price_history_for_product', {
+            p_product_id: finalProductId
+        });
+
+        if (error) {
+            console.error("Error fetching price history:", error.message);
+            return;
+        }
+
+        // --- ADD THESE DEBUG LOGS ---
+        console.log("[DATE DEBUG 1] Raw history data from RPC:", historyData);
+
+        if (historyData && historyData.length > 0) {
+            const prices = historyData.map(entry => entry.price);
+            const dates = historyData.map(entry => entry.recorded_at);
+            console.log("[DATE DEBUG 2] Extracted dates array:", dates);
+
+            const medianPrice = calculateMedian(prices);
+            const predictedDate = predictNextDropDate(dates);
+            console.log("[DATE DEBUG 3] Final predicted date:", predictedDate);
+            // --- END DEBUG LOGS ---
+
+            if (currentPrice > medianPrice * 1.10) {
+                setPriceAnalysis(prev => ({
+                    ...prev,
+                    [itemId]: { isPriceHigh: true, medianPrice: medianPrice, predictedDate: predictedDate }
+                }));
+            }
+        } else {
+             console.log("[DATE DEBUG 1] No history data was returned from the RPC.");
+        }
+    } catch (e) {
+        console.error("Exception during price analysis:", e);
+    }
+  }, [priceAnalysis, allProductsForCart]);
+
   useEffect(() => {
     const fetchTotalSavings = async () => {
       if (!userId) return;
@@ -273,26 +370,44 @@ const sendToStore = useCallback(
     }, []);
 
 
-const handleQuantityChange = useCallback((canonicalId: number, change: number, price: number, wasPrice?: number) => {
-    console.log(`DEBUG: handleQuantityChange called for canonicalId: ${canonicalId}, change: ${change}`);
+    useEffect(() => {
+    if (Object.keys(priceAnalysis).length > 0) {
+        console.log('[DEBUG 5] priceAnalysis state has been updated:', priceAnalysis);
+    }
+  }, [priceAnalysis]);
+
+  const handleQuantityChange = useCallback((canonicalId: number, change: number, price: number, wasPrice?: number) => {
     if (typeof canonicalId !== 'number' || isNaN(canonicalId)) return;
+    
+    setSelectedItems(prevItems => {
+        const currentItem = prevItems[canonicalId];
+        const currentQuantity = currentItem?.quantity || 0;
+        const newQuantity = Math.max(0, currentQuantity + change);
+
+        // --- TRIGGER ANALYSIS: If item is being added for the first time ---
+        if (!currentItem && newQuantity > 0) {
+            analyzePrice(canonicalId, price);
+        }
+        
+        if (newQuantity === 0) {
+            const { [canonicalId]: _, ...rest } = prevItems;
+            // Also clean up analysis state
+            setPriceAnalysis(prevAnalysis => {
+                const { [canonicalId]: __, ...restAnalysis } = prevAnalysis;
+                return restAnalysis;
+            });
+            return rest;
+        }
+
+        return { ...prevItems, [canonicalId]: { quantity: newQuantity, price: price } };
+    });
+
     if (wasPrice && wasPrice > price) {
         const savingPerUnit = wasPrice - price;
         const savingChangeForThisAction = savingPerUnit * change;
         setCurrentSessionSavings(prevSavings => prevSavings + savingChangeForThisAction);
     }
-    setSelectedItems(prevItems => {
-        const currentQuantity = prevItems[canonicalId]?.quantity || 0;
-        const newQuantity = Math.max(0, currentQuantity + change);
-        if (newQuantity === 0) {
-            console.log(`DEBUG: Removing item with canonicalId: ${canonicalId} from cart.`);
-            const { [canonicalId]: _, ...rest } = prevItems;
-            return rest;
-        }
-        console.log(`DEBUG: Updating item with canonicalId: ${canonicalId} to quantity: ${newQuantity}`);
-        return { ...prevItems, [canonicalId]: { quantity: newQuantity, price: price } };
-    });
-  }, [setCurrentSessionSavings]);
+  }, [analyzePrice, setCurrentSessionSavings]); // <-- Add analyzePrice dependency
 
   // FIX: Replace the existing handleSwap with this more robust version
   const handleSwap = useCallback((originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
@@ -336,41 +451,6 @@ const handleQuantityChange = useCallback((canonicalId: number, change: number, p
 
   const setPredictedItemsInContext = useCallback((items: GroceryItem[]) => setPredicted(items), []);
   const setOrderedItemsInContext = useCallback((items: GroceryItem[]) => setOrdered(items), []);
-
-const allProductsForCart: GroceryItem[] = useMemo(() => { 
-      const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { 
-          if (typeof p.db_id !== 'number') return null; 
-          const price = typeof p.price === 'number' ? p.price : 0; 
-          return { 
-              // FIX: Use p.db_id as the canonical ID
-              id: p.db_id, 
-              db_id: p.db_id, // Ensure both ID properties are set for clarity
-              item_name: p.product_name ?? 'Unknown', 
-              price, 
-              category: p.category_path ?? 'Shop', 
-              image_url: p.image_url ?? undefined, 
-              woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
-              coles_product_id: p.vendor === 'coles' ? p.id : undefined, 
-              vendor: p.vendor, 
-              prices: { 
-                  woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], 
-                  coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] 
-              }, 
-              was_price: p.was_price ?? undefined 
-          }; 
-      }).filter((item): item is GroceryItem => item !== null); 
-      
-      const uniqueMap: Record<number, GroceryItem> = {}; 
-      [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { 
-          // Use a consistent, canonical ID for all items.
-          const canonicalId = item.db_id || item.id;
-          if (canonicalId) { 
-              const existing = uniqueMap[canonicalId] || {}; 
-              uniqueMap[canonicalId] = { ...existing, ...item }; 
-          } 
-      }); 
-      return Object.values(uniqueMap); 
-}, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
 
 
 // In CartContext.tsx
@@ -427,6 +507,7 @@ const value = {
       addUnavailableProductId,  
       unavailableProductIds,
       clearSuccessfulItems,
+      priceAnalysis,
     }}>
       {children}
     </CartContext.Provider>

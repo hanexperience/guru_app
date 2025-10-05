@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect,  useCallback, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -10,6 +10,9 @@ import MobileSideCart from "@/app/smart_groceries/MobileSideCart";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { GuidedSearchModal } from "@/components/GuidedSearchModal";
 import { usePathname } from 'next/navigation';
+import { API_URL } from "@/lib/config"; // Add API_URL import
+import PriceHistoryModal, { PriceHistoryEntry } from "./components/PriceHistoryModal";
+
 
 // 1. Import the chat components and hook
 import ChatWindow from "@/components/ChatWindow";
@@ -40,6 +43,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const [extensionInstalled, setExtensionInstalled] = useState(false);
   const pathname = usePathname(); 
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [historyData, setHistoryData] = useState<PriceHistoryEntry[]>([]);
+  const [selectedProductForHistory, setSelectedProductForHistory] = useState<{ id: number; name: string } | null>(null);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
   const chatHiddenPaths = [
     '/', // The homepage
@@ -75,7 +82,53 @@ useEffect(() => {
   };
 }, [extensionInstalled]); // The effect re-runs when extensionInstalled changes
 
+  const handleShowPriceHistory = useCallback(async (productId: number, productName: string) => {
+    setIsHistoryModalOpen(true);
+    setIsHistoryLoading(true);
+    setHistoryData([]);
+    setSelectedProductForHistory({ id: productId, name: productName });
 
+    const item = allProductsForCart.find(p => p.id === productId);
+    if (!item) {
+      console.error("Could not find item in cart context for history lookup.");
+      setIsHistoryLoading(false);
+      return;
+    }
+    
+    const vendorProductId = item.woolworths_product_id || item.coles_product_id;
+    const store = item.woolworths_product_id ? 'woolworths' : 'coles';
+    if (!vendorProductId || !store) { setIsHistoryLoading(false); return; }
+
+    let finalProductId = productId;
+    try {
+      const { data: productData, error: productError } = await supabase.from('grocery_products').select('id').eq('product_id', vendorProductId).eq('store', store).limit(1).single();
+      if (productError) throw productError;
+      finalProductId = productData.id;
+    } catch (error) {
+      console.error("Failed to look up canonical product ID for history:", error);
+    }
+    
+    try {
+      const response = await fetch(`${API_URL}/get-price-history`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          // --- THIS HEADER WAS MISSING ---
+          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify({ productId: finalProductId }),
+      });
+      if (!response.ok) throw new Error("Failed to fetch price history");
+      const data = await response.json();
+      setHistoryData(data.history || []);
+    } catch (error) {
+      console.error("Error fetching price history:", error);
+      setHistoryData([]);
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  }, [allProductsForCart]);
+  
   useEffect(() => {
     const openLoginBrowser = async () => {
       if (loginRequest) {
@@ -101,6 +154,14 @@ useEffect(() => {
     <>
       {children}
       
+            <PriceHistoryModal 
+        isOpen={isHistoryModalOpen} 
+        onClose={() => setIsHistoryModalOpen(false)} 
+        productName={selectedProductForHistory?.name || ''} 
+        history={historyData} 
+        isLoading={isHistoryLoading} 
+        theme={'light'} // Or connect to your theme context
+      />
       <GuidedSearchModal />
 
 
@@ -134,7 +195,8 @@ useEffect(() => {
           sendToBoth={sendToBoth}
           onAddDynamicProducts={addDynamicProducts}
           startGuidedSearch={startGuidedSearch}
-          extensionInstalled={extensionInstalled} // <<< ADD THIS PROP
+          extensionInstalled={extensionInstalled}
+          onShowHistory={handleShowPriceHistory}
 
         />
       )}

@@ -224,12 +224,12 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   };
 
   const mobileNavItems = [
-    { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
-    { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
-    { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
-    { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
-    { href: "/rewards", label: "Rewards", icon: Award },
-  ];
+  { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
+  { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
+  { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
+  { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
+  //   { href: "/rewards", label: "Rewards", icon: Award },
+   ];
 
   return (
     <>

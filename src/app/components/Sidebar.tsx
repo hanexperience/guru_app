@@ -53,7 +53,7 @@ const navItems = [
   { icon: <ShoppingCart size={24} />, label: 'My Grocery Hub', href: '/smart_groceries', description: 'Smart shopping lists' },
   { icon: <Calendar size={24} />, label: 'Prep & Plate', href: '/nutrition_dashboard', description: 'Meal planning & nutrition' },
   { icon: <Salad size={24} />, label: 'My Cookbook', href: '/cookbook', description: 'A social cooking experience' },
-  { icon: <Gift size={24} />, label: 'Rewards', href: '/rewards', description: 'Earn points & rewards' },
+  // { icon: <Gift size={24} />, label: 'Rewards', href: '/rewards', description: 'Earn points & rewards' },
   { icon: <Receipt size={24} />, label: 'Insights', href: '/journeypage', description: 'Track your journey' }
 ];
 
