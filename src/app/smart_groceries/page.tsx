@@ -191,6 +191,16 @@ export default function SmartGroceries() {
     currentQuote,
   } = useInvoiceSync({ onSuccess: handleSyncSuccess });
 
+    console.log(
+    `%c--- RENDER ---`,
+    'color: green; font-weight: bold;',
+    {
+      viewMode,
+      isShopLoading,
+      shopProductsCount: shopProducts.length
+    }
+  );
+  
   useEffect(() => {
     const checkPendingStatus = async () => {
       if (!userId) return;
@@ -774,6 +784,16 @@ export default function SmartGroceries() {
     setSpecialsCurrentPage(1); // Reset to first page
   }, []);
 
+  const handleChangeViewMode = (newMode: AppViewMode) => {
+    console.log(`%cHANDLE: handleChangeViewMode called with: ${newMode}`, 'color: blue; font-weight: bold;');
+    if (newMode === 'shop' && viewMode !== 'shop') {
+      console.log('%cHANDLE: Setting shop to LOADING and clearing products.', 'color: blue; font-style: italic;');
+      setShopProducts([]);
+      setIsShopLoading(true);
+    }
+    setViewMode(newMode);
+  };
+
   const handleCategorySelect = useCallback((suggestion: any) => {
     console.log('Category suggestion clicked. Setting searchByCategoryId to:', suggestion.id);
 
@@ -1052,7 +1072,7 @@ export default function SmartGroceries() {
             <div id="enhanced-controls-section" className="relative z-20">
             <EnhancedControls
               viewMode={viewMode}
-              setViewMode={setViewMode}
+              setViewMode={handleChangeViewMode}
               theme={theme}
               filteredCategory={filteredCategory}
               setFilteredCategory={setFilteredCategory}

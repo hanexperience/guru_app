@@ -1,7 +1,7 @@
 // ShopProductsSection.tsx
 "use client";
 import React from "react";
-import { Loader, Frown } from "lucide-react"; 
+import { Loader, Frown, Search } from "lucide-react"; 
 import ShopProductCard from '../components/ShopProductCard'; 
 
 // --- TYPE EXPORTS ---
@@ -65,10 +65,9 @@ export default function ShopProductsSection({
   if (!isLoading && products.length === 0) {
     return (
         <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
-            <Frown size={52} className="mx-auto mb-4 text-gray-400" />
-            <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>No Products Found</h3>
-            <p className="mt-2 text-sm">We couldn't find any items matching your current filters.</p>
-            <p className="mt-1 text-sm">Please try adjusting your search or category selection.</p>
+            <Search size={52} className="mx-auto mb-4 text-gray-400" />
+            <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>Searching...</h3>
+  
         </div>
     );
   }

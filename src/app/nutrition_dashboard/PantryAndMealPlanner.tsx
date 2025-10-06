@@ -23,7 +23,7 @@ import { supabase } from '@/lib/supabaseClient';
 // --- UI Constants ---
 const mobileTabs = [
   { id: 'Meal Plan', label: 'Meal Plan', icon: Calendar, color: 'from-blue-500 to-purple-600' },
-  { id: 'Shopping List', label: 'Shopping', icon: ShoppingBag, color: 'from-green-500 to-teal-600' },
+  { id: 'Meal Ingredients', label: 'Shopping', icon: ShoppingBag, color: 'from-green-500 to-teal-600' },
   { id: 'Pantry Manager', label: 'Pantry', icon: ChefHat, color: 'from-orange-500 to-red-600' }
 ];
 const mobileMealTypes = [
@@ -32,13 +32,10 @@ const mobileMealTypes = [
   { name: 'Dinner', icon: '🌙', color: 'from-purple-500 to-pink-600' },
   { name: 'Snacks', icon: '⭐', color: 'from-green-400 to-emerald-500' }
 ];
-const desktopTabs = ['Meal Plan', 'Shopping List', 'Pantry Manager'];
+const desktopTabs = ['Meal Plan', 'Meal Ingredients', 'Pantry Manager'];
 
 // --- Type Definitions ---
 type PantryItem = { name: string; expiration_date: string | null; used?: boolean; };
-type UserGoals = { target_calories: number | string; target_protein: number | string; target_carbs: number | string; target_fats: number | string; };
-type NutritionStats = { totalCalories: number; totalProtein: number; totalCarbs: number; totalFat: number; };
-
 interface Meal {
   id: string;
   name: string;
@@ -50,8 +47,9 @@ interface Meal {
   instructions?: string[];
   ingredients: { name: string }[];
   plan_item_id?: string;
+  status?: 'EATEN_OUT' | 'LEFTOVER';
+  meal_data?: any;
 }
-
 interface Props {
   userId: string;
   session: any;
@@ -78,6 +76,7 @@ interface ShoppingListTabProps {
 function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal }) {
     const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
+    const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
     const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
     const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
@@ -179,70 +178,95 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         }
     };
 
-    const handleUpdateMealStatus = async (planItemId, status) => {
-        if (!planItemId) return;
+   const handleUpdateMealStatus = async (planItemId, status, mealType, date, dayIndex) => {
         const toastId = toast.loading("Updating status...");
-        try {
-            // This would call a Supabase function to update the status in the DB
-            // Replace with your actual implementation if available
-            console.log("Updating status for", planItemId, "to", status);
-            toast.success("Status updated!", { id: toastId });
-            onPlanUpdate(true);
-        } catch (error) {
-            toast.error("Could not update status.", { id: toastId });
+        const originalPlan = JSON.parse(JSON.stringify(mealPlan));
+
+        let optimisticMealData = null;
+        if (status === 'eaten_out') {
+            optimisticMealData = { name: "Dining Out", calories: 0, protein: 0, status: "EATEN_OUT", plan_item_id: planItemId || `temp-${Date.now()}` };
         }
-    };
 
+        setMealPlan(currentPlan => {
+            const newPlan = JSON.parse(JSON.stringify(currentPlan));
+            const mealTypeKey = mealType.toLowerCase();
+            if (!newPlan[mealTypeKey]) newPlan[mealTypeKey] = Array(7).fill(null);
+            newPlan[mealTypeKey][dayIndex] = optimisticMealData;
+            return newPlan;
+        });
 
+        try {
+            const { data: result, error } = await supabase.functions.invoke('update-meal-status', {
+                body: { plan_item_id: planItemId, status, date, meal_type: mealType }
+            });
 
-const handleMealImageUpdate = async (mealId, newImageUrl) => {
-    // --- Step 1: OPTIMISTIC UI UPDATE ---
-    // This provides the instant visual feedback, making the image appear immediately.
-    setMealPlan(currentPlan => {
-        const newPlan = JSON.parse(JSON.stringify(currentPlan)); // Deep copy
-        for (const mealType in newPlan) {
-            if (Array.isArray(newPlan[mealType])) {
-                newPlan[mealType] = newPlan[mealType].map(dayMeal => {
-                    if (dayMeal && dayMeal.id === mealId) {
-                        return { ...dayMeal, image: newImageUrl };
-                    }
-                    return dayMeal;
+            if (error) throw new Error(error.message);
+
+            if (status === 'clear') {
+                toast.success("Meal removed!", { id: toastId });
+                onPlanUpdate(true); 
+            } else if (status === 'eaten_out' && result.updatedMeal) {
+                toast.success("Status updated!", { id: toastId });
+                setMealPlan(currentPlan => {
+                    const newPlan = JSON.parse(JSON.stringify(currentPlan));
+                    const mealTypeKey = mealType.toLowerCase();
+                    const finalMealData = { ...result.updatedMeal.meal_data, plan_item_id: result.updatedMeal.id };
+                    newPlan[mealTypeKey][dayIndex] = finalMealData;
+                    return newPlan;
                 });
             }
-        }
-        return newPlan;
-    });
 
-    setCookingModeMeal(prevMeal => {
-        if (prevMeal && prevMeal.id === mealId) {
-            return { ...prevMeal, image: newImageUrl };
+        } catch (error) {
+            toast.error(`Error: ${error.message}`, { id: toastId });
+            setMealPlan(originalPlan);
         }
-        return prevMeal;
-    });
-
-    const toastId = toast.loading("Saving image...");
-    try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
-            method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json', 
-                'Authorization': `Bearer ${session.access_token}`
-            },
-            body: JSON.stringify({ mealId, newImageUrl }),
+    };
+    
+    const handleMealImageUpdate = async (mealId, newImageUrl) => {
+        setMealPlan(currentPlan => {
+            const newPlan = JSON.parse(JSON.stringify(currentPlan)); // Deep copy
+            for (const mealType in newPlan) {
+                if (Array.isArray(newPlan[mealType])) {
+                    newPlan[mealType] = newPlan[mealType].map(dayMeal => {
+                        if (dayMeal && dayMeal.id === mealId) {
+                            return { ...dayMeal, image: newImageUrl };
+                        }
+                        return dayMeal;
+                    });
+                }
+            }
+            return newPlan;
         });
-        
-        const result = await response.json();
-        if (!response.ok) {
-            throw new Error(result.error || "Failed to save image.");
+
+        setCookingModeMeal(prevMeal => {
+            if (prevMeal && prevMeal.id === mealId) {
+                return { ...prevMeal, image: newImageUrl };
+            }
+            return prevMeal;
+        });
+
+        const toastId = toast.loading("Saving image...");
+        try {
+            const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json', 
+                    'Authorization': `Bearer ${session.access_token}`
+                },
+                body: JSON.stringify({ mealId, newImageUrl }),
+            });
+            
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || "Failed to save image.");
+            }
+            
+            toast.success("Image saved!", { id: toastId });
+            
+        } catch (error) {
+            toast.error(`Save failed: ${error.message}`, { id: toastId });
         }
-        
-        toast.success("Image saved!", { id: toastId });
-        
-    } catch (error) {
-        toast.error(`Save failed: ${error.message}`, { id: toastId });
-        // In a production app, you might add code here to revert the optimistic change on failure.
-    }
-};
+    };
 
     const handleGeneratePlan = async (options) => {
         const creditsNeeded = options.mealTypes.length * options.days.length;
@@ -263,18 +287,29 @@ const handleMealImageUpdate = async (mealId, newImageUrl) => {
         setIsGenerateModalOpen(false);
     };
 
-    const handleMealDelete = async (planItemId) => {
-        if (!planItemId) return;
-        const toastId = toast.loading('Deleting meal...');
-        try {
-            const { error } = await supabase.from('meal_plan_items').delete().eq('id', planItemId);
-            if (error) throw error;
-            toast.success("Meal deleted.", { id: toastId });
-            onPlanUpdate(true);
-        } catch (error) {
-            toast.error("Could not delete the meal.", { id: toastId });
+    // --- FIX #1: MAKE MEAL DELETION MORE ROBUST ---
+const handleMealDelete = async (planItemId) => {
+    if (!planItemId) return;
+    const toastId = toast.loading('Deleting meal...');
+    
+    try {
+        // Ensure this function name matches the one you deployed (e.g., 'delete-meal-plan-item')
+        const { error } = await supabase.functions.invoke('delete_meal_plan_item', {
+            body: { plan_item_id: planItemId }
+        });
+
+        if (error) {
+            throw error;
         }
-    };
+
+        toast.success("Meal deleted.", { id: toastId });
+        onPlanUpdate(true); // Refresh the UI
+        
+    } catch (error) {
+        console.error("Deletion error:", error);
+        toast.error(error.message || "Could not delete the meal.", { id: toastId });
+    }
+};
     
     const handleClearPlan = async () => {
         const toastId = toast.loading("Clearing your meal plan...");
@@ -321,6 +356,26 @@ const handleMealImageUpdate = async (mealId, newImageUrl) => {
             setLeftoverSourceMeal(null);
         }
     };
+    
+       const handleCardDeletion = (meal, mealType, date, dayIndex) => {
+        if (!meal || !meal.plan_item_id) return;
+
+        if (meal.status === 'EATEN_OUT') {
+            handleUpdateMealStatus(meal.plan_item_id, 'clear', mealType, date, dayIndex);
+        } else {
+            handleMealDelete(meal.plan_item_id);
+        }
+    };
+
+    const handleOpenCookingModal = (meal: Meal) => {
+        setCookingModeMeal(meal);
+        setIsCookingModalOpen(true);
+    };
+    const handleCloseCookingModal = () => {
+        setCookingModeMeal(null);
+        setIsCookingModalOpen(false);
+    };
+
     return (
         <div>
             {/* Desktop Controls */}
@@ -437,28 +492,36 @@ const handleMealImageUpdate = async (mealId, newImageUrl) => {
                     const absoluteDayIndex = currentDayData.backendIndex;
                     const mealForThisCard = mealPlan?.[mealType.toLowerCase()]?.[absoluteDayIndex] || mealPlan?.[mealType]?.[absoluteDayIndex];
                     const dateString = getLocalDateString(currentDayData.date);
+                    
                     return (
-                        <EnhancedMealCard
+                       <EnhancedMealCard
                             key={`${mealType}-${absoluteDayIndex}`}
                             meal={mealForThisCard}
                             mealType={mealType}
-                            onGenerate={(mode) => handleGenerateOrSwapMeal(mealForThisCard, mealType, dateString, absoluteDayIndex, mode)}
-                            onDelete={() => handleMealDelete(mealForThisCard?.plan_item_id)}
-                            onOpenLeftoversModal={() => handleOpenLeftoversModal(mealForThisCard)}
-                            onOpenCookingModal={() => setCookingModeMeal(mealForThisCard)}
                             userId={userId}
                             session={session}
                             mealRatings={mealRatings}
                             setMealRatings={setMealRatings}
-                            onMealImageUpdate={handleMealImageUpdate} 
+                            onGenerate={(mode) => handleGenerateOrSwapMeal(mealForThisCard, mealType, dateString, absoluteDayIndex, mode)}
+                            onDelete={() => handleCardDeletion(mealForThisCard, mealType, dateString, absoluteDayIndex)}
+                            onOpenLeftoversModal={() => {}}
+                            onOpenCookingModal={handleOpenCookingModal}
+                            onMealImageUpdate={() => {}}
+                            onUpdateMealStatus={(status) => handleUpdateMealStatus(mealForThisCard?.plan_item_id, status, mealType, dateString, absoluteDayIndex)}
                         />
                     );
                 })}
             </div>
             
-            <CookingModal meal={cookingModeMeal} onClose={() => setCookingModeMeal(null)} session={session} onMealImageUpdate={() => {}} />
+            <CookingModal 
+                isOpen={isCookingModalOpen}
+                meal={cookingModeMeal} 
+                onClose={handleCloseCookingModal}
+                session={session} 
+                onMealImageUpdate={handleMealImageUpdate}
+            />
             <GeneratePlanModal isOpen={isGenerateModalOpen} onClose={() => setIsGenerateModalOpen(false)} onGenerate={handleGeneratePlan} />
-            <LeftoversModal isOpen={isLeftoversModalOpen} onClose={() => setIsLeftoversModalOpen(false)} mealPlan={mealPlan} currentDayIndex={currentDayIndex} onSelectSlot={handleCopyMealToSlot} weekData={weekData}/>
+            <LeftoversModal isOpen={isLeftoversModalOpen} onClose={() => setIsLeftoversModalOpen(false)} mealPlan={mealPlan} currentDayIndex={currentDayIndex} onSelectSlot={handleCopyMealToSlot} sourceMeal={leftoverSourceMeal} weekData={weekData}/>
         </div>
     );
 }
@@ -507,7 +570,7 @@ function LeftoversModal({ isOpen, onClose, mealPlan, currentDayIndex, onSelectSl
 
 
 // =================================================================
-// SHOPPING LIST TAB
+// Meal Ingredients TAB
 // =================================================================
 function ShoppingListTab({ shoppingList, isLoading, onShowHistory }: ShoppingListTabProps) {
   const { selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
@@ -542,14 +605,14 @@ function ShoppingListTab({ shoppingList, isLoading, onShowHistory }: ShoppingLis
   if (shoppingList.length === 0) return (
       <div className="text-center py-12 text-gray-500">
           <ShoppingBag size={48} className="mx-auto mb-4" />
-          <h3 className="text-xl font-semibold">Your Shopping List is Empty</h3>
-          <p className="mt-2">Your shopping list will appear here once your meal plan requires ingredients you don't have in your pantry.</p>
+          <h3 className="text-xl font-semibold">Your Meal Ingredients is Empty</h3>
+          <p className="mt-2">Your Meal Ingredients will appear here once your meal plan requires ingredients you don't have in your pantry.</p>
       </div>
   );
 
   return (
       <div className="space-y-6">
-          <h2 className="text-2xl font-bold text-gray-800">Shopping List</h2>
+          <h2 className="text-2xl font-bold text-gray-800">Ingredients from Meals</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {shoppingList.map(p => (
                   <ShopProductCard
@@ -631,27 +694,15 @@ function GeneratePlanModal({ isOpen, onClose, onGenerate }) {
 // =================================================================
 // MAIN PANTRY AND MEAL PLANNER COMPONENT
 // =================================================================
-export default function PantryAndMealPlanner({ 
-  userId, 
-  session, 
-  userProfile, 
-  mealPlan, 
-  setMealPlan,
-  pantryItems, 
-  mealRatings, 
-  setMealRatings, 
-  onPlanUpdate, 
-  onShowHistory,
-  onOpenGoalsModal
-}: Props) {  
+export default function PantryAndMealPlanner(props: Props) {  
   const [activeTab, setActiveTab] = useState('Meal Plan');
-  const [isFindingProducts, setIsFindingProducts] = useState(false);
   const isMobileApp = useIsMobileApp();
   const [isClient, setIsClient] = useState(false);
   const [shoppingList, setShoppingList] = useState<ShopProduct[]>([]);
   const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
   const [currentDayIndex, setCurrentDayIndex] = useState(0); 
-  
+  const [isFindingProducts, setIsFindingProducts] = useState(false);
+
   useEffect(() => {
     setIsClient(true);
     const today = new Date();
@@ -667,17 +718,17 @@ export default function PantryAndMealPlanner({
           const offsetToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
           setCurrentDayIndex(offsetToMonday);
       }
-      onPlanUpdate();
+      props.onPlanUpdate();
   };
 
   useEffect(() => {
     const calculateAndFetchShoppingList = async () => {
-      if (!mealPlan) {
+      if (!props.mealPlan) {
         setShoppingList([]);
         return;
       }
       const requiredIngredients = new Set<string>();
-      Object.values(mealPlan).forEach((mealList: any) => {
+      Object.values(props.mealPlan).forEach((mealList: any) => {
         if (mealList && Array.isArray(mealList)) {
           mealList.forEach(meal => {
             meal?.ingredients?.forEach(ing => ing && requiredIngredients.add(ing.name));
@@ -686,7 +737,7 @@ export default function PantryAndMealPlanner({
       });
       const neededItemNames = Array.from(requiredIngredients).filter(ingredient => {
         const genericIngredient = ingredient.toLowerCase();
-        const foundInPantry = pantryItems.some(pantryItem =>
+        const foundInPantry = props.pantryItems.some(pantryItem =>
           pantryItem.name.toLowerCase().includes(genericIngredient)
         );
         return !foundInPantry;
@@ -699,25 +750,37 @@ export default function PantryAndMealPlanner({
       try {
         const res = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/fetch_shopping_list_products`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${props.session?.access_token}` },
           body: JSON.stringify({
             ingredient_names: neededItemNames,
             store: preferredStore
           })
         });
-        if (!res.ok) throw new Error('Failed to fetch products for shopping list');
+        if (!res.ok) throw new Error('Failed to fetch products for Meal Ingredients');
         const data = await res.json();
         const transformedResults = (data.results || []).map((product: any) => ({ ...product, db_id: parseInt(product.id, 10) })).filter(p => !isNaN(p.db_id));
-        setShoppingList(transformedResults);
+        
+        // --- FIX #2: DE-DUPLICATE SHOPPING LIST RESULTS ---
+        const uniqueResults = [];
+        const seenKeys = new Set();
+        for (const product of transformedResults) {
+            const key = `${product.vendor}-${product.db_id}`;
+            if (!seenKeys.has(key)) {
+                seenKeys.add(key);
+                uniqueResults.push(product);
+            }
+        }
+        setShoppingList(uniqueResults);
+
       } catch (error) {
-        toast.error('Could not create shopping list.');
+        toast.error('Could not create Meal Ingredients.');
         setShoppingList([]);
       } finally {
         setIsFindingProducts(false);
       }
     };
     calculateAndFetchShoppingList();
-  }, [mealPlan, pantryItems, session, preferredStore]);
+  }, [props.mealPlan, props.pantryItems, props.session, preferredStore]);
 
   if (!isClient) return null;
 
@@ -748,22 +811,22 @@ const MobileLayout = () => (
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
                   <MealPlanTab 
                     isMobileApp={true}
-                    userId={userId} 
-                    session={session} 
-                    mealPlan={mealPlan} 
-                    setMealPlan={setMealPlan} 
-                    mealRatings={mealRatings} 
-                    setMealRatings={setMealRatings} 
+                    userId={props.userId} 
+                    session={props.session} 
+                    mealPlan={props.mealPlan} 
+                    setMealPlan={props.setMealPlan} 
+                    mealRatings={props.mealRatings} 
+                    setMealRatings={props.setMealRatings} 
                     onPlanUpdate={handlePlanUpdate} 
-                    userProfile={userProfile} 
-                    pantryItems={pantryItems} 
+                    userProfile={props.userProfile} 
+                    pantryItems={props.pantryItems} 
                     currentDayIndex={currentDayIndex} 
                     setCurrentDayIndex={setCurrentDayIndex} 
-                    onOpenGoalsModal={onOpenGoalsModal}
+                    onOpenGoalsModal={props.onOpenGoalsModal}
                   />               
               </div>
-              <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
-                  <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={onShowHistory} /></div>
+              <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
+                  <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={props.onShowHistory} /></div>
               </div>
               <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
                   <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
@@ -789,22 +852,22 @@ const MobileLayout = () => (
               <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
                   <MealPlanTab 
                     isMobileApp={false} 
-                    userId={userId} 
-                    session={session} 
-                    mealPlan={mealPlan} 
-                    mealRatings={mealRatings} 
-                    setMealRatings={setMealRatings} 
-                    setMealPlan={setMealPlan} 
+                    userId={props.userId} 
+                    session={props.session} 
+                    mealPlan={props.mealPlan} 
+                    mealRatings={props.mealRatings} 
+                    setMealRatings={props.setMealRatings} 
+                    setMealPlan={props.setMealPlan} 
                     onPlanUpdate={handlePlanUpdate} 
-                    userProfile={userProfile} 
-                    pantryItems={pantryItems} 
+                    userProfile={props.userProfile} 
+                    pantryItems={props.pantryItems} 
                     currentDayIndex={currentDayIndex} 
                     setCurrentDayIndex={setCurrentDayIndex} 
-                    onOpenGoalsModal={onOpenGoalsModal}
+                    onOpenGoalsModal={props.onOpenGoalsModal}
                   />
               </div>
-              <div style={{ display: activeTab === 'Shopping List' ? 'block' : 'none' }}>
-                  <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={onShowHistory} />
+              <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
+                  <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={props.onShowHistory} />
               </div>
               <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
                   <PantryManager isActive={activeTab === 'Pantry Manager'} />
@@ -819,4 +882,3 @@ const MobileLayout = () => (
     </>
   );
 }
-

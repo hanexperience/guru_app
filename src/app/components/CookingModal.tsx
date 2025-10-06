@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'; // FIX: useRef is now correctly imported
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Timer, Clock, Users, ChefHat, Share2 } from 'lucide-react';
 import ImageUploadButton from '../nutrition_dashboard/ImageUploadButton';
@@ -33,7 +33,7 @@ export default function CookingModal({ meal, isOpen, onClose, session, onMealIma
   const [cookingTimer, setCookingTimer] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const shareCardRef = useRef(null); // MERGED: The ref for our shareable card
+  const shareCardRef = useRef(null);
   const isMobileApp = useIsMobileApp();
 
   useEffect(() => {
@@ -55,7 +55,6 @@ export default function CookingModal({ meal, isOpen, onClose, session, onMealIma
     }
   }, [activeTab]);
 
-  // MERGED: The complete social sharing function
   const handleShare = async () => {
     if (!meal || !shareCardRef.current) return;
     const toastId = toast.loading("Creating share image...");
@@ -102,62 +101,54 @@ export default function CookingModal({ meal, isOpen, onClose, session, onMealIma
     setCheckedIngredients(newChecked);
   };
 
- const nextStep = () => {
-  if (currentStep < totalSteps - 1) {
-    setCurrentStep(prev => prev + 1);
-  } else {
-    setActiveTab('complete');
-  }
-};
-  const prevStep = () => setCurrentStep(prev => Math.max(0, prev - 1));
-
   if (!isOpen || !meal) return null;
 
-  let processedInstructions: string[] = [];
-  if (Array.isArray(meal.instructions)) {
-    // Handles the case where instructions are already a proper array.
-    processedInstructions = meal.instructions;
-  } else if (typeof meal.instructions === 'string') {
-    // Handles the case where instructions are a single string with newlines.
-    processedInstructions = meal.instructions.split('\n');
-  }
+  const processedInstructions = Array.isArray(meal.instructions) 
+    ? meal.instructions 
+    : typeof meal.instructions === 'string' 
+      ? meal.instructions.split('\n') 
+      : [];
 
-  // Clean up the steps: remove whitespace, filter out empty lines, and remove numbered prefixes like "1. "
   const instructions = processedInstructions
     .map(step => step.trim().replace(/^\d+\.\s*/, ''))
     .filter(step => step);
 
   const totalSteps = instructions.length;
+  
+  const nextStep = () => {
+    if (currentStep < totalSteps - 1) {
+      setCurrentStep(prev => prev + 1);
+    } else {
+      setActiveTab('complete');
+    }
+  };
+  const prevStep = () => setCurrentStep(prev => Math.max(0, prev - 1));
 
   return (
     <>
-      {/* MERGED: Hidden component for generating the share image */}
       <div className="fixed -left-[9999px] top-0">
         <ShareableMealCard ref={shareCardRef} meal={meal} />
       </div>
 
-        <motion.div
+      <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="fixed inset-0 bg-black/20 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-        onClick={(e) => {
-            if (e.target === e.currentTarget) {
-            console.log('Backdrop clicked, onClose should be called!');
-            onClose();
-            }
-        }}
+        onClick={onClose} // Simplified: any click on the backdrop closes the modal
+      >
+        <motion.div
+          initial={{ scale: 0.95, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.95, opacity: 0 }}
+          transition={{ type: "spring", damping: 30, stiffness: 300 }}
+          className={`bg-white/95 backdrop-blur-md w-full ${isMobileApp ? 'h-[100dvh] rounded-none' : 'max-w-2xl max-h-[90vh] rounded-3xl'} shadow-2xl overflow-hidden border border-white/50 flex flex-col`}
+          // FIX: This stops the click from reaching the backdrop and closing the modal
+          onClick={(e) => e.stopPropagation()} 
         >
-            <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className={`bg-white/95 backdrop-blur-md w-full ${isMobileApp ? 'h-[100dvh] rounded-none' : 'max-w-2xl max-h-[90vh] rounded-3xl'} shadow-2xl overflow-hidden border border-white/50 flex flex-col`}
-            >
           {/* Header */}
           <div className={`relative ${isMobileApp ? 'p-4 pt-6' : 'p-8'} bg-gradient-to-br from-slate-50 to-white border-b border-slate-100 flex-shrink-0`}>
-            <button onClick={onClose} className={`absolute ${isMobileApp ? 'top-4 right-4' : 'top-6 right-6'} p-2 rounded-full hover:bg-slate-100 transition-colors`}>
+            <button onClick={onClose} className={`absolute ${isMobileApp ? 'top-4 right-4' : 'top-6 right-6'} p-2 rounded-full hover:bg-slate-100 transition-colors z-10`}>
               <X size={20} className="text-slate-400" />
             </button>
             <div className={`${isMobileApp ? 'pr-16' : 'pr-12'}`}>
@@ -214,7 +205,6 @@ export default function CookingModal({ meal, isOpen, onClose, session, onMealIma
                   <h3 className="text-3xl font-light text-slate-800 mb-4">Beautiful work!</h3>
                   <p className="text-slate-600 mb-8 max-w-md mx-auto">You've created something wonderful. Why not share a photo of your masterpiece?</p>
                   {meal?.id && session && (<div className="mb-8"><ImageUploadButton mealId={meal.id} onUploadSuccess={(newImageUrl) => onMealImageUpdate(meal.id, newImageUrl)} isLoading={isUploading} setIsLoading={setIsUploading} variant="modal" /></div>)}
-                  {/* MERGED: The share button is now here */}
                   <button onClick={handleShare} className="mt-4 flex items-center justify-center gap-2 text-blue-600 font-semibold hover:bg-blue-50 py-2 px-4 rounded-lg transition-colors">
                     <Share2 size={16} /> Share to Socials
                   </button>

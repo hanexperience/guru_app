@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState, useRef } from "react";
-import { format, parseISO, isBefore, addDays, differenceInDays } from "date-fns";
+import { format, parseISO, isBefore, addDays, differenceInDays, isValid } from "date-fns";
 import { motion, AnimatePresence } from 'framer-motion';
 import { type Session } from '@supabase/supabase-js';
 import { createBrowserClient } from '@supabase/ssr';
@@ -249,6 +249,14 @@ const removeItem = (itemName: string) => {
 }
 
 function PantryItemRow({ item_name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
+  // FIX: Validate the date before trying to format it
+  const getFormattedDate = (dateString) => {
+    if (!dateString) return null;
+    const date = parseISO(dateString);
+    return isValid(date) ? format(date, "MMM d, yyyy") : null;
+  };
+
+  const formattedPurchaseDate = getFormattedDate(last_purchased);
   return (
     <tr className="border-t border-gray-200 hover:bg-gray-50 transition-colors">
       <td className="p-3">
@@ -256,7 +264,7 @@ function PantryItemRow({ item_name, expiration_date, last_purchased, is_estimate
           <img src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item_name)}&background=random&color=fff`} alt={item_name} className="w-12 h-12 rounded-lg object-cover bg-gray-100"/>
           <div className="flex flex-col">
             <span className="font-medium text-gray-800">{item_name}</span>
-            {last_purchased && <span className="text-xs text-gray-500">Purchased: {format(parseISO(last_purchased), "MMM d, yyyy")}</span>}
+            {formattedPurchaseDate && <span className="text-xs text-gray-500">Purchased: {formattedPurchaseDate}</span>}
           </div>
         </div>
       </td>
@@ -265,13 +273,14 @@ function PantryItemRow({ item_name, expiration_date, last_purchased, is_estimate
           <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 w-full"/>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="font-mono text-gray-700">{expiration_date ? format(parseISO(expiration_date), "MMM d, yyyy") : "—"}</span>
+            <span className="font-mono text-gray-700">{getFormattedDate(expiration_date) || "—"}</span>
             {is_estimate && expiration_date && (<span title="This is an automatically generated estimate." className="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full cursor-help">ESTIMATE</span>)}
           </div>
         )}
       </td>
       <td className="p-3">{badge}</td>
       <td className="p-3 text-right">
+
         {editing ? (
           <div className="flex justify-end gap-2">
             <button onClick={onSaveClick} className="p-2 bg-green-100 text-green-600 rounded-lg hover:bg-green-200" title="Save"><Check size={16} /></button>
@@ -291,13 +300,22 @@ function PantryItemRow({ item_name, expiration_date, last_purchased, is_estimate
 
 // Replace the entire PantryItemCard function
 function PantryItemCard({ item_name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
-  return (
+  // FIX: Validate the date before trying to format it
+  const getFormattedDate = (dateString) => {
+    if (!dateString) return null;
+    const date = parseISO(dateString);
+    return isValid(date) ? format(date, "MMM d, yyyy") : null;
+  };
+
+  const formattedPurchaseDate = getFormattedDate(last_purchased);
+
+ return (
     <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm">
       <div className="flex items-center gap-4">
         <img src={image_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item_name)}&background=random&color=fff`} alt={item_name} className="w-14 h-14 rounded-lg object-cover bg-gray-100"/>
         <div className="flex-grow">
           <span className="font-medium text-gray-800 leading-tight">{item_name}</span>
-          {last_purchased && <span className="text-xs text-gray-500 block">Purchased: {format(parseISO(last_purchased), "MMM d, yyyy")}</span>}
+          {formattedPurchaseDate && <span className="text-xs text-gray-500 block">Purchased: {formattedPurchaseDate}</span>}
         </div>
         <div className="flex flex-col items-end gap-2">
           {badge}
