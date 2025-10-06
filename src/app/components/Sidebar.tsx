@@ -430,7 +430,7 @@ export default function Sidebar({
               )}
               {totalLifetimeSavings > 0 && (
                 <div className={`${statCardClasses} bg-gradient-to-r from-cyan-100 to-blue-100`}>
-                    <p className={`${statLabelClasses} text-gray-700`}>Total Savings</p>
+                    <p className={`${statLabelClasses} text-gray-700`}>Estimated Savings</p>
                     <p className={`${statValueClasses} text-cyan-600`}>
                       ${totalLifetimeSavings.toFixed(2)}
                     </p>

@@ -62,7 +62,7 @@ export default function ShopProductsSection({
     return <div className="flex justify-center items-center py-16"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
   }
 
-  if (products.length === 0) {
+  if (!isLoading && products.length === 0) {
     return (
         <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
             <Frown size={52} className="mx-auto mb-4 text-gray-400" />

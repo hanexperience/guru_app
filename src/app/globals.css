@@ -66,7 +66,8 @@ body {
 .guided-tour-highlight {
   position: relative;
   z-index: 45;
-  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.6);
+  /* 🟢 UPDATED: Ensure this shadow uses the correct brand green (#10b981) */
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.6); 
   border-radius: 6px;
   transition: all 0.3s ease-in-out;
 }

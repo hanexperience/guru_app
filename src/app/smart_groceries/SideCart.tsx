@@ -287,6 +287,24 @@ const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalI
     return undefined;
 }, [groceryItems, analysis, dynamicProducts]);
 
+  const totalPotentialSavings = useMemo(() => {
+    return Object.entries(selectedItems).reduce((total, [idStr, item]) => {
+      const numericId = Number(idStr);
+      const analysis = priceAnalysis[numericId];
+
+      // Check if the item is flagged and has a valid median price
+      if (analysis?.isPriceHigh && analysis.medianPrice > 0) {
+        const currentPrice = item.price;
+        const potentialSavingPerUnit = currentPrice - analysis.medianPrice;
+
+        if (potentialSavingPerUnit > 0) {
+          total += potentialSavingPerUnit * item.quantity;
+        }
+      }
+      return total;
+    }, 0);
+  }, [selectedItems, priceAnalysis]);
+
 const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
       setIsFindingReplacements(true);
       setFailedItemRecommendations([]);
@@ -1084,7 +1102,23 @@ return (
                   </div>
                 </div>
                 <div className="flex-1 overflow-y-auto">
-                  {/* --- NEW RENDER SECTION --- for failed items */}
+                  <AnimatePresence>
+                    {totalPotentialSavings > 0 && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -20, height: 0 }}
+                        animate={{ opacity: 1, y: 0, height: 'auto' }}
+                        exit={{ opacity: 0, y: -20, height: 0 }}
+                        className="p-4"
+                      >
+                        <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 flex items-center gap-3">
+                          <AlertTriangleIcon className="w-5 h-5 text-amber-500 flex-shrink-0" />
+                          <p className="text-sm text-amber-100 dark:text-amber-900">
+                            You could save approx. <span className="font-bold">${totalPotentialSavings.toFixed(2)}</span> by waiting to purchase the flagged items.
+                          </p>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                   {visibleEntries.length === 0 ? (
                     <div className={`flex flex-col items-center justify-center h-full p-8 text-center ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>

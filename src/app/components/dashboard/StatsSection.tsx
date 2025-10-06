@@ -114,7 +114,7 @@ export default function StatsSection({
       textColor: 'text-white',
     },
     {
-      label: 'Totals Savings',
+      label: 'Estimated Savings',
       value: totalLifetimeSavings,
       icon: <DollarSign size={16} className="text-white/90" />, // smaller icon
       color: 'from-emerald-500 to-green-400',
@@ -128,18 +128,18 @@ export default function StatsSection({
       color: 'from-amber-500 to-yellow-400',
       textColor: 'text-white',
     },
-    {
-      label: 'Reward Points',
-      value: loadingPoints ? '…' : errorPoints ? '!' : (rewardPoints ?? '—'),
-      icon: <Gift size={16} className="text-white/90" />, // smaller icon
-      color: 'from-rose-500 to-pink-400',
-      textColor: 'text-white',
-      isPoints: true,
-    },
+  //  {
+  //    label: 'Reward Points',
+  //    value: loadingPoints ? '…' : errorPoints ? '!' : (rewardPoints ?? '—'),
+  //    icon: <Gift size={16} className="text-white/90" />, // smaller icon
+  //    color: 'from-rose-500 to-pink-400',
+  //    textColor: 'text-white',
+  //    isPoints: true,
+  //  },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6"> {/* smaller gap and margin */}
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6"> {/* smaller gap and margin */}
       {stats.map((stat, index) => (
         <motion.div
           key={stat.label}

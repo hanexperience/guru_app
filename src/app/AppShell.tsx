@@ -128,7 +128,7 @@ useEffect(() => {
       setIsHistoryLoading(false);
     }
   }, [allProductsForCart]);
-  
+
   useEffect(() => {
     const openLoginBrowser = async () => {
       if (loginRequest) {
@@ -179,6 +179,7 @@ useEffect(() => {
           setVendorFilter={setVendorFilter}
           onAddDynamicProducts={addDynamicProducts}
           startGuidedSearch={startGuidedSearch}
+          onShowHistory={handleShowPriceHistory} // <-- ADD THIS LINE
         />
       ) : (
         <SideCart

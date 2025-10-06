@@ -16,7 +16,7 @@ export type SearchResult = {
   price: number | null;
   brand?: string;
 };
-export type SearchSuggestion = { id: number; name: string };
+export type SearchSuggestion = { id: number; name: string; product_count: number };
 
 type Props = {
   query: string;
@@ -25,7 +25,6 @@ type Props = {
   onSelect?: (item: SearchResult) => void;
   onShowAll?: (query: string) => void;
   onCategorySelect?: (suggestion: SearchSuggestion) => void;
-  categoryId?: number | null;
   theme: 'light' | 'dark';
 };
 
@@ -36,7 +35,6 @@ export default function GrocerySearch({
   onSelect,
   onShowAll,
   onCategorySelect,
-  categoryId,
   theme,
 }: Props) {
   const { session } = useSupabaseSession();
@@ -51,9 +49,10 @@ export default function GrocerySearch({
     setIsOpen(true);
     try {
       const params = new URLSearchParams({ query: q, store: mode });
-      if (categoryId) params.set('category_db_id', categoryId.toString());
 
       const url = `${API_URL}/search_groceries?${params.toString()}`;
+      console.log('Fetching search results from URL:', url);
+
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
       if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
 
@@ -71,7 +70,7 @@ export default function GrocerySearch({
     } finally {
       setLoading(false);
     }
-  }, [mode, categoryId, session]);
+  }, [mode, session]); 
 
   useEffect(() => {
     if (query.trim().length < 2) {

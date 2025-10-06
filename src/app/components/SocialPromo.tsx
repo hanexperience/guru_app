@@ -307,9 +307,9 @@ return (
 >
   <button onClick={() => dismiss(current.setter)} className="absolute top-2 right-2 text-white opacity-50 hover:opacity-80"><X size={16}/></button>
   <div className="text-center space-y-3">
-    <h3 className="text-base font-bold">Share to Earn!</h3>
+    <h3 className="text-base font-bold">Help spread the word!</h3>
     <PostPreviewCard platform={current.key as any} url={current.link} />
-    <p className="text-xs opacity-80">Share our post and earn points towards great rewards.</p>
+    <p className="text-xs opacity-80">We need your help to share the love</p>
   </div>
   <motion.button
     variants={buttonVariants}

@@ -1,3 +1,5 @@
+// SignUpPage.tsx
+
 'use client'
 
 import { useState, useEffect, FormEvent } from 'react';
@@ -62,16 +64,22 @@ export default function SignUpPage() {
   // Mobile-first layout
 if (isMobileApp) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-500 to-green-600 flex flex-col">
+    <div 
+        // 🎨 UPDATED: Gradient background colors 
+        className="min-h-screen bg-gradient-to-b from-[#10b981] to-[#0e9c6f] flex flex-col"
+    >
       {/* Top section with logo and branding */}
       <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
         <div className="w-24 h-24 mb-4">
           <AnimatedLogo />
         </div>
         <h1 className="text-3xl font-bold text-white mb-2">
-          Get <span className="text-emerald-200">Covered</span>
+          Get 
+          {/* 🎨 UPDATED: Text accent color */}
+          <span className="text-[#2fd29c]">Covered</span>
         </h1>
-        <p className="text-emerald-100 text-center text-lg">
+        {/* 🎨 UPDATED: Text accent color */}
+        <p className="text-[#e6f8f2] text-center text-lg">
           Save money to enrich your life.
         </p>
       </div>
@@ -91,7 +99,8 @@ if (isMobileApp) {
                 id="email" 
                 type="email" 
                 placeholder="Enter your email" 
-                className="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-base"
+                // 🎨 UPDATED: Focus ring color
+                className="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#10b981] focus:border-transparent text-base"
                 value={email} 
                 onChange={e => setEmail(e.target.value)} 
               />
@@ -105,7 +114,8 @@ if (isMobileApp) {
                 id="password" 
                 type="password" 
                 placeholder="Create a secure password" 
-                className="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-base"
+                // 🎨 UPDATED: Focus ring color
+                className="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#10b981] focus:border-transparent text-base"
                 value={password} 
                 onChange={e => setPassword(e.target.value)} 
               />
@@ -117,7 +127,8 @@ if (isMobileApp) {
             <button 
               type="submit"
               disabled={loading} 
-              className="w-full py-4 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition shadow-lg font-semibold text-base mt-6 disabled:opacity-50 disabled:cursor-not-allowed"
+              // 🎨 UPDATED: Button colors and hover color
+              className="w-full py-4 bg-[#10b981] text-white rounded-xl hover:bg-[#0e9c6f] transition shadow-lg font-semibold text-base mt-6 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Creating Account...' : 'Create Account'}
             </button>
@@ -132,6 +143,7 @@ if (isMobileApp) {
             </div>
           </div>
 
+          {/* Social login buttons remain grayscale/social color for brand consistency */}
           <div className="space-y-3">
             <button 
               type="button"
@@ -165,7 +177,8 @@ if (isMobileApp) {
           {message && (
             <div className={`mt-6 p-4 rounded-xl text-sm text-center font-medium ${
               message.includes('Check') 
-                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                // 🎨 UPDATED: Success message background/text/border color
+                ? 'bg-[#e6f8f2] text-[#0e9c6f] border border-[#2fd29c]'
                 : 'bg-red-50 text-red-800 border border-red-200'
             }`}>
               {message}
@@ -175,7 +188,11 @@ if (isMobileApp) {
           <div className="mt-8 text-center">
             <p className="text-gray-600 text-base">
               Already have an account?{' '}
-              <Link href="/auth/login" className="text-emerald-600 font-semibold hover:text-emerald-700">
+              <Link 
+                href="/auth/login" 
+                // 🎨 UPDATED: Link color and hover color
+                className="text-[#10b981] font-semibold hover:text-[#0e9c6f]"
+              >
                 Log in
               </Link>
             </p>
@@ -185,11 +202,13 @@ if (isMobileApp) {
           <div className="mt-6 text-center">
             <p className="text-xs text-gray-500 leading-relaxed">
               By creating an account, you agree to our{' '}
-              <Link href="/terms" className="text-emerald-600 hover:underline">
+              {/* 🎨 UPDATED: Link color */}
+              <Link href="/terms" className="text-[#10b981] hover:underline">
                 Terms of Service
               </Link>{' '}
               and{' '}
-              <Link href="/privacy" className="text-emerald-600 hover:underline">
+              {/* 🎨 UPDATED: Link color */}
+              <Link href="/privacy" className="text-[#10b981] hover:underline">
                 Privacy Policy
               </Link>
             </p>
@@ -205,14 +224,20 @@ if (isMobileApp) {
       <div className="w-full max-w-4xl flex rounded-2xl shadow-2xl overflow-hidden bg-white">
         
         {/* LEFT (BRANDING) PANEL */}
-        <div className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-emerald-500 to-green-600 text-white p-12">
+        <div 
+            // 🎨 UPDATED: Gradient background colors 
+            className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#10b981] to-[#0e9c6f] text-white p-12"
+        >
           <div className="w-40 h-40 mb-4">
             <AnimatedLogo />
           </div>
           <h1 className="text-4xl font-bold">
-            Get <span className="text-emerald-200">Covered</span>
+            Get 
+            {/* 🎨 UPDATED: Text accent color */}
+            <span className="text-[#2fd29c]">Covered</span>
           </h1>
-          <p className="mt-2 text-emerald-100 text-center">
+          {/* 🎨 UPDATED: Text accent color */}
+          <p className="mt-2 text-[#e6f8f2] text-center">
             Save money to enrich your life.
           </p>
         </div>
@@ -229,13 +254,20 @@ if (isMobileApp) {
           <form onSubmit={handleSignUp} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input id="email" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500" value={email} onChange={e => setEmail(e.target.value)} />
+              {/* 🎨 UPDATED: Focus ring color */}
+              <input id="email" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={email} onChange={e => setEmail(e.target.value)} />
             </div>
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              <input id="password" type="password" placeholder="Create a password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500" value={password} onChange={e => setPassword(e.target.value)} />
+              {/* 🎨 UPDATED: Focus ring color */}
+              <input id="password" type="password" placeholder="Create a password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={password} onChange={e => setPassword(e.target.value)} />
             </div>
-            <button type="submit" disabled={loading} className="w-full py-3 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition shadow-md font-medium mt-2 disabled:opacity-50">
+            <button 
+                type="submit" 
+                disabled={loading} 
+                // 🎨 UPDATED: Button colors and hover color
+                className="w-full py-3 bg-[#10b981] text-white rounded-lg hover:bg-[#0e9c6f] transition shadow-md font-medium mt-2 disabled:opacity-50"
+            >
               {loading ? 'Signing up…' : 'Create Account'}
             </button>
           </form>
@@ -245,17 +277,27 @@ if (isMobileApp) {
             <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-gray-500">Or</span></div>
           </div>
 
+          {/* Social login buttons remain grayscale/social color for brand consistency */}
           <div className="space-y-3">
             <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Google</button>
             <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Facebook</button>
           </div>
 
-          {message && <div className={`mt-4 p-3 rounded-lg text-sm text-center ${message.includes('Check') ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{message}</div>}
+          {message && 
+            // 🎨 UPDATED: Success message background/text/border color
+            <div className={`mt-4 p-3 rounded-lg text-sm text-center ${message.includes('Check') ? 'bg-[#e6f8f2] text-[#0e9c6f] border border-[#2fd29c]' : 'bg-red-100 text-red-800'}`}>{message}</div>
+          }
 
           <div className="mt-6 text-center text-sm">
             <p className="text-gray-600">
               Already have an account?{' '}
-              <Link href="/auth/login" className="text-emerald-600 font-medium hover:text-emerald-700">Log in</Link>
+              <Link 
+                href="/auth/login" 
+                // 🎨 UPDATED: Link color and hover color
+                className="text-[#10b981] font-medium hover:text-[#0e9c6f]"
+              >
+                Log in
+              </Link>
             </p>
           </div>
         </div>

@@ -27,7 +27,7 @@ export default function AnimatedLogo() {
         cx="150" 
         cy="150" 
         r="120" 
-        fill="#00ff9f"
+        fill="#10b981"
       />
 
       {/* Elegant C-shaped arc - thin and white */}
