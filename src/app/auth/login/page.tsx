@@ -10,6 +10,7 @@ import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { AuthError } from '@supabase/supabase-js';
+import GradientText from '../../components/GradientText'; 
 
 type Provider = 'google' | 'facebook';
 
@@ -76,7 +77,7 @@ if (isMobileApp) {
   return (
     <div 
         // 🎨 UPDATED: Gradient background colors 
-        className="min-h-screen bg-gradient-to-b from-[#10b981] to-[#0e9c6f] flex flex-col"
+        className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col"
     >
       {/* Top section with logo and branding */}
       <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
@@ -86,7 +87,8 @@ if (isMobileApp) {
         <h1 className="text-3xl font-bold text-white mb-2">
           Get 
           {/* 🎨 UPDATED: Text accent color */}
-          <span className="text-[#2fd29c]"> Covered</span>
+          <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
+
         </h1>
         {/* 🎨 UPDATED: Text accent color */}
         <p className="text-[#e6f8f2] text-center text-lg"> 
@@ -246,16 +248,16 @@ if (isMobileApp) {
         
         {/* LEFT (BRANDING) PANEL */}
         <div 
-            // 🎨 UPDATED: Gradient background colors 
-            className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#10b981] to-[#0e9c6f] text-white p-12"
+            // 🎨 UPDATED: Gradient background colors   
+          className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white p-12"
         >
-          <div className="w-40 h-40 mb-4">
+          <div className="w-96 h-96 mb-2"> 
             <AnimatedLogo />
           </div>
           <h1 className="text-4xl font-bold">
-            Get 
+            Get
             {/* 🎨 UPDATED: Text accent color */}
-            <span className="text-[#2fd29c]"> Covered</span>
+            <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
           </h1>
           {/* 🎨 UPDATED: Text accent color */}
           <p className="mt-2 text-[#e6f8f2] text-center">
@@ -277,7 +279,7 @@ if (isMobileApp) {
                 type="button" 
                 onClick={() => setLoginMethod('password')} 
                 // 🎨 UPDATED: Active button color 
-                className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'password' ? 'bg-[#10b981] text-white shadow-md' : 'text-gray-600'}`}
+                className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'password' ? 'bg-[#24de75] text-white shadow-md' : 'text-gray-600'}`}
             >
                 Password
             </button>
@@ -285,7 +287,7 @@ if (isMobileApp) {
                 type="button" 
                 onClick={() => setLoginMethod('magic')} 
                 // 🎨 UPDATED: Active button color 
-                className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'magic' ? 'bg-[#10b981] text-white shadow-md' : 'text-gray-600'}`}
+                className={`flex-1 px-4 py-2 rounded-md transition-all text-sm font-medium ${ loginMethod === 'magic' ? 'bg-[#24de75] text-white shadow-md' : 'text-gray-600'}`}
             >
                 Magic Link
             </button>
@@ -295,14 +297,14 @@ if (isMobileApp) {
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
               {/* 🎨 UPDATED: Focus ring color */}
-              <input id="email" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input id="email" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#24de75]" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             
             {loginMethod === 'password' && (
               <div>
                 <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
                 {/* 🎨 UPDATED: Focus ring color */}
-                <input id="password" type="password" placeholder="Your password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input id="password" type="password" placeholder="Your password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#24de75]" value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
             )}
 
@@ -310,7 +312,7 @@ if (isMobileApp) {
                 type="submit" 
                 disabled={loading} 
                 // 🎨 UPDATED: Button colors and hover color
-                className="w-full py-3 bg-[#10b981] text-white rounded-lg hover:bg-[#0e9c6f] transition shadow-md font-medium mt-2 disabled:opacity-50"
+                className="w-full py-3 bg-[#24de75] text-white rounded-lg hover:bg-[#169e52] transition shadow-md font-medium mt-2 disabled:opacity-50"
             >
               {loading ? 'Logging in…' : loginMethod === 'magic' ? 'Send Magic Link' : 'Log in'}
             </button>

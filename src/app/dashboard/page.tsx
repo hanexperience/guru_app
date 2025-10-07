@@ -386,7 +386,7 @@ useEffect(() => {
               >
                 {/* REVISED HEADER SECTION START */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-2 md:gap-0">
-                  <h1 className="text-3xl font-bold text-emerald-500">
+                    <h1 className="text-3xl font-bold" style={{ color: "#2bff88" }}>
                     Welcome back, {userNickname || "Explorer"}!
                   </h1>
                   {!isSubscribed() ? (

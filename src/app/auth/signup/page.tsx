@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabaseClient';
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+import GradientText from '../../components/GradientText'; 
 
 type Provider = 'google' | 'facebook';
 
@@ -66,7 +67,7 @@ if (isMobileApp) {
   return (
     <div 
         // 🎨 UPDATED: Gradient background colors 
-        className="min-h-screen bg-gradient-to-b from-[#10b981] to-[#0e9c6f] flex flex-col"
+                className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col"
     >
       {/* Top section with logo and branding */}
       <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
@@ -76,7 +77,7 @@ if (isMobileApp) {
         <h1 className="text-3xl font-bold text-white mb-2">
           Get 
           {/* 🎨 UPDATED: Text accent color */}
-          <span className="text-[#2fd29c]">Covered</span>
+          <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
         </h1>
         {/* 🎨 UPDATED: Text accent color */}
         <p className="text-[#e6f8f2] text-center text-lg">
@@ -226,15 +227,15 @@ if (isMobileApp) {
         {/* LEFT (BRANDING) PANEL */}
         <div 
             // 🎨 UPDATED: Gradient background colors 
-            className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#10b981] to-[#0e9c6f] text-white p-12"
+          className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white p-12"
         >
-          <div className="w-40 h-40 mb-4">
+          <div className="w-96 h-96 mb-2"> 
             <AnimatedLogo />
           </div>
           <h1 className="text-4xl font-bold">
-            Get 
+            Get
             {/* 🎨 UPDATED: Text accent color */}
-            <span className="text-[#2fd29c]">Covered</span>
+            <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
           </h1>
           {/* 🎨 UPDATED: Text accent color */}
           <p className="mt-2 text-[#e6f8f2] text-center">
@@ -266,7 +267,7 @@ if (isMobileApp) {
                 type="submit" 
                 disabled={loading} 
                 // 🎨 UPDATED: Button colors and hover color
-                className="w-full py-3 bg-[#10b981] text-white rounded-lg hover:bg-[#0e9c6f] transition shadow-md font-medium mt-2 disabled:opacity-50"
+                className="w-full py-3 bg-[#24de75] text-white rounded-lg hover:bg-[#169e52] transition shadow-md font-medium mt-2 disabled:opacity-50"
             >
               {loading ? 'Signing up…' : 'Create Account'}
             </button>

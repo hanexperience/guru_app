@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
-import AnimatedLogo from './AnimatedLogo';
+import AnimatedLogo from '@/components/AnimatedLogo';
 import { useCart } from '@/contexts/CartContext';
 
 export interface SidebarStats {
@@ -211,7 +211,7 @@ export default function Sidebar({
           <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
             <div className="flex items-center space-x-4">
               <div className="w-12 h-12">
-                <AnimatedLogo />
+                <AnimatedLogo/>
               </div>
               <div>
                 <p className="text-lg font-semibold">{userNickname || "Guest"}</p>
@@ -344,15 +344,15 @@ export default function Sidebar({
       }}
     >
       <div className="p-4">
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10">
-              <AnimatedLogo />
-            </div>
-            <div>
-              <p className="font-medium">{userNickname || "Guest"}</p>
-              {getUserStatusText()}
-            </div>
+        <div className="flex items-center mb-8">
+          <div className="flex items-center space-x-4 w-full">
+        <div className="flex-shrink-0 w-16 h-16">
+          <AnimatedLogo />
+        </div>
+        <div className="flex flex-col justify-center min-w-0">
+          <p className="font-medium truncate">{userNickname || "Guest"}</p>
+          {getUserStatusText()}
+        </div>
           </div>
         </div>
 
