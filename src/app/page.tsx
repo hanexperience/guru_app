@@ -149,22 +149,24 @@ const HeroSection = ({ isMobileApp }) => {
             ></div>
 
             {/* Centered Logo (Background Element) */}
-<motion.div
-    // This container now simply centers the logo horizontally and aligns it to the top
-    className="absolute inset-0 flex justify-center items-start z-10"
-
-    // Your Framer Motion animation props are unchanged
-    initial={{ scale: isMobileApp ? 1.8 : 0.6 }}
-    animate={{ scale: isMobileApp ? 2.5 : 0.7 }}
-    transition={{ duration: 30, repeat: Infinity, repeatType: "reverse" }}
->
-    {/* This single div now sizes the logo and uses a negative margin
-      to pull it upwards into the perfect position.
-    */}
-    <div className="w-[120vh] h-[120vh] mt-[-25vh]">
-        <AnimatedLogo className="w-full h-full" />
-    </div>
-</motion.div>
+            <motion.div
+                // FIX: Changed items-start to items-center to properly center the logo vertically.
+                className="absolute inset-0 flex justify-center items-center z-10"
+                initial={{ scale: isMobileApp ? 0.7 : 0.6 }}
+                animate={{ scale: isMobileApp ? 0.9 : 0.7 }}
+                transition={{ duration: 30, repeat: Infinity, repeatType: "reverse" }}
+                style={{ y: textY }}
+            >
+                <div style={{
+                    width: '120vh',
+                    height: '120vh',
+                    // FIX: Removed the negative marginTop. Flexbox now handles the centering.
+                    // You might want a small negative margin like '-10vh' if you want it slightly above center,
+                    // but start with it removed to see the true centering.
+                }}>
+                    <AnimatedLogo className="w-full h-full" />
+                </div>
+            </motion.div>
 
             {/* Centered Content (Text/Buttons) */}
             <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center justify-center text-center px-6">
@@ -174,27 +176,23 @@ const HeroSection = ({ isMobileApp }) => {
                         style={{ y: textY }}
                     >
                         <motion.div 
-                            // CHANGE: Strengthened the drop shadow for better legibility.
                             className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] text-center drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)]" 
                             initial={{ opacity: 0, rotateX: 90 }} 
                             animate={{ opacity: 1, rotateX: 0 }} 
                             transition={{ duration: 1, delay: 0.2 }}
                         >
-                            {/* CHANGE: Changed text to white for maximum contrast as recommended. */}
                             <span className="text-white">Covered</span>
                         </motion.div>
                     </motion.h1>
                     <motion.p 
-                        // CHANGE: Adjusted bottom margin to make space for the new sub-heading.
                         className="max-w-xl text-xl md:text-2xl lg:text-3xl mb-4 leading-relaxed font-bold text-white"
                         initial={{ opacity: 0, y: 30 }} 
                         animate={{ opacity: 1, y: 0 }} 
                         transition={{ duration: 0.8, delay: 0.4 }}
                         style={{ textShadow: '1px 1px 2px rgba(0,0,0,0.5)' }}
                     >
-                    Save More, Reduce Waste, Enjoy More.
+                        Save More, Reduce Waste, Enjoy More.
                     </motion.p>
-                    {/* CHANGE: Added a clarifying sub-heading for better context. */}
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }}>
                         {isMobileApp ? (
                             <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-4 mt-4">
@@ -222,8 +220,8 @@ const HeroSection = ({ isMobileApp }) => {
                                 <a href="https://enjoycovered.com/auth/signup">
                                     <motion.button 
                                         className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-white 
-                                                 bg-gradient-to-r from-[#2bff88] to-[#10b981] 
-                                                 rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70"
+                                                    bg-gradient-to-r from-[#2bff88] to-[#10b981] 
+                                                    rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70"
                                         whileHover={{ scale: 1.05 }} 
                                         whileTap={{ scale: 0.95 }}
                                     >

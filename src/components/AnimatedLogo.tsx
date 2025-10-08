@@ -32,11 +32,12 @@ const generateLineSet = (lineCount, weight, config, keyPrefix) => {
     for (let i = 0; i < lineCount; i++) {
         const y = (moonCenterY - radius) + (diameter / (lineCount - 1)) * i;
         
-        // Pincushion Distortion (Inverted Lag) Calculation: Max offset at center, zero at ends
+        // Barrel Distortion (Lag) Calculation: Max offset at edges, zero at center
         const distanceToCenter = y - moonCenterY;
         const normalizedDistance = Math.pow(distanceToCenter / radius, 2); 
-        const invertedLagFactor = 1 - normalizedDistance; 
-        const lineLagOffset = invertedLagFactor * lagFactor; 
+        
+        // By using a POSITIVE lagFactor, we create the correct "C" curve
+        const lineLagOffset = normalizedDistance * lagFactor; 
 
         // Extend line boundaries to cover the clip path reliably
         const x1 = (moonCenterX - radius - buffer).toFixed(2);
@@ -57,7 +58,6 @@ const generateLineSet = (lineCount, weight, config, keyPrefix) => {
     }
     return lines;
 };
-
 
 /**
  * Generates the full scrolling content track (4 segments) ready for the scroller group.
