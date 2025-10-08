@@ -2,26 +2,28 @@
 
 import React, { useState, useRef, useEffect, FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Loader2, MessageSquare, LifeBuoy, CheckCircle, PlusCircle } from "lucide-react";
+import { X, Send, Loader2, MessageSquare, LifeBuoy, CheckCircle, PlusCircle, ChefHat } from "lucide-react";
 import { useChat } from "@/contexts/ChatContext";
 import { supabase } from "@/lib/supabaseClient";
 import toast from 'react-hot-toast';
+import Link from 'next/link'; // Import Next.js Link
 
 // Define the Meal interface to match the AI's output
 interface Meal {
-  id?: string;
-  name: string;
-  image?: string;
-  ingredients: { name: string; amount?: string }[];
-  instructions: string[];
-  cookTime?: number;
-  servings?: number;
-  difficulty?: 'Easy' | 'Medium' | 'Hard';
-  calories?: number;
-  protein?: number;
-  carbs?: number;
-  fats?: number;
+    id?: string;
+    name: string;
+    image?: string;
+    ingredients: { name: string; amount?: string }[];
+    instructions: string[];
+    cookTime?: number;
+    servings?: number;
+    difficulty?: 'Easy' | 'Medium' | 'Hard';
+    calories?: number;
+    protein?: number;
+    carbs?: number;
+    fats?: number;
 }
+
 
 // --- Support Form (No Changes Needed) ---
 const SupportForm = ({ onClose }: { onClose: () => void }) => {
@@ -74,28 +76,45 @@ const SupportForm = ({ onClose }: { onClose: () => void }) => {
 };
 
 // --- Recipe Card Component (New) ---
-const RecipeCard = ({ recipe, onSave }: { recipe: Meal; onSave: (recipe: Meal) => void }) => (
-  <div className="bg-gray-700/60 rounded-2xl rounded-bl-lg p-4 max-w-xs md:max-w-sm">
-    <h4 className="font-bold text-white mb-2">{recipe.name}</h4>
-    <p className="text-sm text-gray-300 mb-2 line-clamp-2">
-      {recipe.ingredients.map(ing => ing.name).join(', ')}
-    </p>
-    <div className="flex gap-4 text-xs text-gray-400 mb-4">
-      {recipe.cookTime && <span>{recipe.cookTime} min</span>}
-      {recipe.servings && <span>{recipe.servings} servings</span>}
-    </div>
-    <button
-      onClick={() => onSave(recipe)}
-      className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition-colors"
-    >
-      <PlusCircle size={16} /> Save to Cookbook
-    </button>
-  </div>
-);
+const RecipeCard = ({ recipe, onSave, onStartCooking }: { recipe: Meal; onSave: () => void; onStartCooking: () => void }) => {
+  const [isSaved, setIsSaved] = useState(false);
+  
+  const handleSaveClick = () => {
+    onSave();
+    setIsSaved(true); // Visually disable button after click
+  };
 
+  return (
+    <div className="bg-gray-700/60 rounded-2xl rounded-bl-lg p-4 max-w-xs md:max-w-sm">
+      <h4 className="font-bold text-white mb-2">{recipe.name}</h4>
+      <p className="text-sm text-gray-300 mb-2 line-clamp-2">
+        {recipe.ingredients.map(ing => ing.name).join(', ')}
+      </p>
+      <div className="flex gap-4 text-xs text-gray-400 mb-4">
+        {recipe.cookTime && <span>{recipe.cookTime} min</span>}
+        {recipe.servings && <span>{recipe.servings} servings</span>}
+      </div>
+      <div className="flex gap-2 mt-2">
+        <button
+          onClick={onStartCooking}
+          className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition-colors"
+        >
+          <ChefHat size={16} /> Start Cooking
+        </button>
+        <button
+          onClick={handleSaveClick}
+          disabled={isSaved}
+          className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition-colors disabled:bg-gray-500"
+        >
+          <PlusCircle size={16} /> {isSaved ? 'Saved' : 'Save'}
+        </button>
+      </div>
+    </div>
+  );
+};
 
 const ChatView = () => {
-  const { chatHistory, handleChatSubmit, isLoading, refreshCookbook } = useChat();
+  const { chatHistory, handleChatSubmit, isLoading, refreshCookbook, addAssistantMessage, openCookingModal } = useChat();
   const [chatInput, setChatInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -110,35 +129,27 @@ const ChatView = () => {
       setChatInput("");
     }
   };
-
+  
+  // --- UPDATED handleSaveRecipe function ---
   const handleSaveRecipe = async (recipe: Meal) => {
     const toastId = toast.loading("Saving to cookbook...");
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
 
-      // FIX: Changed 'author_id' to 'user_id' to match your table schema.
-      const { error } = await supabase
-        .from('meals')
-        .insert({
-          name: recipe.name,
-          ingredients: recipe.ingredients,
-          instructions: recipe.instructions,
-          cookingTime: recipe.cookTime, // Note: Your table has 'cookingTime', you may need to adjust this
-          servings: recipe.servings,
-          difficulty: recipe.difficulty,
-          calories: recipe.calories,
-          protein: recipe.protein,
-          carbs: recipe.carbs,
-          fats: recipe.fats,
-          user_id: user.id, // This now correctly uses your 'user_id' column
-        })
-        .select()
-        .single();
-
+      const { error } = await supabase.from('meals').insert({ ...recipe, user_id: user.id });
       if (error) throw error;
       
-      toast.success(`${recipe.name} saved!`, { id: toastId });
+      toast.dismiss(toastId); // Dismiss the loading toast
+
+      // THIS IS THE NEW PART: Add a confirmation message to the chat
+      addAssistantMessage({
+          content: `Great! I've saved "${recipe.name}" to your cookbook.`,
+          link: {
+              text: "View your cookbook",
+              href: "/cookbook" // Make sure this is the correct path
+          }
+      });
 
       if (refreshCookbook) {
         refreshCookbook();
@@ -158,17 +169,28 @@ const ChatView = () => {
             {msg.role === 'assistant' && (
               <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex-shrink-0"></div>
             )}
-            {/* Check if the message contains a recipe object */}
-            {msg.recipe ? (
-              <RecipeCard recipe={msg.recipe as Meal} onSave={handleSaveRecipe} />
-            ) : (
-              <div className={`max-w-xs md:max-w-sm px-4 py-2 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-br-lg' : 'bg-gray-700/60 text-gray-200 rounded-bl-lg'}`}>
-                <p className="whitespace-pre-wrap">{msg.content}</p>
-              </div>
-            )}
+            
+            <div className={`max-w-xs md:max-w-sm`}>
+              {msg.recipe ? (
+                  <RecipeCard 
+                    recipe={msg.recipe as Meal} 
+                    onSave={() => handleSaveRecipe(msg.recipe)}
+                    onStartCooking={() => openCookingModal(msg.recipe)}
+                  />
+              ) : (
+                <div className={`px-4 py-2 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-br-lg' : 'bg-gray-700/60 text-gray-200 rounded-bl-lg'}`}>
+                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                   {/* This part renders the link in the confirmation message */}
+                  {msg.link && (
+                      <Link href={msg.link.href} className="mt-2 inline-block font-semibold text-purple-400 hover:text-purple-300 underline">
+                          {msg.link.text}
+                      </Link>
+                  )}
+                </div>
+              )}
+            </div>
           </motion.div>
-        ))}
-        {isLoading && (
+        ))}        {isLoading && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-end gap-2 justify-start">
             <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex-shrink-0"></div>
             <div className="px-4 py-3 bg-gray-700/60 rounded-2xl rounded-bl-lg">
