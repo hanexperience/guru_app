@@ -74,37 +74,37 @@ const ScrollerContent = (config) => {
     const cloneLines = (lines, keyPrefix) => 
         lines.map((line, index) => React.cloneElement(line, { key: `${keyPrefix}-${index}` }));
 
-    // 3. Define the four groups with their respective translations
+    // --- MODIFIED: Swapped the order of thick and thin line groups ---
     
-    // Group 1: Thick Lines (T) at 0px
-    const GroupT = (
-        <g key="T0" stroke="url(#moonGradientLogo)">
-            {thickLines}
-        </g>
-    );
-
-    // Group 2: Thin Lines (t) at 120px
+    // Group 1: Thin Lines (t) at 0px
     const Group_t = (
-        <g key="t1" stroke="url(#moonGradientLogo)" transform={`translate(${diameter}, 0)`}>
+        <g key="t0" stroke="url(#moonGradientLogo)">
             {thinLines}
         </g>
     );
 
-    // Group 3: Thick Lines Clone (T clone) at 240px
-    const GroupT_Clone = (
-        <g key="T2" stroke="url(#moonGradientLogo)" transform={`translate(${diameter * 2}, 0)`}>
-            {cloneLines(thickLines, 'T2')}
-        </g>
-    );
-    
-    // Group 4: Thin Lines Clone (t clone) at 360px
-    const Group_t_Clone = (
-        <g key="t3" stroke="url(#moonGradientLogo)" transform={`translate(${diameter * 3}, 0)`}>
-            {cloneLines(thinLines, 't3')}
+    // Group 2: Thick Lines (T) at 120px
+    const GroupT = (
+        <g key="T1" stroke="url(#moonGradientLogo)" transform={`translate(${diameter}, 0)`}>
+            {thickLines}
         </g>
     );
 
-    return [GroupT, Group_t, GroupT_Clone, Group_t_Clone];
+    // Group 3: Thin Lines Clone (t clone) at 240px
+    const Group_t_Clone = (
+        <g key="t2" stroke="url(#moonGradientLogo)" transform={`translate(${diameter * 2}, 0)`}>
+            {cloneLines(thinLines, 't2')}
+        </g>
+    );
+    
+    // Group 4: Thick Lines Clone (T clone) at 360px
+    const GroupT_Clone = (
+        <g key="T3" stroke="url(#moonGradientLogo)" transform={`translate(${diameter * 3}, 0)`}>
+            {cloneLines(thickLines, 't3')}
+        </g>
+    );
+
+    return [Group_t, GroupT, Group_t_Clone, GroupT_Clone];
 };
 
 

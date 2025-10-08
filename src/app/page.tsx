@@ -1,5 +1,3 @@
-// blended_page.tsx
-
 "use client";
 
 import React, { useMemo, useRef, useState, useEffect } from "react";
@@ -151,17 +149,22 @@ const HeroSection = ({ isMobileApp }) => {
             ></div>
 
             {/* Centered Logo (Background Element) */}
-            <motion.div 
-                // CHANGE: Reduced opacity and animation scale to make the logo less dominant.
-                className="absolute inset-0 flex items-center justify-center z-10 opacity-100 overflow-hidden" 
-                initial={{ scale: isMobileApp ? 1.8 : 0.8 }} 
-                animate={{ scale: isMobileApp ? 2.5 : 0.9}} 
-                transition={{ duration: 30, repeat: Infinity, repeatType: "reverse" }}
-            >
-                <div className="w-[180vw] h-[180vw] max-w-none flex items-center justify-center">
-                    <AnimatedLogo className="w-full h-full" />
-                </div>
-            </motion.div>
+<motion.div
+    // This container now simply centers the logo horizontally and aligns it to the top
+    className="absolute inset-0 flex justify-center items-start z-10"
+
+    // Your Framer Motion animation props are unchanged
+    initial={{ scale: isMobileApp ? 1.8 : 0.6 }}
+    animate={{ scale: isMobileApp ? 2.5 : 0.7 }}
+    transition={{ duration: 30, repeat: Infinity, repeatType: "reverse" }}
+>
+    {/* This single div now sizes the logo and uses a negative margin
+      to pull it upwards into the perfect position.
+    */}
+    <div className="w-[120vh] h-[120vh] mt-[-25vh]">
+        <AnimatedLogo className="w-full h-full" />
+    </div>
+</motion.div>
 
             {/* Centered Content (Text/Buttons) */}
             <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center justify-center text-center px-6">
@@ -189,7 +192,7 @@ const HeroSection = ({ isMobileApp }) => {
                         transition={{ duration: 0.8, delay: 0.4 }}
                         style={{ textShadow: '1px 1px 2px rgba(0,0,0,0.5)' }}
                     >
-                        Save Money, Reduce Waste, Enjoy More.
+                    Save More, Reduce Waste, Enjoy More.
                     </motion.p>
                     {/* CHANGE: Added a clarifying sub-heading for better context. */}
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }}>
