@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState, useMemo } from 'react';
-import { Trophy, Star, Zap, TrendingUp, Fire, ChevronRight } from 'lucide-react';
+import { Trophy, Star, Zap, TrendingUp, Flame, ChevronRight } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 
 const renderIcon = (position: number) => {
@@ -50,7 +50,7 @@ export default function Leaderboard({ limit = 10 }: Props) {
   const displayData: DisplayEntry[] = useMemo(() => {
     const data = board.length > 0 ? board : [];
     const achievements = [
-      { icon: Fire, text: 'On fire!', days: Math.floor(Math.random() * 10) + 3 },
+      { icon: Flame, text: 'On fire!', days: Math.floor(Math.random() * 10) + 3 },
       { icon: Zap, text: 'Streak', days: Math.floor(Math.random() * 7) + 2 },
       { icon: TrendingUp, text: 'Rising', days: null },
       { icon: Star, text: 'Star Player', days: null },

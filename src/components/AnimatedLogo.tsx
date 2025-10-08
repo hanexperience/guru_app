@@ -13,7 +13,7 @@ const CONFIG = {
     moonStrokeWeight: 1.5,
     lagFactor: 30, // Controls the strength of the inverted (pincushion) curve
     buffer: 10,    // Extra line length to prevent clipping flicker
-    animationDuration: 8, // seconds
+    animationDuration: 40, // seconds
     animationDistance: 240, // pixels (width of two segments)
     rotation: -15, // Initial rotation for the moon group
 };
