@@ -346,7 +346,7 @@ export default function Sidebar({
       <div className="p-4">
         <div className="flex items-center mb-8">
           <div className="flex items-center space-x-4 w-full">
-        <div className="flex-shrink-0 w-16 h-16">
+        <div className="flex-shrink-0 w-8 h-8">
           <AnimatedLogo />
         </div>
         <div className="flex flex-col justify-center min-w-0">

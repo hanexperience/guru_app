@@ -81,7 +81,7 @@ if (isMobileApp) {
     >
       {/* Top section with logo and branding */}
       <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
-        <div className="w-24 h-24 mb-4">
+         <div className="w-40 h-40 mb-4">
           <AnimatedLogo />
         </div>
         <h1 className="text-3xl font-bold text-white mb-2">
@@ -251,7 +251,7 @@ if (isMobileApp) {
             // 🎨 UPDATED: Gradient background colors   
           className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white p-12"
         >
-          <div className="w-96 h-96 mb-2"> 
+          <div className="w-48 h-48 mb-2"> 
             <AnimatedLogo />
           </div>
           <h1 className="text-4xl font-bold">

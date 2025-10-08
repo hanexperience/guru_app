@@ -15,7 +15,7 @@ interface Meal {
     image?: string;
     ingredients: { name: string; amount?: string }[];
     instructions: string[];
-    cookTime?: number;
+    cookingTime?: number;
     servings?: number;
     difficulty?: 'Easy' | 'Medium' | 'Hard';
     calories?: number;
@@ -91,7 +91,7 @@ const RecipeCard = ({ recipe, onSave, onStartCooking }: { recipe: Meal; onSave: 
         {recipe.ingredients.map(ing => ing.name).join(', ')}
       </p>
       <div className="flex gap-4 text-xs text-gray-400 mb-4">
-        {recipe.cookTime && <span>{recipe.cookTime} min</span>}
+        {recipe.cookingTime && <span>{recipe.cookingTime} min</span>}
         {recipe.servings && <span>{recipe.servings} servings</span>}
       </div>
       <div className="flex gap-2 mt-2">
@@ -106,7 +106,7 @@ const RecipeCard = ({ recipe, onSave, onStartCooking }: { recipe: Meal; onSave: 
           disabled={isSaved}
           className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition-colors disabled:bg-gray-500"
         >
-          <PlusCircle size={16} /> {isSaved ? 'Saved' : 'Save'}
+          <PlusCircle size={16} /> {isSaved ? 'Saved' : 'Save to Cookbook'}
         </button>
       </div>
     </div>

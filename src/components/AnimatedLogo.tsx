@@ -3,21 +3,33 @@
 import React from 'react';
 
 // --- Configuration Constants ---
-const CONFIG = {
-    moonRadius: 60,
-    moonCenterX: 200,
-    moonCenterY: 150,
-    thinLineCount: 27,
-    thickLineCount: 13,
-    backgroundStrokeWeight: 6,
-    moonStrokeWeight: 1.5,
-    lagFactor: 30, // Controls the strength of the inverted (pincushion) curve
-    buffer: 10,    // Extra line length to prevent clipping flicker
-    animationDuration: 40, // seconds
-    animationDistance: 240, // pixels (width of two segments)
-    rotation: -15, // Initial rotation for the moon group
-};
+const newMoonRadius = 200; 
+const oldMoonRadius = 60; // The original size for reference
+const scaleFactor = newMoonRadius / oldMoonRadius; // How much bigger the logo is
 
+const CONFIG = {
+  // Base Geometry
+  moonRadius: newMoonRadius,
+  moonCenterX: 200, // Center of the 400x400 viewBox
+  moonCenterY: 200, // Changed from 150 to perfectly center the larger circle
+
+  // Line counts can stay the same
+  thinLineCount: 27,
+  thickLineCount: 13,
+
+  // Scaled Visuals (to keep proportions the same)
+  backgroundStrokeWeight: 6 * scaleFactor,   // ~20
+  moonStrokeWeight: 1.5 * scaleFactor, // 5
+  lagFactor: 30 * scaleFactor,           // 100
+  buffer: 10 * scaleFactor,              // ~33.3
+
+  // Automatically Calculated Animation
+  animationDistance: newMoonRadius * 4,    // 800px (2 diameters)
+
+  // Static Animation Properties
+  animationDuration: 40,
+  rotation: -15,
+};
 /**
  * Generates an array of <line> JSX elements for a single thick or thin pattern segment.
  * Includes the inverted (pincushion) lag calculation and per-line translation.
@@ -138,8 +150,9 @@ export default function AnimatedLogo() {
 
             <svg 
                 id="logo-svg" 
-                viewBox="0 0 400 400" 
+                viewBox="-20 -20 440 440" 
                 xmlns="http://www.w3.org/2000/svg" 
+                className="w-full h-full" 
                 // Rely entirely on CSS/Tailwind from the parent for sizing
             >
                 <defs>

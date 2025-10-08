@@ -108,7 +108,7 @@ const Header = ({ isVisible, isMobileApp }) => {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-20"> 
                     <div className="flex items-center gap-2 cursor-pointer" onClick={(e) => handleScroll(e, 'home')}>
-                        <div className="w-24 h-24"><AnimatedLogo /></div>
+                        <div className="w-12 h-12"><AnimatedLogo /></div>
                     </div>
                     <div className={`gap-10 text-slate-700 font-medium ${isMobileApp ? 'hidden' : 'hidden md:flex'}`}>
                         <a href="#features" onClick={(e) => handleScroll(e, 'features')} className="hover:text-[#00ff9f] transition-colors">Features</a>
@@ -155,11 +155,10 @@ const HeroSection = ({ isMobileApp }) => {
             >
 
                 {/* 1. The Logo */}
-                {/* CHANGE: Removed the bottom margin to bring the logo and text as close as possible */}
                 <motion.div
-                    className="w-32 h-32 md:w-40 md:h-40" 
-                    initial={{ scale: 5 }}
-                    animate={{ scale: 5 }}
+                    className="w-32 h-32 md:w-40 md:h-40 mb-20"
+                    initial={{ scale: 2 }}
+                    animate={{ scale: 2 }}
                     transition={{ duration: 30, repeat: Infinity, repeatType: "reverse", ease: "linear" }}
                 >
                     <AnimatedLogo className="w-full h-full" />
@@ -180,7 +179,7 @@ const HeroSection = ({ isMobileApp }) => {
                         </motion.div>
                     </motion.h1>
                     <motion.p 
-                        className="max-w-xl text-xl md:text-2xl leading-relaxed font-bold text-white mb-3"
+                        className="max-w-xl text-xl md:text-2xl leading-relaxed font-bold text-white mb-10" // <-- Increased mb-10 for more space
                         initial={{ opacity: 0, y: 20 }} 
                         animate={{ opacity: 1, y: 0 }} 
                         transition={{ duration: 0.8, delay: 0.4 }}
