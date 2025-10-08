@@ -160,16 +160,25 @@ export default function AnimatedLogo() {
                     </linearGradient>
 
                     {/* Retro Glow Filter */}
-                    <filter id="retroGlow" x="-100%" y="-100%" width="300%" height="300%">
-                        <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
-                        <feComponentTransfer in="blur" result="brighterBlur">
-                            <feFuncA type="linear" slope="0.5"/>
-                        </feComponentTransfer>
-                        <feMerge>
-                            <feMergeNode in="brighterBlur"/>
-                            <feMergeNode in="SourceGraphic"/>
-                        </feMerge>
-                    </filter>
+{/* Retro Glow Filter */}
+<filter id="retroGlow" x="-100%" y="-100%" width="300%" height="300%">
+    {/* CHANGE THIS VALUE: `stdDeviation` controls the SIZE of the glow. 
+      Increase it from "6" for a wider, softer glow.
+    */}
+    <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
+
+    <feComponentTransfer in="blur" result="brighterBlur">
+        {/* CHANGE THIS VALUE: `slope` controls the INTENSITY of the glow. 
+          Increase it from "0.5" for a brighter, more solid glow (max is "1").
+        */}
+        <feFuncA type="linear" slope="0.5"/>
+    </feComponentTransfer>
+    
+    <feMerge>
+        <feMergeNode in="brighterBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+    </feMerge>
+</filter>
                 </defs>
 
                 <g id="moonGroup" transform={`rotate(${rotation}, ${moonCenterX}, ${moonCenterY})`} filter="url(#retroGlow)">

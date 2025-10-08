@@ -132,61 +132,56 @@ const Header = ({ isVisible, isMobileApp }) => {
         </motion.header>
     );
 };
-
 const HeroSection = ({ isMobileApp }) => {
     const heroRef = useRef(null);
     const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
+
+    // Only apply parallax effect on desktop
+    const parallaxStyle = !isMobileApp ? { y: textY } : {};
 
     return (
         <motion.section ref={heroRef} id="home" className="relative h-screen min-h-[800px] overflow-hidden">
+            {/* Background Gradient (This stays the same) */}
             <div
                 className="absolute inset-0"
-                style={{
-                    background: "linear-gradient(180deg, #ff332b 0%, #f1b341 100%)"
-                }}
+                style={{ background: "linear-gradient(180deg, #ff332b 0%, #f1b341 100%)" }}
             ></div>
 
-            {/* Centered Logo (Background Element) */}
-            <motion.div
-                // FIX: Changed items-start to items-center to properly center the logo vertically.
-                className="absolute inset-0 flex justify-center items-center z-10"
-                initial={{ scale: isMobileApp ? 0.7 : 0.6 }}
-                animate={{ scale: isMobileApp ? 0.9 : 0.7 }}
-                transition={{ duration: 30, repeat: Infinity, repeatType: "reverse" }}
-                style={{ y: textY }}
+            {/* --- UNIFIED CONTENT CONTAINER --- */}
+            <motion.div 
+                className="relative z-20 h-full flex flex-col items-center justify-center text-center px-1"
+                style={parallaxStyle}
             >
-                <div style={{
-                    width: '120vh',
-                    height: '120vh',
-                    // FIX: Removed the negative marginTop. Flexbox now handles the centering.
-                    // You might want a small negative margin like '-10vh' if you want it slightly above center,
-                    // but start with it removed to see the true centering.
-                }}>
-                    <AnimatedLogo className="w-full h-full" />
-                </div>
-            </motion.div>
 
-            {/* Centered Content (Text/Buttons) */}
-            <div className="relative z-20 max-w-7xl mx-auto h-full flex items-center justify-center text-center px-6">
-                <div className="flex flex-col items-center mt-40">
+                {/* 1. The Logo */}
+                {/* CHANGE: Removed the bottom margin to bring the logo and text as close as possible */}
+                <motion.div
+                    className="w-32 h-32 md:w-40 md:h-40" 
+                    initial={{ scale: 5 }}
+                    animate={{ scale: 5 }}
+                    transition={{ duration: 30, repeat: Infinity, repeatType: "reverse", ease: "linear" }}
+                >
+                    <AnimatedLogo className="w-full h-full" />
+                </motion.div>
+
+                {/* 2. The Text Content */}
+                <div className="flex flex-col items-center">
                     <motion.h1 
-                        className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] font-black tracking-tighter mb-8 leading-none text-white" 
-                        style={{ y: textY }}
+                        className="text-6xl md:text-8xl font-black tracking-tighter leading-none text-white mb-4"
                     >
                         <motion.div 
-                            className="text-6xl md:text-8xl lg:text-9xl xl:text-[10rem] text-center drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)]" 
-                            initial={{ opacity: 0, rotateX: 90 }} 
-                            animate={{ opacity: 1, rotateX: 0 }} 
+                            className="text-6xl md:text-8xl text-center drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)]" 
+                            initial={{ opacity: 0, y: 20 }} 
+                            animate={{ opacity: 1, y: 0 }} 
                             transition={{ duration: 1, delay: 0.2 }}
                         >
                             <span className="text-white">Covered</span>
                         </motion.div>
                     </motion.h1>
                     <motion.p 
-                        className="max-w-xl text-xl md:text-2xl lg:text-3xl mb-4 leading-relaxed font-bold text-white"
-                        initial={{ opacity: 0, y: 30 }} 
+                        className="max-w-xl text-xl md:text-2xl leading-relaxed font-bold text-white mb-3"
+                        initial={{ opacity: 0, y: 20 }} 
                         animate={{ opacity: 1, y: 0 }} 
                         transition={{ duration: 0.8, delay: 0.4 }}
                         style={{ textShadow: '1px 1px 2px rgba(0,0,0,0.5)' }}
@@ -194,6 +189,7 @@ const HeroSection = ({ isMobileApp }) => {
                         Save More, Reduce Waste, Enjoy More.
                     </motion.p>
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }}>
+                        {/* Button code remains the same */}
                         {isMobileApp ? (
                             <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-4 mt-4">
                                 <Link href="/auth/login">
@@ -216,29 +212,23 @@ const HeroSection = ({ isMobileApp }) => {
                                 </Link>
                             </div>
                         ) : (
-                            <>
-                                <a href="https://enjoycovered.com/auth/signup">
-                                    <motion.button 
-                                        className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-white 
-                                                    bg-gradient-to-r from-[#2bff88] to-[#10b981] 
-                                                    rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70"
-                                        whileHover={{ scale: 1.05 }} 
-                                        whileTap={{ scale: 0.95 }}
-                                    >
-                                        <span className="relative flex items-center gap-3">
-                                            <Zap className="w-5 h-5" />
-                                            Sign Up for Early Access
-                                            <motion.div animate={{ x: [0, 5, 0] }} transition={{ duration: 1.5, repeat: Infinity, repeatType: "reverse" }}></motion.div>
-                                            
-                                            <ArrowRight className="w-5 h-5" />
-                                        </span>
-                                    </motion.button>
-                                </a>
-                            </>
+                            <a href="https://enjoycovered.com/auth/signup">
+                                <motion.button 
+                                    className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-white bg-gradient-to-r from-[#2bff88] to-[#10b981] rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70"
+                                    whileHover={{ scale: 1.05 }} 
+                                    whileTap={{ scale: 0.95 }}
+                                >
+                                    <span className="relative flex items-center gap-3">
+                                        <Zap className="w-5 h-5" />
+                                        Sign Up for Early Access
+                                        <ArrowRight className="w-5 h-5" />
+                                    </span>
+                                </motion.button>
+                            </a>
                         )}
                     </motion.div>
                 </div>
-            </div>
+            </motion.div>
         </motion.section>
     );
 };
