@@ -603,32 +603,43 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                     </div>
                 )}
 
-            <div className={isMobileApp ? "px-4 space-y-4" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6"}>
-                {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
-                    const currentDayData = weekData[currentDayIndex];
-                    const absoluteDayIndex = currentDayData.backendIndex;
-                    const mealForThisCard = mealPlan?.[mealType.toLowerCase()]?.[absoluteDayIndex] || mealPlan?.[mealType]?.[absoluteDayIndex];
-                    const dateString = getLocalDateString(currentDayData.date);
+                    <div className={isMobileApp ? "px-3 pb-24 space-y-3" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6"}>
+                                    {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType, index) => {
+                                        const currentDayData = weekData[currentDayIndex];
+                                        const absoluteDayIndex = currentDayData.backendIndex;
+                                        const mealForThisCard = mealPlan?.[mealType.toLowerCase()]?.[absoluteDayIndex] || mealPlan?.[mealType]?.[absoluteDayIndex];
+                                        const dateString = getLocalDateString(currentDayData.date);
+                                        const mealTypeConfig = mobileMealTypes[index];
 
-                    return (
-                       <EnhancedMealCard
-                            key={`${mealType}-${absoluteDayIndex}`}
-                            meal={mealForThisCard}
-                            mealType={mealType}
-                            userId={userId}
-                            session={session}
-                            mealRatings={mealRatings}
-                            setMealRatings={setMealRatings}
-                            onGenerate={(mode) => handleGenerateOrSwapMeal(mealForThisCard, mealType, dateString, absoluteDayIndex, mode)}
-                            onDelete={() => handleCardDeletion(mealForThisCard, mealType, dateString, absoluteDayIndex)}
-                            onOpenLeftoversModal={() => {}}
-                            onOpenCookingModal={handleOpenCookingModal}
-                            onMealImageUpdate={() => {}}
-                            onUpdateMealStatus={(status) => handleUpdateMealStatus(mealForThisCard?.plan_item_id, status, mealType, dateString, absoluteDayIndex)}
-                        />
-                    );
-                })}
-            </div>
+                                        return (
+                                        <motion.div
+                                                key={`${mealType}-${absoluteDayIndex}`}
+                                                initial={{ opacity: 0, y: 20 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                transition={{ delay: index * 0.1 }}
+                                                className={isMobileApp ? "w-full" : ""}
+                                        >
+                                            <EnhancedMealCard
+                                                    meal={mealForThisCard}
+                                                    mealType={mealType}
+                                                    userId={userId}
+                                                    session={session}
+                                                    mealRatings={mealRatings}
+                                                    setMealRatings={setMealRatings}
+                                                    onGenerate={(mode) => handleGenerateOrSwapMeal(mealForThisCard, mealType, dateString, absoluteDayIndex, mode)}
+                                                    onDelete={() => handleCardDeletion(mealForThisCard, mealType, dateString, absoluteDayIndex)}
+                                                    onOpenLeftoversModal={() => {}}
+                                                    onOpenCookingModal={handleOpenCookingModal}
+                                                    onMealImageUpdate={() => {}}
+                                                    onUpdateMealStatus={(status) => handleUpdateMealStatus(mealForThisCard?.plan_item_id, status, mealType, dateString, absoluteDayIndex)}
+                                                    isMobile={isMobileApp}
+                                                    mealIcon={mealTypeConfig?.icon}
+                                                    mealColor={mealTypeConfig?.color}
+                                                />
+                                        </motion.div>
+                                        );
+                                    })}
+                                </div>
 
             <CookingModal
                 isOpen={isCookingModalOpen}

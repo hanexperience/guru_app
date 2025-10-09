@@ -1,3 +1,5 @@
+// StatsSection.tsx
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -109,14 +111,14 @@ export default function StatsSection({
     {
       label: 'Total Invoices',
       value: totalInvoices,
-      icon: <FileText size={16} className="text-white/90" />, // smaller icon
+      icon: <FileText size={18} className="text-white/90" />, // CHANGED: Slightly larger icon
       color: 'from-sky-500 to-cyan-400',
       textColor: 'text-white',
     },
     {
       label: 'Estimated Savings',
       value: totalLifetimeSavings,
-      icon: <DollarSign size={16} className="text-white/90" />, // smaller icon
+      icon: <DollarSign size={18} className="text-white/90" />, // CHANGED: Slightly larger icon
       color: 'from-emerald-500 to-green-400',
       textColor: 'text-white',
       isCurrency: true,
@@ -124,14 +126,14 @@ export default function StatsSection({
     {
       label: 'Grocery Items',
       value: totalGroceryItems,
-      icon: <ShoppingBag size={16} className="text-white/90" />, // smaller icon
+      icon: <ShoppingBag size={18} className="text-white/90" />, // CHANGED: Slightly larger icon
       color: 'from-amber-500 to-yellow-400',
       textColor: 'text-white',
     },
   //  {
   //    label: 'Reward Points',
   //    value: loadingPoints ? '…' : errorPoints ? '!' : (rewardPoints ?? '—'),
-  //    icon: <Gift size={16} className="text-white/90" />, // smaller icon
+  //    icon: <Gift size={16} className="text-white/90" />,
   //    color: 'from-rose-500 to-pink-400',
   //    textColor: 'text-white',
   //    isPoints: true,
@@ -139,14 +141,16 @@ export default function StatsSection({
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6"> {/* smaller gap and margin */}
+    // CHANGED: Increased gap for better spacing
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6"> 
       {stats.map((stat, index) => (
         <motion.div
           key={stat.label}
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: index * 0.12, type: "spring", stiffness: 100, damping: 15 }}
-          className={`relative rounded-lg p-2.5 overflow-hidden shadow-md transition-all duration-300
+          // CHANGED: Increased padding for more breathing room
+          className={`relative rounded-lg p-4 overflow-hidden shadow-md transition-all duration-300
             ${
               stat.label === 'Total Invoices' && 'bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/50 dark:to-blue-800/50'
             }
@@ -167,7 +171,8 @@ export default function StatsSection({
 
           <div className="flex items-center justify-between mb-2 relative z-10">
             <motion.div 
-              className={`w-7 h-7 rounded-full bg-gradient-to-br ${stat.color} flex items-center justify-center shadow-md`} // smaller circle
+              // CHANGED: Slightly larger icon circle
+              className={`w-8 h-8 rounded-full bg-gradient-to-br ${stat.color} flex items-center justify-center shadow-md`} 
               whileHover={{ scale: 1.12, rotate: -8, boxShadow: "0px 3px 10px rgba(0,0,0,0.15)"}}
             >
               {stat.icon}
@@ -176,11 +181,13 @@ export default function StatsSection({
               whileHover={{ rotate: [0, 15, -10, 0], scale: 1.1 }} 
               className="text-gray-400 dark:text-gray-500 cursor-pointer hover:text-emerald-500"
             >
-              <MoreHorizontal size={14} /> {/* smaller icon */}
+              <MoreHorizontal size={16} /> {/* CHANGED: Slightly larger icon */}
             </motion.div>
           </div>
-          <p className={`text-xs mb-0.5 ${stat.textColor || 'text-gray-600 dark:text-gray-400'} relative z-10`}>{stat.label}</p> {/* smaller text */}
-          <p className={`text-xl font-bold ${stat.textColor || 'text-gray-900 dark:text-white'} relative z-10`}>
+          {/* CHANGED: Larger text for better mobile readability */}
+          <p className={`text-sm mb-1 ${stat.textColor || 'text-gray-600 dark:text-gray-400'} relative z-10`}>{stat.label}</p>
+          {/* CHANGED: Larger text for the number */}
+          <p className={`text-2xl font-bold ${stat.textColor || 'text-gray-900 dark:text-white'} relative z-10`}>
             <AnimatedNumber 
                 targetValue={stat.value as number}
                 isCurrency={stat.isCurrency} 

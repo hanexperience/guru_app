@@ -47,11 +47,15 @@ function AnimatedPoints({ points }: { points: number }) {
 const PostPreviewCard = ({ platform, url }: { platform: ActionKey; url: string }) => {
   if (platform === 'shareInstagram') {
     return (
-      <div className="bg-white rounded-lg overflow-hidden [&>div]:!m-0 max-h-[350px]">
-        <div className="overflow-hidden">
-          <InstagramEmbed url={url} width="100%" />
+      // CHANGED: Wrapped the embed in an anchor tag to make the preview clickable.
+      <a href={url} target="_blank" rel="noopener noreferrer" className="block">
+        <div className="bg-white rounded-lg overflow-hidden [&>div]:!m-0 max-h-[350px]">
+           {/* ADDED: pointer-events-none ensures the link is clickable, not the embed's content */}
+          <div className="overflow-hidden pointer-events-none">
+            <InstagramEmbed url={url} width="100%" />
+          </div>
         </div>
-      </div>
+      </a>
     );
   }
 
@@ -249,10 +253,8 @@ export default function SocialPromo({
       return;
     }
     
-    // For share actions that aren't embeds, open a popup
-    if (!key.startsWith('share')) {
-        window.open(link, '_blank', 'width=600,height=400');
-    }
+    // CHANGED: Removed the conditional check. This now opens the link for ALL actions (follow and share).
+    window.open(link, '_blank', 'noopener,noreferrer,width=600,height=400');
     
     setLoadingKey(key);
     setMessage(null);

@@ -27,6 +27,7 @@ import { API_URL } from "@/lib/config";
 import AvatarUploader from '../components/AvatarUploader';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import CustomLoader from '../components/CustomLoader';
+import { Browser } from '@capacitor/browser';
 
 // --- Helper Components ---
 
@@ -261,12 +262,19 @@ export default function ProfilePage() {
       });
       const data = await response.json();
       if (data.url) {
-        window.location.href = data.url;
+        // Use Capacitor Browser on mobile, otherwise redirect
+        if (isMobileApp) {
+          await Browser.open({ url: data.url });
+        } else {
+          window.location.href = data.url;
+        }
       }
     } catch (error) {
       console.error("Error creating customer portal session:", error);
     }
   };
+
+
 
   const handleDeleteAccount = () => {
     setShowDeleteConfirm(true);

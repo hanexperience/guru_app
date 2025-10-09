@@ -36,11 +36,11 @@ const stripePromise = STRIPE_PUBLISHABLE_KEY
 
 
 const dashboardTourSteps: TourStep[] = [
-    { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-    { emoji: "🚀", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
-    { emoji: "📈", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
-    { emoji: "🎁", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
-    { emoji: "🎉", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
+    { emoji: "窓", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
+    { emoji: "噫", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
+    { emoji: "嶋", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
+    { emoji: "氏", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
+    { emoji: "脂", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
 ];
 
 const features = [
@@ -364,7 +364,8 @@ useEffect(() => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
               >
-                <div className="max-w-4xl mx-auto p-4 md:p-6">
+                {/* CHANGED: Adjusted padding for consistency */}
+                <div className="max-w-4xl mx-auto p-4 sm:p-6">
 
                   <SmartSetupSteps
                     userId={userId}
@@ -382,20 +383,24 @@ useEffect(() => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="max-w-5xl mx-auto p-4 md:p-6"
+                 // CHANGED: Adjusted padding for consistency
+                className="max-w-5xl mx-auto p-4 sm:p-6"
               >
                 {/* REVISED HEADER SECTION START */}
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-2 md:gap-0">
-                    <h1 className="text-3xl font-bold" style={{ color: "#2bff88" }}>
+                {/* CHANGED: Made flex layout responsive for mobile */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
+                  {/* CHANGED: Responsive text size */}
+                  <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: "#2bff88" }}>
                     Welcome back, {userNickname || "Explorer"}!
                   </h1>
                   {!isSubscribed() ? (
-                    <motion.button onClick={handleSubscribe} className="ml-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-2 px-4 rounded-lg flex items-center shadow-md hover:shadow-lg transition-all duration-300">
+                     // CHANGED: Removed ml-4 for better stacking on mobile
+                    <motion.button onClick={handleSubscribe} className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-2 px-4 rounded-lg flex items-center justify-center shadow-md hover:shadow-lg transition-all duration-300">
                       <Zap size={18} className="mr-2" />
                       <span>Go Premium ( 2 weeks free trial!)</span>
                     </motion.button>
                   ) : (
-                    <div className={`flex items-center justify-end md:justify-start gap-2 px-3 py-1 rounded-md ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-200'}`}>
+                    <div className={`flex items-center justify-end sm:justify-start gap-2 px-3 py-1 rounded-md ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-200'}`}>
                       <Zap size={16} className={`hidden md:block ${theme === 'dark' ? 'text-purple-400' : 'text-purple-600'}`} />
                       <span className={`text-sm font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
                         {isTrialActive() ? `Trial ends ${moment(trialEndsAt).format("MMM D")}` : "Premium"}
