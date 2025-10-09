@@ -17,6 +17,7 @@ import dynamic from "next/dynamic";
 import SupabaseProvider from './supabase-provider';
 import CookingModal from "./components/CookingModal"; 
 import { useSession } from "@supabase/auth-helpers-react"; 
+import { PHProvider } from './providers'
 
 const AppInitializer = dynamic(() => import("./components/AppInitializer"), {
   ssr: false,
@@ -81,7 +82,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-// RootLayout remains mostly the same
+
 export default function RootLayout({
   children,
 }: {
@@ -108,7 +109,11 @@ export default function RootLayout({
           {(isLoading && isMobileApp) ? (
             <SplashScreen />
           ) : (
-            <AppLayout>{children}</AppLayout>
+            // --- CHANGE HERE ---
+            // Wrap your AppLayout with the PHProvider
+            <PHProvider>
+              <AppLayout>{children}</AppLayout>
+            </PHProvider>
           )}
           <Toaster position="top-right" />
           <div id="modal-root"></div>
