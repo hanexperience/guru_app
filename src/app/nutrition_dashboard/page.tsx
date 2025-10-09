@@ -13,6 +13,8 @@ import GoalsAndPreferencesModal from '../components/GoalsAndPreferencesModal';
 import { useUserData } from "@/contexts/UserDataContext";
 import { CreditsProvider } from "@/contexts/CreditsContext";
 import CustomLoader from '../components/CustomLoader';
+import { useCredits } from "@/contexts/CreditsContext";
+
 
 // Keep types that are relevant to this page
 type UserGoals = {
@@ -25,6 +27,7 @@ type UserGoals = {
 function HealthNutritionDashboard() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
   const { isLoading: isUserDataLoading, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt, theme, toggleTheme } = useUserData();
+  const { isLoading: areCreditsLoading } = useCredits(); // <-- ADD THIS LINE
 
   // State for the dashboard ONLY
   const [mealPlan, setMealPlan] = useState({});
@@ -125,14 +128,16 @@ const refreshMealPlan = useCallback(async () => {
           />
           
           {/* Show a loading overlay on top if the plan is generating */}
-          {isPlanLoading && userProfile?.nutrition_onboarding_complete && (
+          {(isPlanLoading || isUserDataLoading || areCreditsLoading) && userProfile?.nutrition_onboarding_complete && (
             <div className="absolute inset-0 bg-gray-50/80 backdrop-blur-sm flex items-center justify-center z-10">
                 <div className="text-center">
                     <CustomLoader className="mr-3" size={48} speed="fast" />
-                    <p className="mt-4 font-semibold text-gray-700">Generating your meal plan...</p>
+                    <p className="mt-4 font-semibold text-gray-700">
+                        {isPlanLoading ? "Generating your meal plan..." : "Loading your profile..."}
+                    </p>
                 </div>
             </div>
-          )}        
+          )}    
           </main>
       </div>
       

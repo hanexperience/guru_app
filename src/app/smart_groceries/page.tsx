@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader, Inbox, Scale, RefreshCw } from "lucide-react";
+import { Inbox, Scale, RefreshCw, ShoppingCart  } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext"; 
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -26,6 +26,7 @@ import ColesLogo from "@/public/coles.svg";
 import { useInvoiceSync } from "@/hooks/useInvoiceSync";
 import InvoiceSyncManager from "@/app/components/invoices/InvoiceSyncManager";
 import ShopProductCard from '../components/ShopProductCard';
+import CustomLoader from '../components/CustomLoader';
 
 // Your type definitions and constants can remain here...
 const smartGroceriesTourSteps: TourStep[] = [
@@ -132,7 +133,7 @@ export default function SmartGroceries() {
   const [departments, setDepartments] = useState<ApiCategory[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [subCategories, setSubCategories] = useState<ApiCategory[]>([]);
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(SPECIALS_DEPARTMENT_ID);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
   const [searchByCategoryId, setSearchByCategoryId] = useState<number | null>(null);
@@ -358,13 +359,7 @@ export default function SmartGroceries() {
       .finally(() => setIsSetupLoading(false));
   }, [userId]);
 
-  useEffect(() => {
-    if (viewMode === 'shop' && firstTimeShopView.current && pastOrderProductIds.size > 0 && !loadingPastOrders) {
-      setSelectedDepartmentId(-1);
-      setSpecialsSubFilter('all_specials');
-      firstTimeShopView.current = false;
-    }
-  }, [viewMode, pastOrderProductIds, loadingPastOrders]);
+
 
   useEffect(() => { if (onboardingComplete && !hasSeenGroceriesTour && !isSetupLoading) { setShowGroceriesTour(true); } }, [onboardingComplete, hasSeenGroceriesTour, isSetupLoading]);
 
@@ -447,17 +442,20 @@ export default function SmartGroceries() {
     }
   }, [viewMode]);
 
+
   useEffect(() => {
-    if (viewMode !== 'specials' || !session?.access_token) return;
+    if (!session?.access_token) return;
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers })
-      .then(res => res.ok ? res.json() : Promise.reject(res))
-      .then(data => {
-        if (Array.isArray(data)) setSpecialsDepartments([{ id: null, name: "All Departments" }, ...data] as ApiCategory[]);
-      })
-      .catch(err => console.error("Error fetching specials departments:", err));
-  }, [specialsStore, viewMode, session]);
-
+        .then(res => res.ok ? res.json() : Promise.reject(res))
+        .then(data => {
+            if (Array.isArray(data)) {
+              setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }, ...data]);
+            }
+        })
+        .catch(err => console.error("Error fetching specials departments:", err));
+  }, [specialsStore, session]);
+  
   useEffect(() => {
     if (!selectedSpecialsDepartmentId || !session?.access_token) {
       setSpecialsCategories([]); return;
@@ -558,7 +556,7 @@ export default function SmartGroceries() {
     fetch(`${API_URL}/categories?level=0&store=${shopVendor}`, { headers })
         .then(res => res.ok ? res.json() : Promise.reject(res))
         .then(data => {
-            if (Array.isArray(data)) setDepartments([{ id: SPECIALS_DEPARTMENT_ID, name: "✨ All Specials", level: 0, parent_id: null }, ...data]);
+            if (Array.isArray(data)) setDepartments(data);
         })
         .catch(err => console.error("Error fetching shop departments:", err));
   }, [shopVendor, session]);
@@ -609,6 +607,9 @@ export default function SmartGroceries() {
       }).catch(err => console.error("Error fetching past orders:", err)).finally(() => setLoadingPastOrders(false));
   }, [userId]);
 
+// page.tsx
+
+/*
   useEffect(() => {
     const savedFilters = localStorage.getItem('shopFilters');
     if (savedFilters) {
@@ -618,6 +619,7 @@ export default function SmartGroceries() {
       setSelectedSubCategoryId(subCategoryId);
     }
   }, []);
+*/
 
     useEffect(() => {
     const filters = {
@@ -631,6 +633,12 @@ export default function SmartGroceries() {
 
   useEffect(() => {
     if (viewMode !== 'shop') return;
+
+    if (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId) {
+        setShopProducts([]);
+        setIsShopLoading(false);
+        return;
+    }
     if (specialsSubFilter === 'on_my_past_orders' && loadingPastOrders) return;
     
     const controller = new AbortController();
@@ -784,15 +792,11 @@ export default function SmartGroceries() {
     setSpecialsCurrentPage(1); // Reset to first page
   }, []);
 
-  const handleChangeViewMode = (newMode: AppViewMode) => {
-    console.log(`%cHANDLE: handleChangeViewMode called with: ${newMode}`, 'color: blue; font-weight: bold;');
-    if (newMode === 'shop' && viewMode !== 'shop') {
-      console.log('%cHANDLE: Setting shop to LOADING and clearing products.', 'color: blue; font-style: italic;');
-      setShopProducts([]);
-      setIsShopLoading(true);
-    }
-    setViewMode(newMode);
-  };
+// page.tsx
+
+const handleChangeViewMode = (newMode: AppViewMode) => {
+  setViewMode(newMode);
+};
 
   const handleCategorySelect = useCallback((suggestion: any) => {
     console.log('Category suggestion clicked. Setting searchByCategoryId to:', suggestion.id);
@@ -885,11 +889,23 @@ export default function SmartGroceries() {
     setSelectedItems(newSelectedItems);
   }, [filteredPredictedItems, setSelectedItems]);
 
-  const allAvailableCategories = useMemo(() => {
-      const cats = new Set<string>(["Next Shop Prediction", "All Past Orders"]);
-      Object.keys(groceries).forEach(cat => cats.add(cat));
-      return Array.from(cats).filter(Boolean).sort();
-  }, [groceries]);
+
+const allAvailableCategories = useMemo(() => {
+    // 1. Get all unique categories into a Set to handle duplicates
+    const allCats = new Set<string>(["Next Shop Prediction", "All Past Orders"]);
+    Object.keys(groceries).forEach(cat => allCats.add(cat));
+
+    // 2. Separate the "other" categories from the two special ones
+    const otherCategories = Array.from(allCats).filter(
+        cat => cat && cat !== "Next Shop Prediction" && cat !== "All Past Orders"
+    );
+
+    // 3. Sort only the "other" categories alphabetically
+    otherCategories.sort();
+
+    // 4. Return the final list in your desired order
+    return ["Next Shop Prediction", "All Past Orders", ...otherCategories];
+}, [groceries]);
   
   const groupedPredictedItems = useMemo(() => {
       const map = new Map<string, GroceryItem[]>();
@@ -917,7 +933,7 @@ export default function SmartGroceries() {
           animate={{ opacity: 1, y: 0 }}
           className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50' : 'bg-gray-100/50'}`}
         >
-          <Loader size={52} className="mx-auto mb-6 text-emerald-500 animate-spin" />
+          <CustomLoader className="mr-3" size={48} speed="fast" />
           <h3 className={`text-2xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>
             Processing your new invoices...
           </h3>
@@ -949,7 +965,7 @@ export default function SmartGroceries() {
         />
     );
     
-    if (isLoadingGroceries) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    if (isLoadingGroceries) return <div className="flex justify-center py-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
     if (groupedPredictedItems.length === 0) {
         return (
             <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
@@ -1005,7 +1021,7 @@ export default function SmartGroceries() {
     />  );
 
   const renderPriceComparisonView = () => {
-    if (loadingAlternatives) return <div className="flex justify-center py-8"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    if (loadingAlternatives) return <div className="flex justify-center py-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
     if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
     if (itemsForComparison.length === 0) {
         return (
@@ -1036,7 +1052,7 @@ export default function SmartGroceries() {
   };
 
   if (sessionLoading || isSetupLoading || isUserDataLoading) {
-    return <div className="flex items-center justify-center min-h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    return <div className="flex items-center justify-center min-h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
 
   if (!onboardingComplete) {
@@ -1124,7 +1140,36 @@ export default function SmartGroceries() {
           </div>
           <div id="main-content-area">
             {viewMode === 'predicted' && renderPredictedView()}
-            {viewMode === 'shop' && <ShopProductsSection products={shopProducts} isLoading={isShopLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} />}
+            {viewMode === 'shop' && (
+              // Check if a search or category selection has happened yet
+              (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId) 
+              ? (
+                // If not, show this new inviting message
+                <div className={`text-center py-24 px-6 rounded-lg`}>
+                    <ShoppingCart size={64} className={`mx-auto mb-6 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-400'}`} strokeWidth={1.5} />
+                    <h2 className={`text-2xl font-bold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+                        Start Your Search
+                    </h2>
+                    <p className={`mt-2 max-w-md mx-auto ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
+                        Select a category from the dropdown above or use the search bar to find products at your chosen store.
+                    </p>
+                </div>
+              ) 
+              : (
+                // Otherwise, show the product section as normal
+                <ShopProductsSection 
+                  products={shopProducts} 
+                  isLoading={isShopLoading} 
+                  theme={theme} 
+                  selectedItems={selectedItems} 
+                  onQuantityChange={handleQuantityChange} 
+                  onShowHistory={handleShowPriceHistory} 
+                  currentPage={shopCurrentPage} 
+                  totalPages={shopTotalPages} 
+                  onPageChange={setShopCurrentPage} 
+                />
+              )
+            )}
             {viewMode === 'specials' && renderSpecialsView()}
             {viewMode === 'compare' && renderPriceComparisonView()}
             {viewMode === 'specials' && (

@@ -188,6 +188,25 @@ export default function CookbookPage() {
     await fetchAllCookbookData();
   };
 
+const handleDeleteRecipe = async (mealId: string, mealName: string) => {
+  if (confirm(`Are you sure you want to permanently delete "${mealName}"? This cannot be undone.`)) {
+    const toastId = toast.loading(`Deleting ${mealName}...`);
+
+    // We now call the Edge Function instead
+    const { error } = await supabase.functions.invoke('delete-recipe', {
+      body: { meal_id: mealId },
+    });
+
+    if (error) {
+      toast.error(`Failed to delete: ${error.message}`, { id: toastId });
+    } else {
+      toast.success(`"${mealName}" was deleted permanently.`, { id: toastId });
+      // The optimistic UI update remains the same
+      setMyMeals(prevMeals => prevMeals.filter(meal => meal.id !== mealId));
+    }
+  }
+};
+
   const handleRelationshipAction = async (action: 'request' | 'accept' | 'reject' | 'remove', otherUser: any) => {
     if (!otherUser) return;
     setIsFollowLoading(true);
@@ -324,6 +343,7 @@ export default function CookbookPage() {
                 authorPageMeals={authorPageMeals}
                 viewingAuthor={viewingAuthor}
                 handleBackToPreviousView={handleBackToPreviousView}
+                onDeleteRecipe={handleDeleteRecipe}
               />
           )}
         </Suspense>

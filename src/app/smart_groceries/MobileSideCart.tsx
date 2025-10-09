@@ -580,7 +580,7 @@ export default function MobileSideCart(props: MobileSideCartProps) {
                   {isTrialUser && (
                       <div className="flex items-center justify-between text-xs px-1">
                         <p className="text-gray-600">
-                          You have <span className="font-bold text-indigo-600">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left.
+                          You have <span className="font-bold text-indigo-600">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left (resets daily).
                         </p>
                         <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:text-indigo-700">Go Premium</button>
                       </div>

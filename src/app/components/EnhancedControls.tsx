@@ -216,28 +216,40 @@ const DesktopContextHeader = ({
               )}
             </div>
         </div>
+
+ 
+      </div>
+
+      <div className="flex items-center gap-4">
         {currentViewMode === "predicted" && (
-          <div className="flex gap-3">
-            <button 
-              onClick={handleSelectAll} 
-              disabled={isPastOrdersView} 
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 focus:ring-1 focus:ring-offset-2 focus:outline-none ${!isPastOrdersView ? `bg-blue-500 hover:bg-blue-600 text-white focus:ring-blue-400 shadow-sm` : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}
+          <div className={`flex rounded-lg overflow-hidden border shadow-sm ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'}`}>
+            <button
+              onClick={handleSelectAll}
+              disabled={isPastOrdersView}
+              className={`flex items-center gap-2 px-3 py-2 text-sm font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none border-r ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${
+                !isPastOrdersView
+                  ? `bg-blue-500 hover:bg-blue-600 text-white focus:ring-blue-400`
+                  : `bg-gray-700 text-gray-500 cursor-not-allowed`
+              }`}
             >
-              <CheckSquare size={16} /> 
+              <CheckSquare size={16} />
               <span>All</span>
             </button>
-            <button 
-              onClick={handleSelectNone} 
-              className={`flex items-center gap-2 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-all duration-200 focus:ring-1 focus:ring-offset-2 focus:ring-red-400 focus:outline-none shadow-sm`}
+            <button
+              onClick={handleSelectNone}
+              className={`flex items-center gap-2 px-3 py-2 text-sm font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none ${
+                isDarkTheme
+                  ? 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500'
+                  : 'bg-red-500 hover:bg-red-600 text-white focus:ring-red-400'
+              }`}
             >
-              <XSquare size={16} /> 
+              <XSquare size={16} />
               <span>None</span>
             </button>
           </div>
         )}
+        <SyncDropdown onStartWoolworthsSync={onStartWoolworthsSync} onStartColesSync={onStartColesSync} isDark={isDarkTheme} />
       </div>
-
-      <SyncDropdown onStartWoolworthsSync={onStartWoolworthsSync} onStartColesSync={onStartColesSync} isDark={isDarkTheme} />
     </div>
   );
 };
@@ -276,7 +288,7 @@ export default function EnhancedControls({
   const isMobileApp = useIsMobileApp();
   const [isMobileSize, setIsMobileSize] = useState(false);
   const [activeView, setActiveView] = useState<AppViewMode | null>(null);
-  const isShowingSpecials = selectedDepartmentId === -1;
+  const isShowingSpecials = selectedDepartmentId === -1 && viewMode !== 'shop';
   const isDark = theme === 'dark';
 
   // --- FIX: Logic to determine if we should show mobile UI ---
@@ -494,8 +506,9 @@ export default function EnhancedControls({
                               <select 
                                 value={selectedDepartmentId ?? ""} 
                                 onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+                                className={`p-3 border-2 rounded-xl text-sm ...`}
                               >
+                                <option value="" disabled>Choose Category...</option>
                                 {departments.map(dept => (
                                   <option key={dept.id} value={dept.id}>{dept.name}</option>
                                 ))}
@@ -781,28 +794,42 @@ export default function EnhancedControls({
                   onStartWoolworthsSync={onStartWoolworthsSync}
                 />
                 <div className={`p-6 border-t flex flex-col lg:flex-row flex-wrap items-start lg:items-center gap-4 ${isDark ? 'border-gray-700 bg-gray-800/50' : 'bg-gray-50/50 border-gray-200'}`}>
-                  <select 
-                    value={selectedDepartmentId ?? ""} 
-                    onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
+                    <select 
+                      value={selectedDepartmentId ?? ""} 
+                      onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
+                      className={`p-3 border-2 rounded-xl text-sm ...`}
+                    >
+                      <option value="" disabled>Choose Category...</option>
+                      {departments.map(dept => (
+                        <option key={dept.id} value={dept.id}>{dept.name}</option>
+                      ))}
+                    </select>
+                  
+                {isShowingSpecials ? (
+                  <select
+                    value={specialsSubFilter}
+                    onChange={(e) => onSpecialsSubFilterChange(e.target.value)}
                     className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                   >
-                    {departments.map(dept => (
-                      <option key={dept.id} value={dept.id}>{dept.name}</option>
-                    ))}
+                    {/* If we're in the Shop tab, show Pantry options */}
+                    {viewMode === 'shop' ? (
+                      <>
+                        <option value="all_pantry">All in Pantry</option>
+                        {/* You can add other pantry sub-categories here in the future */}
+                      </>
+                    ) : (
+
+                      <>
+                        <option value="all_current_specials">All Specials</option>
+                        <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
+                          {loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}
+                        </option>
+                      </>
+                    )}
                   </select>
-                  
-                  {isShowingSpecials ? (
-                    <select 
-                      value={specialsSubFilter} 
-                      onChange={e => onSpecialsSubFilterChange(e.target.value)} 
-                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
-                    >
-                      <option value="all_current_specials">All Specials</option>
-                      <option value="on_my_past_orders" disabled={loadingPastOrders || !userId || pastOrderProductIds.size === 0}>
-                        {loadingPastOrders ? "Loading..." : `My Past Orders (${pastOrderProductIds.size})`}
-                      </option>
-                    </select>
                   ) : categories.length > 0 ? (
+
+                    
                     <select 
                       value={selectedCategoryId ?? ""} 
                       onChange={e => onShopCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 

@@ -67,8 +67,8 @@ export default function ShopProductsSection({
     return (
         <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
             <Search size={52} className="mx-auto mb-4 text-gray-400" />
-            <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>Searching...</h3>
-  
+            <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>No products found</h3>
+            <p className="mt-2 text-sm">Find your products through the category dropdown or search for items.</p>
         </div>
     );
   }

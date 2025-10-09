@@ -19,6 +19,15 @@ import CookingModal from '../components/CookingModal';
 import { useCredits } from '@/contexts/CreditsContext';
 import CreditsDisplay from '../components/CreditsDisplay';
 import { supabase } from '@/lib/supabaseClient';
+import { loadStripe } from "@stripe/stripe-js";
+import UpgradePopup from '../components/UpgradePopup';
+import { API_URL } from '@/lib/config';
+
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
+  : Promise.resolve(null);
+
 
 // --- UI Constants ---
 const mobileTabs = [
@@ -73,17 +82,93 @@ interface ShoppingListTabProps {
 // =================================================================
 // MAIN MEAL PLAN TAB
 // =================================================================
+// =================================================================
+// MAIN MEAL PLAN TAB
+// =================================================================
+// =================================================================
+// MAIN MEAL PLAN TAB
+// =================================================================
 function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal }) {
     const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
     const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
-    const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
+    
+    // --- (1) UPDATE useCredits hook to get trialEndsAt ---
+    const { isTrialUser, mealPlannerCredits, decrementMealCredits, isLoading, trialEndsAt } = useCredits();
+    
     const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
     const [isLeftoversModalOpen, setIsLeftoversModalOpen] = useState(false);
     const [leftoverSourceMeal, setLeftoverSourceMeal] = useState<Meal | null>(null);
     const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
-    
+
+    // --- (2) ADD state for the upgrade popup ---
+    const [showUpgradePopup, setShowUpgradePopup] = useState(false);
+    const [isRedirecting, setIsRedirecting] = useState(false);
+    const [isTrialEnded, setIsTrialEnded] = useState(false);
+
+    // --- (3) ADD useEffect to check if the trial has ended ---
+    useEffect(() => {
+        if (isTrialUser && trialEndsAt) {
+            const trialEndDate = new Date(trialEndsAt);
+            const now = new Date();
+            // Check if the trial end date is in the past
+            setIsTrialEnded(trialEndDate < now);
+        }
+    }, [isTrialUser, trialEndsAt]);
+
+    // --- (4) ADD the handleUpgradeClick function from SideCart ---
+    const handleUpgradeClick = async () => {
+        setShowUpgradePopup(false); // Close the popup
+        setIsRedirecting(true);
+
+        try {
+            if (!session) {
+                throw new Error("User not authenticated. Please log in again.");
+            }
+            
+            const stripe = await stripePromise;
+            if (!stripe) {
+                throw new Error("Payment service is not ready. Please try again in a moment.");
+            }
+            
+            const headers = {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${session.access_token}`,
+            };
+
+            // Use deep link for native mobile app, otherwise use current window URL
+            const returnUrl = isMobileApp
+              ? 'com.enjoycovered.app://dashboard' 
+              : window.location.href; 
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+              method: 'POST',
+              headers: headers,
+              body: JSON.stringify({
+                returnUrl: returnUrl
+              }),
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok && data.url) {
+                if (isMobileApp) {
+                    await Browser.open({ url: data.url });
+                } else {
+                    window.location.href = data.url;
+                }
+            } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        } catch (error: any) {
+            console.error("Error creating Stripe checkout session:", error);
+            toast.error(`Failed to start subscription: ${error.message}`);
+        } finally {
+            setIsRedirecting(false);
+        }
+    };
+    // --- (All the functions like userGoals, weekData, handleGenerateOrSwapMeal, etc. remain the same) ---
     const userGoals = useMemo(() => ({
         target_calories: userProfile?.target_calories || 0,
         target_protein: userProfile?.target_protein || 0,
@@ -125,10 +210,10 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             toast.error("You don't have enough credits.");
             return false;
         }
-        
+
         const cardKey = `${mealType}-${dayIndex}`;
         setLoadingStates(prev => ({ ...prev, [cardKey]: true }));
-        
+
         const toastId = toast.loading(`✨ Finding your ideal ${mealType}...`);
 
         try {
@@ -143,7 +228,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 })
             });
             if (startResponse.status !== 202) throw new Error("Failed to start meal generation.");
-            
+
             const { jobId } = await startResponse.json();
             let jobResult = null;
             for (let i = 0; i < 45; i++) {
@@ -162,7 +247,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                     body: JSON.stringify({ mealData: jobResult.result_data, mealType, date, userId })
                 });
                 if (!saveResponse.ok) throw new Error("Failed to save the generated meal.");
-                
+
                 toast.success(`Your ${mealType} is ready!`, { id: toastId });
                 if (isTrialUser) await decrementMealCredits(1);
                 onPlanUpdate(true);
@@ -204,7 +289,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
 
             if (status === 'clear') {
                 toast.success("Meal removed!", { id: toastId });
-                onPlanUpdate(true); 
+                onPlanUpdate(true);
             } else if (status === 'eaten_out' && result.updatedMeal) {
                 toast.success("Status updated!", { id: toastId });
                 setMealPlan(currentPlan => {
@@ -221,7 +306,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             setMealPlan(originalPlan);
         }
     };
-    
+
     const handleMealImageUpdate = async (mealId, newImageUrl) => {
         setMealPlan(currentPlan => {
             const newPlan = JSON.parse(JSON.stringify(currentPlan)); // Deep copy
@@ -249,20 +334,20 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         try {
             const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
                 method: 'POST',
-                headers: { 
-                    'Content-Type': 'application/json', 
+                headers: {
+                    'Content-Type': 'application/json',
                     'Authorization': `Bearer ${session.access_token}`
                 },
                 body: JSON.stringify({ mealId, newImageUrl }),
             });
-            
+
             const result = await response.json();
             if (!response.ok) {
                 throw new Error(result.error || "Failed to save image.");
             }
-            
+
             toast.success("Image saved!", { id: toastId });
-            
+
         } catch (error) {
             toast.error(`Save failed: ${error.message}`, { id: toastId });
         }
@@ -287,13 +372,11 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         setIsGenerateModalOpen(false);
     };
 
-    // --- FIX #1: MAKE MEAL DELETION MORE ROBUST ---
-const handleMealDelete = async (planItemId) => {
+    const handleMealDelete = async (planItemId) => {
     if (!planItemId) return;
     const toastId = toast.loading('Deleting meal...');
-    
+
     try {
-        // Ensure this function name matches the one you deployed (e.g., 'delete-meal-plan-item')
         const { error } = await supabase.functions.invoke('delete_meal_plan_item', {
             body: { plan_item_id: planItemId }
         });
@@ -303,14 +386,14 @@ const handleMealDelete = async (planItemId) => {
         }
 
         toast.success("Meal deleted.", { id: toastId });
-        onPlanUpdate(true); // Refresh the UI
-        
+        onPlanUpdate(true);
+
     } catch (error) {
         console.error("Deletion error:", error);
         toast.error(error.message || "Could not delete the meal.", { id: toastId });
     }
-};
-    
+    };
+
     const handleClearPlan = async () => {
         const toastId = toast.loading("Clearing your meal plan...");
         try {
@@ -325,7 +408,7 @@ const handleMealDelete = async (planItemId) => {
             toast.error("Could not clear the meal plan.", { id: toastId });
         }
     };
-    
+
     const handleOpenLeftoversModal = (sourceMeal) => {
         setLeftoverSourceMeal(sourceMeal);
         setIsLeftoversModalOpen(true);
@@ -356,7 +439,7 @@ const handleMealDelete = async (planItemId) => {
             setLeftoverSourceMeal(null);
         }
     };
-    
+
        const handleCardDeletion = (meal, mealType, date, dayIndex) => {
         if (!meal || !meal.plan_item_id) return;
 
@@ -386,8 +469,9 @@ const handleMealDelete = async (planItemId) => {
                             <Utensils className="mr-2" /> Your Meal Plan
                         </h2>
                     </div>
-                    {isTrialUser && <CreditsDisplay creditCount={mealPlannerCredits} featureName="Meal Plan" icon="meal" />}
-                    <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
+
+                    {/* --- FIX 1: New placement for credit display on desktop --- */}
+                    <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-2 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
                         <div className="flex flex-wrap items-center gap-3">
                             <div className="p-1 bg-white border border-gray-200 rounded-xl flex shadow-sm">
                                 <button onClick={() => setPlanMode('pantry')} className={`px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}>
@@ -424,9 +508,26 @@ const handleMealDelete = async (planItemId) => {
                             </button>
                         </div>
                     </div>
+
+                    {/* --- FIX 2 & 3: New credit display with updated style and logic --- */}
+                    {isLoading ? (
+                        <div className="text-center text-xs text-gray-400 p-2">Checking credits...</div>
+                    ) : (
+                        isTrialUser && (
+                            <div className="flex items-center justify-between text-xs text-gray-500 mb-6 px-2">
+                                <p>
+                                    You have <span className="font-bold text-indigo-600">{mealPlannerCredits} Meal Plan credit{mealPlannerCredits !== 1 ? 's' : ''}</span> left (resets daily).
+                                </p>
+                                {/* --- (5) UPDATE the button's onClick handler --- */}
+                                <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:underline">
+                                    Go Premium
+                                </button>
+                            </div>
+                        )
+                    )}
                 </>
             )}
-            
+
             {!isMobileApp && <div className="mb-8 flex justify-center items-center gap-2 bg-white p-2 rounded-xl border border-gray-200 shadow-sm">
                 {dayNames.map((day, index) => (
                     <button key={day} onClick={() => setCurrentDayIndex(index)} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all w-full ${currentDayIndex === index ? 'bg-teal-500 text-white shadow' : 'text-gray-500 hover:bg-gray-100'}`}>
@@ -434,57 +535,73 @@ const handleMealDelete = async (planItemId) => {
                     </button>
                 ))}
             </div>}
-            
-            {isMobileApp && (
-                <div className="px-4 mb-6">
-                    <div className="flex justify-between items-center mb-4">
-                        <motion.button onClick={() => setCurrentDayIndex(Math.max(0, currentDayIndex - 1))} disabled={currentDayIndex === 0} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
-                            <ChevronLeft size={20} className="text-gray-700" />
-                        </motion.button>
-                        <div className="text-center">
-                            <motion.h3 className="text-xl font-bold text-gray-800" key={currentDayIndex} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-                                {dayNames[currentDayIndex]}
-                            </motion.h3>
+
+                {isMobileApp && (
+                    <div className="px-4 mb-6">
+                        <div className="flex justify-between items-center mb-4">
+                            <motion.button onClick={() => setCurrentDayIndex(Math.max(0, currentDayIndex - 1))} disabled={currentDayIndex === 0} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
+                                <ChevronLeft size={20} className="text-gray-700" />
+                            </motion.button>
+                            <div className="text-center">
+                                <motion.h3 className="text-xl font-bold text-gray-800" key={currentDayIndex} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
+                                    {dayNames[currentDayIndex]}
+                                </motion.h3>
+                            </div>
+                            <motion.button onClick={() => setCurrentDayIndex(Math.min(dayNames.length - 1, currentDayIndex + 1))} disabled={currentDayIndex === dayNames.length - 1} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
+                                <ChevronRight size={20} className="text-gray-700" />
+                            </motion.button>
                         </div>
-                        <motion.button onClick={() => setCurrentDayIndex(Math.min(dayNames.length - 1, currentDayIndex + 1))} disabled={currentDayIndex === dayNames.length - 1} className="w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center disabled:opacity-30 disabled:shadow-none" whileTap={{ scale: 0.9 }}>
-                            <ChevronRight size={20} className="text-gray-700" />
-                        </motion.button>
-                    </div>
-                    
-                    <div className="bg-white/80 backdrop-blur-sm p-2 rounded-xl border border-gray-200 shadow-sm flex flex-col gap-3 mb-4">
-                        <div className="p-1 bg-gray-100 rounded-lg flex">
-                            <button onClick={() => setPlanMode('pantry')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600'}`}>
-                                <Zap size={16} /> Use Pantry
+
+                        <div className="bg-white/80 backdrop-blur-sm p-2 rounded-xl border border-gray-200 shadow-sm flex flex-col gap-3 mb-4">
+                            <div className="p-1 bg-gray-100 rounded-lg flex">
+                                <button onClick={() => setPlanMode('pantry')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600'}`}>
+                                    <Zap size={16} /> Use Pantry
+                                </button>
+                                <button onClick={() => setPlanMode('preference')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600'}`}>
+                                    <Sparkles size={16} /> Ideal Week
+                                </button>
+                            </div>
+                            <AnimatePresence>
+                                {planMode === 'preference' && (
+                                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
+                                        <div className="bg-gray-100 rounded-lg p-1 flex">
+                                        <button onClick={() => setPreferredStore('woolworths')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow' : 'text-gray-600'}`}>
+                                            <Image src={WoolLogo} alt="Woolworths" width={16} height={16} /> Woolies
+                                        </button>
+                                        <button onClick={() => setPreferredStore('coles')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'coles' ? 'bg-red-600 text-white shadow' : 'text-gray-600'}`}>
+                                            <Image src={ColesLogo} alt="Coles" width={16} height={16} /> Coles
+                                        </button>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                            <button onClick={onOpenGoalsModal} className="w-full bg-white border border-gray-200 text-blue-600 font-semibold px-4 py-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
+                                <Award size={16} /> Goals & Preferences
                             </button>
-                            <button onClick={() => setPlanMode('preference')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600'}`}>
-                                <Sparkles size={16} /> Ideal Week
+                            <button onClick={() => setIsGenerateModalOpen(true)} className="w-full bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                                <RefreshCw size={16} /> Generate Plan
                             </button>
-                        </div>
-                        <AnimatePresence>
-                            {planMode === 'preference' && (
-                                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
-                                    <div className="bg-gray-100 rounded-lg p-1 flex">
-                                    <button onClick={() => setPreferredStore('woolworths')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow' : 'text-gray-600'}`}>
-                                        <Image src={WoolLogo} alt="Woolworths" width={16} height={16} /> Woolies
-                                    </button>
-                                    <button onClick={() => setPreferredStore('coles')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'coles' ? 'bg-red-600 text-white shadow' : 'text-gray-600'}`}>
-                                        <Image src={ColesLogo} alt="Coles" width={16} height={16} /> Coles
-                                    </button>
+
+                             {/* --- FIX 2 & 3: New credit display with updated style and logic for mobile --- */}
+                             
+                             {isLoading ? (
+                                <div className="text-center text-xs text-gray-400 p-2">Checking credits...</div>
+                            ) : (
+                                isTrialUser && (
+                                    <div className="flex items-center justify-between text-xs text-gray-500 px-1 pt-1">
+                                        <p>
+                                            You have <span className="font-bold text-indigo-600">{mealPlannerCredits} Smart credit{mealPlannerCredits !== 1 ? 's' : ''}</span> left (resets daily).
+                                        </p>
+                                        {/* --- (5) UPDATE the button's onClick handler --- */}
+                                        <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:underline">
+                                            Go Premium
+                                        </button>
                                     </div>
-                                </motion.div>
+                                )
                             )}
-                        </AnimatePresence>
-                         <button onClick={onOpenGoalsModal} className="w-full bg-white border border-gray-200 text-blue-600 font-semibold px-4 py-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
-                            <Award size={16} /> Goals & Preferences
-                        </button>
-                        <button onClick={() => setIsGenerateModalOpen(true)} className="w-full bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
-                            <RefreshCw size={16} /> Generate Plan
-                        </button>
+                        </div>
                     </div>
-                    
-                    {isTrialUser && <CreditsDisplay creditCount={mealPlannerCredits} featureName="Meal Plan" icon="meal" />}
-                </div>
-            )}
+                )}
 
             <div className={isMobileApp ? "px-4 space-y-4" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6"}>
                 {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
@@ -492,7 +609,7 @@ const handleMealDelete = async (planItemId) => {
                     const absoluteDayIndex = currentDayData.backendIndex;
                     const mealForThisCard = mealPlan?.[mealType.toLowerCase()]?.[absoluteDayIndex] || mealPlan?.[mealType]?.[absoluteDayIndex];
                     const dateString = getLocalDateString(currentDayData.date);
-                    
+
                     return (
                        <EnhancedMealCard
                             key={`${mealType}-${absoluteDayIndex}`}
@@ -512,21 +629,26 @@ const handleMealDelete = async (planItemId) => {
                     );
                 })}
             </div>
-            
-            <CookingModal 
+
+            <CookingModal
                 isOpen={isCookingModalOpen}
-                meal={cookingModeMeal} 
+                meal={cookingModeMeal}
                 onClose={handleCloseCookingModal}
-                session={session} 
+                session={session}
                 onMealImageUpdate={handleMealImageUpdate}
             />
             <GeneratePlanModal isOpen={isGenerateModalOpen} onClose={() => setIsGenerateModalOpen(false)} onGenerate={handleGeneratePlan} />
             <LeftoversModal isOpen={isLeftoversModalOpen} onClose={() => setIsLeftoversModalOpen(false)} mealPlan={mealPlan} currentDayIndex={currentDayIndex} onSelectSlot={handleCopyMealToSlot} sourceMeal={leftoverSourceMeal} weekData={weekData}/>
+            <UpgradePopup
+                isOpen={showUpgradePopup}
+                onClose={() => setShowUpgradePopup(false)}
+                onUpgradeClick={handleUpgradeClick}
+                isTrialEnded={isTrialEnded}
+                isRedirecting={isRedirecting}
+            />  
         </div>
     );
 }
-
-
 
 // =================================================================
 // Leftovers Modal Component (Restored and Improved)

@@ -26,20 +26,29 @@ interface CookbookProps {
     globalUserSearchTerm: string; setGlobalUserSearchTerm: (term: string) => void; userSearchResults: any[]; isSearching: boolean;
     savedCookbooks: CookbookType[]; savedCookbookIds: Set<string>; onSaveCookbook: (cookbook: CookbookType) => void;
     onUnsaveCookbook: (cookbookId: string) => void; authorPageMeals: Meal[]; viewingAuthor: any; handleBackToPreviousView: () => void;
+    onDeleteRecipe: (mealId: string, mealName: string) => void; 
+    
 }
 interface CookbookCardProps { meal: Meal; onSelectMeal: (meal: any) => void; session: any; rating: 'liked' | 'disliked' | null;
     currentUserId: string | undefined; onAuthorClick: (author: any) => void; onRateMeal: (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => void;
     isFollowLoading: boolean; onShareMeal: (meal: any) => void; isFollowing: boolean;
+    onDelete?: (mealId: string, mealName: string) => void;
 }
 
 // --- CHILD COMPONENTS ---
 
-const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, onAuthorClick, isFollowLoading, onShareMeal }) => {
+const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, onAuthorClick, isFollowLoading, onShareMeal, onDelete }) => {
     return (
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelectMeal(meal)}
             className="group relative bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
             <div className="relative h-48 overflow-hidden">
-                <img src={meal.image || 'https://placehold.co/600x400/34d399/ffffff?text=Meal'} alt={meal.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                {meal.image ? (
+                    <img src={meal.image} alt={meal.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-green-400 to-teal-500 flex items-center justify-center">
+                        <Sparkles className="w-12 h-12 text-white opacity-50" />
+                    </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                 <div className="absolute bottom-0 left-0 right-0 p-4"><h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg mb-1">{meal.name}</h3></div>
             </div>
@@ -59,6 +68,10 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
                     <div className="flex items-center gap-2"><Heart size={16} className="text-red-500" /> <span className="font-semibold">{meal.protein}g</span><span className="text-xs text-gray-400">protein</span></div>
                 </div>
                 <div className="border-t border-gray-100 pt-3 flex justify-end items-center gap-2">
+                    {/* The Delete Button logic belongs here */}
+                    {onDelete && (
+                         <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onDelete(meal.id, meal.name); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-red-100 hover:text-red-600 transition-all"><Trash2 size={16} /></motion.button>
+                    )}
                     <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onShareMeal(meal); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-all"><Share2 size={16} /></motion.button>
                     <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'liked' ? null : 'liked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100'}`}><ThumbsUp size={16} /></motion.button>
                     <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'disliked' ? null : 'disliked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 hover:bg-red-100'}`}><ThumbsDown size={16} /></motion.button>
@@ -76,7 +89,13 @@ const CommunityCookbookCard: React.FC<any> = ({ cookbook, onSelect, onAuthorClic
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelect(cookbook)}
             className="group relative bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
             <div className="relative h-48 overflow-hidden">
-                <img src={cookbook.cover_image_url || 'https://placehold.co/600x400/34d399/ffffff?text=Cookbook'} alt={cookbook.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                {cookbook.cover_image_url ? (
+                    <img src={cookbook.cover_image_url} alt={cookbook.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center">
+                        <BookOpen className="w-12 h-12 text-white opacity-50" />
+                    </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                 <div className="absolute bottom-0 left-0 right-0 p-4"><h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg mb-1">{cookbook.name}</h3></div>
                 {!showEditButton && (<button onClick={handleSaveToggle} className="absolute top-3 right-3 p-2 bg-black/40 backdrop-blur-sm rounded-full text-white hover:bg-black/60 transition-colors" aria-label="Save cookbook"><Bookmark size={18} fill={isSaved ? 'currentColor' : 'none'} /></button>)}
@@ -227,7 +246,7 @@ const Cookbook: React.FC<CookbookProps> = ({
     selectedCookbook, selectedCookbookRecipes, isCookbookDetailLoading, onSelectCookbook, onBackToCommunity, purchasedCookbookIds,
     onPurchase, isPurchasing, onOpenCookingModal, mealRatings, followingList, onRateMeal, isFollowLoading, onAuthorClick, onShareMeal,
     onDataRefresh, isCreator, userBigIntId, onRelationshipAction, globalUserSearchTerm, setGlobalUserSearchTerm, userSearchResults,
-    isSearching, savedCookbooks, savedCookbookIds, onSaveCookbook, onUnsaveCookbook, authorPageMeals, viewingAuthor, handleBackToPreviousView,
+    isSearching, savedCookbooks, savedCookbookIds, onSaveCookbook, onUnsaveCookbook, authorPageMeals, viewingAuthor, handleBackToPreviousView, onDeleteRecipe,
 }) => {
 
     const [isCookbookManagerOpen, setIsCookbookManagerOpen] = useState(false);
@@ -366,6 +385,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                                             isSaved={savedCookbookIds.has(cookbook.id)}
                                             onSave={onSaveCookbook}
                                             onUnsave={onUnsaveCookbook}
+                                            onDelete={onDeleteRecipe}
                                         />
                                     ))}
                                 </motion.div>
@@ -386,12 +406,46 @@ const Cookbook: React.FC<CookbookProps> = ({
                             </div>
                             <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                                 {filteredMyMeals.map(meal => (
-                                <CookbookCard key={meal.id} meal={meal} onSelectMeal={onOpenCookingModal} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} onAuthorClick={onAuthorClick} isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} isFollowing={false}/>
+                                <CookbookCard 
+                                    key={meal.id} 
+                                    meal={meal} 
+                                    onSelectMeal={onOpenCookingModal} 
+                                    session={session} 
+                                    rating={mealRatings[meal.id] || null} 
+                                    onRateMeal={onRateMeal} 
+                                    currentUserId={session?.user?.id} 
+                                    onAuthorClick={onAuthorClick} 
+                                    isFollowLoading={isFollowLoading} 
+                                    onShareMeal={onShareMeal} 
+                                    isFollowing={false}
+                                    // Add this line to pass the delete function down
+                                    onDelete={onDeleteRecipe} 
+                                />
                                 ))}
                             </motion.div>
                             {filteredMyMeals.length === 0 && (
-                                <div className="text-center py-10 text-gray-500">You haven't saved or created any individual recipes yet.</div>
-                            )}
+                            <div className="flex flex-col items-center text-center py-10 px-4">
+                                {/* You can use any relevant SVG icon here */}
+                                <svg 
+                                    xmlns="http://www.w3.org/2000/svg" 
+                                    className="h-12 w-12 text-gray-400" 
+                                    fill="none" 
+                                    viewBox="0 0 24 24" 
+                                    stroke="currentColor"
+                                    strokeWidth={1}>
+                                    <path 
+                                    strokeLinecap="round" 
+                                    strokeLinejoin="round" 
+                                    d="M4 6h16M4 12h16M4 18h7" />
+                                </svg>
+
+                                <h3 className="mt-4 text-lg font-medium text-gray-800">No Recipes Found</h3>
+                                <p className="mt-2 text-sm text-gray-500">
+                                    Start your culinary journey by creating a new recipe or asking the chat for ideas.
+                                </p>
+                                </div>                         
+
+                                )}
                         </div>
                     </div>
                 );
@@ -431,17 +485,15 @@ const Cookbook: React.FC<CookbookProps> = ({
                         <span className="hidden sm:inline">Following</span>
                     </button>
                     <div className="flex-grow h-full min-w-[24px]"></div>
-                    {isCreator && (
-                      <motion.button
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => setIsCookbookManagerOpen(true)}
-                          className="px-3 sm:px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-2 flex-shrink-0"
-                      >
-                          <Book size={16} />
-                          <span className="hidden md:inline">My Cookbooks</span>
-                      </motion.button>
-                    )}
+                    <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => setIsCookbookManagerOpen(true)}
+                        className="px-3 sm:px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-2 flex-shrink-0"
+                    >
+                        <Book size={16} />
+                        <span className="hidden md:inline">My Cookbooks</span>
+                    </motion.button>
                 </div>
             )}
 

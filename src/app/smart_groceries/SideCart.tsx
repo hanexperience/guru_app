@@ -1172,7 +1172,7 @@ return (
         {isTrialUser && (
           <div className="flex items-center justify-between text-xs px-1">
             <p className="text-gray-600 dark:text-gray-400">
-              You have <span className="font-bold text-indigo-600 dark:text-indigo-400">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left.
+              You have <span className="font-bold text-indigo-600 dark:text-indigo-400">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left (resets daily).
             </p>
             <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Go Premium</button>
           </div>
