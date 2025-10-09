@@ -1,8 +1,9 @@
 // ShopProductsSection.tsx
 "use client";
 import React from "react";
-import { Loader, Frown, Search } from "lucide-react"; 
+import { Search } from "lucide-react"; 
 import ShopProductCard from '../components/ShopProductCard'; 
+import CustomLoader from '../components/CustomLoader';
 
 // --- TYPE EXPORTS ---
 export type Vendor = "woolworths" | "coles";
@@ -59,7 +60,7 @@ export default function ShopProductsSection({
   );
 
   if (isLoading) {
-    return <div className="flex justify-center items-center py-16"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    return <div className="flex justify-center items-center py-16"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
 
   if (!isLoading && products.length === 0) {

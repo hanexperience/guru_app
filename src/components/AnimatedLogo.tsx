@@ -120,40 +120,39 @@ const ScrollerContent = (config) => {
 };
 
 
-export default function AnimatedLogo() {
+export default function AnimatedLogo({ duration }: { duration?: number }) {
     const scrollerContent = ScrollerContent(CONFIG);
-    const { moonCenterX, moonCenterY, moonRadius, animationDistance, animationDuration, rotation } = CONFIG;
+    const { moonCenterX, moonCenterY, moonRadius, animationDistance, animationDuration: defaultDuration, rotation } = CONFIG;
     
+    // Use the passed-in duration prop, or fall back to the default from CONFIG
+    const finalDuration = duration || defaultDuration;
+
     // Inject CSS keyframes and styles using a template literal
     const styleCss = `
         /* Injecting keyframes here */
         @keyframes scrollAnimation {
             from {
-                /* Start at the end of the pattern */
                 transform: translateX(-${animationDistance}px); 
             }
             to {
-                /* End at the start of the pattern. Scrolls RIGHTWARDS visually. */
                 transform: translateX(0); 
             }
         }
         /* Ensure the animation speed is correct */
         .scroller-animation {
-            animation: scrollAnimation ${animationDuration}s linear infinite;
+            /* 👇 Use the finalDuration variable here */
+            animation: scrollAnimation ${finalDuration}s linear infinite;
         }
     `;
 
     return (
         <>
-            {/* Inject CSS keyframes and styles */}
             <style dangerouslySetInnerHTML={{ __html: styleCss }} />
-
             <svg 
                 id="logo-svg" 
                 viewBox="-20 -20 440 440" 
                 xmlns="http://www.w3.org/2000/svg" 
-                className="w-full h-full" 
-                // Rely entirely on CSS/Tailwind from the parent for sizing
+                className="w-full h-full"
             >
                 <defs>
                     <clipPath id="moonCircleClip">

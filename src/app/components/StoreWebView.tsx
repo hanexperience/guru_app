@@ -3,7 +3,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Loader, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { X, ShieldCheck, AlertTriangle } from 'lucide-react';
+import CustomLoader from '../components/CustomLoader';
 
 // Define the shape of the items we expect
 type CartItem = {
@@ -138,8 +139,8 @@ export default function StoreWebView({ config, onClose }: StoreWebViewProps) {
                 {/* Header */}
                 <header className="bg-white shadow-md p-3 flex items-center justify-between flex-shrink-0">
                     <div className="flex items-center gap-3">
-                        {status === 'loading' && <Loader className="w-6 h-6 animate-spin text-gray-500" />}
-                        {status === 'injecting' && <Loader className="w-6 h-6 animate-spin text-blue-500" />}
+                        {status === 'loading' && <CustomLoader className="mr-3" size={48} speed="fast" />}
+                        {status === 'injecting' && <CustomLoader className="mr-3" size={48} speed="fast" />}
                         {status === 'success' && <ShieldCheck className="w-6 h-6 text-green-500" />}
                         {status === 'error' && <AlertTriangle className="w-6 h-6 text-red-500" />}
                         <div>

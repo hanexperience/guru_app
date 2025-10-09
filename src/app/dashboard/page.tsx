@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
-  Award, ShoppingBasket, CookingPot, Loader, Zap
+  Award, ShoppingBasket, CookingPot, Zap
 } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import NavBar from "../components/Header";
@@ -27,7 +27,7 @@ import { toast } from "react-hot-toast";
 import { useUserData } from "@/contexts/UserDataContext";
 import { API_URL } from '@/lib/config';
 import { loadStripe } from "@stripe/stripe-js";
-
+import CustomLoader from '../components/CustomLoader'; 
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -309,7 +309,7 @@ useEffect(() => {
   if (sessionLoading || isSetupLoading || isUserDataLoading) {
     return (
       <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
-        <Loader size={48} className="animate-spin text-emerald-500" />
+        <CustomLoader className="mr-3" size={48} speed="fast" />
       </div>
     );
   }
@@ -319,7 +319,7 @@ useEffect(() => {
   if (isMobileApp && !onboardingComplete) {
       return (
           <div className={`fixed inset-0 flex flex-col items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
-              <Loader size={48} className="animate-spin text-emerald-500 mb-4" />
+              <CustomLoader className="mr-3" size={48} speed="fast" />
               <p className={`text-lg font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Redirecting to setup...</p>
           </div>
       );

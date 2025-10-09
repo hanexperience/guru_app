@@ -511,7 +511,7 @@ export default function MobileSideCart(props: MobileSideCartProps) {
               <header className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h3 className="text-xl font-bold">Your List</h3>
+                        <h3 className="text-xl font-bold">Your Cart</h3>
                         <p className="text-blue-100 text-sm">{itemCount} items • ${cartTotal.toFixed(2)} total</p>
                     </div>
                     <div className="flex items-center gap-2">

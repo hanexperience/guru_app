@@ -2,12 +2,13 @@
 
 import React, { useState, useEffect  } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen, Users, Bookmark, Heart, Search, Plus, Trash2, Sparkles, Pencil, ArrowLeft, Book, DollarSign, Loader, CheckCircle, Flame, Clock, ThumbsUp, ThumbsDown, UserPlus, UserCheck, Share2, X } from 'lucide-react';
+import { BookOpen, Users, Bookmark, Heart, Search, Plus, Trash2, Sparkles, Pencil, ArrowLeft, Book, DollarSign, CheckCircle, Flame, Clock, ThumbsUp, ThumbsDown, UserPlus, UserCheck, Share2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import CreateRecipeModal from './CreateRecipeModal';
+import CustomLoader from '../components/CustomLoader';
 
 // --- INTERFACES & PROPS ---
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; is_published?: boolean; author: { id: string; user_id: string; user_nickname: string; avatar_url: string; isVerified?: boolean; }; }
@@ -193,11 +194,11 @@ const CookbookManagerModal = ({ isOpen, onClose, onDataRefresh, userBigIntId }) 
                     <input type="text" value={newCookbookName} onChange={(e) => setNewCookbookName(e.target.value)} placeholder="New Cookbook Name..."
                         className="flex-grow rounded-md border-gray-300 shadow-sm text-gray-900 focus:border-emerald-500 focus:ring-emerald-500" />
                     <button type="submit" disabled={isSaving || !newCookbookName.trim()} className="px-4 py-2 bg-emerald-600 text-white font-semibold rounded-md disabled:opacity-50 flex items-center justify-center">
-                        {isSaving ? <Loader size={20} className="animate-spin" /> : 'Create'}
+                        {isSaving ? <CustomLoader className="mr-3" size={48} speed="fast" /> : 'Create'}
                     </button>
                 </form>
                 <h3 className="font-semibold mb-2 text-gray-800">Your Existing Cookbooks:</h3>
-                {isLoading ? <div className="flex justify-center py-4"><Loader size={24} className="animate-spin" /></div> : (
+                {isLoading ? <div className="flex justify-center py-4"><CustomLoader className="mr-3" size={48} speed="fast" /></div> : (
                     <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
                         {cookbooks.map(cb => (
                             <Link href={`/creator/cookbooks/edit?id=${cb.id}`} key={cb.id} onClick={onClose}
@@ -260,7 +261,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                 );
 
             case 'cookbookDetail':
-                if (isCookbookDetailLoading) { return <div className="flex justify-center items-center py-20"><Loader className="animate-spin" size={32} /></div>; }
+                if (isCookbookDetailLoading) { return <div className="flex justify-center items-center py-20"><CustomLoader className="mr-3" size={48} speed="fast" /></div>; }
                 const isPurchased = selectedCookbook ? purchasedCookbookIds.includes(selectedCookbook.id) || selectedCookbook.price === 0 : false;
                 return (
                     <div>
@@ -270,7 +271,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                                {selectedCookbook.author && (<p className="text-gray-500 mt-1">by {selectedCookbook.author.user_nickname}</p>)}
                                {!isPurchased && ( <motion.button onClick={() => onPurchase(selectedCookbook.id, selectedCookbook.name)} disabled={isPurchasing}
                                     className="mt-4 w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold rounded-lg shadow disabled:opacity-50">
-                                    {isPurchasing ? <Loader className="animate-spin mx-auto" /> : `Unlock for $${selectedCookbook.price}`}
+                                    {isPurchasing ? <CustomLoader className="mr-3" size={48} speed="fast" /> : `Unlock for $${selectedCookbook.price}`}
                                 </motion.button>)}
                             </div>
                         )}
@@ -293,7 +294,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                         {isSearchingUsers ? (
                             <div>
                                 <h3 className="font-bold text-lg mb-4">Search Results</h3>
-                                {isSearching ? <div className="flex justify-center py-8"><Loader className="animate-spin" /></div> : (
+                                {isSearching ? <div className="flex justify-center py-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div> : (
                                     <div className="space-y-4">
                                         {userSearchResults.map(user => ( <FollowingUserCard key={user.user_id} user={user} onAuthorClick={onAuthorClick} /> ))}
                                         {userSearchResults.length === 0 && <p className="text-gray-500 text-center py-8">No users found.</p>}

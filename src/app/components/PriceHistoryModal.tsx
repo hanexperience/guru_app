@@ -4,8 +4,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  X, 
-  Loader, 
+  X,  
   TrendingUp, 
   TrendingDown, 
   Minus, 
@@ -15,6 +14,7 @@ import {
   Filter,
   Download
 } from 'lucide-react';
+import CustomLoader from '../components/CustomLoader';
 
 // ... (PriceHistoryEntry and Props interfaces remain the same)
 export type PriceHistoryEntry = {
@@ -367,7 +367,7 @@ const filteredHistory = useMemo(() => {
               {isLoading ? (
                 <div className="flex items-center justify-center h-64">
                   <div className="text-center">
-                    <Loader className="animate-spin text-emerald-500 mx-auto mb-2" size={32} />
+                    <CustomLoader className="mr-3" size={48} speed="fast" />
                     <p className="text-sm text-gray-500">Loading price history...</p>
                   </div>
                 </div>

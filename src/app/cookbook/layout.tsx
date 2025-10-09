@@ -3,11 +3,11 @@
 "use client";
 
 import React from 'react';
-import { Loader } from 'lucide-react';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import { useUserData } from "@/contexts/UserDataContext";
 import Sidebar from '@/app/components/Sidebar';
 import NavBar from '@/app/components/Header';
+import CustomLoader from '../components/CustomLoader';
 
 // This component will wrap all pages inside the /cookbook directory
 export default function CookbookLayout({
@@ -19,7 +19,7 @@ export default function CookbookLayout({
   const { theme, toggleTheme, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt } = useUserData();
 
   if (sessionLoading) {
-    return <div className="flex items-center justify-center h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    return <div className="flex items-center justify-center h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
 
   return (

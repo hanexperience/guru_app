@@ -3,12 +3,13 @@ import React, { useState, useEffect } from "react";
 import NavBar from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
-import { MapPin, Star, Loader, Users, TrendingUp, Award, Gift } from 'lucide-react';
+import { MapPin, Star, Users, TrendingUp, Award, Gift } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import RewardsAndExpansionModule from '../components/WeAreExpanding';
 
 import { useUserData } from "@/contexts/UserDataContext";
+import CustomLoader from '../components/CustomLoader';
 
 export default function RewardsPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
@@ -61,7 +62,7 @@ export default function RewardsPage() {
   if (sessionLoading || isUserDataLoading || isLoadingPageData) {
     return (
       <div className={`min-h-screen flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50"}`}>
-        <Loader size={48} className="animate-spin text-emerald-500" />
+        <CustomLoader className="mr-3" size={48} speed="fast" />
       </div>
     );
   }

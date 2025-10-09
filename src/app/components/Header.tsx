@@ -344,7 +344,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
               }`}
             >
               {isMobileApp ? (
-                <ListChecks size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                <ShoppingCart size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               ) : (
                 <ShoppingCart size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               )}

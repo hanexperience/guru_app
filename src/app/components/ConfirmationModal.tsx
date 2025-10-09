@@ -2,7 +2,8 @@
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle, X, Loader } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
+import CustomLoader from '../components/CustomLoader';
 
 const ConfirmationModal = ({
   isOpen,
@@ -50,7 +51,7 @@ const ConfirmationModal = ({
               disabled={isLoading}
               className="py-3 px-4 rounded-lg font-semibold text-white bg-red-600 hover:bg-red-700 flex items-center justify-center gap-2"
             >
-              {isLoading ? <Loader className="animate-spin" size={20} /> : confirmText}
+              {isLoading ? <CustomLoader className="mr-3" size={48} speed="fast" /> : confirmText}
             </button>
           </div>
         </motion.div>

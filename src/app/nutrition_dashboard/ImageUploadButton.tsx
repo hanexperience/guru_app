@@ -1,8 +1,9 @@
 import React, { useRef } from 'react';
-import { Camera, Loader } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
+import CustomLoader from '../components/CustomLoader';
 
 interface ImageUploadButtonProps {
   mealId: string;
@@ -95,7 +96,7 @@ const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
         title="Upload a photo"
       >
         {isLoading ? (
-          <Loader size={variant === 'modal' ? 36 : 18} className={`animate-spin ${currentStyles.iconClasses}`} />
+          <CustomLoader className="mr-3" size={48} speed="fast" />
         ) : (
           <Camera size={variant === 'modal' ? 36 : 18} className={currentStyles.iconClasses} />
         )}

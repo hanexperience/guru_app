@@ -5,9 +5,10 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { ListChecks, ChevronDown, Loader, ServerCrash, Inbox, Trash2, CheckCircle } from 'lucide-react';
+import { ListChecks, ChevronDown, ServerCrash, Inbox, Trash2, CheckCircle } from 'lucide-react';
 import moment from 'moment';
 import NavBar from '../components/Header'; // 1. Import the NavBar component
+import CustomLoader from '../components/CustomLoader';
 
 // Define the types for our list data
 interface SavedItem {
@@ -170,7 +171,7 @@ export default function ShoppingListsPage() {
   }
 
   if (loading) {
-    return <div className={`flex justify-center items-center h-screen ${theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}><Loader className="animate-spin text-blue-500" size={48} /></div>;
+    return <div className={`flex justify-center items-center h-screen ${theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
   
   if (error) {

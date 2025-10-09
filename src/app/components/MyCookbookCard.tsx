@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Utensils, Loader, BookText } from 'lucide-react';
+import { Utensils, BookText } from 'lucide-react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabaseClient';
 import { useRouter } from 'next/navigation';
+import CustomLoader from '../components/CustomLoader';
 
 export interface CookbookMeal {
     id: number;
@@ -106,7 +107,7 @@ useEffect(() => {
                 className={`p-6 rounded-xl shadow-lg flex flex-col items-center justify-center ${theme === 'dark' ? 'bg-gray-800 text-gray-400' : 'bg-white text-gray-500'}`}
                 style={{ minHeight: '300px' }}
             >
-                <Loader size={24} className="animate-spin" />
+                <CustomLoader className="mr-3" size={48} speed="fast" />
                 <span className="mt-4 text-sm">Finding your next meal...</span>
             </motion.div>
         );

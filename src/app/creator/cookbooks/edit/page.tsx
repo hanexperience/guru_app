@@ -5,9 +5,9 @@
 import { useSearchParams, useRouter } from 'next/navigation'; // Import useRouter
 import CookbookEditorForm from "@/app/creator//cookbooks/components/CookbookEditorForm";
 import { Suspense } from 'react';
-import { Loader } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient'; // Import supabase
 import toast from 'react-hot-toast'; // Import toast
+import CustomLoader from '../../../components/CustomLoader';
 
 function EditCookbookPageContent() {
     const searchParams = useSearchParams();
@@ -47,7 +47,7 @@ export default function EditCookbookPage() {
         </p>
       </div>
       <div className="mt-8">
-        <Suspense fallback={<div className="flex justify-center p-8"><Loader className="animate-spin" /></div>}>
+        <Suspense fallback={<div className="flex justify-center p-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div>}>
             <EditCookbookPageContent />
         </Suspense>
       </div>

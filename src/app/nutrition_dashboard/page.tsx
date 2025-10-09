@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Loader } from "lucide-react";
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
@@ -13,6 +12,7 @@ import PantryAndMealPlanner from './PantryAndMealPlanner';
 import GoalsAndPreferencesModal from '../components/GoalsAndPreferencesModal';
 import { useUserData } from "@/contexts/UserDataContext";
 import { CreditsProvider } from "@/contexts/CreditsContext";
+import CustomLoader from '../components/CustomLoader';
 
 // Keep types that are relevant to this page
 type UserGoals = {
@@ -128,7 +128,7 @@ const refreshMealPlan = useCallback(async () => {
           {isPlanLoading && userProfile?.nutrition_onboarding_complete && (
             <div className="absolute inset-0 bg-gray-50/80 backdrop-blur-sm flex items-center justify-center z-10">
                 <div className="text-center">
-                    <Loader size={40} className="animate-spin text-emerald-500 mx-auto" />
+                    <CustomLoader className="mr-3" size={48} speed="fast" />
                     <p className="mt-4 font-semibold text-gray-700">Generating your meal plan...</p>
                 </div>
             </div>

@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronDown, ChevronUp, Minus, Plus, ShoppingCart, Loader } from 'lucide-react'
+import { ChevronDown, ChevronUp, Minus, Plus, ShoppingCart } from 'lucide-react'
 import Image from 'next/image'
 import { supabase } from '@/lib/supabaseClient'
+import CustomLoader from '../components/CustomLoader';
 
 export interface PriceAlert {
   id: number
@@ -139,7 +140,7 @@ export default function PriceAlerts({
   if (loading)
     return (
       <div className={`py-6 text-center rounded-xl shadow-lg ${theme === 'dark' ? 'bg-gray-800 text-gray-400' : 'bg-white text-gray-500'}`}>
-        <Loader className="animate-spin inline-block mr-2" />
+        <CustomLoader className="mr-3" size={48} speed="fast" />
         Loading price alerts for your items…
       </div>
     )

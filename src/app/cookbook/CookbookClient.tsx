@@ -4,11 +4,11 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
-import { Loader } from 'lucide-react';
 import Cookbook from '../components/Cookbook';
 import UserProfileModal from '../components/UserProfileModal';
 import CookingModal from '../components/CookingModal';
 import { useUserData } from "@/contexts/UserDataContext";
+import CustomLoader from '../components/CustomLoader';
 
 // Interfaces
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; author: { id: string; user_id: string; nickname: string; avatar_url: string; isVerified?: boolean; }; }
@@ -274,15 +274,15 @@ export default function CookbookPage() {
   const handleCloseCookingModal = () => { setIsCookingModalOpen(false); setSelectedMeal(null); };
 
   if (sessionLoading || !userId) {
-    return <div className="flex items-center justify-center h-screen"><Loader size={48} className="animate-spin text-emerald-500" /></div>;
+    return <div className="flex items-center justify-center h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
 
   return (
     <div className={`${theme === "dark" ? "bg-gray-900" : "bg-gray-50"} min-h-screen`}>
       <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto pt-8">
-        <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>}>
+        <Suspense fallback={<div className="flex items-center justify-center h-full"><CustomLoader className="mr-3" size={48} speed="fast" /></div>}>
           {isLoading ? (
-            <div className="flex items-center justify-center h-full"><Loader size={32} className="animate-spin" /></div>
+            <div className="flex items-center justify-center h-full"><CustomLoader className="mr-3" size={48} speed="fast" /></div>
           ) : (
               <Cookbook
                 myMeals={myMeals}

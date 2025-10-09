@@ -11,7 +11,6 @@ import {
   Trash2,
   Save,
   AlertTriangle,
-  Loader,
   ExternalLink,
   Edit,
   ChevronDown,
@@ -27,6 +26,7 @@ import useSupabaseSession from "@/lib/useSupabaseSession";
 import { API_URL } from "@/lib/config";
 import AvatarUploader from '../components/AvatarUploader';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+import CustomLoader from '../components/CustomLoader';
 
 // --- Helper Components ---
 
@@ -53,7 +53,7 @@ const ActionButton = ({ onClick, children, className = "", isLoading = false }) 
     disabled={isLoading}
     className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-semibold transition-all duration-200 ${className}`}
   >
-    {isLoading ? <Loader className="animate-spin" size={20} /> : children}
+    {isLoading ? <CustomLoader className="mr-3" size={48} speed="fast" /> : children}
   </button>
 );
 
@@ -297,7 +297,7 @@ if (loading) {
       <div className={`min-h-screen flex items-center justify-center ${
         theme === 'dark' ? 'bg-gray-900' : 'bg-white'
       }`}>
-        <Loader className="animate-spin text-emerald-500" size={48} />
+        <CustomLoader className="mr-3" size={48} speed="fast" />
       </div>
     );
   }
