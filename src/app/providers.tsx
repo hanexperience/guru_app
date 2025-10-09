@@ -3,7 +3,7 @@
 import posthog from 'posthog-js'
 import { PostHogProvider } from 'posthog-js/react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react' // Import Suspense here
 
 if (typeof window !== 'undefined') {
   posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY as string, {
@@ -38,7 +38,11 @@ function PostHogPageviewTracker(): null {
 export function PHProvider({ children }: { children: React.ReactNode }) {
   return (
     <PostHogProvider client={posthog}>
-      <PostHogPageviewTracker />
+      {/* --- CHANGE HERE --- */}
+      {/* Wrap the tracker in a Suspense boundary */}
+      <Suspense>
+        <PostHogPageviewTracker />
+      </Suspense>
       {children}
     </PostHogProvider>
   )
