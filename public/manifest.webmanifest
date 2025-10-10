@@ -1,8 +1,4 @@
 {
-  "name": "My Next.js App",
-  "short_name": "MyApp",
-  "start_url": "/",
-  "display": "standalone",
   "icons": [
     {
       "src": "../icons/icon-48.webp",
