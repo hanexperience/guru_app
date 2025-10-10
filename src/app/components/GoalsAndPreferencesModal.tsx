@@ -140,23 +140,31 @@ useEffect(() => {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                    // --- FIX: Adjust padding for smaller screens ---
+                    className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4"
                     onClick={onClose}
                 >
                     <motion.div
                         initial={{ scale: 0.9, y: 20 }}
                         animate={{ scale: 1, y: 0 }}
                         exit={{ scale: 0.9, y: 20 }}
-                        className="bg-white rounded-2xl shadow-xl w-full max-w-3xl p-8 text-gray-800 max-h-[90vh] overflow-y-auto"
+                        // --- FIX: Adjust width, padding, and make main container a flex column ---
+                        className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 md:p-8 text-gray-800 max-h-[90vh] flex flex-col"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <h2 className="text-3xl font-bold mb-2">Goals & Preferences</h2>
-                        <p className="text-gray-500 mb-8">Fine-tune your nutritional targets and meal preferences.</p>
+                        <div>
+                            {/* --- FIX: Make title text responsive --- */}
+                            <h2 className="text-2xl md:text-3xl font-bold mb-2">Goals & Preferences</h2>
+                            {/* --- FIX: Adjust bottom margin --- */}
+                            <p className="text-gray-500 mb-6 md:mb-8">Fine-tune your nutritional targets and meal preferences.</p>
+                        </div>
                         
-                        <div className="space-y-8">
+                        {/* --- FIX: Make this div scrollable on mobile --- */}
+                        <div className="space-y-8 overflow-y-auto pr-2 -mr-2">
                             {/* Nutritional Goals */}
                             <div>
                                 <h3 className="text-xl font-semibold flex items-center gap-2 mb-4 text-gray-700"><Award size={22} /> Nutritional Goals (per day)</h3>
+                                {/* This grid is already responsive, which is great! */}
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div>
                                         <label className="text-sm font-medium text-gray-600">Calories (kcal)</label>
@@ -211,9 +219,10 @@ useEffect(() => {
                             </div>
                         </div>
 
-                        <div className="mt-10 flex justify-between items-center">
-                            <button onClick={onClose} className="px-6 py-2 rounded-lg text-gray-600 hover:bg-gray-100 font-semibold">Cancel</button>
-                            <button onClick={handleSave} className="px-6 py-3 rounded-lg text-white bg-blue-600 hover:bg-blue-700 font-semibold flex items-center gap-2"><Check size={18}/> Save Preferences</button>
+                        {/* --- FIX: Make footer buttons stack on mobile --- */}
+                        <div className="mt-10 pt-6 border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                            <button onClick={onClose} className="w-full sm:w-auto px-6 py-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200 font-semibold text-center">Cancel</button>
+                            <button onClick={handleSave} className="w-full sm:w-auto px-6 py-3 rounded-lg text-white bg-blue-600 hover:bg-blue-700 font-semibold flex items-center justify-center gap-2"><Check size={18}/> Save Preferences</button>
                         </div>
                     </motion.div>
                 </motion.div>

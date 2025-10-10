@@ -15,8 +15,7 @@ import {
     Loader2
 } from "lucide-react";
 import { supabase } from '@/lib/supabaseClient';
-
-// FIX: Import the new awardPoints helper
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { awardPoints } from "@/lib/points";
 
 // --- UI Component (MobileOnboardingScreen) remains exactly the same ---
@@ -125,7 +124,7 @@ export default function GroceryOnboardingPage() {
   const [theme, setTheme] = useState("light");
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
-
+  const isMobileApp = useIsMobileApp();
   const [formData, setFormData] = useState({
     user_nickname: '',
     location: '',
@@ -273,12 +272,16 @@ export default function GroceryOnboardingPage() {
 
       if (error) throw new Error(`Supabase error: ${error.message}`);
 
-      // FIX: Use the reliable helper function to award points
       await awardPoints(supabase, 100, "Completed onboarding profile");
 
-      // Redirect to the dashboard
-      router.replace('/dashboard');
-
+            if (isMobileApp) {
+        // For mobile, go straight to smart groceries.
+        router.replace('/smart_groceries');
+      } else {
+        // For desktop, go to the dashboard.
+        router.replace('/dashboard');
+      }
+      
     } catch (error: any) {
       console.error('[ERROR] Onboarding submission failed:', error);
       alert(`There was a problem saving your profile: ${error.message}`);
@@ -286,6 +289,7 @@ export default function GroceryOnboardingPage() {
       setIsLoading(false);
     }
   };
+
 
   return (
     <>

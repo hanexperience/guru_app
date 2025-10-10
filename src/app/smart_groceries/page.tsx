@@ -88,7 +88,7 @@ export default function SmartGroceries() {
   // All non-sync-related state remains
   const {
     isLoading: isUserDataLoading,
-    onboardingComplete,
+    onboardingComplete: onboardingCompleteFromContext,
     theme,
     toggleTheme,
     userNickname,
@@ -115,7 +115,8 @@ export default function SmartGroceries() {
   const [extensionInstalled, setExtensionInstalled] = useState(false);
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [invoiceStatusByStore, setInvoiceStatusByStore] = useState<Record<string, boolean>>({ woolworths: false, coles: false });
-
+  const [isVerifyingOnboarding, setIsVerifyingOnboarding] = useState(true);
+  const [verifiedOnboardingComplete, setVerifiedOnboardingComplete] = useState(false);
   const [showGroceriesTour, setShowGroceriesTour] = useState(false);
   const [hasSeenGroceriesTour, setHasSeenGroceriesTour] = useState(false);
   const [isLoadingGroceries, setIsLoadingGroceries] = useState(false);
@@ -246,6 +247,23 @@ export default function SmartGroceries() {
     };
   }, [userId, hasPendingInvoices]);
 
+  useEffect(() => {
+    setIsVerifyingOnboarding(true);
+    if (onboardingCompleteFromContext) {
+      setVerifiedOnboardingComplete(true);
+      setIsVerifyingOnboarding(false);
+    } else if (userId) {
+      const verifyStatus = async () => {
+        const { data } = await supabase.from('users').select('onboarding_complete').eq('user_id', userId).single();
+        setVerifiedOnboardingComplete(data?.onboarding_complete || false);
+        setIsVerifyingOnboarding(false);
+      };
+      verifyStatus();
+    } else {
+      setVerifiedOnboardingComplete(false);
+      setIsVerifyingOnboarding(false);
+    }
+  }, [onboardingCompleteFromContext, userId]);
 
   useEffect(() => {
 
@@ -361,7 +379,11 @@ export default function SmartGroceries() {
 
 
 
-  useEffect(() => { if (onboardingComplete && !hasSeenGroceriesTour && !isSetupLoading) { setShowGroceriesTour(true); } }, [onboardingComplete, hasSeenGroceriesTour, isSetupLoading]);
+  useEffect(() => { 
+    if (verifiedOnboardingComplete && !hasSeenGroceriesTour && !isSetupLoading) { 
+      setShowGroceriesTour(true); 
+    } 
+  }, [verifiedOnboardingComplete, hasSeenGroceriesTour, isSetupLoading]);
 
   const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
@@ -378,7 +400,8 @@ export default function SmartGroceries() {
     if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
         setIsLoadingGroceries(false); return;
     }
-    if (!userId || !onboardingComplete) {
+    // Use the verified variable here
+    if (!userId || !verifiedOnboardingComplete) {
       setIsLoadingGroceries(false); return;
     }
     if (!isMobileApp && (!extensionInstalled || totalInvoices === 0)) {
@@ -406,9 +429,8 @@ export default function SmartGroceries() {
       }
     };
     fetchAllGroceries();
-  }, [userId, onboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session, groceries, orderedGroceries]);
-
-
+  }, [userId, verifiedOnboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session, groceries, orderedGroceries]);
+  
 
   const handleNavigateToCompareView = () => {
     const itemsInCartRightNow = Object.keys(selectedItems)
@@ -691,48 +713,61 @@ export default function SmartGroceries() {
   }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]);
 
 
+
   useEffect(() => {
     if (viewMode === 'compare' && itemsForComparison.length > 0) {
-      setLoadingAlternatives(true);
+      setLoadingAlternatives(true); // Keep this for an initial loading state
       setComparisonError(null);
-      const fetchAlternatives = async () => {
+      setComparisonVariants({}); // Clear previous results
+
+      const fetchAlternativesForItem = async (item: GroceryItem) => {
         try {
           const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-          const itemsForApi = itemsForComparison.map(item => ({ id: item.id, item_name: item.item_name, woolworths_product_id: item.woolworths_product_id, coles_product_id: item.coles_product_id, size: item.size }));
+          const itemForApi = { id: item.id, item_name: item.item_name, woolworths_product_id: item.woolworths_product_id, coles_product_id: item.coles_product_id, size: item.size };
+          
           const response = await fetch(`${API_URL}/find_alternatives`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseAnonKey}` },
-              body: JSON.stringify({ items: itemsForApi, storeFilter: comparisonStoreFilter }),
+              body: JSON.stringify({ items: [itemForApi], storeFilter: comparisonStoreFilter }),
           });
+
           if (!response.ok) throw new Error(`Server responded with status: ${response.status}`);
-          const data = await response.json();
           
-          // --- THIS IS THE FIX ---
-          // Transform the array from the API into the object structure the component needs
-          const apiResults = data.alternatives || [];
-          const formattedVariants = apiResults.reduce((acc, result) => {
-            if (result.original_item && result.original_item.id) {
-              acc[result.original_item.id] = result.alternatives || [];
+          const data = await response.json();
+          const result = data.alternatives?.[0]; 
+          
+          if (result && result.original_item && result.original_item.id) {
+            // Update state for this specific item, causing its card to render
+            setComparisonVariants(prev => ({
+              ...prev,
+              [result.original_item.id]: result.alternatives || []
+            }));
+
+            // Add the new products to the global context
+            const alternativesForContext: GroceryItem[] = (result.alternatives || []).map((alt: CatalogEntry) => ({
+                id: alt.id, db_id: alt.id, item_name: alt.name, price: alt.price, vendor: alt.store,
+                image_url: alt.image_url, woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
+                coles_product_id: alt.store === 'coles' ? alt.product_id : undefined, prices: { woolworths: [], coles: [] },
+                category: 'Alternatives', size: alt.size, was_price: alt.was_price
+            }));
+
+            if (alternativesForContext.length > 0) {
+                addDynamicProducts(alternativesForContext);
             }
-            return acc;
-          }, {});
-
-          setComparisonVariants(formattedVariants);
-          // --- END OF FIX ---
-
-          // This part of your original logic can be simplified or removed, as the new `formattedVariants`
-          // contains all the alternatives needed. The line below can be removed.
-          // const allAlternatives = Object.values(data.alternatives || {}).flat() as GroceryItem[];
-
+          }
         } catch (e: any) {
-          setComparisonError(e.message || "An unknown error occurred.");
-        } finally {
-          setLoadingAlternatives(false);
+          console.error(`Failed to fetch alternatives for item ${item.id}:`, e.message);
+          setComparisonVariants(prev => ({ ...prev, [item.id]: [] })); // Mark as loaded with no results on error
         }
       };
-      fetchAlternatives();
+
+      // Fire off all requests in parallel and hide the main loader when all are settled
+      Promise.allSettled(itemsForComparison.map(fetchAlternativesForItem)).finally(() => {
+        setLoadingAlternatives(false);
+      });
     }
   }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
+
 
   const handleQuantityChange = useCallback((db_id: number, delta: number, price: number, wasPrice?: number) => {
     cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
@@ -810,6 +845,29 @@ const handleChangeViewMode = (newMode: AppViewMode) => {
   }, []);
 
   const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, newItem: CatalogEntry, originalPriceOfItemInCart: number, newItemPrice: number) => {
+    // --- FIX: Create a specific GroceryItem for the swapped-in product ---
+    const newItemForContext: GroceryItem = {
+        id: newItem.id,
+        db_id: newItem.id,
+        item_name: newItem.name,
+        price: newItem.price,
+        vendor: newItem.store,
+        image_url: newItem.image_url,
+        woolworths_product_id: newItem.store === 'woolworths' ? newItem.product_id : undefined,
+        coles_product_id: newItem.store === 'coles' ? newItem.product_id : undefined,
+        prices: { // These can be default/empty as they are not critical for the cart display
+            woolworths: [], 
+            coles: []
+        },
+        category: 'Swapped Items', // A temporary category to identify it
+        size: newItem.size,
+        was_price: newItem.was_price
+    };
+    
+    // Add this specific, single-store version to the context. It will overwrite any merged data.
+    addDynamicProducts([newItemForContext]);
+    // --- END OF FIX ---
+
     setSelectedItems(prev => {
       const quantity = prev[currentlySelectedId]?.quantity || 1;
       const newState = { ...prev };
@@ -820,7 +878,6 @@ const handleChangeViewMode = (newMode: AppViewMode) => {
       return newState;
     });
   };
-
   const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
     const allItems = Object.values(sourceData ?? {}).flat().filter((item): item is GroceryItem => !!item?.id && (item.price ?? 0) > 0 && !(item as any).availability?.toLowerCase()?.includes('unavailable'));
     const uniqueItems = new Map<string, GroceryItem>();
@@ -1021,7 +1078,6 @@ const allAvailableCategories = useMemo(() => {
     />  );
 
   const renderPriceComparisonView = () => {
-    if (loadingAlternatives) return <div className="flex justify-center py-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
     if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
     if (itemsForComparison.length === 0) {
         return (
@@ -1051,13 +1107,12 @@ const allAvailableCategories = useMemo(() => {
     return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
   };
 
-  if (sessionLoading || isSetupLoading || isUserDataLoading) {
+ if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboarding || (!verifiedOnboardingComplete && isMobile)) {
     return <div className="flex items-center justify-center min-h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
 
-  if (!onboardingComplete) {
-      // --- FIX: Pass `isMobile` to the setup steps ---
-      return <SmartSetupSteps userId={userId as string} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices > 0} onboardingComplete={onboardingComplete} onUploadClick={() => {}} isMobileView={isMobile} />;
+  if (!verifiedOnboardingComplete) {
+      return <SmartSetupSteps userId={userId as string} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices > 0} onboardingComplete={false} onUploadClick={() => {}} isMobileView={isMobile} />;
   }
 
   return (
@@ -1081,7 +1136,7 @@ const allAvailableCategories = useMemo(() => {
  
       <div className="flex h-[calc(100vh-4rem)] pt-16">
         <div className="hidden lg:block">
-          <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingComplete} />
+          <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={verifiedOnboardingComplete} />
         </div>
         <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-7xl mx-auto">

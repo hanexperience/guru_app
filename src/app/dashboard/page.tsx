@@ -36,11 +36,11 @@ const stripePromise = STRIPE_PUBLISHABLE_KEY
 
 
 const dashboardTourSteps: TourStep[] = [
-    { emoji: "窓", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-    { emoji: "噫", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
-    { emoji: "嶋", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
-    { emoji: "氏", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
-    { emoji: "脂", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
+   { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
+    { emoji: "💡", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
+    { emoji: "📈", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
+    { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
+    { emoji: "🎉", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
 ];
 
 const features = [
@@ -174,12 +174,7 @@ export default function Dashboard() {
     loadDashboardData();
   }, [userId, sessionLoading, loadDashboardData]);
 
-useEffect(() => {
-
-  if (isMobileApp && !isSetupLoading && !onboardingComplete) {
-    router.replace('/grocery-onboarding');
-  }
-}, [isMobileApp, isSetupLoading, onboardingComplete, router]);
+ 
 
   useEffect(() => {
     if (setupCompleted && !hasSeenTour && !isSetupLoading) {
@@ -306,6 +301,17 @@ useEffect(() => {
   };
   const isSubscribed = () => subscriptionStatus === 'active' || isTrialActive();
 
+    useEffect(() => {
+    // Wait until we're done loading the user's fresh data
+    if (isSetupLoading) {
+      return;
+    }
+    // If on mobile and onboarding is not complete, redirect
+    if (isMobileApp && !onboardingComplete) {
+      router.replace('/grocery-onboarding');
+    }
+  }, [isMobileApp, onboardingComplete, isSetupLoading, router]);
+
   if (sessionLoading || isSetupLoading || isUserDataLoading) {
     return (
       <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
@@ -314,16 +320,6 @@ useEffect(() => {
     );
   }
 
-  // If on mobile and onboarding is not complete, redirect happens in useEffect.
-  // We can just return a loading screen here.
-  if (isMobileApp && !onboardingComplete) {
-      return (
-          <div className={`fixed inset-0 flex flex-col items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
-              <CustomLoader className="mr-3" size={48} speed="fast" />
-              <p className={`text-lg font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Redirecting to setup...</p>
-          </div>
-      );
-  }
 
   return (
   <>

@@ -26,7 +26,7 @@ type StoreWebViewProps = {
 
 const STORE_URLS = {
     woolworths: "https://www.woolworths.com.au/shop/cart",
-    coles: "https://www.coles.com.au/cart",
+    coles: "https://www.coles.com.au/",
 };
 
 export default function StoreWebView({ config, onClose }: StoreWebViewProps) {

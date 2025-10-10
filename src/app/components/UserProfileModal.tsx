@@ -38,19 +38,6 @@ export interface UserProfileModalProps {
     onGoToAuthorPage: () => void;
 }
 
-export interface UserProfileModalProps {
-    author: Author | null;
-    isOpen: boolean;
-    onClose: () => void;
-    currentUserId?: string;
-    relationshipStatus: 'not_friends' | 'pending_them' | 'pending_me' | 'friends' | null;
-    onRelationshipAction: (action: 'request' | 'accept' | 'withdraw' | 'remove') => void;
-    isFollowLoading: boolean;
-    recentMeals?: Meal[];
-    authorCookbooks?: any[]; // Ensure this prop is here
-    onGoToAuthorPage: () => void;
-}
-
 const UserProfileModal: React.FC<UserProfileModalProps> = ({
   author,
   isOpen,
@@ -60,13 +47,12 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onRelationshipAction,
   isFollowLoading,
   recentMeals = [],
-  authorCookbooks = [], // Add default empty array
+  authorCookbooks = [],
   onGoToAuthorPage,
 }) => {
 
   if (!isOpen) return null;
 
-  // Loading state fix
   if (isFollowLoading || !author) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -77,7 +63,6 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
     );
   }
     const renderActionButton = () => {
-
     if (isFollowLoading || !relationshipStatus) {
       return <Loader2 size={18} className="animate-spin" />;
     }
@@ -95,23 +80,23 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
   
-const handleActionClick = () => {
-    switch (relationshipStatus) {
-        case 'pending_me':
-            onRelationshipAction('accept');
-            break;
-        case 'not_friends':
-            onRelationshipAction('request');
-            break;
-        case 'friends': // ADD THIS CASE
-            if (confirm("Are you sure you want to remove this Foodie?")) {
-                onRelationshipAction('remove');
-            }
-            break;
-        default:
-            break;
-    }
-};
+  const handleActionClick = () => {
+      switch (relationshipStatus) {
+          case 'pending_me':
+              onRelationshipAction('accept');
+              break;
+          case 'not_friends':
+              onRelationshipAction('request');
+              break;
+          case 'friends':
+              if (confirm("Are you sure you want to remove this Foodie?")) {
+                  onRelationshipAction('remove');
+              }
+              break;
+          default:
+              break;
+      }
+  };
 
   return (
     <AnimatePresence>
@@ -119,7 +104,7 @@ const handleActionClick = () => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
       >
         <motion.div
@@ -127,10 +112,10 @@ const handleActionClick = () => {
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.8, opacity: 0, y: 20 }}
           onClick={(e) => e.stopPropagation()}
-          className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden"
+          className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]"
         >
-         {/* Header */}
-          <div className="relative bg-gradient-to-br from-purple-500 via-pink-500 to-red-500 p-6 text-white">
+         {/* Header (Static Top) */}
+          <div className="relative bg-gradient-to-br from-purple-500 via-pink-500 to-red-500 p-4 md:p-6 text-white flex-shrink-0 rounded-t-3xl">
             <button
               onClick={onClose}
               className="absolute top-4 right-4 p-2 rounded-full bg-white/20 hover:bg-white/30 transition-colors"
@@ -138,8 +123,8 @@ const handleActionClick = () => {
               <X size={20} />
             </button>
             
-            <div className="flex items-center gap-5">
-              <div className="relative">
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <div className="relative flex-shrink-0">
                 <img
                   src={author.avatar_url || "https://placehold.co/80x80/cccccc/ffffff?text=U"}
                   alt={author.nickname}
@@ -153,13 +138,13 @@ const handleActionClick = () => {
               </div>
               
               <div className="flex-1">
-                <h3 className="text-2xl font-bold flex items-center gap-2">
+                <h3 className="text-xl sm:text-2xl font-bold flex items-center justify-center sm:justify-start gap-2">
                   {author.nickname}
                   {author.isVerified && <Star size={18} className="text-yellow-300" />}
                 </h3>
                 <p className="text-white/80 text-sm mt-1">{author.bio || "Passionate home cook sharing delicious recipes"}</p>
                 {author.joinedDate && (
-                  <div className="flex items-center gap-1.5 mt-2 text-white/70 text-xs">
+                  <div className="flex items-center justify-center sm:justify-start gap-1.5 mt-2 text-white/70 text-xs">
                     <Calendar size={12} />
                     <span>Joined {new Date(author.joinedDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
                   </div>
@@ -168,104 +153,102 @@ const handleActionClick = () => {
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="px-6 py-4 border-b border-gray-100">
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div>
-                <div className="text-2xl font-bold text-gray-800">{author.totalMeals || 0}</div>
-                <div className="text-xs text-gray-500 uppercase tracking-wide">Recipes</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-gray-800">
-                  {author.followers ? (author.followers > 1000 ? `${(author.followers/1000).toFixed(1)}k` : author.followers) : 0}
+          {/* Scrollable Content Area */}
+          <div className="overflow-y-auto">
+            {/* Stats */}
+            <div className="px-4 md:px-6 py-4 border-b border-gray-100">
+              <div className="grid grid-cols-3 gap-4 text-center">
+                <div>
+                  <div className="text-xl sm:text-2xl font-bold text-gray-800">{author.totalMeals || 0}</div>
+                  <div className="text-xs text-gray-500 uppercase tracking-wide">Recipes</div>
                 </div>
-                <div className="text-xs text-gray-500 uppercase tracking-wide">Followers</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-gray-800">{author.following || 0}</div>
-                <div className="text-xs text-gray-500 uppercase tracking-wide">Following</div>
-              </div>
-            </div>
-          </div>
-
-          {/* --- FIX: Updated Recent Meals Preview section --- */}
-          <div className="p-6">
-            <h4 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-            <TrendingUp size={16} />
-            Popular Recipes
-            </h4>
-            {isFollowLoading ? ( // <-- ADD THIS CHECK
-            <div className="text-center py-6">
-                <Loader2 size={24} className="animate-spin text-gray-400 mx-auto" />
-            </div>
-            ) : recentMeals.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4">
-                {recentMeals.slice(0, 4).map((meal) => (
-                  <div key={meal.id} className="relative group cursor-pointer overflow-hidden rounded-xl">
-                    <div className="aspect-video bg-gradient-to-br from-orange-400 to-pink-500">
-                      {meal.image ? (
-                        <img
-                          src={meal.image}
-                          alt={meal.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <ChefHat size={24} className="text-white/80" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                    <div className="absolute bottom-0 left-0 right-0 p-3">
-                        <div className="text-white text-sm font-semibold truncate">{meal.name}</div>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <Eye size={12} className="text-white/80" />
-                          <span className="text-white/80 text-xs">{meal.views || 0}</span>
-                        </div>
-                    </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-bold text-gray-800">
+                    {author.followers ? (author.followers > 1000 ? `${(author.followers/1000).toFixed(1)}k` : author.followers) : 0}
                   </div>
-                ))}
+                  <div className="text-xs text-gray-500 uppercase tracking-wide">Followers</div>
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-bold text-gray-800">{author.following || 0}</div>
+                  <div className="text-xs text-gray-500 uppercase tracking-wide">Following</div>
+                </div>
               </div>
-            ) : (
-              <div className="text-center py-6 text-gray-500 text-sm">No recipes shared yet.</div>
-            )}
             </div>
 
-       {/* Cookbooks Section */}
-          <div className="px-6 pt-2 pb-6">
-            <h4 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                <BookOpen size={16} />
-                Cookbooks
-            </h4>
-            {authorCookbooks.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    {authorCookbooks.map((cookbook) => (
-                    <div key={cookbook.id} className="relative group cursor-pointer">
-                        <div className="aspect-[3/4] rounded-lg overflow-hidden bg-gray-100">
-                           <img src={cookbook.cover_image_url || 'https://placehold.co/300x400/cccccc/ffffff?text=C'} alt={cookbook.name} className="w-full h-full object-cover" />
-                        </div>
-                        <p className="text-xs font-semibold text-gray-700 mt-2 truncate">{cookbook.name}</p>
+            {/* Popular Recipes */}
+            <div className="p-4 md:p-6">
+              <h4 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                <TrendingUp size={16} />
+                Popular Recipes
+              </h4>
+              {recentMeals.length > 0 ? (
+                <div className="grid grid-cols-2 gap-4">
+                  {recentMeals.slice(0, 4).map((meal) => (
+                    <div key={meal.id} className="relative group cursor-pointer overflow-hidden rounded-xl">
+                      <div className="aspect-video bg-gradient-to-br from-orange-400 to-pink-500">
+                        {meal.image ? (
+                          <img
+                            src={meal.image}
+                            alt={meal.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <ChefHat size={24} className="text-white/80" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      <div className="absolute bottom-0 left-0 right-0 p-3">
+                          <div className="text-white text-sm font-semibold truncate">{meal.name}</div>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <Eye size={12} className="text-white/80" />
+                            <span className="text-white/80 text-xs">{meal.views || 0}</span>
+                          </div>
+                      </div>
                     </div>
-                    ))}
+                  ))}
                 </div>
-            ) : (
-                <div className="text-center py-4 text-gray-500 text-sm">No cookbooks published yet.</div>
-            )}
+              ) : (
+                <div className="text-center py-6 text-gray-500 text-sm">No recipes shared yet.</div>
+              )}
+            </div>
+
+            {/* Cookbooks Section */}
+            <div className="px-4 md:px-6 pt-2 pb-6">
+              <h4 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <BookOpen size={16} />
+                  Cookbooks
+              </h4>
+              {authorCookbooks.length > 0 ? (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-4">
+                      {authorCookbooks.map((cookbook) => (
+                      <div key={cookbook.id} className="relative group cursor-pointer">
+                          <div className="aspect-[3/4] rounded-lg overflow-hidden bg-gray-100">
+                            <img src={cookbook.cover_image_url || 'https://placehold.co/300x400/cccccc/ffffff?text=C'} alt={cookbook.name} className="w-full h-full object-cover" />
+                          </div>
+                          <p className="text-xs font-semibold text-gray-700 mt-2 truncate">{cookbook.name}</p>
+                      </div>
+                      ))}
+                  </div>
+              ) : (
+                  <div className="text-center py-4 text-gray-500 text-sm">No cookbooks published yet.</div>
+              )}
+            </div>
           </div>
 
-
-          {/* UPDATED Action Buttons */}
+          {/* Action Buttons (Static Footer) */}
           {currentUserId !== author.id && (
-              <div className="px-6 pb-6 pt-4 flex gap-3 border-t border-gray-100">
+              <div className="px-4 md:px-6 pb-6 pt-4 flex gap-3 border-t border-gray-100 flex-shrink-0">
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={handleActionClick}
-                 disabled={isFollowLoading || relationshipStatus === 'pending_them'} // REMOVE 'friends' from disabled
-                  className={`flex-1 py-3 px-6 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 
+                  disabled={isFollowLoading || relationshipStatus === 'pending_them'}
+                  className={`flex-1 py-3 px-4 sm:px-6 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 
                     ${relationshipStatus === 'not_friends' ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-600 hover:to-pink-600 shadow-lg' : ''}
                     ${relationshipStatus === 'pending_me' ? 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-lg' : ''}
                     ${relationshipStatus === 'pending_them' ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''}
-                    ${relationshipStatus === 'friends' ? 'bg-green-100 text-green-700 cursor-not-allowed' : ''}
+                    ${relationshipStatus === 'friends' ? 'bg-green-100 text-green-700' : ''}
                   `}
                 >
                   {renderActionButton()}
@@ -273,7 +256,7 @@ const handleActionClick = () => {
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={onGoToAuthorPage}
-                  className="flex-1 py-3 px-6 rounded-xl font-semibold text-sm transition-all bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center justify-center gap-2"
+                  className="flex-1 py-3 px-4 sm:px-6 rounded-xl font-semibold text-sm transition-all bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center justify-center gap-2"
                 >
                   <BookOpen size={18} />
                   View Recipes

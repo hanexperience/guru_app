@@ -28,6 +28,7 @@ import AvatarUploader from '../components/AvatarUploader';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import CustomLoader from '../components/CustomLoader';
 import { Browser } from '@capacitor/browser';
+import MobileProfileLayout from '../components/MobileProfileLayout';
 
 // --- Helper Components ---
 
@@ -75,17 +76,9 @@ const Card = ({ icon, title, description, children }) => (
 );
 
 
-const DetailedProfileForm = ({ formData, setFormData }) => {
-  const handleMultiSelectToggle = (key, value) => {
-    setFormData(prev => {
-      const currentValues = prev[key];
-      const newValues = currentValues.includes(value) ? currentValues.filter(v => v !== value) : [...currentValues, value];
-      return { ...prev, [key]: newValues };
-    });
-  };
 
+const DetailedProfileForm = ({ formData, setFormData, handleMultiSelectToggle }) => {
   const dietaryOptions = ["Vegetarian", "Vegan", "Gluten-Free", "Dairy-Free", "Kosher", "Halal", "Nut-Free", "Pescatarian", "Low-Carb", "Keto", "None"];
-
 
   return (
     <motion.div
@@ -96,16 +89,11 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
     >
       <div className="space-y-6 pt-6 border-t border-gray-200 dark:border-gray-700">
         
-        {/* Dietary Preferences Card */}
-      <Card 
+        <Card 
           icon={<User size={20} />} 
           title="Dietary Preferences" 
           description="This helps us find recipes and specials that fit your lifestyle."
-      >
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            What are your dietary needs?
-          </label>
-          {/* START: Replace the <select> with this button grid */}
+        >
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {dietaryOptions.map((diet) => (
                   <button
@@ -123,7 +111,6 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
           </div>
         </Card>
 
-        {/* Food Waste Card */}
         <Card 
             icon={<Leaf size={20} />} 
             title="Food Waste" 
@@ -146,7 +133,6 @@ const DetailedProfileForm = ({ formData, setFormData }) => {
     </motion.div>
   );
 };
-
 
 // --- Main Page Component ---
 
@@ -225,6 +211,17 @@ export default function ProfilePage() {
 
   const handleChange = (key, value) => {
     setFormData(prev => ({ ...prev, [key]: value }));
+  };
+
+  // --- ADD THIS FUNCTION HERE ---
+  const handleMultiSelectToggle = (key, value) => {
+    setFormData(prev => {
+      const currentValues = prev[key] || [];
+      const newValues = currentValues.includes(value)
+        ? currentValues.filter(v => v !== value)
+        : [...currentValues, value];
+      return { ...prev, [key]: newValues };
+    });
   };
 
   const handleSaveProfile = async () => {
@@ -310,150 +307,172 @@ if (loading) {
     );
   }
   return (
-    <> 
-<div className={`min-h-screen ${theme === 'light' ? 'bg-gray-50 text-gray-900' : 'bg-gray-900 text-white'}`}>
-      <NavBar 
-        theme={theme} 
-        toggleTheme={() => setTheme(t => (t === 'light' ? 'dark' : 'light'))} 
-        subscriptionStatus={subscriptionStatus}
-        trialEndsAt={trialEndsAt}
-      />
-    
-    <div className="flex h-screen pt-16">
-        {!isMobileApp && (
-          <div className="hidden lg:block">
-            <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
-          </div>
-        )}
-        
-        <main className={`flex-1 overflow-y-auto ${isMobileApp ? 'p-4' : 'p-6 lg:p-10'}`}>
-          <div className="max-w-4xl mx-auto space-y-8">
-            <div className="mb-8">
-              <h1 className="text-3xl font-bold">Settings</h1>
-              <p className="text-gray-600 dark:text-gray-400 mt-1">Manage your account and preferences.</p>
+    <>
+      <div className={`min-h-screen ${theme === 'light' ? 'bg-gray-50' : 'bg-gray-900'}`}>
+        <NavBar
+          theme={theme}
+          toggleTheme={() => setTheme(t => (t === 'light' ? 'dark' : 'light'))}
+          subscriptionStatus={subscriptionStatus}
+          trialEndsAt={trialEndsAt}
+        />
+
+        <div className="flex h-screen pt-16">
+          {!isMobileApp && (
+            <div className="hidden lg:block">
+              <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
             </div>
-            
-            <SettingsCard
-              icon={<User className="text-emerald-600 dark:text-emerald-400" />}
-              title="Profile Information"
-              description="Update your public profile and preferences."
-            >
-                <div className="flex items-center gap-6 mb-6">
-                <AvatarUploader
-                  userId={userId}
-                  currentAvatarUrl={formData.avatar_url}
-                  onUploadSuccess={(newUrl) => setFormData(prev => ({ ...prev, avatar_url: newUrl }))}
-                />
-                <div className="flex-1">
-                  <label htmlFor="nickname" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nickname</label>
-                  <input
-                  id="nickname"
-                  type="text"
-                  value={formData.user_nickname}
-                  onChange={e => handleChange("user_nickname", e.target.value)}
-                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
-                  />
-                </div>
-              <div>
-                <label htmlFor="bio" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bio / Description</label>
-                <textarea
-                  id="bio"
-                  rows={3}
-                  value={formData.bio}
-                  onChange={e => handleChange("bio", e.target.value)}
-                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
-                  placeholder="Tell others a little about yourself..."
-                />
-              </div>                
-                </div>
-                <div className="space-y-4">
-                <div>
-                  <label htmlFor="location" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Location</label>
-                  <input
-                  id="location"
-                  type="text"
-                  value={formData.location}
-                  onChange={e => handleChange("location", e.target.value)}
-                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="specials" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Specials Importance</label>
-                  <select
-                  id="specials"
-                  value={formData.specials_importance}
-                  onChange={e => handleChange("specials_importance", e.target.value)}
-                  className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+          )}
+
+          <main className="flex-1 overflow-y-auto">
+            {isMobileApp ? (
+              <MobileProfileLayout
+                formData={formData}
+                handleChange={handleChange}
+                handleMultiSelectToggle={handleMultiSelectToggle} 
+                handleSaveProfile={handleSaveProfile}
+                saving={saving}
+                userId={userId}
+                setFormData={setFormData}
+                handleManageSubscription={handleManageSubscription}
+                handleDeleteAccount={handleDeleteAccount}
+                isDeleting={isDeleting}
+              />
+            ) : (
+              // This is the desktop view
+              <div className="p-6 lg:p-10">
+                <div className="max-w-4xl mx-auto space-y-8">
+                  <div className="mb-8">
+                    <h1 className="text-3xl font-bold">Settings</h1>
+                    <p className="text-gray-600 dark:text-gray-400 mt-1">Manage your account and preferences.</p>
+                  </div>
+
+                  <SettingsCard
+                    icon={<User className="text-emerald-600 dark:text-emerald-400" />}
+                    title="Profile Information"
+                    description="Update your public profile and preferences."
                   >
-                  <option value="">Select...</option>
-                  <option value="Very">Very Important</option>
-                  <option value="Somewhat">Somewhat Important</option>
-                  <option value="Not Important">Not Important</option>
-                  </select>
+                    <div className="flex items-center gap-6 mb-6">
+                      <AvatarUploader
+                        userId={userId}
+                        currentAvatarUrl={formData.avatar_url}
+                        onUploadSuccess={(newUrl) => setFormData(prev => ({ ...prev, avatar_url: newUrl }))}
+                      />
+                      <div className="flex-1">
+                        <label htmlFor="nickname" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nickname</label>
+                        <input
+                          id="nickname"
+                          type="text"
+                          value={formData.user_nickname}
+                          onChange={e => handleChange("user_nickname", e.target.value)}
+                          className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="bio" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bio / Description</label>
+                        <textarea
+                          id="bio"
+                          rows={3}
+                          value={formData.bio}
+                          onChange={e => handleChange("bio", e.target.value)}
+                          className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                          placeholder="Tell others a little about yourself..."
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <div>
+                        <label htmlFor="location" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Location</label>
+                        <input
+                          id="location"
+                          type="text"
+                          value={formData.location}
+                          onChange={e => handleChange("location", e.target.value)}
+                          className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="specials" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Specials Importance</label>
+                        <select
+                          id="specials"
+                          value={formData.specials_importance}
+                          onChange={e => handleChange("specials_importance", e.target.value)}
+                          className="w-full p-3 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-900 dark:text-white"
+                        >
+                          <option value="">Select...</option>
+                          <option value="Very">Very Important</option>
+                          <option value="Somewhat">Somewhat Important</option>
+                          <option value="Not Important">Not Important</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <AnimatePresence>
+                    {isEditingDetails && (
+                      <DetailedProfileForm
+                        formData={formData}
+                        setFormData={setFormData}
+                        handleMultiSelectToggle={handleMultiSelectToggle} // Pass the function down
+                      />
+                    )}
+                    </AnimatePresence>
+
+                    <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <ActionButton
+                        onClick={() => setIsEditingDetails(prev => !prev)}
+                        className="bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-600 dark:hover:bg-gray-500 dark:text-white"
+                      >
+                        <motion.div animate={{ rotate: isEditingDetails ? 180 : 0 }} className="flex items-center">
+                          <ChevronDown size={18} />
+                        </motion.div>
+                        {isEditingDetails ? 'Hide' : 'Show'} More Settings
+                      </ActionButton>
+                      <ActionButton
+                        onClick={handleSaveProfile}
+                        isLoading={saving}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <Save size={18} /> Save Changes
+                      </ActionButton>
+                    </div>
+                  </SettingsCard>
+
+                  <SettingsCard
+                    icon={<CreditCard className="text-blue-600 dark:text-blue-400" />}
+                    title="Manage Subscription"
+                    description="View your plan details and manage your billing."
+                  >
+                    <ActionButton onClick={handleManageSubscription} className="bg-blue-600 hover:bg-blue-700 text-white">
+                      <ExternalLink size={18} /> Go to Stripe Portal
+                    </ActionButton>
+                  </SettingsCard>
+
+                  <SettingsCard
+                    icon={<Trash2 className="text-red-600 dark:text-red-400" />}
+                    title="Account Deletion"
+                    description="Permanently delete your account and all associated data."
+                  >
+                    {isSocialLogin && (
+                      <div className="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-lg text-sm text-yellow-800 dark:text-yellow-300">
+                        <p>You signed in with a social provider (Google/Facebook). To delete your account, you must first remove this app's access from your provider's settings.</p>
+                        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="font-semibold underline mt-2 inline-block">Manage Google Permissions &rarr;</a>
+                      </div>
+                    )}
+                    <ActionButton
+                      onClick={handleDeleteAccount}
+                      isLoading={isDeleting}
+                      className="bg-red-600 hover:bg-red-700 text-white"
+                    >
+                      <AlertTriangle size={18} />
+                      {isDeleting ? 'Deleting Account...' : 'Delete My Account'}
+                    </ActionButton>
+                  </SettingsCard>
+                  <div className="h-24" />
                 </div>
-                </div>
-              
-              <AnimatePresence>
-                {isEditingDetails && (
-                  <DetailedProfileForm formData={formData} setFormData={setFormData} />
-                )}
-              </AnimatePresence>
-
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <ActionButton
-                  onClick={() => setIsEditingDetails(prev => !prev)}
-                  className="bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-600 dark:hover:bg-gray-500 dark:text-white"
-                >
-                  <motion.div animate={{ rotate: isEditingDetails ? 180 : 0 }} className="flex items-center">
-                    <ChevronDown size={18} />
-                  </motion.div>
-                   {isEditingDetails ? 'Hide' : 'Show'} More Settings
-                </ActionButton>
-                <ActionButton
-                  onClick={handleSaveProfile}
-                  isLoading={saving}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  <Save size={18} /> Save Changes
-                </ActionButton>
               </div>
-            </SettingsCard>
-
-            <SettingsCard
-                icon={<CreditCard className="text-blue-600 dark:text-blue-400" />}
-                title="Manage Subscription"
-                description="View your plan details and manage your billing."
-            >
-                 <ActionButton onClick={handleManageSubscription} className="bg-blue-600 hover:bg-blue-700 text-white">
-                    <ExternalLink size={18} /> Go to Stripe Portal
-                 </ActionButton>
-            </SettingsCard>
-
-            <SettingsCard
-              icon={<Trash2 className="text-red-600 dark:text-red-400" />}
-              title="Account Deletion"
-              description="Permanently delete your account and all associated data."
-            >
-              {isSocialLogin && (
-              <div className="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-lg text-sm text-yellow-800 dark:text-yellow-300">
-                <p>You signed in with a social provider (Google/Facebook). To delete your account, you must first remove this app's access from your provider's settings.</p>
-                <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="font-semibold underline mt-2 inline-block">Manage Google Permissions &rarr;</a>
-              </div>
-              )}
-              <ActionButton
-              onClick={handleDeleteAccount}
-              isLoading={isDeleting}
-              className="bg-red-600 hover:bg-red-700 text-white"
-              >
-              <AlertTriangle size={18} /> 
-              {isDeleting ? 'Deleting Account...' : 'Delete My Account'}
-              </ActionButton>
-            </SettingsCard>
-            <div className="h-24" />
-             </div>
-            </main>
-          </div>
-          </div> 
+            )} {/* <-- **FIX:** Added the missing closing parenthesis */}
+          </main> {/* <-- **FIX:** Moved the closing main tag here */}
+        </div>
+      </div>
 
       <ConfirmationModal
         isOpen={showDeleteConfirm}

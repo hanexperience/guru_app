@@ -84,8 +84,6 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     onShowHistory,
   } = props;
 
-  const { handleSwap, adjustCurrentSessionSavings, priceAnalysis } = useCart();
-  const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
   
   const isDark = false; 
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
@@ -100,6 +98,8 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
+  const { handleSwap, adjustCurrentSessionSavings, priceAnalysis, dynamicProducts } = useCart(); // Get dynamicProducts
+  const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
 
   useEffect(() => {
     if (isTrialUser && trialEndsAt) {
@@ -114,6 +114,11 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
 
+    // --- FIX: Add check for dynamically added products ---
+    const foundInDynamic = dynamicProducts?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
+    if (foundInDynamic) return foundInDynamic;
+    // --- END OF FIX ---
+
     if (analysis) {
         for (const rec of analysis.recommendations) {
             if (rec.original_item.db_id === target_db_id) {
@@ -126,7 +131,7 @@ export default function MobileSideCart(props: MobileSideCartProps) {
         }
     }
     return undefined;
-  }, [groceryItems, analysis]);
+  }, [groceryItems, analysis, dynamicProducts]); 
 
   const cartEntries = useMemo(() => Object.entries(selectedItems).filter(([, { quantity }]) => quantity > 0).map(([idStr, data]) => ({ db_id: Number(idStr), ...data })), [selectedItems]);
   

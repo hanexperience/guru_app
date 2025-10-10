@@ -1,6 +1,6 @@
 // GlobalPriceComparisonView.tsx
 "use client";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import {
@@ -10,6 +10,7 @@ import {
   TrendingDown,
   Star,
   Zap,
+  RefreshCw,
   ShoppingCart,
   Filter,
   Eye,
@@ -144,13 +145,13 @@ const StoreLogo = ({ store, isDarkMode, size = 24 }: {
     </div>
 );
 
-// --- ENHANCED COMPARISON CARD COMPONENT ---
-const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, selectedItems }: {
+const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, selectedItems, isLoading }: {
     originalItem: GroceryItem;
     variants: ComparisonVariant[];
     onUpdateCart: (originalItemId: number, currentlySelectedId: number, newItem: ComparisonVariant, originalPriceOfItemInCart: number, newItemPrice: number) => void;
     theme: "light" | "dark";
     selectedItems: Record<number, any>;
+    isLoading: boolean;
 }) => {
     const [showAllAlternatives, setShowAllAlternatives] = useState(false);
     const isDarkMode = theme === 'dark';
@@ -164,14 +165,12 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
             const unitPriceA = getUnitPrice(a);
             const unitPriceB = getUnitPrice(b);
 
-            // If unit prices are compatible, sort by cheapest unit price
             if (unitPriceA && unitPriceB && unitPriceA.unit === unitPriceB.unit) {
                 if (unitPriceA.price !== unitPriceB.price) {
                     return unitPriceA.price - unitPriceB.price;
                 }
             }
             
-            // Fallback to sorting by match score
             const scoreA = 'matchScore' in a ? a.matchScore ?? 0 : 0;
             const scoreB = 'matchScore' in b ? b.matchScore ?? 0 : 0;
             return scoreB - scoreA;
@@ -201,7 +200,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
     const CompactItemCard = ({ item, isOriginal, savings, rank }: {
         item: ComparisonVariant,
         isOriginal?: boolean,
-        savings?: { amount: number; percentage: number },
+        savings?: { amount: number; percentage: number } | null,
         rank?: number
     }) => {
         const name = 'name' in item ? item.name : item.item_name;
@@ -227,7 +226,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                         {rank}
                     </div>
                 )}
-                {'store' in item && (
+                {'store' in item && item.store && (
                     <div className="absolute top-3 left-3 z-10">
                         <StoreLogo store={item.store} isDarkMode={isDarkMode} size={20} />
                     </div>
@@ -299,8 +298,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
         );
     };
 
-    // --- NEW: RENDER A COMPACT VIEW FOR ITEMS WITH NO ALTERNATIVES ---
-    if (variants.length === 0) {
+    if (variants.length === 0 && !isLoading) {
         return (
             <motion.div
                 layout
@@ -375,7 +373,9 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                 </div>
             </div>
 
-            <div className="p-6">
+            {/* --- FIX: This section is now simplified. --- */}
+            {/* When loading, bestMatches is empty, so it renders a clean, empty state. */}
+            <div className="p-6 min-h-[250px]">
                 {bestMatches.length > 0 && (
                     <div className="mb-6">
                         <div className="flex items-center gap-2 mb-4">
@@ -426,8 +426,8 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                                     className="mt-4"
                                 >
                                     <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                        {sortedVariants.map((variant) => {
-                                            const savings = calculateSavings(originalItem.price, variant.price);
+                                        {sortedVariants.slice(3).map((variant) => {
+                                            const savings = calculateSavings(originalItem, variant);
                                             return (
                                                 <CompactItemCard
                                                     key={variant.id}
@@ -442,32 +442,57 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                         </AnimatePresence>
                     </div>
                 )}
-
-                {/* This part is now effectively handled by the check at the start of the component */}
-                {/* It's kept for logical completeness in case bestMatches is empty but sortedVariants is not */}
-                {bestMatches.length === 0 && sortedVariants.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                         {sortedVariants.map((variant) => {
-                            const savings = calculateSavings(originalItem.price, variant.price);
-                            return (
-                                <CompactItemCard
-                                    key={variant.id}
-                                    item={variant}
-                                    savings={savings}
-                                />
-                            );
-                        })}
-                    </div>
-                )}
             </div>
         </motion.div>
     );
 };
 
+const LoadingCardPlaceholder = ({ theme }: { theme: "light" | "dark" }) => (
+    <div className={`rounded-2xl p-6 border animate-pulse ${theme === 'dark' ? 'bg-gray-800/50 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className="flex items-center gap-6">
+            <div className={`w-24 h-24 rounded-lg flex-shrink-0 ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`}></div>
+            <div className="flex-1 space-y-4">
+                <div className={`h-5 rounded w-3/4 ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-200'}`}></div>
+                <div className={`h-4 rounded w-1/2 ${theme === 'dark' ? 'bg-gray-600' : 'bg-gray-300'}`}></div>
+            </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
+            <div className={`h-48 rounded-lg ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-100'}`}></div>
+            <div className={`h-48 rounded-lg ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-100'}`}></div>
+            <div className={`h-48 rounded-lg ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-100'}`}></div>
+            <div className={`h-48 rounded-lg ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-100'}`}></div>
+        </div>
+    </div>
+);
+
+
 const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
   items, comparisonVariants, selectedItems, onBack, theme, storeFilter, onUpdateCart,
 }) => {
     const originalItems = items;
+    const totalCount = originalItems.length;
+    const loadedCount = Object.keys(comparisonVariants).length;
+    const isStillProcessing = loadedCount < totalCount;
+    
+    // --- FIX: State to track the last revealed item in the sequence ---
+    const [lastRevealedIndex, setLastRevealedIndex] = useState(-1);
+
+    // This effect checks if we can reveal more items whenever new data arrives.
+    useEffect(() => {
+        if (!items || items.length === 0) return;
+
+        let nextIndexToReveal = lastRevealedIndex + 1;
+        // Continue revealing items as long as the next one in the sequence has its data ready.
+        while (nextIndexToReveal < items.length && items[nextIndexToReveal].id in comparisonVariants) {
+            nextIndexToReveal++;
+        }
+        
+        // Update the state to the new last revealed index.
+        // The new index is (nextIndexToReveal - 1) because the loop stops on the first one that isn't ready.
+        if ((nextIndexToReveal - 1) > lastRevealedIndex) {
+            setLastRevealedIndex(nextIndexToReveal - 1);
+        }
+    }, [comparisonVariants, items, lastRevealedIndex]);
 
     const totalSavings = useMemo(() => {
         let totalAmount = 0;
@@ -497,23 +522,32 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
                 ? 'bg-gray-900/80 border-gray-700'
                 : 'bg-white/80 border-gray-200'
             }`}>
-            <div className="px-6 py-4">
-                <div className="flex items-center justify-between">
-                {totalSavings.amount > 0 && (
+                <div className="px-6 py-3 md:py-4"> 
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className={`text-xl md:text-2xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Price Comparison</h2>
+                            {isStillProcessing && (
+                                <p className="text-sm text-gray-500 dark:text-gray-400 animate-pulse">
+                                    <RefreshCw size={12} className="inline-block mr-1.5 animate-spin" />
+                                    Processing {loadedCount} of {totalCount} items...
+                                </p>
+                            )}
+                        </div>
+                        {totalSavings.amount > 0 && !isStillProcessing && (
                     <motion.div
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="flex items-center gap-3 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-lg"
+                    className="flex items-center gap-2 px-3 py-1 bg-green-500/10 border border-green-500/20 rounded-md" 
                     >
                     <TrendingDown className="text-green-500" size={20} />
                     <div className="text-center">
-                        <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                        <p className="text-xs font-medium text-green-600 dark:text-green-400">
                         Potential Savings
                         </p>
-                        <p className="text-lg font-bold text-green-700 dark:text-green-300">
+                        <p className="text-base font-bold text-green-700 dark:text-green-300">
                         ${totalSavings.amount.toFixed(2)}
                         </p>
-                        <p className="text-xs text-green-600 dark:text-green-400">
+                        <p className="text-[10px] text-green-600 dark:text-green-400">
                         on {totalSavings.itemsCount} item{totalSavings.itemsCount !== 1 ? 's' : ''}
                         </p>
                     </div>
@@ -525,6 +559,8 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
 
             <div className="px-6 py-8 space-y-8">
                 {originalItems.map((cartItem, index) => {
+                    // --- FIX: An item is loading if its index is past the last revealed item ---
+                    const hasBeenRevealed = index <= lastRevealedIndex;
                     const variants = comparisonVariants[cartItem.id] || [];
 
                     return (
@@ -540,6 +576,7 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
                                 onUpdateCart={onUpdateCart}
                                 theme={theme}
                                 selectedItems={selectedItems}
+                                isLoading={!hasBeenRevealed} // <-- The updated loading logic
                             />
                         </motion.div>
                     );
