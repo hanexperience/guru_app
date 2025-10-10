@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { UploadCloud, ArrowRight, Chrome } from 'lucide-react';
 import Image from 'next/image';
-
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 // Assuming you have these logos in your public folder
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
@@ -27,6 +27,7 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
 }) => {
   const router = useRouter();
   const isDark = theme === 'dark';
+  const isMobileApp = useIsMobileApp(); 
   // Add state to manage the action prompt
   const [promptConfig, setPromptConfig] = useState<{
     title: string;
@@ -62,8 +63,33 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
     });
   };
 
-  // If the extension is NOT installed, show a prompt to install it.
   if (!extensionInstalled) {
+    if (isMobileApp) {
+      return (
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+          className={`text-center max-w-lg mx-auto my-16 p-8 rounded-2xl shadow-xl border ${
+            isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
+          }`}
+        >
+          <div className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-6 ${
+            isDark ? 'bg-emerald-900/50' : 'bg-emerald-100'
+          }`}>
+            <UploadCloud className="w-8 h-8 text-emerald-500" />
+          </div>
+          <h3 className={`text-2xl font-bold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>
+            Sync Your Invoices on Desktop
+          </h3>
+          <p className={`mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+            To use predictions, sign into your account on a desktop. From there, you can sync your past store invoices directly from Woolworths or Coles, it takes about 2 mins.
+          </p>
+        </motion.div>
+      );
+    }
+
+    // This is the original message for DESKTOP users.
     return (
       <motion.div
         initial={{ opacity: 0, y: 30 }}
@@ -99,7 +125,7 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
     );
   }
 
-  // If the extension IS installed, show the prompt to sync invoices.
+  // If the extension IS installed, the component behaves as before.
   return (
     <>
       {promptConfig && (
@@ -112,7 +138,7 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
           onCancel={() => setPromptConfig(null)}
         />
       )}
-      <motion.div
+            <motion.div
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
