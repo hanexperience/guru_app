@@ -18,6 +18,8 @@ import SupabaseProvider from './supabase-provider';
 import CookingModal from "./components/CookingModal"; 
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { PHProvider } from './providers'
+import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler'; 
+
 
 const AppInitializer = dynamic(() => import("./components/AppInitializer"), {
   ssr: false,
@@ -39,7 +41,8 @@ const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
   // This is now safe because this component is inside ChatProvider
   const { isCookingModalOpen, cookingModalMeal, closeCookingModal } = useChat();
   const session = useSession();
-
+  useDeepLinkHandler();
+  
   const handleMealImageUpdate = (mealId: string, newImageUrl: string) => {
     console.log(`Meal ${mealId} image updated to ${newImageUrl}`);
   };
@@ -103,7 +106,7 @@ export default function RootLayout({
   }, [isMobileApp]);
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning={true}>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <SupabaseProvider>
           {(isLoading && isMobileApp) ? (

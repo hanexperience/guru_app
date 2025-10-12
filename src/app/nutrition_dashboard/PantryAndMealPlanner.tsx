@@ -139,7 +139,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
 
             // Use deep link for native mobile app, otherwise use current window URL
             const returnUrl = isMobileApp
-              ? 'com.enjoycovered.app://dashboard' 
+              ? 'com.covered.app://dashboard' 
               : window.location.href; 
 
             const response = await fetch(`${API_URL}/create-checkout-session`, {

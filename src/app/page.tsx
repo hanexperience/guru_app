@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import AnimatedLogo from "../components/AnimatedLogo";
-import { useIsMobileApp } from "../hooks/useIsMobileApp";
+import { usePlatformDetection } from "../hooks/usePlatformDetection"; // CHANGE: Import the new hook
 import GradientText from './components/GradientText';
 
 // --- Helper Functions and Custom Hooks ---
@@ -67,7 +67,7 @@ export default function Home() {
 
 const MarketingPageContent = () => {
     const [showNav, setShowNav] = useState(false);
-    const isMobileApp = useIsMobileApp(); // Critical hook from old script
+    const platform = usePlatformDetection(); // CHANGE: Use the new hook
 
     useEffect(() => {
         const handleScroll = () => { setShowNav(window.scrollY > 100); };
@@ -77,16 +77,16 @@ const MarketingPageContent = () => {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50 text-gray-900 font-sans overflow-x-hidden relative">
-            <Header isVisible={showNav} isMobileApp={isMobileApp} />
-            <HeroSection isMobileApp={isMobileApp} />
+            <Header isVisible={showNav} platform={platform} />
+            <HeroSection platform={platform} />
             <FeaturesSection />
-            <PricingSection isMobileApp={isMobileApp} />
-            <CTASection isMobileApp={isMobileApp} />
+            <PricingSection platform={platform} />
+            <CTASection platform={platform} />
         </div>
     );
 };
 
-const Header = ({ isVisible, isMobileApp }) => {
+const Header = ({ isVisible, platform }) => {
     const handleScroll = (e, targetId) => {
         e.preventDefault();
         const targetElement = document.getElementById(targetId);
@@ -104,13 +104,12 @@ const Header = ({ isVisible, isMobileApp }) => {
             animate={isVisible ? { y: 0, opacity: 1 } : { y: -100, opacity: 0 }}
             transition={{ duration: 0.5, ease: "easeInOut" }}
         >
-            {/* CHANGE: Removed a redundant wrapper div for cleaner code. */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-20"> 
                     <div className="flex items-center gap-2 cursor-pointer" onClick={(e) => handleScroll(e, 'home')}>
                         <div className="w-12 h-12"><AnimatedLogo /></div>
                     </div>
-                    <div className={`gap-10 text-slate-700 font-medium ${isMobileApp ? 'hidden' : 'hidden md:flex'}`}>
+                    <div className={`gap-10 text-slate-700 font-medium ${platform.isNativeApp ? 'hidden' : 'hidden md:flex'}`}>
                         <a href="#features" onClick={(e) => handleScroll(e, 'features')} className="hover:text-[#00ff9f] transition-colors">Features</a>
                         <a href="#pricing" onClick={(e) => handleScroll(e, 'pricing')} className="hover:text-[#00ff9f] transition-colors">Pricing</a>
                     </div>
@@ -119,7 +118,7 @@ const Header = ({ isVisible, isMobileApp }) => {
                            <a href="https://www.facebook.com/people/Enjoy-Covered/61577642515594/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="hover:text-[#00ff9f] transition-colors"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg></a>
                            <a href="https://www.instagram.com/enjoycovered/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="hover:text-[#00ff9f] transition-colors"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.5" y1="6.5" y2="6.5"/></svg></a>
                         </div>
-                        {!isMobileApp && (
+                        {platform.isDesktop && (
                              <a href="https://enjoycovered.com/auth/signup">
                                 <motion.button className="px-6 py-3 text-md font-bold text-slate-900 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] rounded-xl shadow-lg hover:shadow-[#00ff9f]/40" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                                     2 Week Free Trial
@@ -132,29 +131,43 @@ const Header = ({ isVisible, isMobileApp }) => {
         </motion.header>
     );
 };
-const HeroSection = ({ isMobileApp }) => {
+const HeroSection = ({ platform }) => {
     const heroRef = useRef(null);
     const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
 
-    // Only apply parallax effect on desktop
-    const parallaxStyle = !isMobileApp ? { y: textY } : {};
+    // Only apply parallax on non-native platforms
+    const parallaxStyle = !platform.isNativeApp ? { y: textY } : {};
+
+const AppStoreButtons = () => (
+    <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-4 mt-4">
+        {/* Replace '#' with your actual Google Play Store link */}
+        <a href="#">
+            <motion.button 
+                className="px-6 py-3 text-base font-bold bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30 flex items-center gap-3"
+                whileHover={{ scale: 1.05 }} 
+                whileTap={{ scale: 0.95 }}
+            >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 2v20l18-10L3 2z"/>
+                </svg>
+                {/* CHANGE: Replaced GradientText with a simple span */}
+                <span className="text-base font-bold text-gray-800">Get it on Google Play</span>
+            </motion.button>
+        </a>
+    </div>
+);
 
     return (
         <motion.section ref={heroRef} id="home" className="relative h-screen min-h-[800px] overflow-hidden">
-            {/* Background Gradient (This stays the same) */}
             <div
                 className="absolute inset-0"
                 style={{ background: "linear-gradient(180deg, #ff332b 0%, #f1b341 100%)" }}
             ></div>
-
-            {/* --- UNIFIED CONTENT CONTAINER --- */}
             <motion.div 
                 className="relative z-20 h-full flex flex-col items-center justify-center text-center px-1"
                 style={parallaxStyle}
             >
-
-                {/* 1. The Logo */}
                 <motion.div
                     className="w-32 h-32 md:w-40 md:h-40 mb-20"
                     initial={{ scale: 2 }}
@@ -163,8 +176,6 @@ const HeroSection = ({ isMobileApp }) => {
                 >
                     <AnimatedLogo className="w-full h-full" />
                 </motion.div>
-
-                {/* 2. The Text Content */}
                 <div className="flex flex-col items-center">
                     <motion.h1 
                         className="text-6xl md:text-8xl font-black tracking-tighter leading-none text-white mb-4"
@@ -179,7 +190,7 @@ const HeroSection = ({ isMobileApp }) => {
                         </motion.div>
                     </motion.h1>
                     <motion.p 
-                        className="max-w-xl text-xl md:text-2xl leading-relaxed font-bold text-white mb-10" // <-- Increased mb-10 for more space
+                        className="max-w-xl text-xl md:text-2xl leading-relaxed font-bold text-white mb-10"
                         initial={{ opacity: 0, y: 20 }} 
                         animate={{ opacity: 1, y: 0 }} 
                         transition={{ duration: 0.8, delay: 0.4 }}
@@ -188,8 +199,8 @@ const HeroSection = ({ isMobileApp }) => {
                         Save More, Reduce Waste, Enjoy More.
                     </motion.p>
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }}>
-                        {/* Button code remains the same */}
-                        {isMobileApp ? (
+                        {/* --- CHANGE: Conditional button rendering based on platform --- */}
+                        {platform.isNativeApp ? (
                             <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-4 mt-4">
                                 <Link href="/auth/login">
                                     <motion.button 
@@ -210,6 +221,8 @@ const HeroSection = ({ isMobileApp }) => {
                                     </motion.button>
                                 </Link>
                             </div>
+                        ) : platform.isMobileBrowser ? (
+                            <AppStoreButtons />
                         ) : (
                             <a href="https://enjoycovered.com/auth/signup">
                                 <motion.button 
@@ -282,9 +295,9 @@ const FeaturesSection = () => {
     );
 };
 
-const PricingSection = ({ isMobileApp }) => {
+const PricingSection = ({ platform }) => {
     return (
-        <section id="pricing" className={`relative px-6 bg-gray-100 ${isMobileApp ? 'py-16' : 'py-24'}`}>
+        <section id="pricing" className={`relative px-6 bg-gray-100 ${platform.isNativeApp ? 'py-16' : 'py-24'}`}>
             <div className="max-w-6xl mx-auto text-center">
                 <motion.h2 className="text-3xl md:text-5xl lg:text-6xl font-black tracking-tighter mb-6 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
                     <span className="text-slate-700">Simple Pricing. Complete&nbsp;</span><span style={{color: "#2bff88"}}>Peace of Mind.</span>
@@ -311,11 +324,11 @@ const PricingSection = ({ isMobileApp }) => {
     );
 };
 
-const CTASection = ({ isMobileApp }) => {
+const CTASection = ({ platform }) => {
     return (
         <section
             id="about"
-            className={`relative px-6 text-center ${isMobileApp ? 'py-16' : 'py-24'}`}
+            className={`relative px-6 text-center ${platform.isNativeApp ? 'py-16' : 'py-24'}`}
             style={{
                 background: "linear-gradient(180deg, #f1b341 0%, #ff332b 100%)"
             }}

@@ -4,7 +4,7 @@ import React, { useEffect,  useCallback, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
-
+import { useRouter } from 'next/navigation';
 import SideCart from "@/app/smart_groceries/SideCart";
 import MobileSideCart from "@/app/smart_groceries/MobileSideCart";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
@@ -21,6 +21,7 @@ import { MessageSquare } from "lucide-react";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const isMobileApp = useIsMobileApp();
+  const router = useRouter();
   const { toggleChat } = useChat(); // 2. Get the toggle function from the context
   const cartContextValue = useCart();
   const {
@@ -129,6 +130,7 @@ useEffect(() => {
     }
   }, [allProductsForCart]);
 
+  
   useEffect(() => {
     const openLoginBrowser = async () => {
       if (loginRequest) {
@@ -150,6 +152,8 @@ useEffect(() => {
 
   const totalQty = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
 
+
+  
   return (
     <>
       {children}

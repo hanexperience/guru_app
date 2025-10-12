@@ -24,9 +24,9 @@ export default function SignUpPage() {
     setLoading(true);
     setMessage(null);
 
-    const redirectUrl = isMobileApp 
-        ? 'com.covered.app://auth/callback' 
-        : `${window.location.origin}/auth/callback`;
+const redirectUrl = isMobileApp
+    ? 'com.covered.app://auth/callback' 
+    : `${window.location.origin}/auth/callback`;
 
     await supabase.auth.signInWithOAuth({
       provider,
@@ -42,9 +42,9 @@ export default function SignUpPage() {
     setMessage(null);
     setLoading(true);
 
-    const redirectUrl = isMobileApp
-        ? 'com.covered.app://auth/callback'
-        : `${window.location.origin}/auth/callback`;
+const redirectUrl = isMobileApp
+    ? 'com.covered.app://auth/callback' 
+    : `${window.location.origin}/auth/callback`;
 
     const { error } = await supabase.auth.signUp({
       email,

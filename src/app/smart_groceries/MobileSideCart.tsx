@@ -213,7 +213,7 @@ export default function MobileSideCart(props: MobileSideCartProps) {
         const stripe = await stripePromise;
         if (!stripe) throw new Error("Payment service is not ready.");
         
-        const returnUrl = 'com.enjoycovered.app://dashboard';
+        const returnUrl = 'com.covered.app://dashboard';
 
         const response = await fetch(`${API_URL}/create-checkout-session`, {
           method: 'POST',

@@ -542,7 +542,7 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
         };
 
         const returnUrl = isMobileApp
-          ? 'com.enjoycovered.app://dashboard' // Your app's deep link
+          ? 'com.covered.app://dashboard' // Your app's deep link
           : window.location.href; // Regular URL for desktop
 
         const response = await fetch(`${API_URL}/create-checkout-session`, {
