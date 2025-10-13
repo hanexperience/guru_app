@@ -13,7 +13,7 @@ interface Meal {
   image?: string;
   ingredients: { name: string; amount?: string }[];
   instructions: string[];
-  cookTime?: number;
+  cookingTime?: number;
   servings?: number;
   difficulty?: 'Easy' | 'Medium' | 'Hard';
 }
@@ -154,7 +154,7 @@ export default function CookingModal({ meal, isOpen, onClose, session, onMealIma
             <div className={`${isMobileApp ? 'pr-16' : 'pr-12'}`}>
               <h1 className={`${isMobileApp ? 'text-2xl' : 'text-4xl'} font-light text-slate-800 mb-3 tracking-tight line-clamp-2`}>{meal.name}</h1>
               <div className={`flex ${isMobileApp ? 'flex-wrap gap-3' : 'gap-6'} text-sm text-slate-500`}>
-                {meal.cookTime && <div className="flex items-center gap-1.5"><Clock size={16} /><span>{meal.cookTime} min</span></div>}
+                {meal.cookingTime && <div className="flex items-center gap-1.5"><Clock size={16} /><span>{meal.cookTime} min</span></div>}
                 {meal.servings && <div className="flex items-center gap-1.5"><Users size={16} /><span>{meal.servings} servings</span></div>}
                 {meal.difficulty && <div className="flex items-center gap-1.5"><ChefHat size={16} /><span>{meal.difficulty}</span></div>}
               </div>

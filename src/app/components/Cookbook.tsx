@@ -258,7 +258,7 @@ const Cookbook: React.FC<CookbookProps> = ({
     const renderContent = () => {
         switch (activeView) {
             case 'community':
-                const otherUsersCookbooks = communityCookbooks.filter(cb => cb.author?.user_id !== session.user.id);
+                const otherUsersCookbooks = communityCookbooks; // Temporarily show all cookbooks
                 const communityList = otherUsersCookbooks.filter(cb => !savedCookbookIds.has(cb.id));
                 return (
                     <div className="space-y-12">

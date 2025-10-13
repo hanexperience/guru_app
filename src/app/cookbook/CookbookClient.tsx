@@ -9,6 +9,7 @@ import UserProfileModal from '../components/UserProfileModal';
 import CookingModal from '../components/CookingModal';
 import { useUserData } from "@/contexts/UserDataContext";
 import CustomLoader from '../components/CustomLoader';
+import { Session } from '@supabase/supabase-js'; 
 
 // Interfaces
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; author: { id: string; user_id: string; nickname: string; avatar_url: string; isVerified?: boolean; }; }
@@ -207,6 +208,51 @@ const handleDeleteRecipe = async (mealId: string, mealName: string) => {
   }
 };
 
+const handleCookbookMealImageUpdate = async (mealId: string, newImageUrl: string, session: Session | null) => { // <--- ADD session HERE
+    if (!session || !session.access_token) {
+        toast.error("User not authenticated. Please log in again.");
+        return;
+    }
+    
+    const toastId = toast.loading("Saving image to recipe...");
+
+    try {
+        // ... (rest of the logic remains the same)
+        const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                // Use the passed-in session argument
+                'Authorization': `Bearer ${session.access_token}` 
+            },
+            body: JSON.stringify({ mealId, newImageUrl }),
+        });
+
+      const result = await response.json();
+      if (!response.ok) {
+          throw new Error(result.error || "Failed to save image.");
+      }
+
+      // 2. Optimistic UI update for the Cookbook view (My Saved Recipes)
+      setMyMeals(prevMeals => prevMeals.map(meal => 
+        meal.id === mealId ? { ...meal, image: newImageUrl } : meal
+      ));
+      
+      // 3. Update the currently selected meal in the modal
+      setSelectedMeal(prevMeal => {
+          if (prevMeal && prevMeal.id === mealId) {
+              return { ...prevMeal, image: newImageUrl };
+          }
+          return prevMeal;
+      });
+
+      toast.success("Image saved!", { id: toastId });
+
+  } catch (error: any) {
+      console.error('Save failed:', error);
+      toast.error(`Save failed: ${error.message}`, { id: toastId });
+  }
+};
   const handleRelationshipAction = async (action: 'request' | 'accept' | 'reject' | 'remove', otherUser: any) => {
     if (!otherUser) return;
     setIsFollowLoading(true);
@@ -349,7 +395,8 @@ const handleDeleteRecipe = async (mealId: string, mealName: string) => {
         </Suspense>
       </main>
       
-      <CookingModal isOpen={isCookingModalOpen} meal={selectedMeal} onClose={handleCloseCookingModal} session={session} onMealImageUpdate={() => {}} />
+      <CookingModal isOpen={isCookingModalOpen} meal={selectedMeal} onClose={handleCloseCookingModal} session={session}   onMealImageUpdate={(mealId, newImageUrl) => handleCookbookMealImageUpdate(mealId, newImageUrl, session)} 
+ />
       
       <UserProfileModal isOpen={isProfileModalOpen} author={selectedUser} onClose={() => setIsProfileModalOpen(false)} currentUserId={userId}
         recentMeals={authorMeals} authorCookbooks={authorCookbooks} onGoToAuthorPage={() => handleViewAuthorPage(selectedUser)}

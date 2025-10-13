@@ -330,16 +330,16 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             return prevMeal;
         });
 
-        const toastId = toast.loading("Saving image...");
-        try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${session.access_token}`
-                },
-                body: JSON.stringify({ mealId, newImageUrl }),
-            });
+            const toastId = toast.loading("Saving image...");
+            try {
+                const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, { // <-- CHECK FUNCTION NAME
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${session.access_token}`
+                    },
+                    body: JSON.stringify({ mealId, newImageUrl }),
+                });
 
             const result = await response.json();
             if (!response.ok) {
@@ -619,23 +619,23 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                                                 transition={{ delay: index * 0.1 }}
                                                 className={isMobileApp ? "w-full" : ""}
                                         >
-                                            <EnhancedMealCard
-                                                    meal={mealForThisCard}
-                                                    mealType={mealType}
-                                                    userId={userId}
-                                                    session={session}
-                                                    mealRatings={mealRatings}
-                                                    setMealRatings={setMealRatings}
-                                                    onGenerate={(mode) => handleGenerateOrSwapMeal(mealForThisCard, mealType, dateString, absoluteDayIndex, mode)}
-                                                    onDelete={() => handleCardDeletion(mealForThisCard, mealType, dateString, absoluteDayIndex)}
-                                                    onOpenLeftoversModal={() => {}}
-                                                    onOpenCookingModal={handleOpenCookingModal}
-                                                    onMealImageUpdate={() => {}}
-                                                    onUpdateMealStatus={(status) => handleUpdateMealStatus(mealForThisCard?.plan_item_id, status, mealType, dateString, absoluteDayIndex)}
-                                                    isMobile={isMobileApp}
-                                                    mealIcon={mealTypeConfig?.icon}
-                                                    mealColor={mealTypeConfig?.color}
-                                                />
+                                        <EnhancedMealCard
+                                            meal={mealForThisCard}
+                                            mealType={mealType}
+                                            userId={userId}
+                                            session={session}
+                                            mealRatings={mealRatings}
+                                            setMealRatings={setMealRatings}
+                                            onGenerate={(mode) => handleGenerateOrSwapMeal(mealForThisCard, mealType, dateString, absoluteDayIndex, mode)}
+                                            onDelete={() => handleCardDeletion(mealForThisCard, mealType, dateString, absoluteDayIndex)}
+                                            onOpenLeftoversModal={() => {}}
+                                            onOpenCookingModal={handleOpenCookingModal}
+                                            onMealImageUpdate={handleMealImageUpdate} // Corrected line
+                                            onUpdateMealStatus={(status) => handleUpdateMealStatus(mealForThisCard?.plan_item_id, status, mealType, dateString, absoluteDayIndex)}
+                                            isMobile={isMobileApp}
+                                            mealIcon={mealTypeConfig?.icon}
+                                            mealColor={mealTypeConfig?.color}
+                                        />
                                         </motion.div>
                                         );
                                     })}
