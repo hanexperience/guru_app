@@ -145,6 +145,7 @@ function ShopProductCard({
             sizes="20vw"
             style={{ objectFit: 'contain' }}
             className="transition-all duration-300 drop-shadow-sm"
+            onError={(e) => e.currentTarget.src = 'images/placeholder.png'}
           />
         ) : (
           <div className={`w-full h-full ${isDark ? 'bg-gray-700' : 'bg-gray-100'} rounded-md flex items-center justify-center`}>

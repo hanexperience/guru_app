@@ -205,28 +205,38 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         return `${year}-${month}-${day}`;
     };
 
-    const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, mode) => {
-        if (isTrialUser && mealPlannerCredits < 1) {
-            toast.error("You don't have enough credits.");
-            return false;
-        }
+const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, mode) => {
+    if (isTrialUser && mealPlannerCredits < 1) {
+        toast.error("You don't have enough credits.");
+        return false;
+    }
 
-        const cardKey = `${mealType}-${dayIndex}`;
-        setLoadingStates(prev => ({ ...prev, [cardKey]: true }));
+    const cardKey = `${mealType}-${dayIndex}`;
+    setLoadingStates(prev => ({ ...prev, [cardKey]: true }));
 
-        const toastId = toast.loading(`✨ Finding your ideal ${mealType}...`);
+    const toastId = toast.loading(`✨ Finding your ideal ${mealType}...`);
 
-        try {
-            const startResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-rag-meal`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({
-                    userPreferences: { diet: userProfile.dietary_needs?.join(', '), calories: userGoals.target_calories, protein: userGoals.target_protein },
-                    pantryItems: pantryItems.map(p => p.name),
-                    mealType: mealType,
-                    planMode: mode,
-                })
-            });
+    try {
+        // --- FIX: Create a more detailed preferences object ---
+        const userPreferences = {
+            diet: userProfile.dietary_needs?.join(', '), // This can stay for general diet
+            calories: userGoals.target_calories,
+            protein: userGoals.target_protein,
+            cuisines: userProfile.meal_preferences || [], // Add cuisines
+            allergies: userProfile.food_allergies || [],   // Add allergies
+            cookingTime: userProfile.cooking_time || '',    // Add cooking time
+        };
+
+        const startResponse = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/generate-rag-meal`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+            body: JSON.stringify({
+                userPreferences: userPreferences, // Send the new, more detailed object
+                pantryItems: pantryItems.map(p => p.name),
+                mealType: mealType,
+                planMode: mode,
+            })
+        });
             if (startResponse.status !== 202) throw new Error("Failed to start meal generation.");
 
             const { jobId } = await startResponse.json();

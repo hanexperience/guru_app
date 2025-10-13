@@ -438,7 +438,7 @@ export default function MobileSideCart(props: MobileSideCartProps) {
       <motion.div layout className={`p-4 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
         <div className="flex items-start space-x-4">
           <div className="relative w-16 h-16 flex-shrink-0">
-            <Image src={imageUrl} alt={displayName} fill className="object-contain rounded-lg" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'}/>
+            <Image src={imageUrl} alt={displayName} fill className="object-contain rounded-lg" onError={(e) => e.currentTarget.src = '/images/placeholder.png'}/>
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="font-semibold text-sm leading-tight text-gray-900">{displayName}</h4>

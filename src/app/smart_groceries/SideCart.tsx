@@ -903,8 +903,14 @@ async function onApplyAll() {
       <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className={`p-4 rounded-xl border shadow-sm hover:shadow-md transition-all duration-200 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
         <div className="flex items-start space-x-4">
           <div className="relative w-20 h-20 flex-shrink-0">
-            <Image src={imageUrl} alt={displayName} fill className="object-contain rounded-lg" onError={(e) => e.currentTarget.src = '/api/placeholder/200/200'}/>
-          </div>
+            <Image 
+              src={imageUrl} 
+              alt={displayName} 
+              fill 
+              className="object-contain rounded-lg" 
+              onError={(e) => e.currentTarget.src = '/images/placeholder.png'}
+            />
+                      </div>
           <div className="flex-1 min-w-0">
             <h4 className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>{displayName}</h4>
             
