@@ -109,41 +109,53 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [unavailableProductIds, setUnavailableProductIds] = useState<Set<string>>(new Set());
   const [priceAnalysis, setPriceAnalysis] = useState<Record<number, PriceAnalysis>>({});
 
-const allProductsForCart: GroceryItem[] = useMemo(() => { 
-      const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => { 
-          if (typeof p.db_id !== 'number') return null; 
-          const price = typeof p.price === 'number' ? p.price : 0; 
-          return { 
-              // FIX: Use p.db_id as the canonical ID
-              id: p.db_id, 
-              db_id: p.db_id, // Ensure both ID properties are set for clarity
-              item_name: p.product_name ?? 'Unknown', 
-              price, 
-              category: p.category_path ?? 'Shop', 
-              image_url: p.image_url ?? undefined, 
-              woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined, 
-              coles_product_id: p.vendor === 'coles' ? p.id : undefined, 
-              vendor: p.vendor, 
-              prices: { 
-                  woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [], 
-                  coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : [] 
-              }, 
-              was_price: p.was_price ?? undefined 
-          }; 
-      }).filter((item): item is GroceryItem => item !== null); 
-      
-      const uniqueMap: Record<number, GroceryItem> = {}; 
-      [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts].forEach(item => { 
-          // Use a consistent, canonical ID for all items.
-          const canonicalId = item.db_id || item.id;
-          if (canonicalId) { 
-              const existing = uniqueMap[canonicalId] || {}; 
-              uniqueMap[canonicalId] = { ...existing, ...item }; 
-          } 
-      }); 
-      return Object.values(uniqueMap); 
-}, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
+const allProductsForCart: GroceryItem[] = useMemo(() => {
+    const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => {
+        if (typeof p.db_id !== 'number') return null;
+        const price = typeof p.price === 'number' ? p.price : 0;
+        return {
+            id: p.db_id,
+            db_id: p.db_id,
+            item_name: p.product_name ?? 'Unknown',
+            price,
+            category: p.category_path ?? 'Shop',
+            image_url: p.image_url ?? undefined,
+            woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined,
+            coles_product_id: p.vendor === 'coles' ? p.id : undefined,
+            vendor: p.vendor,
+            prices: {
+                woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [],
+                coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : []
+            },
+            was_price: p.was_price ?? undefined
+        };
+    }).filter((item): item is GroceryItem => item !== null);
+    
+    // --- THIS LOGIC IS NOW FIXED ---
+    const uniqueMap = new Map<number, GroceryItem>();
+    const allSources = [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts];
 
+    for (const item of allSources) {
+        const canonicalId = item.db_id || item.id;
+        if (canonicalId && typeof canonicalId === 'number') {
+            // Only add the item if its ID isn't already in the map
+            if (!uniqueMap.has(canonicalId)) {
+                uniqueMap.set(canonicalId, item);
+            } else {
+                 // Add the same warning here for consistency
+                 const existingItem = uniqueMap.get(canonicalId);
+                 if (existingItem?.item_name !== item.item_name) { // Only log if names are different
+                    console.warn(
+                        `[DEBUG] ID Collision Detected in CartContext for ID: ${canonicalId}.`,
+                        `\n  - Existing Item: "${existingItem?.item_name}"`,
+                        `\n  - Conflicting Item: "${item.item_name}"`
+                    );
+                 }
+            }
+        }
+    }
+    return Array.from(uniqueMap.values());
+}, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
 
   // --- (All useEffects remain the same) ---
   useEffect(() => {

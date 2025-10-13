@@ -304,7 +304,16 @@ export default function EnhancedMealCard(props: Props) {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       className="cursor-pointer group bg-white backdrop-blur-sm border border-gray-200/60 rounded-3xl shadow-lg hover:shadow-xl transition-shadow duration-300 overflow-hidden h-full relative"
-      onClick={() => onOpenCookingModal(meal)} // This should now work correctly
+        onClick={(e: React.MouseEvent<HTMLDivElement>) => {
+            // Check if the clicked element (or any of its parents) is a button.
+            // If it is, we ignore the click and do nothing.
+            if ((e.target as HTMLElement).closest('button')) {
+            return;
+            }
+            // Otherwise, it's a click on the main card body, so we open the modal.
+            onOpenCookingModal(meal);
+
+  }}
     >
       {isLoadingCard && (
         <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-50 rounded-3xl">

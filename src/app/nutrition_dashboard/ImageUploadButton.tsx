@@ -16,9 +16,9 @@ interface ImageUploadButtonProps {
 export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, setIsLoading, variant = 'card' }: ImageUploadButtonProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleButtonClick = () => {
-    fileInputRef.current?.click();
-  };
+const handleButtonClick = () => {
+  fileInputRef.current?.click();
+};
 
 const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -84,11 +84,15 @@ const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
+        onClick={(e) => e.stopPropagation()} // <-- ADD THIS LINE
         accept="image/*"
         className="hidden"
       />
       <motion.button
-        onClick={handleButtonClick}
+          onClick={(e) => {
+          e.stopPropagation();
+          handleButtonClick();
+        }}
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         disabled={isLoading}

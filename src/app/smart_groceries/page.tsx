@@ -878,20 +878,38 @@ const handleChangeViewMode = (newMode: AppViewMode) => {
       return newState;
     });
   };
-  const useFlattenAndDedupe = (sourceData: GroceriesData) => useMemo(() => {
-    const allItems = Object.values(sourceData ?? {}).flat().filter((item): item is GroceryItem => !!item?.id && (item.price ?? 0) > 0 && !(item as any).availability?.toLowerCase()?.includes('unavailable'));
-    const uniqueItems = new Map<string, GroceryItem>();
-    for (const item of allItems) {
-      const key = normalizeName(item.item_name);
-      if (!key) continue;
-      const existing = uniqueItems.has(key) ? uniqueItems.get(key)! : {};
-      uniqueItems.set(key, { ...existing, ...item, was_price: item.was_price !== undefined ? item.was_price : existing.was_price, save_amount: item.save_amount !== undefined ? item.save_amount : existing.save_amount });
-    }
-    return Array.from(uniqueItems.values());
-  }, [sourceData]);
 
-  const predictedItemsFlat = useFlattenAndDedupe(groceries);
-  const orderedItemsFlat = useFlattenAndDedupe(orderedGroceries);
+const useFlattenAndDedupeById = (sourceData: GroceriesData) => useMemo(() => {
+    const allItems = Object.values(sourceData ?? {}).flat();
+    const uniqueMap = new Map<number, GroceryItem>();
+    
+    for (const item of allItems) {
+        const canonicalId = item.db_id || item.id;
+
+        if (canonicalId && typeof canonicalId === 'number' && (item.price ?? 0) > 0) {
+            // --- THIS IS THE FIX ---
+            // Only add the item to the map if its ID doesn't already exist.
+            if (!uniqueMap.has(canonicalId)) {
+                uniqueMap.set(canonicalId, item);
+            } else {
+                // --- THIS IS THE DEBUG WARNING ---
+                // If an ID collision is found, log it to the console.
+                const existingItem = uniqueMap.get(canonicalId);
+                console.warn(
+                    `[DEBUG] ID Collision Detected in page.tsx for ID: ${canonicalId}.`,
+                    `\n  - Existing Item: "${existingItem?.item_name}"`,
+                    `\n  - Conflicting Item: "${item.item_name}"`,
+                    `\n  Keeping the first item found.`
+                );
+            }
+        }
+    }
+    return Array.from(uniqueMap.values());
+}, [sourceData]);
+
+// The rest of the file remains the same...
+const predictedItemsFlat = useFlattenAndDedupeById(groceries);
+const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
 
   const handleShowPriceHistory = useCallback(async (productId: number, productName: string) => {
     setIsHistoryModalOpen(true);
