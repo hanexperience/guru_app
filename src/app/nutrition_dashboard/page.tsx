@@ -4,9 +4,9 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import toast from 'react-hot-toast';
-
+import { useRouter, usePathname } from "next/navigation"; 
 // Import your components
-import Sidebar from "../components/Sidebar";
+import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import NavBar from "../components/Header";
 import PantryAndMealPlanner from './PantryAndMealPlanner';
 import GoalsAndPreferencesModal from '../components/GoalsAndPreferencesModal';
@@ -28,7 +28,7 @@ function HealthNutritionDashboard() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
   const { isLoading: isUserDataLoading, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt, theme, toggleTheme } = useUserData();
   const { isLoading: areCreditsLoading } = useCredits(); // <-- ADD THIS LINE
-
+  const pathname = usePathname();
   // State for the dashboard ONLY
   const [mealPlan, setMealPlan] = useState({});
   const [isPlanLoading, setIsPlanLoading] = useState(true);
@@ -36,7 +36,9 @@ function HealthNutritionDashboard() {
   const [userProfile, setUserProfile] = useState(null);
   const [pantryItems, setPantryItems] = useState([]);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
-  
+  const [isCreator, setIsCreator] = useState(false); // ✅ ADDED: State to check for creator status
+
+  const [pageTitle, setPageTitle] = useState('Dashboard');
 const refreshMealPlan = useCallback(async () => {
   if (!userId || !session?.access_token) return;
 
@@ -103,11 +105,34 @@ const refreshMealPlan = useCallback(async () => {
       setIsGoalsModalOpen(false);
   };
 
+  useEffect(() => {
+    // This effect determines if the user is a creator to show the correct nav items
+    const checkCreatorStatus = async () => {
+      if (userId) {
+        const { data } = await supabase
+          .from('creators')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .single();
+        setIsCreator(data?.is_verified || false);
+      }
+    };
+    checkCreatorStatus();
+  }, [userId]);
+
+  useEffect(() => {
+    // This effect finds the current page title from the nav items
+    const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
+    const currentPage = allNavItems.find(item => pathname.startsWith(item.href));
+    setPageTitle(currentPage ? currentPage.label : 'Dashboard');
+  }, [pathname, isCreator]);
+
+
 
  return (
     // ✅ --- CHANGE IS HERE --- ✅
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen safe-area-padding`}>
-      <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
+      <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
       {/* NOTE: Since NavBar is a fixed element, you must ALSO add 'safe-area-padding' 
         to the root nav element inside your Header.tsx component for this to work correctly.
       */}

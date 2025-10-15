@@ -15,7 +15,7 @@ import {
   Calendar,
   Salad,
   ChevronRight,
-  Crown, // Import the Crown icon
+  Crown,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
@@ -41,24 +41,19 @@ interface SidebarProps {
   trialEndsAt?: string | null;
 }
 
-
-const creatorNavItem = {
+export const creatorNavItem = {
   icon: <Crown size={24} />,
   label: 'Creator Hub',
   href: '/creator',
   description: 'Manage recipes & earnings'
 };
-const navItems = [
+export const navItems = [
   { icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
   { icon: <ShoppingCart size={24} />, label: 'My Grocery Hub', href: '/smart_groceries', description: 'Smart shopping lists' },
   { icon: <Calendar size={24} />, label: 'Prep & Plate', href: '/nutrition_dashboard', description: 'Meal planning & nutrition' },
   { icon: <Salad size={24} />, label: 'My Cookbook', href: '/cookbook', description: 'A social cooking experience' },
-  // { icon: <Gift size={24} />, label: 'Rewards', href: '/rewards', description: 'Earn points & rewards' },
   { icon: <Receipt size={24} />, label: 'Insights', href: '/journeypage', description: 'Track your journey' }
 ];
-
-// Define the creator-specific nav item
-
 
 export default function Sidebar({
   theme,
@@ -78,10 +73,9 @@ export default function Sidebar({
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete || false);
-  
-  // FIX: Added state to track if the user is a verified creator
   const [isCreator, setIsCreator] = useState(false);
 
+  // ... (Your useEffect hooks remain the same)
   useEffect(() => {
     const fetchUserData = async () => {
         const { data: { session } } = await supabase.auth.getSession();
@@ -89,7 +83,6 @@ export default function Sidebar({
 
         const userId = session.user.id;
 
-        // Fetch user info and creator status in parallel
         const [userPromise, creatorPromise, invoiceCountPromise] = [
             supabase
                 .from('users')
@@ -111,15 +104,14 @@ export default function Sidebar({
 
         if (userError) console.error("Error fetching user info for sidebar:", userError.message);
         if (creatorError) console.error("Error fetching creator status for sidebar:", creatorError.message);
-        
+
         if (userInfo) {
             setUserNickname(userInfo.user_nickname ?? '');
             setSubscriptionStatus(userInfo.subscription_status || null);
             setTrialEndsAt(userInfo.trial_ends_at || null);
             setOnboardingComplete(userInfo.onboarding_complete || false);
         }
-        
-        // FIX: Set creator status based on fetched data
+
         if (creatorInfo && creatorInfo.is_verified) {
             setIsCreator(true);
         }
@@ -127,7 +119,7 @@ export default function Sidebar({
         const count = invoiceCountRes.count ?? 0;
         setHasUploadedInvoices(count > 0);
     };
-    
+
     fetchUserData();
   }, []);
 
@@ -141,6 +133,7 @@ export default function Sidebar({
       setDaysLeft(null);
     }
   }, [subscriptionStatus, trialEndsAt]);
+
 
   const getUserStatusText = () => {
     if (subscriptionStatus === 'active') {
@@ -184,13 +177,12 @@ export default function Sidebar({
       onClose();
     }
   };
-  
+
   const isFeatureLocked = (href: string) => {
     if (href === '/dashboard') return false;
     return !onboardingComplete;
   };
 
-  // Combine regular nav items with the creator item if applicable
   const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
 
   if (isMobileView) {
@@ -203,12 +195,12 @@ export default function Sidebar({
           backgroundColor:
             theme === 'dark'
               ? 'rgba(17, 24, 39, 0.95)'
-              // FIX: Corrected typo for light theme transparency
               : 'rgba(255, 255, 255, 0.95)',
         }}
         >
         <div className="flex flex-col h-full">
           <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+            {/* ... (header content is the same) */}
             <div className="flex items-center space-x-4">
               <div className="w-12 h-12">
                 <AnimatedLogo/>
@@ -229,6 +221,7 @@ export default function Sidebar({
           <div className="flex-1 overflow-y-auto px-4 py-6">
             <nav className="space-y-3">
               {allNavItems.map((item) => {
+                // ... (nav item mapping is the same)
                 const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
                 const disabled = isFeatureLocked(item.href);
 
@@ -277,7 +270,7 @@ export default function Sidebar({
                             : 'text-gray-600'
                       })}
                     </div>
-                    
+
                     <div className="flex-1 min-w-0">
                       <h3 className={`
                         text-lg font-semibold
@@ -319,6 +312,13 @@ export default function Sidebar({
                 );
               })}
             </nav>
+
+            {/* ✅ MOVED: Beta text is now under the nav items in the scrollable area */}
+            <div className="mt-8 text-center">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                    We are currently in Beta
+                </p>
+            </div>
           </div>
         </div>
       </motion.div>
@@ -334,7 +334,7 @@ export default function Sidebar({
     <motion.div
       initial={{ x: -100, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      className="w-64 h-full backdrop-blur-md border-r"
+      className="w-64 h-full backdrop-blur-md border-r" // ✅ REMOVED: flex flex-col
       style={{
         backgroundColor:
           theme === 'dark'
@@ -344,16 +344,22 @@ export default function Sidebar({
       }}
     >
       <div className="p-4">
-        <div className="flex items-center mb-8">
-          <div className="flex items-center space-x-4 w-full">
-        <div className="flex-shrink-0 w-8 h-8">
-          <AnimatedLogo />
+        <div className="flex items-center mb-6"> 
+            <div className="flex items-center space-x-4 w-full">
+                <div className="flex-shrink-0 w-8 h-8">
+                <AnimatedLogo />
+                </div>
+                <div className="flex flex-col justify-center min-w-0">
+                <p className="font-medium truncate">{userNickname || "Guest"}</p>
+                {getUserStatusText()}
+                </div>
+            </div>
         </div>
-        <div className="flex flex-col justify-center min-w-0">
-          <p className="font-medium truncate">{userNickname || "Guest"}</p>
-          {getUserStatusText()}
-        </div>
-          </div>
+
+        <div className="mb-4 text-center">
+            <span className="text-[10px] font-medium uppercase tracking-wide text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full">
+               We are currently in Beta
+            </span>
         </div>
 
         <nav className="space-y-1">
@@ -406,40 +412,42 @@ export default function Sidebar({
         </nav>
 
         {pathname === '/smart_groceries' && stats && (
-          <div className="mt-8 p-3 ">
-            <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
-            <div className="space-y-3">
-              <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
-                <p className={`${statLabelClasses} text-gray-700`}>Total Items</p>
-                <p className={statValueClasses}>{stats.totalItems}</p>
-              </div>
-              <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
-                <p className={`${statLabelClasses} text-gray-700`}>Total Price</p>
-                <p className={`${statValueClasses} text-green-400 `}>
-                  ${stats.totalPrice.toFixed(2)}
-                </p>
-              </div>
+            // ... (stats section is the same)
+            <div className="mt-8 p-3 ">
+                <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>
+                <div className="space-y-3">
+                <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
+                    <p className={`${statLabelClasses} text-gray-700`}>Total Items</p>
+                    <p className={statValueClasses}>{stats.totalItems}</p>
+                </div>
+                <div className={`${statCardClasses} bg-gradient-to-r from-emerald-100 to-teal-100`}>
+                    <p className={`${statLabelClasses} text-gray-700`}>Total Price</p>
+                    <p className={`${statValueClasses} text-green-400 `}>
+                    ${stats.totalPrice.toFixed(2)}
+                    </p>
+                </div>
 
-              {stats.currentSessionSavings > 0 && (
-                <div className={`${statCardClasses} bg-gradient-to-r from-lime-100 to-green-100`}>
-                    <p className={`${statLabelClasses} text-gray-700`}>Session Savings</p>
-                    <p className={`${statValueClasses} text-lime-600`}>
-                      ${stats.currentSessionSavings.toFixed(2)}
-                    </p>
+                {stats.currentSessionSavings > 0 && (
+                    <div className={`${statCardClasses} bg-gradient-to-r from-lime-100 to-green-100`}>
+                        <p className={`${statLabelClasses} text-gray-700`}>Session Savings</p>
+                        <p className={`${statValueClasses} text-lime-600`}>
+                        ${stats.currentSessionSavings.toFixed(2)}
+                        </p>
+                    </div>
+                )}
+                {totalLifetimeSavings > 0 && (
+                    <div className={`${statCardClasses} bg-gradient-to-r from-cyan-100 to-blue-100`}>
+                        <p className={`${statLabelClasses} text-gray-700`}>Estimated Savings</p>
+                        <p className={`${statValueClasses} text-cyan-600`}>
+                        ${totalLifetimeSavings.toFixed(2)}
+                        </p>
+                    </div>
+                )}
                 </div>
-              )}
-              {totalLifetimeSavings > 0 && (
-                <div className={`${statCardClasses} bg-gradient-to-r from-cyan-100 to-blue-100`}>
-                    <p className={`${statLabelClasses} text-gray-700`}>Estimated Savings</p>
-                    <p className={`${statValueClasses} text-cyan-600`}>
-                      ${totalLifetimeSavings.toFixed(2)}
-                    </p>
-                </div>
-              )}
             </div>
-          </div>
         )}
       </div>
+      {/* ✅ REMOVED: Beta notice from the bottom of the desktop sidebar */}
     </motion.div>
   );
 }

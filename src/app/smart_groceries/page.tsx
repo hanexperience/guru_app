@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useRouter, usePathname } from "next/navigation";
 import { Inbox, Scale, RefreshCw, ShoppingCart  } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext"; 
@@ -10,7 +11,7 @@ import Image from 'next/image';
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import NavBar from "../components/Header";
-import Sidebar from "../components/Sidebar"; 
+import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import EnhancedControls from "../components/EnhancedControls";
 import ShopProductsSection, { Vendor, ApiCategory, ShopProduct } from './ShopProductsSection';
@@ -171,7 +172,9 @@ export default function SmartGroceries() {
   const [hasPendingInvoices, setHasPendingInvoices] = useState(false);
   const pollerRef = useRef<NodeJS.Timeout | null>(null);
   const isFirstCheck = useRef(true);
-
+  const [pageTitle, setPageTitle] = useState('Dashboard');
+  const pathname = usePathname(); //
+  const [isCreator, setIsCreator] = useState(false); // ✅ ADDED: State to check for creator status
   const handleSyncSuccess = useCallback(() => {
     // --- FIX: Set the flag in localStorage when sync starts ---
     localStorage.setItem('invoices_processing', 'true');
@@ -339,6 +342,27 @@ export default function SmartGroceries() {
     }
   }, [isMobile, viewMode, sessionLoading]);
 
+  useEffect(() => {
+    // This effect determines if the user is a creator to show the correct nav items
+    const checkCreatorStatus = async () => {
+      if (userId) {
+        const { data } = await supabase
+          .from('creators')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .single();
+        setIsCreator(data?.is_verified || false);
+      }
+    };
+    checkCreatorStatus();
+  }, [userId]);
+
+  useEffect(() => {
+    // This effect finds the current page title from the nav items
+    const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
+    const currentPage = allNavItems.find(item => pathname.startsWith(item.href));
+    setPageTitle(currentPage ? currentPage.label : 'Dashboard');
+  }, [pathname, isCreator]);
 
 
   useEffect(() => {
@@ -1136,7 +1160,7 @@ const allAvailableCategories = useMemo(() => {
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
       <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} />
-      <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
+      <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
       <PriceHistoryModal isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productName={selectedProductForHistory?.name || ''} history={historyData} isLoading={isHistoryLoading} theme={theme} />
       
             <InvoiceSyncManager 

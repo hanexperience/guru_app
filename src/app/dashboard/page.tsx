@@ -2,11 +2,11 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   Award, ShoppingBasket, CookingPot, Zap
 } from "lucide-react";
-import Sidebar from "../components/Sidebar";
+import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import NavBar from "../components/Header";
 import PriceAlerts, { type PriceAlert } from "../components/PriceAlerts";
 import { useCart } from "@/contexts/CartContext";
@@ -101,12 +101,14 @@ export default function Dashboard() {
   const [rewardPoints, setRewardPoints] = useState(null);
   const [loadingPoints, setLoadingPoints] = useState(true);
   const trialActivatedRef = useRef(false);
+  const pathname = usePathname();
   const [experiences, setExperiences] = useState([]);
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
   const [userLocation, setUserLocation] = useState(null);
   const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
-  
+   const [pageTitle, setPageTitle] = useState('Dashboard');
+    const [isCreator, setIsCreator] = useState(false);
   // Conditionally set upCompleted based on mobile vs desktop
   const setupCompleted = isMobileApp
     ? onboardingComplete
@@ -213,6 +215,28 @@ export default function Dashboard() {
         activateTrial();
     }
   }, [isSetupLoading, userId, session, setupCompleted, subscriptionStatus]);
+
+  useEffect(() => {
+    // This effect determines if the user is a creator to show the correct nav items
+    const checkCreatorStatus = async () => {
+      if (userId) {
+        const { data } = await supabase
+          .from('creators')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .single();
+        setIsCreator(data?.is_verified || false);
+      }
+    };
+    checkCreatorStatus();
+  }, [userId]);
+
+  useEffect(() => {
+    // This effect finds the current page title from the nav items
+    const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
+    const currentPage = allNavItems.find(item => pathname.startsWith(item.href));
+    setPageTitle(currentPage ? currentPage.label : 'Dashboard');
+  }, [pathname, isCreator]);
 
   useEffect(() => {
     if (isMobileApp) {
@@ -335,6 +359,7 @@ export default function Dashboard() {
         toggleTheme={toggleTheme}
         subscriptionStatus={subscriptionStatus}
         trialEndsAt={trialEndsAt}
+        title={pageTitle} 
       />
       <div className="flex h-screen pt-16">
         <div className="hidden lg:block">

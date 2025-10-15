@@ -33,9 +33,10 @@ interface NavBarProps {
   toggleTheme: () => void;
   subscriptionStatus: string | null;
   trialEndsAt: string | null;
+  title: string; // Add this line
 }
 
-export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt }: NavBarProps) {
+export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt, title }: NavBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { toggleCart, selectedItems, currentSessionSavings } = useCart();
@@ -241,10 +242,10 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             className="hidden lg:block text-xl font-bold"
+            style={{ color: '#2bff88' }}
           >
-            Dashboard
+            {title || 'Dashboard'}
           </motion.div>
-
           <div className="lg:hidden flex-grow"></div>
 
           <div className="flex items-center space-x-2 sm:space-x-4">

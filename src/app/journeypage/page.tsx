@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useRouter, usePathname } from "next/navigation";
 import {
   FileText,
   ChevronDown,
@@ -24,7 +25,7 @@ import {
 // --- Component & Hook Imports ---
 import { supabase } from "@/lib/supabaseClient";
 import useSupabaseSession from "@/lib/useSupabaseSession";
-import Sidebar from "../components/Sidebar";
+import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar"; 
 import NavBar from "../components/Header";
 import { API_URL } from '@/lib/config';
 
@@ -422,8 +423,9 @@ const WrapUpDetailModal = ({ isOpen, onClose, data }: { isOpen: boolean; onClose
 
 // --- Main Component ---
 export default function JourneyPage() {
-  const { session, loading: sessionLoading } = useSupabaseSession();
+  const { userId, session, loading: sessionLoading } = useSupabaseSession();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const pathname = usePathname(); 
   const [pastWrapUps, setPastWrapUps] = useState<PastWrapUp[]>([]);
   const [savedListItems, setSavedListItems] = useState<{ item_name: string; quantity: number }[]>([]);
   const [selectedWrapUp, setSelectedWrapUp] = useState<PastWrapUp | null>(null);
@@ -434,7 +436,9 @@ export default function JourneyPage() {
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('');
+  const [isCreator, setIsCreator] = useState(false); 
 
+  const [pageTitle, setPageTitle] = useState('Dashboard');
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
     setTheme(savedTheme);
@@ -446,6 +450,27 @@ export default function JourneyPage() {
   }, [theme]);
   
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
+
+  useEffect(() => {
+    const checkCreatorStatus = async () => {
+      if (userId) {
+        const { data } = await supabase
+          .from('creators')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .single();
+        setIsCreator(data?.is_verified || false);
+      }
+    };
+    checkCreatorStatus();
+  }, [userId]);
+
+  useEffect(() => {
+    // This effect finds the current page title from the nav items
+    const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
+    const currentPage = allNavItems.find(item => pathname.startsWith(item.href));
+    setPageTitle(currentPage ? currentPage.label : 'Dashboard');
+  }, [pathname, isCreator]);
 
   useEffect(() => {
     if (!session?.access_token) {
@@ -529,6 +554,7 @@ export default function JourneyPage() {
         toggleTheme={toggleTheme}
         subscriptionStatus={subscriptionStatus}
         trialEndsAt={trialEndsAt}
+        title={pageTitle} 
       />
 
       <div className="flex h-screen pt-16">

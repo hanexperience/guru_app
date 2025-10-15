@@ -10,6 +10,7 @@ import CookingModal from '../components/CookingModal';
 import { useUserData } from "@/contexts/UserDataContext";
 import CustomLoader from '../components/CustomLoader';
 import { Session } from '@supabase/supabase-js'; 
+import { useRouter, usePathname } from "next/navigation"; 
 
 // Interfaces
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; author: { id: string; user_id: string; nickname: string; avatar_url: string; isVerified?: boolean; }; }
