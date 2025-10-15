@@ -233,7 +233,8 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
 
   return (
     <>
-      <nav className="fixed top-0 w-full backdrop-blur-md z-40" style={{
+      {/* ✅ CHANGE HERE: Added safe-area-padding class */}
+      <nav className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding" style={{
         backgroundColor: theme === "dark" ? "rgba(17,24,39,0.75)" : "rgba(255,255,255,0.75)",
         borderBottom: `1px solid ${theme === 'dark' ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.75)'}`
       }}>
@@ -378,7 +379,8 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         </div>
       </nav>
 
-      <nav className="lg:hidden fixed bottom-0 w-full border-t z-40"
+      {/* ✅ CHANGE HERE: Added safe-area-padding class */}
+      <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding"
         style={{
           backgroundColor: theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(255, 255, 255)',
           borderColor: theme === 'dark' ? 'rgb(55, 65, 81)' : 'rgb(229, 231, 235)',

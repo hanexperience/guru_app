@@ -105,8 +105,12 @@ const refreshMealPlan = useCallback(async () => {
 
 
  return (
-    <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen`}>
+    // ✅ --- CHANGE IS HERE --- ✅
+    <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen safe-area-padding`}>
       <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
+      {/* NOTE: Since NavBar is a fixed element, you must ALSO add 'safe-area-padding' 
+        to the root nav element inside your Header.tsx component for this to work correctly.
+      */}
       <div className="flex h-screen pt-16">
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userNickname} onboardingComplete={onboardingComplete} stats={{}} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
