@@ -418,6 +418,12 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         </div>
       </nav>
 
+      <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] w-full flex justify-center items-center pointer-events-none">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-2 py-1 rounded-full pointer-events-auto shadow-md">
+          We are currenlty in Beta
+        </span>
+      </div>
+
       <UpgradePopup
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}

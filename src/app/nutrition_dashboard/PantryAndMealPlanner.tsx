@@ -84,8 +84,7 @@ interface ShoppingListTabProps {
 // =================================================================
 // MAIN MEAL PLAN TAB
 // =================================================================
-function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal, setShowUpgradePopup, isGenerateModalOpen, setIsGenerateModalOpen, onClearPlan }) {
-    const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
+function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal, setShowUpgradePopup, isGenerateModalOpen, setIsGenerateModalOpen, onClearPlan, planMode, setPlanMode }) {
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
     const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
     const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
@@ -329,7 +328,6 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         }
     };
 
-
     const handleOpenLeftoversModal = (sourceMeal) => {
         setLeftoverSourceMeal(sourceMeal);
         setIsLeftoversModalOpen(true);
@@ -432,9 +430,14 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                         <button onClick={onOpenGoalsModal} className="w-full bg-white border border-gray-200 text-blue-600 font-semibold px-4 py-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
                             <Award size={16} /> Goals & Preferences
                         </button>
-                        <button onClick={() => setIsGenerateModalOpen(true)} className="w-full bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
-                            <RefreshCw size={16} /> Generate Plan
-                        </button>
+                        <div className="flex items-center gap-2">
+                           <button onClick={() => setIsGenerateModalOpen(true)} className="w-full bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                               <RefreshCw size={16} /> Generate
+                           </button>
+                           <button onClick={onClearPlan} className="flex-shrink-0 h-full px-4 py-3 bg-red-500 text-white rounded-lg shadow-md hover:bg-red-600 transition-all">
+                               <Trash2 size={16} />
+                           </button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -661,7 +664,8 @@ export default function PantryAndMealPlanner(props: Props) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0); 
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
-
+  const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
+  
   const { isTrialUser, mealPlannerCredits, isLoading: isCreditsLoading, trialEndsAt } = useCredits();
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -727,6 +731,23 @@ export default function PantryAndMealPlanner(props: Props) {
       }
       props.onPlanUpdate();
   };
+  
+  const handleClearPlan = async () => {
+    if (window.confirm("Are you sure you want to delete your entire meal plan for this week? This cannot be undone.")) {
+      const toastId = toast.loading("Clearing your meal plan...");
+      try {
+          const response = await fetch(`${API_URL}/clear-meal-plan`, {
+              method: 'POST',
+              headers: { 'Authorization': `Bearer ${props.session.access_token}` },
+          });
+          if (!response.ok) throw new Error("Failed to clear plan.");
+          toast.success("Meal plan cleared!", { id: toastId });
+          props.onPlanUpdate();
+      } catch (error) {
+          toast.error("Could not clear the meal plan.", { id: toastId });
+      }
+    }
+  };
 
   useEffect(() => {
     const calculateAndFetchShoppingList = async () => {
@@ -790,23 +811,6 @@ export default function PantryAndMealPlanner(props: Props) {
 
   if (!isClient) return null;
 
-    const handleClearPlan = async () => {
-    if (window.confirm("Are you sure you want to delete your entire meal plan for this week? This cannot be undone.")) {
-      const toastId = toast.loading("Clearing your meal plan...");
-      try {
-          const response = await fetch(`${API_URL}/clear-meal-plan`, {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${props.session.access_token}` },
-          });
-          if (!response.ok) throw new Error("Failed to clear plan.");
-          toast.success("Meal plan cleared!", { id: toastId });
-          props.onPlanUpdate();
-      } catch (error) {
-          toast.error("Could not clear the meal plan.", { id: toastId });
-      }
-    }
-  };
-
   const MobileLayout = () => (
       <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
           <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm">
@@ -862,9 +866,11 @@ export default function PantryAndMealPlanner(props: Props) {
                     setCurrentDayIndex={setCurrentDayIndex} 
                     onOpenGoalsModal={props.onOpenGoalsModal}
                     setShowUpgradePopup={setShowUpgradePopup}
-                    isGenerateModalOpen={isGenerateModalOpen} 
+                    isGenerateModalOpen={isGenerateModalOpen}
                     setIsGenerateModalOpen={setIsGenerateModalOpen}
                     onClearPlan={handleClearPlan}
+                    planMode={planMode}
+                    setPlanMode={setPlanMode}
                   />               
               </div>
               <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
@@ -893,14 +899,22 @@ export default function PantryAndMealPlanner(props: Props) {
           
           {activeTab === 'Meal Plan' && (
             <>
-                        <div className="flex flex-col justify-center items-center gap-4 mb-2 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
-                            <div className="flex flex-row justify-center items-center gap-2">
-                                <button onClick={props.onOpenGoalsModal} title="Edit Goals & Preferences" className="bg-white border border-gray-300 text-gray-600 font-semibold px-4 py-2 rounded-lg hover:bg-gray-100 hover:text-blue-500 transition-all flex items-center gap-2">
-                                    <Award size={16} /> Preferences
-                                </button>
-                                <button onClick={() => setIsGenerateModalOpen(true)} title="Generate a New Plan" className="bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-2 rounded-lg hover:shadow-lg transition-all flex items-center gap-2">
-                                    <RefreshCw size={16} /> Generate Plan
-                                </button>
+              <div className="flex flex-row justify-between items-center gap-4 mb-2 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
+                   <div className="p-1 bg-gray-200/80 rounded-lg flex">
+                       <button onClick={() => setPlanMode('pantry')} className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600 hover:bg-white/50'}`}>
+                           <Zap size={16} /> Use Pantry
+                       </button>
+                       <button onClick={() => setPlanMode('preference')} className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600 hover:bg-white/50'}`}>
+                           <Sparkles size={16} /> Ideal Week
+                       </button>
+                   </div>
+                   <div className="flex-shrink-0 flex items-center gap-2">
+                       <button onClick={props.onOpenGoalsModal} title="Edit Goals & Preferences" className="bg-white border border-gray-300 text-gray-600 font-semibold px-4 py-2 rounded-lg hover:bg-gray-100 hover:text-blue-500 transition-all flex items-center gap-2">
+                           <Award size={16} /> Preferences
+                       </button>
+                       <button onClick={() => setIsGenerateModalOpen(true)} title="Generate a New Plan" className="bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-2 rounded-lg hover:shadow-lg transition-all flex items-center gap-2">
+                           <RefreshCw size={16} /> Generate Plan
+                       </button>
                                 <button
                                     onClick={handleClearPlan}
                                     title="Clear Entire Plan"
@@ -908,9 +922,8 @@ export default function PantryAndMealPlanner(props: Props) {
                                 >
                                     <Trash2 size={16} />
                                 </button>
-                            </div>
-                        </div>
-
+                   </div>
+              </div>
               {isCreditsLoading ? (
                   <div className="text-center text-xs text-gray-400 p-2">Checking credits...</div>
               ) : (
@@ -945,9 +958,11 @@ export default function PantryAndMealPlanner(props: Props) {
                     setCurrentDayIndex={setCurrentDayIndex} 
                     onOpenGoalsModal={props.onOpenGoalsModal}
                     setShowUpgradePopup={setShowUpgradePopup}
-                    isGenerateModalOpen={isGenerateModalOpen} // ✅ ADDED: Pass state down
+                    isGenerateModalOpen={isGenerateModalOpen}
                     setIsGenerateModalOpen={setIsGenerateModalOpen}
                     onClearPlan={handleClearPlan}
+                    planMode={planMode}
+                    setPlanMode={setPlanMode}
                   />
               </div>
               <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
