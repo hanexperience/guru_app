@@ -8,7 +8,8 @@ import { supabase } from "@/lib/supabaseClient";
 import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
-  ListChecks, Salad, Backpack, User, BookOpenText, Crown // FIX: Import Crown icon
+  ListChecks, Salad, Backpack, User, BookOpenText, Crown,
+  Megaphone // ✅ ADDED: Import feedback icon
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -16,10 +17,11 @@ import UpgradePopup from './UpgradePopup';
 import { loadStripe } from "@stripe/stripe-js";
 import { API_URL } from '@/lib/config';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
-import { MessageSquare } from 'lucide-react';
+// import { MessageSquare } from 'lucide-react'; // Already imported, just for reference
 import { useChat } from "@/contexts/ChatContext";
 import { Browser } from '@capacitor/browser';
 import toast from 'react-hot-toast';
+import FeedbackPopup from './FeedbackPopup'; // ✅ ADDED: Import the new popup
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -45,11 +47,12 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [listCount, setListCount] = useState(0);
   const { toggleChat } = useChat();
   const [isRedirecting, setIsRedirecting] = useState(false);
-  
-  // FIX: Added state to track if the user is a verified creator
   const [isCreator, setIsCreator] = useState(false);
+  
+  // ✅ ADDED: State to manage the feedback popup
+  const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
 
-  // FIX: useEffect to check the user's creator status
+  // ... (the rest of your useEffects and functions remain unchanged)
   useEffect(() => {
     const checkCreatorStatus = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -64,17 +67,14 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
           console.error("Header error fetching creator status:", error.message);
         }
         
-        // Set state to true only if the user has a record and is_verified is true
         setIsCreator(creatorData?.is_verified || false);
       } else {
-        // If there's no user, they can't be a creator
         setIsCreator(false);
       }
     };
 
     checkCreatorStatus();
     
-    // Re-check status on login/logout
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         checkCreatorStatus();
@@ -208,7 +208,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         const data = await response.json();
       
         if (response.ok && data.url) {
-            if (isMobileApp) { // useIsMobileApp hook determines this
+            if (isMobileApp) {
                 await Browser.open({ url: data.url });
             } else {
                 window.location.href = data.url;
@@ -224,16 +224,14 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   };
 
   const mobileNavItems = [
-  { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
-  { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
-  { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
-  { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
-  //   { href: "/rewards", label: "Rewards", icon: Award },
-   ];
+    { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
+    { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
+    { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
+    { href: "/shopping-lists", label: "My Lists", icon: ListChecks },
+  ];
 
   return (
     <>
-      {/* ✅ CHANGE HERE: Added safe-area-padding class */}
       <nav className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding" style={{
         backgroundColor: theme === "dark" ? "rgba(17,24,39,0.75)" : "rgba(255,255,255,0.75)",
         borderBottom: `1px solid ${theme === 'dark' ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.75)'}`
@@ -271,18 +269,24 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                       {daysLeft}
                     </motion.span>
                 )}
-
                 <Zap size={20} className="text-white flex-shrink-0" />
-                
                 <span className="hidden sm:inline ml-1.5 text-sm font-bold text-white whitespace-nowrap">
                   {isSubscribed ? "Premium" : "Go Premium"}
                 </span>
-
                 <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
                   {getPremiumTooltip()}
                 </div>
               </motion.button>
-              
+                          {/* ✅ ADDED: Feedback button for all views */}
+            <motion.button 
+              whileHover={{ scale: 1.05 }} 
+              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" 
+              onClick={() => setShowFeedbackPopup(true)} 
+              title="Submit Feedback"
+            >
+              <Megaphone size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+            </motion.button>
+
             <div className="hidden lg:flex items-center space-x-2 sm:space-x-4">
               <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
                 {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
@@ -323,7 +327,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
               </motion.button>
             )}
 
-            {/* FIX: Conditionally render the Creator Hub icon for creators on the mobile app */}
             {isMobileApp && isCreator && (
               <motion.button
                 whileHover={{ scale: 1.05 }}
@@ -344,11 +347,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 cartCount > 0 ? "bg-green-500 hover:bg-green-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-700"
               }`}
             >
-              {isMobileApp ? (
-                <ShoppingCart size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-              ) : (
-                <ShoppingCart size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-              )}
+              <ShoppingCart size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
               {cartCount > 0 && (
                 <motion.span 
                   key={cartCount} 
@@ -359,7 +358,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                   {cartCount}
                 </motion.span>
               )}
-              
               {isMobileApp && currentSessionSavings > 0 && (
                 <motion.span
                   key={`savings-${currentSessionSavings}`}
@@ -379,7 +377,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         </div>
       </nav>
 
-      {/* ✅ CHANGE HERE: Added safe-area-padding class */}
+      {/* ... (your bottom nav bar remains unchanged) */}
       <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding"
         style={{
           backgroundColor: theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(255, 255, 255)',
@@ -425,6 +423,12 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         onUpgradeClick={handleUpgradeNowClick}
         isTrialEnded={isTrialEnded}
         isRedirecting={isRedirecting}
+      />
+
+      {/* ✅ ADDED: Render the feedback popup */}
+      <FeedbackPopup
+        isOpen={showFeedbackPopup}
+        onClose={() => setShowFeedbackPopup(false)}
       />
     </>
   );
