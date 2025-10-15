@@ -1,4 +1,13 @@
-// /app/layout.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  viewport: {
+    width: 'device-width',
+    initialScale: 1,
+    viewportFit: 'cover', // This is the magic property
+  },
+};
+
 "use client";
 import React, { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
