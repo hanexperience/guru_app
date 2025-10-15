@@ -29,8 +29,9 @@ html, body {
 body {
   /* ... existing styles ... */
   font-family: 'Roboto', sans-serif;
+}
 
-  /* ✅ Add these lines for the safe area */
+.safe-area-padding {
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);

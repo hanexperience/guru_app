@@ -156,7 +156,9 @@ useEffect(() => {
   
   return (
     <>
-      {children}
+      <main className="safe-area-padding">
+        {children}
+      </main>
       
             <PriceHistoryModal 
         isOpen={isHistoryModalOpen} 
