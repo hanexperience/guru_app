@@ -1156,7 +1156,7 @@ const allAvailableCategories = useMemo(() => {
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={verifiedOnboardingComplete} />
         </div>
-        <main className="flex-1 overflow-y-auto px-4 py-6">
+        <main className="flex-1 overflow-y-auto px-4 pt-6 pb-24 safe-area-padding">
           <div className="max-w-7xl mx-auto">
             <div id="enhanced-controls-section" className="relative z-20">
             <EnhancedControls
