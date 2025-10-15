@@ -1,3 +1,5 @@
+// capacitor.config.ts
+
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
@@ -5,25 +7,30 @@ const config: CapacitorConfig = {
   appName: 'Covered',
   webDir: 'out',
 
+  ios: {
+    contentInset: 'always',
+  },
+
+  server: {
+    androidScheme: 'https',
+    hostname: 'app.covered.local',
+    restorePreviousBrowserSession: true
+  },
+
   plugins: {
+    // --- ADD THIS BLOCK ---
+    CapacitorHttp: {
+      enabled: true,
+    },
     SplashScreen: {
       launchShowDuration: 2500,
       launchAutoHide: true,
       backgroundColor: "#10B981",
-      androidSplashResourceName: "splash",
-      androidScaleType: "CENTER", 
       showSpinner: false,
     },
-    // --- FIX STARTS HERE ---
-    // Added CapacitorCookies to handle sessions correctly.
     CapacitorCookies: {
       enabled: true,
     },
-    // Added DeepLinking to capture the auth callback URL.
-    DeepLinking: {
-      scheme: 'com.covered.app',
-    },
-    // --- FIX ENDS HERE ---
   },
 
   android: {
@@ -33,4 +40,3 @@ const config: CapacitorConfig = {
 };
 
 export default config;
-
