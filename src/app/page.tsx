@@ -196,7 +196,7 @@ const AppStoreButtons = () => (
                         transition={{ duration: 0.8, delay: 0.4 }}
                         style={{ textShadow: '1px 1px 2px rgba(0,0,0,0.5)' }}
                     >
-                        Save More, Reduce Waste, Enjoy More.
+                        Eat Well, Spend Less, Enjoy More
                     </motion.p>
                     <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }}>
                         {/* --- CHANGE: Conditional button rendering based on platform --- */}
