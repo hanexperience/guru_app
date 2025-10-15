@@ -20,7 +20,13 @@ import { useSession } from "@supabase/auth-helpers-react";
 import { PHProvider } from './providers'
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
 import Script from 'next/script'; // 1. Import the Script component
+import { Viewport } from 'next'
 
+export const viewport: Viewport = {
+  viewportFit: 'cover',
+  width: 'device-width',
+  initialScale: 1,
+}
 const AppInitializer = dynamic(() => import("./components/AppInitializer"), {
   ssr: false,
 });
