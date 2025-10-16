@@ -14,20 +14,26 @@ export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (!isMobileApp) return;
 
-    const onDeviceReady = () => {
-      console.log("Device is ready. Now waiting for IAP plugin to be available...");
+    // --- DEBUG LOG: Check if this effect is even running ---
+    console.log('[IAP DEBUG] IAPProvider effect has started because isMobileApp is true.');
 
-      // Poll for the CdvPurchase object to ensure it's loaded.
-      const maxRetries = 50; // 5 seconds timeout (50 * 100ms)
+    const onDeviceReady = () => {
+      // --- DEBUG LOG: Confirm that the crucial deviceready event has fired ---
+      console.log('%c[IAP DEBUG] ✅ deviceready event FIRED!', 'color: green; font-weight: bold;');
+
+      const maxRetries = 100; // Extend timeout to 10 seconds for safety
       let retries = 0;
       const interval = setInterval(() => {
+        // --- DEBUG LOG: Show every single check ---
+        console.log(`[IAP DEBUG] Polling attempt #${retries + 1}... Does window.CdvPurchase exist? ->`, !!window.CdvPurchase);
+
         if (window.CdvPurchase?.store) {
-          console.log("IAP plugin found! Initializing...");
+          console.log('%c[IAP DEBUG] ✅ Plugin FOUND! Initializing IAP service...', 'color: green; font-weight: bold;');
           clearInterval(interval);
           initializeIAP();
           setIsIAPReady(true);
         } else if (retries >= maxRetries) {
-          console.error("IAP plugin failed to load after 5 seconds.");
+          console.error('%c[IAP DEBUG] ❌ Plugin FAILED to load after 10 seconds.', 'color: red; font-weight: bold;');
           clearInterval(interval);
         } else {
           retries++;
@@ -35,7 +41,6 @@ export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
       }, 100);
     };
 
-    // Listen for the 'deviceready' event
     document.addEventListener('deviceready', onDeviceReady, false);
 
     return () => {
