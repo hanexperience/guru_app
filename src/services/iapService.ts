@@ -6,7 +6,7 @@ import {
 import { toast } from 'react-hot-toast';
 
 // ✅ Paste your public API key from the RevenueCat dashboard here.
-const REVENUECAT_API_KEY = 'appl_ACSuifKMwhiXRuxQmkKJdAxmIJU';
+const REVENUECAT_API_KEY = 'test_QswaXEdABXLJncQbMEYEDomNQqv';
 
 export const initializeIAP = async (): Promise<void> => {
   await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
