@@ -8,15 +8,15 @@ import { toast } from 'react-hot-toast';
 // 1. Read the key from the environment variable (period removed)
 const REVENUECAT_API_KEY = process.env.NEXT_PUBLIC_REVENUECAT_APPLE_API_KEY;
 
-// 2. Add a safety check to ensure the key was found
 if (!REVENUECAT_API_KEY) {
-  // This stops the app from crashing later and provides a clear error message.
   throw new Error("RevenueCat API key is not set in environment variables.");
 }
 
-export const initializeIAP = async (): Promise<void> => {
+// ✅ UPDATE THIS FUNCTION to accept an optional appUserID
+export const initializeIAP = async (appUserID: string | null): Promise<void> => {
   await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
-  await Purchases.configure({ apiKey: REVENUECAT_API_KEY });
+  // ✅ PASS THE USER ID DIRECTLY INTO THE CONFIGURE METHOD
+  await Purchases.configure({ apiKey: REVENUECAT_API_KEY, appUserID: appUserID });
 };
 
 export const purchasePremium = async (): Promise<boolean> => {

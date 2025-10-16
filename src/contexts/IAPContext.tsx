@@ -3,49 +3,40 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { initializeIAP } from '@/services/iapService';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { useSession } from "@supabase/auth-helpers-react"; 
-import { Purchases } from '@revenuecat/purchases-capacitor';
 
-// ✅ STEP 1: Update the context to track user identification status
-const IAPContext = createContext({ isIAPReady: false, isUserIdentified: false });
+const IAPContext = createContext({ isIAPReady: false });
 
 export const useIAP = () => useContext(IAPContext);
 
 export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
   const [isIAPReady, setIsIAPReady] = useState(false);
-  const [isUserIdentified, setIsUserIdentified] = useState(false); // ✅ New state
   const isMobileApp = useIsMobileApp();
   const session = useSession();
 
-  // This effect handles both initialization and login.
+  // This single, robust effect handles initialization and user identification together.
   useEffect(() => {
     if (!isMobileApp) return;
 
-    const setupRevenueCat = async () => {
-      try {
-        await initializeIAP();
-        console.log("[IAP RC] ✅ RevenueCat initialized.");
-        setIsIAPReady(true); // SDK is configured
-        
-        if (session?.user?.id) {
-          await Purchases.logIn({ appUserID: session.user.id });
-          console.log(`[IAP RC] ✅ User ${session.user.id} identified.`);
-          setIsUserIdentified(true); // ✅ User is now known to RevenueCat
-        } else {
-          // If there's no session, we're not identified.
-          setIsUserIdentified(false);
-        }
-      } catch (err) {
-        console.error("[IAP RC] ❌ RevenueCat setup failed:", err);
-      }
-    };
+    // Get the user ID from the session, which can be null if not logged in.
+    const appUserID = session?.user?.id || null;
 
-    setupRevenueCat();
+    initializeIAP(appUserID)
+      .then(() => {
+        if (appUserID) {
+          console.log(`[IAP RC] ✅ RevenueCat initialized for user ${appUserID}.`);
+        } else {
+          console.log("[IAP RC] ✅ RevenueCat initialized for anonymous user.");
+        }
+        setIsIAPReady(true);
+      })
+      .catch(err => {
+        console.error("[IAP RC] ❌ RevenueCat failed to initialize:", err);
+      });
 
   }, [isMobileApp, session]); // Re-runs if the user logs in/out
 
   return (
-    // ✅ STEP 2: Provide the new state through the context
-    <IAPContext.Provider value={{ isIAPReady, isUserIdentified }}>
+    <IAPContext.Provider value={{ isIAPReady }}>
       {children}
     </IAPContext.Provider>
   );
