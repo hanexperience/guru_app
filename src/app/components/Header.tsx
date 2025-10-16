@@ -27,10 +27,6 @@ import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
 
-const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
-  : Promise.resolve(null);
 
 interface NavBarProps {
   theme: "light" | "dark";
@@ -140,6 +136,13 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     }
   }, [subscriptionStatus, trialEndsAt]);
 
+const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+  };
 
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
@@ -190,102 +193,64 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   };
 
 const handleUpgradeNowClick = async () => {
-
-  setIsShowingCheckoutLoader(true); // ✅ Show loader immediately
+    setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
     setIsRedirecting(true);
-  if (isMobileApp) {
-    setIsRedirecting(true); // Shows a loading state in your UI
+
     try {
-      // 1. Call the iapService to trigger the native Apple payment screen
-      const receiptData = await purchasePremium();
+        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
+        if (isMobileApp) {
+            const receiptData = await purchasePremium();
+            if (!receiptData) throw new Error("Purchase was cancelled or failed.");
 
-      if (!receiptData) {
-        // This case is handled if the user cancels or an error occurs in the service file.
-        // We throw an error here to stop execution and go to the finally block.
-        throw new Error("Purchase was cancelled or failed.");
-      }
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error("User not authenticated.");
 
-      // 2. Get the user's current session token for secure backend communication
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        throw new Error("User not authenticated.");
-      }
+            const response = await fetch(`${API_URL}/verify-apple-receipt`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ receipt_data: receiptData }),
+            });
 
-      // 3. Send the receipt to your Supabase function for server-side validation
-      const response = await fetch(`${API_URL}/verify-apple-receipt`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ receipt_data: receiptData }),
-      });
+            const verificationData = await response.json();
+            if (!response.ok) throw new Error(verificationData.error || "Failed to verify receipt.");
+            
+            toast.success("Subscription activated!");
 
-      const verificationData = await response.json();
+        } else {
+            // --- WEB & ANDROID FLOW (Stripe Checkout) ---
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
 
-      if (!response.ok) {
-        // If the server function returns an error, display it
-        throw new Error(verificationData.error || "Failed to verify receipt with the server.");
-      }
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
 
-      // 4. Success!
-      toast.success("Subscription activated! Please restart the app to see all changes.");
-      setShowUpgradePopup(false);
-      // It's a good practice to also call a function here to refresh the user's subscription status from the database.
-
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: window.location.href }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                window.location.href = data.url;
+            } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        }
     } catch (error: any) {
-      // The service file already shows toasts for user cancellation,
-      // so we just log other potential errors here.
-      console.error("handleUpgradeNowClick Error:", error.message);
+        console.error("handleUpgradeClick Error:", error.message);
+        if (!error.message.includes("cancelled")) {
+          toast.error(`Failed to start subscription: ${error.message}`);
+        }
     } finally {
-      setIsRedirecting(false); // Hides the loading state
+        // ✅ This now correctly hides the loader for ALL cases (success, error, or cancel)
+        setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false);
     }
-
-  } else {
-    // --- WEB & ANDROID FLOW (Stripe Checkout) ---
-    // This is your original, unmodified Stripe logic.
-    setShowUpgradePopup(false);
-    setIsRedirecting(true); // Shows loading state
-
-    try {
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !session) {
-        throw new Error("User not authenticated. Please log in again.");
-      }
-
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${session.access_token}`,
-      };
-
-      const response = await fetch(`${API_URL}/create-checkout-session`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({
-          // Pass the current page's URL to Stripe so it knows where to return the user
-          returnUrl: window.location.href
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.url) {
-        // Redirect the user to the Stripe checkout page
-        window.location.href = data.url;
-      } else {
-        throw new Error(data.error || 'Failed to create a checkout session.');
-      }
-    } catch (error: any) {
-      toast.error(`Failed to start subscription: ${error.message}`);
-      setIsRedirecting(false);
-      setIsShowingCheckoutLoader(false); // Ensure loading state is turned off on error
-    }
-    // Note: setIsRedirecting(false) is not in a `finally` block here because
-    // a successful redirect means the user leaves the page anyway.
-  }
 };
-  const mobileNavItems = [
+
+const mobileNavItems = [
     { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
     { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
     { href: "/cookbook", label: "Cookbook", icon: BookOpenText },
@@ -365,20 +330,20 @@ const handleUpgradeNowClick = async () => {
               <Megaphone size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
             </motion.button>
 
-            {!isMobileApp && (
-                <div className="hidden lg:flex items-center space-x-2 sm:space-x-4">
-                    <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
-                        {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
-                    </button>
-                    <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>
-                        <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-                    </motion.button>
-                    <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
-                        <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-                    </motion.button>
-                </div>
-            )}
-            
+              {!isMobileApp && (
+                  <div className="hidden lg:flex items-center space-x-2 sm:space-x-4">
+                      <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
+                          {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
+                      </button>
+                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>
+                          <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                      </motion.button>
+                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
+                          <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                      </motion.button>
+                  </div>
+              )}
+              
             {isMobileApp && (
               <motion.button
                 whileHover={{ scale: 1.05 }}

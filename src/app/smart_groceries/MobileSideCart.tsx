@@ -19,8 +19,6 @@ import { API_URL } from '@/lib/config';
 import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
-const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : Promise.resolve(null);
 
 const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
 type Axis = typeof allAxes[number];
@@ -206,56 +204,75 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     }, 0);
   }, [selectedItems, priceAnalysis]);
 
+const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+};
+
 const handleUpgradeClick = async () => {
     setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
-    setIsRedirecting(true); // Shows a loading state in your UI
+    setIsRedirecting(true);
 
     try {
-        // 1. Call your service to trigger the native Apple payment screen 🍎
-        const receiptData = await purchasePremium();
+        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
+        if (isMobileApp) {
+            const receiptData = await purchasePremium();
+            if (!receiptData) throw new Error("Purchase was cancelled or failed.");
 
-        if (!receiptData) {
-            // This case handles user cancellation or an error in the purchase flow.
-            throw new Error("Purchase was cancelled or failed.");
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/verify-apple-receipt`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ receipt_data: receiptData }),
+            });
+
+            const verificationData = await response.json();
+            if (!response.ok) throw new Error(verificationData.error || "Failed to verify receipt.");
+            
+            toast.success("Subscription activated!");
+
+        } else {
+            // --- WEB & ANDROID FLOW (Stripe Checkout) ---
+            // ✅ Load Stripe on-demand only when needed
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const returnUrl = 'com.covered.app://dashboard'; // Default for Android
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                // Use Capacitor's Browser for a better experience on mobile (Android)
+                await Browser.open({ url: data.url });
+            } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
         }
-
-        // 2. Get the user's session token for secure backend communication
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-            throw new Error("User not authenticated.");
-        }
-
-        // 3. Send the receipt to your Supabase function for server-side validation
-        const response = await fetch(`${API_URL}/verify-apple-receipt`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session.access_token}`,
-            },
-            body: JSON.stringify({ receipt_data: receiptData }),
-        });
-
-        const verificationData = await response.json();
-
-        if (!response.ok) {
-            // If your server function returns an error, display it
-            throw new Error(verificationData.error || "Failed to verify receipt with the server.");
-        }
-
-        // 4. Success! 🎉
-        toast.success("Subscription activated! Please restart the app to see all changes.");
-        // Consider calling a function here to refresh the user's subscription status.
-
     } catch (error: any) {
-        // The service file already shows toasts for user cancellation, so we just log other errors.
         console.error("handleUpgradeClick Error:", error.message);
-        toast.error(error.message); // Display the error to the user
+        if (!error.message.includes("cancelled")) {
+          toast.error(error.message);
+        }
     } finally {
-      setIsShowingCheckoutLoader(false);
-        setIsRedirecting(false); // Hides the loading state
+        setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false);
     }
 };
+
 
   async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {

@@ -30,10 +30,6 @@ import { loadStripe } from "@stripe/stripe-js";
 import CustomLoader from '../components/CustomLoader'; 
 import { purchasePremium } from "@/services/iapService";
 
-const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
-  : Promise.resolve(null);
 
 
 const dashboardTourSteps: TourStep[] = [
@@ -149,6 +145,8 @@ export default function Dashboard() {
     }
   }, [userId]);
 
+
+
   const handleSetupSkipped = async () => {
     if (!userId) return;
     const toastId = "skipping-toast";
@@ -255,6 +253,14 @@ export default function Dashboard() {
     return () => window.removeEventListener("message", handleExtensionMessage);
   }, [isMobileApp]);
 
+const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+  };
+
 const handleSubscribe = async () => {
     setIsRedirectingToCheckout(true); // ✅ Show loader immediately
 
@@ -279,6 +285,8 @@ const handleSubscribe = async () => {
             toast.success("Subscription activated!");
 
         } else {
+          const stripe = await getStripe();
+          if (!stripe) throw new Error("Payment service failed to load.");
             // --- WEB & ANDROID FLOW (Stripe Logic) ---
             const { data: { session }, error: sessionError } = await supabase.auth.getSession();
             if (sessionError || !session) throw new Error("User not authenticated.");

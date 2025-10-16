@@ -25,10 +25,7 @@ import { useDeviceType } from '@/hooks/useDeviceType';
 import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
-const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
-  : Promise.resolve(null);
+
 
   
 const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/detail/covered/memhohcbdglbiihnajdhokkpaimcpkob";
@@ -522,6 +519,14 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
 
+const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+  };
+
 const handleUpgradeClick = async () => {
     setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
@@ -548,6 +553,8 @@ const handleUpgradeClick = async () => {
             toast.success("Subscription activated!");
 
         } else {
+          const stripe = await getStripe();
+          if (!stripe) throw new Error("Payment service failed to load.");
             // --- WEB & ANDROID FLOW (Existing Stripe Logic) ---
             const { data: { session }, error: sessionError } = await supabase.auth.getSession();
             if (sessionError || !session) throw new Error("User not authenticated. Please log in again.");

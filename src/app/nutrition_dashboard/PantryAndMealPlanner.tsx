@@ -28,11 +28,6 @@ import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
 
-const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
-  : Promise.resolve(null);
-
 
 // --- UI Constants ---
 const mobileTabs = [
@@ -681,6 +676,14 @@ export default function PantryAndMealPlanner(props: Props) {
       setIsTrialEnded(trialEndDate < now);
     }
   }, [isTrialUser, trialEndsAt]);
+
+const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+  };
   
 const handleUpgradeClick = async () => {
     setIsShowingCheckoutLoader(true);
@@ -708,6 +711,8 @@ const handleUpgradeClick = async () => {
             toast.success("Subscription activated!");
 
         } else {
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service is not ready.");
             // --- WEB & ANDROID FLOW (Existing Stripe Logic) ---
             if (!props.session) throw new Error("User not authenticated.");
             
