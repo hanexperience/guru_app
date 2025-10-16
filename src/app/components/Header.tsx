@@ -365,17 +365,19 @@ const handleUpgradeNowClick = async () => {
               <Megaphone size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
             </motion.button>
 
-            <div className="hidden lg:flex items-center space-x-2 sm:space-x-4">
-              <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
-                {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
-              </button>
-              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>
-                <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-              </motion.button>
-              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
-                <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-              </motion.button>
-            </div>
+            {!isMobileApp && (
+                <div className="hidden lg:flex items-center space-x-2 sm:space-x-4">
+                    <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
+                        {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
+                    </button>
+                    <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")}>
+                        <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                    </motion.button>
+                    <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")}>
+                        <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                    </motion.button>
+                </div>
+            )}
             
             {isMobileApp && (
               <motion.button
