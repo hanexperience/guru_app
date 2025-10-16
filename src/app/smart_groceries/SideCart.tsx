@@ -22,6 +22,8 @@ import { FailedItemsOverlay } from '../components/FailedItemsOverlay'; // Adjust
 import UpgradePopup from '../components/UpgradePopup'; // Import the popup
 import { loadStripe } from "@stripe/stripe-js";
 import { useDeviceType } from '@/hooks/useDeviceType';
+import { purchasePremium } from "@/services/iapService";
+import CustomLoader from '../components/CustomLoader'; 
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -213,7 +215,7 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
     onShowHistory,
   } = props;
 
-  
+  const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false); 
   const isDark = false; // Assuming you have a theme context, otherwise hardcode for now
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits(); // FIX: Add trialEndsAt
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
@@ -520,57 +522,63 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
 
-
-  const handleUpgradeClick = async () => {
-    setShowUpgradePopup(false); // Close the popup
+const handleUpgradeClick = async () => {
+    setIsShowingCheckoutLoader(true);
+    setShowUpgradePopup(false);
     setIsRedirecting(true);
 
     try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !session) {
-            throw new Error("User not authenticated. Please log in again.");
-        }
-        
-        const stripe = await stripePromise;
-        if (!stripe) {
-            throw new Error("Payment service is not ready. Please try again in a moment.");
-        }
-        
-        const headers = {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        };
+        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
+        if (isMobileApp) {
+            const receiptData = await purchasePremium();
+            if (!receiptData) throw new Error("Purchase was cancelled or failed.");
 
-        const returnUrl = isMobileApp
-          ? 'com.covered.app://dashboard' // Your app's deep link
-          : window.location.href; // Regular URL for desktop
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error("User not authenticated.");
 
-        const response = await fetch(`${API_URL}/create-checkout-session`, {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify({
-            returnUrl: returnUrl
-          }),
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok && data.url) {
-            if (isMobileApp) {
-                await Browser.open({ url: data.url });
-            } else {
-                window.location.href = data.url;
-            }
+            const response = await fetch(`${API_URL}/verify-apple-receipt`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ receipt_data: receiptData }),
+            });
+
+            const verificationData = await response.json();
+            if (!response.ok) throw new Error(verificationData.error || "Failed to verify receipt.");
+            
+            toast.success("Subscription activated!");
+
         } else {
-            throw new Error(data.error || 'Failed to create a checkout session.');
+            // --- WEB & ANDROID FLOW (Existing Stripe Logic) ---
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated. Please log in again.");
+
+            const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` };
+            
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ returnUrl: window.location.href }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                // This part of your code was already handling mobile browsers vs desktop correctly
+                if (isMobileBrowser) {
+                    await Browser.open({ url: data.url });
+                } else {
+                    window.location.href = data.url;
+                }
+            } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
         }
     } catch (error: any) {
-        console.error("Error creating Stripe checkout session:", error);
         toast.error(`Failed to start subscription: ${error.message}`);
     } finally {
+        setIsShowingCheckoutLoader(false);
         setIsRedirecting(false);
     }
-  };
+};
 
   
 async function handleAnalyze() {
@@ -900,6 +908,7 @@ async function onApplyAll() {
     const displayName = item.item_name || 'Unnamed Product';
     
     return (
+      
       <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className={`p-4 rounded-xl border shadow-sm hover:shadow-md transition-all duration-200 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
         <div className="flex items-start space-x-4">
           <div className="relative w-20 h-20 flex-shrink-0">
@@ -972,6 +981,21 @@ async function onApplyAll() {
  const canSendToColes = vendorsInCart.includes('coles') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.coles_product_id);
 return (
     <>
+    <AnimatePresence>
+      {isShowingCheckoutLoader && (
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <CustomLoader size={64} />
+          <p className="mt-4 text-white font-semibold text-lg">
+            Connecting to secure payment...
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
           {isMobileApp && (
         <FailedItemsOverlay
             show={isFailedItemsOverlayVisible}

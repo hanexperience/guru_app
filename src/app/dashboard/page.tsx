@@ -28,6 +28,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 import { API_URL } from '@/lib/config';
 import { loadStripe } from "@stripe/stripe-js";
 import CustomLoader from '../components/CustomLoader'; 
+import { purchasePremium } from "@/services/iapService";
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -109,6 +110,7 @@ export default function Dashboard() {
   const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
    const [pageTitle, setPageTitle] = useState('Dashboard');
     const [isCreator, setIsCreator] = useState(false);
+    const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); // ✅ ADD THIS LINE
   // Conditionally set upCompleted based on mobile vs desktop
   const setupCompleted = isMobileApp
     ? onboardingComplete
@@ -253,48 +255,92 @@ export default function Dashboard() {
     return () => window.removeEventListener("message", handleExtensionMessage);
   }, [isMobileApp]);
 
-  const handleSubscribe = async () => {
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session) {
-        toast.error("User not authenticated. Please log in again.");
-        return;
-    }
-    
-    const toastId = toast.loading("Redirecting to subscription page...");
+const handleSubscribe = async () => {
+    setIsRedirectingToCheckout(true); // ✅ Show loader immediately
+
     try {
-        const headers = {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        };
+        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
+        if (isMobileApp) {
+            const receiptData = await purchasePremium();
+            if (!receiptData) throw new Error("Purchase was cancelled.");
 
-        const returnUrl = isMobileApp
-          ? 'com.covered.app://dashboard' // Your app's deep link
-          : window.location.href; // Regular URL for desktop
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error("User not authenticated.");
 
-        const response = await fetch(`${API_URL}/create-checkout-session`, {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify({
-            returnUrl: returnUrl
-          }),
-        });
+            const response = await fetch(`${API_URL}/verify-apple-receipt`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ receipt_data: receiptData }),
+            });
 
-        const data = await response.json();
-      
-        if (response.ok && data.url) {
-            window.location.href = data.url;
+            const verificationData = await response.json();
+            if (!response.ok) throw new Error(verificationData.error || "Failed to verify receipt.");
+            
+            toast.success("Subscription activated!");
+
         } else {
-            throw new Error(data.error || 'Failed to create a checkout session.');
+            // --- WEB & ANDROID FLOW (Stripe Logic) ---
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: window.location.href }),
+            });
+
+            const data = await response.json();
+            if (response.ok && data.url) {
+                window.location.href = data.url;
+                // No need to hide loader here, the page will navigate away
+            } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
         }
     } catch (error: any) {
-        toast.error(`Failed to start subscription: ${error.message}`, { id: toastId });
+        toast.error(`Failed to start subscription: ${error.message}`);
+    } finally {
+        // ✅ Hide loader if the process finishes (e.g., Apple IAP) or fails
+        setIsRedirectingToCheckout(false); 
     }
-  };
+};
 
-  const handleManageSubscription = async () => { 
-    // This is already implemented in Header, but if you want it here, you'd copy it.
-    // For now, it's not a priority since the main goal is subscription.
-  };
+const handleManageSubscription = async () => {
+  const toastId = toast.loading("Opening billing portal..."); // Provides instant feedback
+
+  try {
+    // 1. Get the user's session to make an authenticated request
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session) {
+      throw new Error("You must be logged in to manage your subscription.");
+    }
+
+    // 2. Call your backend function to create a Stripe Portal session
+    const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`
+      },
+      // Tell Stripe where to send the user back when they're done
+      body: JSON.stringify({ return_url: window.location.href }),
+    });
+
+    const data = await response.json();
+
+    if (response.ok && data.url) {
+      // 3. On success, redirect the user to the Stripe page
+      toast.dismiss(toastId);
+      window.location.href = data.url;
+    } else {
+      throw new Error(data.error || 'Failed to open the billing page.');
+    }
+  } catch (error: any) {
+    // 4. On failure, show an error message
+    toast.error(error.message, { id: toastId });
+    console.error("Error opening customer portal:", error);
+  }
+};
   
   const handleAlertsLoaded = useCallback((alerts) => {
       const newProducts = alerts.map(alert => {
@@ -353,6 +399,21 @@ export default function Dashboard() {
       onClose={handleTourComplete}
       onComplete={handleTourComplete}
     />
+    <AnimatePresence>
+      {isRedirectingToCheckout && (
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <CustomLoader size={64} />
+          <p className="mt-4 text-white font-semibold text-lg">
+            Connecting to secure payment...
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
     <div className={`min-h-screen ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
       <NavBar
         theme={theme}

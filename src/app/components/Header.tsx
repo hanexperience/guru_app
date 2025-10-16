@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
 import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
@@ -22,6 +22,9 @@ import { useChat } from "@/contexts/ChatContext";
 import { Browser } from '@capacitor/browser';
 import toast from 'react-hot-toast';
 import FeedbackPopup from './FeedbackPopup'; // ✅ ADDED: Import the new popup
+import { purchasePremium } from "@/services/iapService";
+import CustomLoader from '../components/CustomLoader'; 
+
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -49,8 +52,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const { toggleChat } = useChat();
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
-  
-  // ✅ ADDED: State to manage the feedback popup
+  const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false); // ✅ ADD THIS
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
 
   // ... (the rest of your useEffects and functions remain unchanged)
@@ -185,45 +187,102 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       }
   };
 
-  const handleUpgradeNowClick = async () => {
+const handleUpgradeNowClick = async () => {
+
+  setIsShowingCheckoutLoader(true); // ✅ Show loader immediately
     setShowUpgradePopup(false);
     setIsRedirecting(true);
+  if (isMobileApp) {
+    setIsRedirecting(true); // Shows a loading state in your UI
+    try {
+      // 1. Call the iapService to trigger the native Apple payment screen
+      const receiptData = await purchasePremium();
+
+      if (!receiptData) {
+        // This case is handled if the user cancels or an error occurs in the service file.
+        // We throw an error here to stop execution and go to the finally block.
+        throw new Error("Purchase was cancelled or failed.");
+      }
+
+      // 2. Get the user's current session token for secure backend communication
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error("User not authenticated.");
+      }
+
+      // 3. Send the receipt to your Supabase function for server-side validation
+      const response = await fetch(`${API_URL}/verify-apple-receipt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ receipt_data: receiptData }),
+      });
+
+      const verificationData = await response.json();
+
+      if (!response.ok) {
+        // If the server function returns an error, display it
+        throw new Error(verificationData.error || "Failed to verify receipt with the server.");
+      }
+
+      // 4. Success!
+      toast.success("Subscription activated! Please restart the app to see all changes.");
+      setShowUpgradePopup(false);
+      // It's a good practice to also call a function here to refresh the user's subscription status from the database.
+
+    } catch (error: any) {
+      // The service file already shows toasts for user cancellation,
+      // so we just log other potential errors here.
+      console.error("handleUpgradeNowClick Error:", error.message);
+    } finally {
+      setIsRedirecting(false); // Hides the loading state
+    }
+
+  } else {
+    // --- WEB & ANDROID FLOW (Stripe Checkout) ---
+    // This is your original, unmodified Stripe logic.
+    setShowUpgradePopup(false);
+    setIsRedirecting(true); // Shows loading state
 
     try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !session) {
-            throw new Error("User not authenticated. Please log in again.");
-        }
-        
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session.access_token}`,
-        };
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session) {
+        throw new Error("User not authenticated. Please log in again.");
+      }
 
-        const response = await fetch(`${API_URL}/create-checkout-session`, {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify({}), 
-        });
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`,
+      };
 
-        const data = await response.json();
-      
-        if (response.ok && data.url) {
-            if (isMobileApp) {
-                await Browser.open({ url: data.url });
-            } else {
-                window.location.href = data.url;
-            }
-        } else {
-            throw new Error(data.error || 'Failed to create a checkout session.');
-        }
+      const response = await fetch(`${API_URL}/create-checkout-session`, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({
+          // Pass the current page's URL to Stripe so it knows where to return the user
+          returnUrl: window.location.href
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.url) {
+        // Redirect the user to the Stripe checkout page
+        window.location.href = data.url;
+      } else {
+        throw new Error(data.error || 'Failed to create a checkout session.');
+      }
     } catch (error: any) {
-        toast.error(`Failed to start subscription: ${error.message}`);
-    } finally {
+      toast.error(`Failed to start subscription: ${error.message}`);
       setIsRedirecting(false);
+      setIsShowingCheckoutLoader(false); // Ensure loading state is turned off on error
     }
-  };
-
+    // Note: setIsRedirecting(false) is not in a `finally` block here because
+    // a successful redirect means the user leaves the page anyway.
+  }
+};
   const mobileNavItems = [
     { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
     { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
@@ -233,6 +292,22 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
 
   return (
     <>
+    <AnimatePresence>
+      {isShowingCheckoutLoader && (
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <CustomLoader size={64} />
+          <p className="mt-4 text-white font-semibold text-lg">
+            Connecting to secure payment...
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    
       <nav className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding" style={{
         backgroundColor: theme === "dark" ? "rgba(17,24,39,0.75)" : "rgba(255,255,255,0.75)",
         borderBottom: `1px solid ${theme === 'dark' ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.75)'}`

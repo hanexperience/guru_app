@@ -16,6 +16,8 @@ import { Browser } from '@capacitor/browser';
 import UpgradePopup from '../components/UpgradePopup';
 import { loadStripe } from "@stripe/stripe-js";
 import { API_URL } from '@/lib/config';
+import { purchasePremium } from "@/services/iapService";
+import CustomLoader from '../components/CustomLoader'; 
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : Promise.resolve(null);
@@ -100,7 +102,8 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
   const { handleSwap, adjustCurrentSessionSavings, priceAnalysis, dynamicProducts } = useCart(); // Get dynamicProducts
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
-
+  const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
+  
   useEffect(() => {
     if (isTrialUser && trialEndsAt) {
       const trialEndDate = moment(trialEndsAt);
@@ -203,40 +206,56 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     }, 0);
   }, [selectedItems, priceAnalysis]);
 
-  const handleUpgradeClick = async () => {
+const handleUpgradeClick = async () => {
+    setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
-    setIsRedirecting(true);
-    try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !session) throw new Error("User not authenticated.");
-        
-        const stripe = await stripePromise;
-        if (!stripe) throw new Error("Payment service is not ready.");
-        
-        const returnUrl = 'com.covered.app://dashboard';
+    setIsRedirecting(true); // Shows a loading state in your UI
 
-        const response = await fetch(`${API_URL}/create-checkout-session`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({ returnUrl: returnUrl }),
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok && data.url) {
-            await Browser.open({ url: data.url });
-        } else {
-            throw new Error(data.error || 'Failed to create a checkout session.');
+    try {
+        // 1. Call your service to trigger the native Apple payment screen 🍎
+        const receiptData = await purchasePremium();
+
+        if (!receiptData) {
+            // This case handles user cancellation or an error in the purchase flow.
+            throw new Error("Purchase was cancelled or failed.");
         }
+
+        // 2. Get the user's session token for secure backend communication
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+            throw new Error("User not authenticated.");
+        }
+
+        // 3. Send the receipt to your Supabase function for server-side validation
+        const response = await fetch(`${API_URL}/verify-apple-receipt`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({ receipt_data: receiptData }),
+        });
+
+        const verificationData = await response.json();
+
+        if (!response.ok) {
+            // If your server function returns an error, display it
+            throw new Error(verificationData.error || "Failed to verify receipt with the server.");
+        }
+
+        // 4. Success! 🎉
+        toast.success("Subscription activated! Please restart the app to see all changes.");
+        // Consider calling a function here to refresh the user's subscription status.
+
     } catch (error: any) {
-        toast.error(`Failed to start subscription: ${error.message}`);
+        // The service file already shows toasts for user cancellation, so we just log other errors.
+        console.error("handleUpgradeClick Error:", error.message);
+        toast.error(error.message); // Display the error to the user
     } finally {
-        setIsRedirecting(false);
+      setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false); // Hides the loading state
     }
-  };
+};
 
   async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {
@@ -489,6 +508,21 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   
   return (
     <>
+    <AnimatePresence>
+      {isShowingCheckoutLoader && (
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <CustomLoader size={64} />
+          <p className="mt-4 text-white font-semibold text-lg">
+            Connecting to secure payment...
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
       <RecommendationsOverlay
         show={isRecsPanelVisible && !!analysis}
         analysis={analysis}

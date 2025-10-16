@@ -24,6 +24,9 @@ import { supabase } from '@/lib/supabaseClient';
 import { loadStripe } from "@stripe/stripe-js";
 import UpgradePopup from '../components/UpgradePopup';
 import { API_URL } from '@/lib/config';
+import { purchasePremium } from "@/services/iapService";
+import CustomLoader from '../components/CustomLoader'; 
+
 
 const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = STRIPE_PUBLISHABLE_KEY
@@ -670,7 +673,7 @@ export default function PantryAndMealPlanner(props: Props) {
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [isTrialEnded, setIsTrialEnded] = useState(false);
-
+  const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
   useEffect(() => {
     if (isTrialUser && trialEndsAt) {
       const trialEndDate = new Date(trialEndsAt);
@@ -679,40 +682,57 @@ export default function PantryAndMealPlanner(props: Props) {
     }
   }, [isTrialUser, trialEndsAt]);
   
-  const handleUpgradeClick = async () => {
+const handleUpgradeClick = async () => {
+    setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
     setIsRedirecting(true);
+    
     try {
-      if (!props.session) throw new Error("User not authenticated.");
-      const stripe = await stripePromise;
-      if (!stripe) throw new Error("Payment service is not ready.");
-      
-      const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${props.session.access_token}` };
-      const returnUrl = isMobileApp ? 'com.covered.app://dashboard' : window.location.href;
-
-      const response = await fetch(`${API_URL}/create-checkout-session`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({ returnUrl: returnUrl }),
-      });
-      
-      const data = await response.json();
-      if (response.ok && data.url) {
+        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
         if (isMobileApp) {
-          const { Browser } = await import('@capacitor/browser');
-          await Browser.open({ url: data.url });
+            const receiptData = await purchasePremium();
+            if (!receiptData) throw new Error("Purchase was cancelled or failed.");
+
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/verify-apple-receipt`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ receipt_data: receiptData }),
+            });
+
+            const verificationData = await response.json();
+            if (!response.ok) throw new Error(verificationData.error || "Failed to verify receipt.");
+            
+            toast.success("Subscription activated!");
+
         } else {
-          window.location.href = data.url;
+            // --- WEB & ANDROID FLOW (Existing Stripe Logic) ---
+            if (!props.session) throw new Error("User not authenticated.");
+            
+            const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${props.session.access_token}` };
+            
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ returnUrl: window.location.href }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                window.location.href = data.url;
+            } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
         }
-      } else {
-        throw new Error(data.error || 'Failed to create a checkout session.');
-      }
     } catch (error: any) {
-      toast.error(`Failed to start subscription: ${error.message}`);
+        toast.error(`Failed to start subscription: ${error.message}`);
     } finally {
-      setIsRedirecting(false);
+        setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false);
     }
-  };
+};
 
   useEffect(() => {
     setIsClient(true);
@@ -977,6 +997,21 @@ export default function PantryAndMealPlanner(props: Props) {
 
   return (
     <>
+    <AnimatePresence>
+      {isShowingCheckoutLoader && (
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <CustomLoader size={64} />
+          <p className="mt-4 text-white font-semibold text-lg">
+            Connecting to secure payment...
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
       {isMobileApp ? <MobileLayout /> : <DesktopLayout />}
       <UpgradePopup
         isOpen={showUpgradePopup}
