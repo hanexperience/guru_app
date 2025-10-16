@@ -10,20 +10,25 @@ export const useIAP = () => useContext(IAPContext);
 export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
   const [isIAPReady, setIsIAPReady] = useState(false);
   const isMobileApp = useIsMobileApp();
-
-  useEffect(() => {
+  const session = useSession();
+useEffect(() => {
     if (isMobileApp) {
       console.log("[IAP RC] isMobileApp is true. Initializing RevenueCat...");
       initializeIAP()
-        .then(() => {
+        .then(async () => { // Make this async
           console.log("[IAP RC] ✅ RevenueCat initialized successfully.");
+          // ✅ IF A USER IS LOGGED IN, IDENTIFY THEM TO REVENUECAT
+          if (session?.user?.id) {
+            await Purchases.logIn({ appUserID: session.user.id });
+            console.log(`[IAP RC] Logged in user ${session.user.id} to RevenueCat.`);
+          }
           setIsIAPReady(true);
         })
         .catch(err => {
           console.error("[IAP RC] ❌ RevenueCat failed to initialize:", err);
         });
     }
-  }, [isMobileApp]);
+  }, [isMobileApp, session]);
 
   return (
     <IAPContext.Provider value={{ isIAPReady }}>

@@ -534,25 +534,16 @@ const handleUpgradeClick = async () => {
 
     try {
         // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
-        if (isMobileApp) {
-            const receiptData = await purchasePremium();
-            if (!receiptData) throw new Error("Purchase was cancelled or failed.");
+          if (isMobileApp) {
+                    // ✅ This is the corrected, simplified logic
+                    const purchaseSuccess = await purchasePremium();
+                    if (!purchaseSuccess) {
+                        // This will be caught by the catch block below.
+                        throw new Error("Purchase was cancelled or failed.");
+                    }
+                    // That's it! The iapService already showed the success toast.
 
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) throw new Error("User not authenticated.");
-
-            const response = await fetch(`${API_URL}/verify-apple-receipt`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ receipt_data: receiptData }),
-            });
-
-            const verificationData = await response.json();
-            if (!response.ok) throw new Error(verificationData.error || "Failed to verify receipt.");
-            
-            toast.success("Subscription activated!");
-
-        } else {
+                } else {
           const stripe = await getStripe();
           if (!stripe) throw new Error("Payment service failed to load.");
             // --- WEB & ANDROID FLOW (Existing Stripe Logic) ---
