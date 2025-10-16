@@ -1,72 +1,42 @@
+import {
+  Purchases,
+  LOG_LEVEL,
+  PurchasesOfferings,
+} from '@revenuecat/purchases-capacitor';
 import { toast } from 'react-hot-toast';
 
-// This MUST match the Product ID you created in App Store Connect
-const PRODUCT_ID = 'com.covered.app.premium.monthly';
+// ✅ Paste your public API key from the RevenueCat dashboard here.
+const REVENUECAT_API_KEY = 'appl_ACSuifKMwhiXRuxQmkKJdAxmIJU';
 
-export const initializeIAP = () => {
-  // ✅ FIX: Check if the plugin exists before trying to use it.
-  if (!window.CdvPurchase?.store) {
-    console.log("IAP plugin not available. Skipping initialization (likely in a browser).");
-    return;
-  }
-  
-  // ✅ FIX: Access the store object only after confirming it exists.
-  const store = window.CdvPurchase.store;
-
-  store.verbosity = store.DEBUG;
-  store.register({
-    type: store.APPLICATION,
-    id: PRODUCT_ID,
-  });
-
-  store.when()
-    .product(PRODUCT_ID)
-    .approved((product) => {
-      console.log('Product approved:', product);
-    });
-  
-  store.error((error) => {
-    console.error('IAP Store Error:', error);
-    toast.error(error.message || 'An in-app purchase error occurred.');
-  });
-
-  store.refresh();
+export const initializeIAP = async (): Promise<void> => {
+  await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
+  await Purchases.configure({ apiKey: REVENUECAT_API_KEY });
 };
 
-export const purchasePremium = async (): Promise<string | null> => {
-  // ✅ FIX: Add the same check here.
-  if (!window.CdvPurchase?.store) {
-    toast.error("In-app purchases are only available on the mobile app.");
-    return null;
-  }
-
-  // ✅ FIX: Access the store object safely.
-  const store = window.CdvPurchase.store;
-  
+export const purchasePremium = async (): Promise<boolean> => {
   try {
-    const approvalPromise = new Promise<string | null>((resolve, reject) => {
-      store.when()
-        .product(PRODUCT_ID)
-        .approved((product) => {
-          const transaction = product.transaction;
-          if (transaction && transaction.appStoreReceipt) {
-            resolve(transaction.appStoreReceipt);
-          } else {
-            reject(new Error("Purchase approved but no receipt found."));
-          }
-          product.finish();
-        })
-        .cancelled(() => {
-          reject(new Error("Purchase was cancelled by the user."));
-        });
-    });
-
-    store.order(PRODUCT_ID);
-    return await approvalPromise;
-
+    const offerings: PurchasesOfferings = await Purchases.getOfferings();
+    
+    // RevenueCat groups products into "offerings". 'current' is the one you've set live.
+    if (offerings.current && offerings.current.availablePackages.length > 0) {
+      const packageToPurchase = offerings.current.availablePackages[0];
+      
+      const { customerInfo } = await Purchases.purchasePackage({
+        aPackage: packageToPurchase,
+      });
+      
+      // We check if the user is now entitled to "premium" access.
+      // You must define an Entitlement named "premium" in your RevenueCat dashboard.
+      if (typeof customerInfo.entitlements.active['premium'] !== 'undefined') {
+        toast.success('Upgrade successful!');
+        return true;
+      }
+    }
+    throw new Error('No products available for purchase.');
   } catch (error: any) {
-    console.error("IAP Purchase Error:", error.message);
-    // Don't show a toast here, as the error listener in initializeIAP will handle it.
-    return null;
+    if (!error.userCancelled) {
+      toast.error(error.message || 'An unknown error occurred.');
+    }
+    return false;
   }
 };
