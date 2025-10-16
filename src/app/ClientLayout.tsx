@@ -1,5 +1,3 @@
-// /app/ClientLayout.tsx
-
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -13,6 +11,7 @@ import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider, useChat } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
+import { IAPProvider } from '@/contexts/IAPContext'; // ✅ ADD THIS IMPORT
 import AppShell from "./AppShell";
 import dynamic from "next/dynamic";
 import CookingModal from "./components/CookingModal"; 
@@ -30,7 +29,6 @@ const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
     console.log(`Meal ${mealId} image updated to ${newImageUrl}`);
   };
 
-  // This is now correctly located in a Client Component
   const AppInitializer = dynamic(() => import("./components/AppInitializer"), {
     ssr: false,
   });
@@ -64,7 +62,10 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <CreditsProvider>
         <ChatProvider>
           <CartProvider>
-            <AppLayoutContent>{children}</AppLayoutContent>
+            {/* ✅ WRAP YOUR APP CONTENT WITH THE IAP PROVIDER */}
+            <IAPProvider>
+              <AppLayoutContent>{children}</AppLayoutContent>
+            </IAPProvider>
           </CartProvider>
         </ChatProvider>
       </CreditsProvider>

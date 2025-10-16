@@ -5,6 +5,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
+import { useIAP } from '@/contexts/IAPContext';
 import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
@@ -54,6 +55,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [isCreator, setIsCreator] = useState(false);
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false); // ✅ ADD THIS
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
+  const { isIAPReady } = useIAP();
 
   // ... (the rest of your useEffects and functions remain unchanged)
   useEffect(() => {
@@ -505,6 +507,7 @@ const handleUpgradeNowClick = async () => {
         onUpgradeClick={handleUpgradeNowClick}
         isTrialEnded={isTrialEnded}
         isRedirecting={isRedirecting}
+        isIAPReady={isIAPReady}
       />
 
       {/* ✅ ADDED: Render the feedback popup */}
