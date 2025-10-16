@@ -1,5 +1,5 @@
 "use client";
-import React, a{ createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { initializeIAP } from '@/services/iapService';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 
