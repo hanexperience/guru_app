@@ -51,7 +51,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [isCreator, setIsCreator] = useState(false);
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false); // ✅ ADD THIS
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
-  const { isIAPReady } = useIAP();
+  const { isIAPReady, isUserIdentified } = useIAP();
 
   // ... (the rest of your useEffects and functions remain unchanged)
   useEffect(() => {
@@ -466,6 +466,7 @@ const mobileNavItems = [
         isTrialEnded={isTrialEnded}
         isRedirecting={isRedirecting}
         isIAPReady={isIAPReady}
+        isUserIdentified={isUserIdentified}
       />
 
       {/* ✅ ADDED: Render the feedback popup */}
