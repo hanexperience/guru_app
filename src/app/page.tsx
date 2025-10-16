@@ -142,7 +142,7 @@ const HeroSection = ({ platform }) => {
 const AppStoreButtons = () => (
     <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-4 mt-4">
         {/* Replace '#' with your actual Google Play Store link */}
-        <a href="#">
+        <a href="https://play.google.com/store/apps/details?id=com.covered.app&hl=en">
             <motion.button 
                 className="px-6 py-3 text-base font-bold bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30 flex items-center gap-3"
                 whileHover={{ scale: 1.05 }} 
