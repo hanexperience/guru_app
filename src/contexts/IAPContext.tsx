@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { initializeIAP } from '@/services/iapService';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
+import { useSession } from "@supabase/auth-helpers-react"; 
 
 const IAPContext = createContext({ isIAPReady: false });
 
