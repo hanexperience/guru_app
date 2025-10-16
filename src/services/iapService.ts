@@ -17,10 +17,9 @@ export const purchasePremium = async (): Promise<boolean> => {
   try {
     const offerings: PurchasesOfferings = await Purchases.getOfferings();
     
-if (offerings.all['monthlyv2'] && offerings.all['monthlyv2'].availablePackages.length > 0) {
-      
-      // And change this line as well
-      const packageToPurchase = offerings.all['monthlyv2'].availablePackages[0];
+    // RevenueCat groups products into "offerings". 'current' is the one you've set live.
+    if (offerings.current && offerings.current.availablePackages.length > 0) {
+      const packageToPurchase = offerings.current.availablePackages[0];
       
       const { customerInfo } = await Purchases.purchasePackage({
         aPackage: packageToPurchase,
