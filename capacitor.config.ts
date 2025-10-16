@@ -11,6 +11,11 @@ const config: CapacitorConfig = {
     contentInset: 'always',
   },
 
+  server: {
+    androidScheme: 'https',
+    hostname: 'app.covered.local',
+    restorePreviousBrowserSession: true
+  },
 
   plugins: {
     // --- ADD THIS BLOCK ---
