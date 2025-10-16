@@ -4,6 +4,7 @@ import { initializeIAP } from '@/services/iapService';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { Purchases } from '@revenuecat/purchases-capacitor';
+
 const IAPContext = createContext({ isIAPReady: false });
 
 export const useIAP = () => useContext(IAPContext);
@@ -12,24 +13,36 @@ export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
   const [isIAPReady, setIsIAPReady] = useState(false);
   const isMobileApp = useIsMobileApp();
   const session = useSession();
-useEffect(() => {
+
+  // Effect to initialize RevenueCat
+  useEffect(() => {
     if (isMobileApp) {
-      console.log("[IAP RC] isMobileApp is true. Initializing RevenueCat...");
       initializeIAP()
-        .then(async () => { // Make this async
+        .then(() => {
           console.log("[IAP RC] ✅ RevenueCat initialized successfully.");
-          // ✅ IF A USER IS LOGGED IN, IDENTIFY THEM TO REVENUECAT
-          if (session?.user?.id) {
-            await Purchases.logIn({ appUserID: session.user.id });
-            console.log(`[IAP RC] Logged in user ${session.user.id} to RevenueCat.`);
-          }
           setIsIAPReady(true);
         })
         .catch(err => {
           console.error("[IAP RC] ❌ RevenueCat failed to initialize:", err);
         });
     }
-  }, [isMobileApp, session]);
+  }, [isMobileApp]);
+
+  // ✅ NEW EFFECT: This effect is dedicated to identifying the user.
+  useEffect(() => {
+    // Only run if the SDK is ready and we have a user session.
+    if (isIAPReady && session?.user?.id) {
+      const identifyUser = async () => {
+        try {
+          await Purchases.logIn({ appUserID: session.user.id });
+          console.log(`[IAP RC] Successfully identified user ${session.user.id} to RevenueCat.`);
+        } catch (error) {
+          console.error("[IAP RC] ❌ Error logging user into RevenueCat:", error);
+        }
+      };
+      identifyUser();
+    }
+  }, [isIAPReady, session]); // Runs whenever the SDK is ready or the session changes.
 
   return (
     <IAPContext.Provider value={{ isIAPReady }}>

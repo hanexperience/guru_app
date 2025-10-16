@@ -302,42 +302,39 @@ const handleSubscribe = async () => {
         setIsRedirectingToCheckout(false); 
     }
 };
-
-
 const handleManageSubscription = async () => {
-  const toastId = toast.loading("Opening billing portal..."); // Provides instant feedback
+  // First, check the user's subscription provider.
+  // This value should come from your user data context.
+  const provider = subscription_provider; // e.g., 'apple' or 'stripe'
 
-  try {
-    // 1. Get the user's session to make an authenticated request
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session) {
-      throw new Error("You must be logged in to manage your subscription.");
+  if (provider === 'apple') {
+    // For Apple, we open a special URL that deep-links to the iPhone's subscription settings.
+    toast.success("Opening App Store subscription settings...");
+    await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
+    
+  } else {
+    // This is your existing Stripe logic, which is correct for web/Android users.
+    const toastId = toast.loading("Opening billing portal...");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("User not authenticated.");
+
+      const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+        body: JSON.stringify({ return_url: window.location.href }),
+      });
+
+      const data = await response.json();
+      if (response.ok && data.url) {
+        toast.dismiss(toastId);
+        window.location.href = data.url;
+      } else {
+        throw new Error(data.error || 'Failed to open the billing page.');
+      }
+    } catch (error: any) {
+      toast.error(error.message, { id: toastId });
     }
-
-    // 2. Call your backend function to create a Stripe Portal session
-    const response = await fetch(`${API_URL}/create-customer-portal-session`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${session.access_token}`
-      },
-      // Tell Stripe where to send the user back when they're done
-      body: JSON.stringify({ return_url: window.location.href }),
-    });
-
-    const data = await response.json();
-
-    if (response.ok && data.url) {
-      // 3. On success, redirect the user to the Stripe page
-      toast.dismiss(toastId);
-      window.location.href = data.url;
-    } else {
-      throw new Error(data.error || 'Failed to open the billing page.');
-    }
-  } catch (error: any) {
-    // 4. On failure, show an error message
-    toast.error(error.message, { id: toastId });
-    console.error("Error opening customer portal:", error);
   }
 };
   

@@ -5,8 +5,14 @@ import {
 } from '@revenuecat/purchases-capacitor';
 import { toast } from 'react-hot-toast';
 
-// ✅ Paste your public API key from the RevenueCat dashboard here.
-const REVENUECAT_API_KEY = 'appl_ACSuifKMwhiXRuxQmkKJdAxmIJU';
+// 1. Read the key from the environment variable (period removed)
+const REVENUECAT_API_KEY = process.env.NEXT_PUBLIC_REVENUECAT_APPLE_API_KEY;
+
+// 2. Add a safety check to ensure the key was found
+if (!REVENUECAT_API_KEY) {
+  // This stops the app from crashing later and provides a clear error message.
+  throw new Error("RevenueCat API key is not set in environment variables.");
+}
 
 export const initializeIAP = async (): Promise<void> => {
   await Purchases.setLogLevel({ level: LOG_LEVEL.DEBUG });
