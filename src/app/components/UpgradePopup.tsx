@@ -23,7 +23,7 @@ export default function UpgradePopup({
   onUpgradeClick,
   isTrialEnded,
   isRedirecting,
-  isMobileApp
+  isMobileApp,
   isIAPReady,
   isUserIdentified,
 }: UpgradePopupProps) {
