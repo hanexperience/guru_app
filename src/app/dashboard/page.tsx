@@ -262,32 +262,22 @@ const getStripe = async () => {
   };
 
 const handleSubscribe = async () => {
-    setIsRedirectingToCheckout(true); // ✅ Show loader immediately
+    setIsRedirectingToCheckout(true);
 
     try {
-        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
+        // --- NATIVE MOBILE APP FLOW ---
         if (isMobileApp) {
-            const receiptData = await purchasePremium();
-            if (!receiptData) throw new Error("Purchase was cancelled.");
-
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) throw new Error("User not authenticated.");
-
-            const response = await fetch(`${API_URL}/verify-apple-receipt`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ receipt_data: receiptData }),
-            });
-
-            const verificationData = await response.json();
-            if (!response.ok) throw new Error(verificationData.error || "Failed to verify receipt.");
-            
-            toast.success("Subscription activated!");
-
+            // ✅ This is the corrected, simplified logic
+            const purchaseSuccess = await purchasePremium();
+            if (!purchaseSuccess) {
+                throw new Error("Purchase was cancelled or failed.");
+            }
         } else {
-          const stripe = await getStripe();
-          if (!stripe) throw new Error("Payment service failed to load.");
-            // --- WEB & ANDROID FLOW (Stripe Logic) ---
+            // --- WEB & ANDROID FLOW (Stripe Checkout) ---
+            // ... (your existing Stripe logic is correct and remains here) ...
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+
             const { data: { session }, error: sessionError } = await supabase.auth.getSession();
             if (sessionError || !session) throw new Error("User not authenticated.");
 
@@ -300,18 +290,19 @@ const handleSubscribe = async () => {
             const data = await response.json();
             if (response.ok && data.url) {
                 window.location.href = data.url;
-                // No need to hide loader here, the page will navigate away
             } else {
                 throw new Error(data.error || 'Failed to create a checkout session.');
             }
         }
     } catch (error: any) {
-        toast.error(`Failed to start subscription: ${error.message}`);
+        if (!error.message.includes("cancelled")) {
+            toast.error(`Failed to start subscription: ${error.message}`);
+        }
     } finally {
-        // ✅ Hide loader if the process finishes (e.g., Apple IAP) or fails
         setIsRedirectingToCheckout(false); 
     }
 };
+
 
 const handleManageSubscription = async () => {
   const toastId = toast.loading("Opening billing portal..."); // Provides instant feedback

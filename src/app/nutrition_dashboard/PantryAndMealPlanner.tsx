@@ -685,33 +685,35 @@ const getStripe = async () => {
     return await loadStripe(STRIPE_PUBLISHABLE_KEY);
   };
 
+
 const handleUpgradeClick = async () => {
     setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
     setIsRedirecting(true);
-    
-    try {
-        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
-        if (isMobileApp) {
-                    // ✅ This is the corrected, simplified logic
-                    const purchaseSuccess = await purchasePremium();
-                    if (!purchaseSuccess) {
-                        // This will be caught by the catch block below.
-                        throw new Error("Purchase was cancelled or failed.");
-                    }
-                    // That's it! The iapService already showed the success toast.
 
-                } else {
+    try {
+        // --- NATIVE MOBILE APP FLOW ---
+        if (isMobileApp) {
+            // ✅ This is the corrected, simplified logic
+            const purchaseSuccess = await purchasePremium();
+            if (!purchaseSuccess) {
+                // This will be caught by the catch block below.
+                throw new Error("Purchase was cancelled or failed.");
+            }
+            // That's it! The iapService already showed the success toast.
+
+        } else {
+            // --- WEB & ANDROID FLOW (Stripe Checkout) ---
             const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service is not ready.");
-            // --- WEB & ANDROID FLOW (Existing Stripe Logic) ---
-            if (!props.session) throw new Error("User not authenticated.");
+            if (!stripe) throw new Error("Payment service failed to load.");
             
-            const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${props.session.access_token}` };
-            
+            // ... (The rest of your existing Stripe logic is correct and remains here) ...
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
+
             const response = await fetch(`${API_URL}/create-checkout-session`, {
                 method: 'POST',
-                headers: headers,
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
                 body: JSON.stringify({ returnUrl: window.location.href }),
             });
             
@@ -723,7 +725,9 @@ const handleUpgradeClick = async () => {
             }
         }
     } catch (error: any) {
-        toast.error(`Failed to start subscription: ${error.message}`);
+        if (!error.message.includes("cancelled")) {
+            toast.error(`Failed to start subscription: ${error.message}`);
+        }
     } finally {
         setIsShowingCheckoutLoader(false);
         setIsRedirecting(false);

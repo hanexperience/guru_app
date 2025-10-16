@@ -218,51 +218,48 @@ const handleUpgradeClick = async () => {
     setIsRedirecting(true);
 
     try {
-        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
-      if (isMobileApp) {
-                  // ✅ This is the corrected, simplified logic
-                  const purchaseSuccess = await purchasePremium();
-                  if (!purchaseSuccess) {
-                      // This will be caught by the catch block below.
-                      throw new Error("Purchase was cancelled or failed.");
-                  }
-                  // That's it! The iapService already showed the success toast.
+        // --- NATIVE MOBILE APP FLOW ---
+        if (isMobileApp) {
+            // ✅ This is the corrected, simplified logic
+            const purchaseSuccess = await purchasePremium();
+            if (!purchaseSuccess) {
+                // This will be caught by the catch block below.
+                throw new Error("Purchase was cancelled or failed.");
+            }
+            // That's it! The iapService already showed the success toast.
 
-              } else {
+        } else {
             // --- WEB & ANDROID FLOW (Stripe Checkout) ---
-            // ✅ Load Stripe on-demand only when needed
             const stripe = await getStripe();
             if (!stripe) throw new Error("Payment service failed to load.");
-
+            
+            // ... (The rest of your existing Stripe logic is correct and remains here) ...
             const { data: { session }, error: sessionError } = await supabase.auth.getSession();
             if (sessionError || !session) throw new Error("User not authenticated.");
-
-            const returnUrl = 'com.covered.app://dashboard'; // Default for Android
 
             const response = await fetch(`${API_URL}/create-checkout-session`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl }),
+                body: JSON.stringify({ returnUrl: window.location.href }),
             });
             
             const data = await response.json();
             if (response.ok && data.url) {
-                // Use Capacitor's Browser for a better experience on mobile (Android)
-                await Browser.open({ url: data.url });
+                window.location.href = data.url;
             } else {
                 throw new Error(data.error || 'Failed to create a checkout session.');
             }
         }
     } catch (error: any) {
-        console.error("handleUpgradeClick Error:", error.message);
         if (!error.message.includes("cancelled")) {
-          toast.error(error.message);
+            toast.error(`Failed to start subscription: ${error.message}`);
         }
     } finally {
         setIsShowingCheckoutLoader(false);
         setIsRedirecting(false);
     }
 };
+
 
 
   async function handleAnalyze() {
