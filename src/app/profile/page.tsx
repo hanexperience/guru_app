@@ -162,7 +162,8 @@ export default function ProfilePage() {
   const [isEditingDetails, setIsEditingDetails] = useState(false); 
   const [isDeleting, setIsDeleting] = useState(false); 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  
+  const [subscriptionProvider, setSubscriptionProvider] = useState<string | null>(null);
+
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
     setTheme(savedTheme);
@@ -179,7 +180,7 @@ export default function ProfilePage() {
         setLoading(true);
         const { data, error } = await supabase
           .from("users")
-          .select("user_nickname, avatar_url, location, bio, specials_importance, usual_shops, food_waste_frequency, dietary_needs, subscription_status, trial_ends_at")
+          .select("user_nickname, avatar_url, location, bio, specials_importance, usual_shops, food_waste_frequency, dietary_needs, subscription_status, trial_ends_at, subscription_provider")
           .eq("user_id", userId)
           .single();
 
@@ -196,6 +197,7 @@ export default function ProfilePage() {
           });
           setSubscriptionStatus(data.subscription_status);
           setTrialEndsAt(data.trial_ends_at);
+          setSubscriptionProvider(data.subscription_provider);
         }
         
         const { data: { user } } = await supabase.auth.getUser();
@@ -248,31 +250,42 @@ export default function ProfilePage() {
     }
   };
 
-  const handleManageSubscription = async () => {
-    try {
-      const response = await fetch(`${API_URL}/create-customer-portal-session`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`
-        },
-      });
-      const data = await response.json();
-      if (data.url) {
-        // Use Capacitor Browser on mobile, otherwise redirect
-        if (isMobileApp) {
-          await Browser.open({ url: data.url });
-        } else {
-          window.location.href = data.url;
+const handleManageSubscription = async () => {
+    const provider = subscriptionProvider;
+
+    if (provider === 'apple') {
+        toast.success("Opening App Store subscription settings...");
+        await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
+        
+    } else if (provider === 'stripe') {
+        const toastId = toast.loading("Opening billing portal...");
+        try {
+            const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session?.access_token}`
+                },
+            });
+            const data = await response.json();
+            if (data.url) {
+                toast.dismiss(toastId);
+                if (isMobileApp) {
+                    await Browser.open({ url: data.url });
+                } else {
+                    window.location.href = data.url;
+                }
+            } else {
+              throw new Error(data.error || 'Failed to open billing page.');
+            }
+        } catch (error: any) {
+            console.error("Error creating customer portal session:", error);
+            toast.error(error.message, { id: toastId });
         }
-      }
-    } catch (error) {
-      console.error("Error creating customer portal session:", error);
+    } else {
+        toast.error("No active subscription found to manage.");
     }
-  };
-
-
-
+};
   const handleDeleteAccount = () => {
     setShowDeleteConfirm(true);
   };
@@ -441,9 +454,10 @@ if (loading) {
                     title="Manage Subscription"
                     description="View your plan details and manage your billing."
                   >
-                    <ActionButton onClick={handleManageSubscription} className="bg-blue-600 hover:bg-blue-700 text-white">
-                      <ExternalLink size={18} /> Go to Stripe Portal
-                    </ActionButton>
+                  <ActionButton onClick={handleManageSubscription} className="bg-blue-600 hover:bg-blue-700 text-white">
+                    <ExternalLink size={18} />
+                    {subscriptionProvider === 'apple' ? 'Manage in App Store' : 'Go to Stripe Portal'}
+                  </ActionButton>
                   </SettingsCard>
 
                   <SettingsCard
