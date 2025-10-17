@@ -22,7 +22,7 @@ import { FailedItemsOverlay } from '../components/FailedItemsOverlay'; // Adjust
 import UpgradePopup from '../components/UpgradePopup'; // Import the popup
 import { loadStripe } from "@stripe/stripe-js";
 import { useDeviceType } from '@/hooks/useDeviceType';
-import { purchasePremium } from "@/services/iapService.real";
+import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
 

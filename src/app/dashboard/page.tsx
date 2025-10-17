@@ -28,7 +28,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 import { API_URL } from '@/lib/config';
 import { loadStripe } from "@stripe/stripe-js";
 import CustomLoader from '../components/CustomLoader'; 
-import { purchasePremium } from "@/services/iapService.real";
+import { purchasePremium } from "@/services/iapService";
 
 
 
