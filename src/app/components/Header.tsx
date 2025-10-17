@@ -23,7 +23,7 @@ import { useChat } from "@/contexts/ChatContext";
 import { Browser } from '@capacitor/browser';
 import toast from 'react-hot-toast';
 import FeedbackPopup from './FeedbackPopup'; // ✅ ADDED: Import the new popup
-import { purchasePremium } from "@/services/iapService";
+import { purchasePremium } from "@/services/iapService.real";
 import CustomLoader from '../components/CustomLoader'; 
 
 
@@ -52,7 +52,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false); // ✅ ADD THIS
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
-
+  const isDevelopmentMock = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_MOCK_IAP === 'true';
   // ... (the rest of your useEffects and functions remain unchanged)
   useEffect(() => {
     const checkCreatorStatus = async () => {
@@ -197,16 +197,18 @@ const handleUpgradeNowClick = async () => {
     setShowUpgradePopup(false);
     setIsRedirecting(true);
 
+    // This variable is true only when you're in a desktop development environment
+    const isDevelopmentMock = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_MOCK_IAP === 'true';
+
     try {
-        // --- NATIVE MOBILE APP FLOW (Apple In-App Purchase) ---
-if (isMobileApp) {
-            // ✅ This is the corrected, simplified logic
+        // --- NATIVE MOBILE APP FLOW (OR MOCK FLOW) ---
+        if (isMobileApp || isDevelopmentMock) {
             const purchaseSuccess = await purchasePremium();
             if (!purchaseSuccess) {
                 // This will be caught by the catch block below.
                 throw new Error("Purchase was cancelled or failed.");
             }
-            // That's it! The iapService already showed the success toast.
+            // The iapService already showed the success toast.
 
         } else {
             // --- WEB & ANDROID FLOW (Stripe Checkout) ---
@@ -235,7 +237,7 @@ if (isMobileApp) {
           toast.error(`Failed to start subscription: ${error.message}`);
         }
     } finally {
-        // ✅ This now correctly hides the loader for ALL cases (success, error, or cancel)
+        // This now correctly hides the loader for ALL cases (success, error, or cancel)
         setIsShowingCheckoutLoader(false);
         setIsRedirecting(false);
     }

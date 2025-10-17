@@ -1,8 +1,9 @@
 "use client";
 import React, { createContext, useContext, useState, useEffect } from 'react';
+// ✅ This import now works because iapService.ts will handle the logic
 import { initializeIAP } from '@/services/iapService';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
-import { useSession } from "@supabase/auth-helpers-react"; 
+import { useSessionContext } from "@supabase/auth-helpers-react"; 
 
 const IAPContext = createContext({ isIAPReady: false });
 
@@ -11,29 +12,30 @@ export const useIAP = () => useContext(IAPContext);
 export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
   const [isIAPReady, setIsIAPReady] = useState(false);
   const isMobileApp = useIsMobileApp();
-  const session = useSession();
+  const { isLoading: isSessionLoading, session } = useSessionContext();
 
-  // This single, robust effect handles initialization and user identification together.
   useEffect(() => {
-    if (!isMobileApp) return;
+    // ❌ THE SWITCHING LOGIC HAS BEEN REMOVED FROM HERE
+    if (!isMobileApp || isSessionLoading) {
+      return;
+    }
 
-    // Get the user ID from the session, which can be null if not logged in.
     const appUserID = session?.user?.id || null;
 
     initializeIAP(appUserID)
       .then(() => {
         if (appUserID) {
-          console.log(`[IAP RC] ✅ RevenueCat initialized for user ${appUserID}.`);
+          console.log(`[IAP FINAL] ✅ RevenueCat initialized for user ${appUserID}.`);
         } else {
-          console.log("[IAP RC] ✅ RevenueCat initialized for anonymous user.");
+          console.log("[IAP FINAL] ✅ RevenueCat initialized for anonymous user.");
         }
         setIsIAPReady(true);
       })
       .catch(err => {
-        console.error("[IAP RC] ❌ RevenueCat failed to initialize:", err);
+        console.error("[IAP FINAL] ❌ RevenueCat failed to initialize:", err);
       });
 
-  }, [isMobileApp, session]); // Re-runs if the user logs in/out
+  }, [isMobileApp, isSessionLoading, session]);
 
   return (
     <IAPContext.Provider value={{ isIAPReady }}>

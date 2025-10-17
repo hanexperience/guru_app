@@ -16,7 +16,7 @@ import { Browser } from '@capacitor/browser';
 import UpgradePopup from '../components/UpgradePopup';
 import { loadStripe } from "@stripe/stripe-js";
 import { API_URL } from '@/lib/config';
-import { purchasePremium } from "@/services/iapService";
+import { purchasePremium } from "@/services/iapService.real";
 import CustomLoader from '../components/CustomLoader'; 
 
 
