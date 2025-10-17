@@ -23,17 +23,9 @@ const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onCompl
 
   // Function to go to the next step or complete the tour
   const handleNext = () => {
-    console.log("Tour button clicked!"); 
-    // ADD THIS LINE to see the state
-    console.log(`Current Step: ${currentStep}, Total Steps: ${steps.length}`);
-
     if (currentStep < steps.length - 1) {
-      // ADD THIS LINE
-      console.log("Action: Advancing to next step.");
       setCurrentStep(currentStep + 1);
     } else {
-      // ADD THIS LINE
-      console.log("Action: This is the last step. Calling onComplete...");
       onComplete();
     }
   };
@@ -98,7 +90,6 @@ const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onCompl
           initial="hidden"
           animate="visible"
           exit="hidden"
-          // THE FIX: Removed `backdrop-blur-sm` to make the highlighted area clear
           className="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center"
           onClick={onClose} // Allow closing by clicking the backdrop
         >
@@ -128,7 +119,7 @@ const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onCompl
             onClick={(e) => e.stopPropagation()} // Prevent card click from closing the tour
           >
             <div
-              className="bg-gradient-to-br from-blue-400 to-indigo-500 text-white rounded-2xl p-6 text-center shadow-2xl border border-white/20"
+              className="bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white rounded-2xl p-6 text-center shadow-2xl border border-white/20"
             >
               <button
                 onClick={onClose}
@@ -140,7 +131,7 @@ const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onCompl
               <div className="text-6xl mb-4">{step.emoji}</div>
 
               <h2 className="text-2xl font-bold mb-2">{step.title}</h2>
-              <p className="text-blue-100 mb-6">{step.description}</p>
+              <p className="text-yellow-100/90 mb-6">{step.description}</p>
 
               <div className="flex justify-between items-center">
                  {/* Progress Dots */}
@@ -156,7 +147,7 @@ const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onCompl
                 </div>
                 <button
                   onClick={handleNext}
-                  className="bg-white text-blue-500 font-bold py-2 px-6 rounded-lg hover:bg-gray-100 transition-all duration-300 transform hover:scale-105"
+                  className="bg-white text-red-600 font-bold py-2 px-6 rounded-lg hover:bg-gray-100 transition-all duration-300 transform hover:scale-105"
                 >
                   {currentStep < steps.length - 1 ? 'Next' : 'Finish'}
                 </button>

@@ -373,7 +373,7 @@ case "processColesInvoiceBase64":
                 Install Our Browser Extension
             </h3>
             <p className={`mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-                To automatically sync your shopping history and unlock insights, you need our free browser extension.
+                To automatically sync your shopping history and unlock insights, you need our free browser extension.<br> Click 'Add to Chrome'</br>
             </p>
             <motion.a
                 href="https://chrome.google.com/webstore/detail/memhohcbdglbiihnajdhokkpaimcpkob"

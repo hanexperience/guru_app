@@ -2,7 +2,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
-import { Inbox, Scale, RefreshCw, ShoppingCart  } from "lucide-react";
+import { Inbox, Scale, RefreshCw, X, ShoppingCart  } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext"; 
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -59,6 +59,12 @@ const smartGroceriesTourSteps: TourStep[] = [
     title: "Compare Prices",
     description: "After adding items to your cart, come here to see a side-by-side price comparison and find the cheapest options.",
     targetId: "tour-tab-compare",
+  },
+    {
+    emoji: "✅",
+    title: "Download our Free Extension",
+    description: "To get even better insights, download our free chrome extension to sync to woolworths and coles",
+    targetId: "main-content-area",
   },
   {
     emoji: "✅",
@@ -338,7 +344,7 @@ export default function SmartGroceries() {
     if (sessionLoading) return;
     // --- FIX: Use `isMobile` to set default view mode ---
     if (!isMobile && viewMode === null) {
-      setViewMode("predicted");
+      setViewMode("specials");
     }
   }, [isMobile, viewMode, sessionLoading]);
 
@@ -420,21 +426,21 @@ export default function SmartGroceries() {
     }
   }, [userId]);
   
-  useEffect(() => {
-    if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
-        setIsLoadingGroceries(false); return;
-    }
-    // Use the verified variable here
-    if (!userId || !verifiedOnboardingComplete) {
+useEffect(() => {
+  if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
       setIsLoadingGroceries(false); return;
-    }
-    if (!isMobileApp && (!extensionInstalled || totalInvoices === 0)) {
-        setIsLoadingGroceries(false);
-        setShowUploadPrompt(true);
-        return;
-    }
-    setIsLoadingGroceries(true);
-    setShowUploadPrompt(false);
+  }
+  // Use the verified variable here
+  if (!userId || !verifiedOnboardingComplete) {
+    setIsLoadingGroceries(false); return;
+  }
+  if (!isMobileApp && (!extensionInstalled || totalInvoices === 0)) {
+      setIsLoadingGroceries(false);
+      // The problematic line has been removed.
+      return;
+  }
+  setIsLoadingGroceries(true);
+  setShowUploadPrompt(false);
     const fetchAllGroceries = async () => {
       try {
         if (!session?.access_token) throw new Error("Auth token not available.");
@@ -1055,14 +1061,7 @@ const allAvailableCategories = useMemo(() => {
             />
         );
     }
-    if (showUploadPrompt) return (
-        <InvoiceUploadPrompt 
-            theme={theme} 
-            extensionInstalled={extensionInstalled}
-            onStartWoolworthsSync={startWoolworthsSync}
-            onStartColesSync={startColesSync}
-        />
-    );
+
     
     if (isLoadingGroceries) return <div className="flex justify-center py-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
     if (groupedPredictedItems.length === 0) {
@@ -1106,18 +1105,31 @@ const allAvailableCategories = useMemo(() => {
     );
   };
 
-  const renderSpecialsView = () => (
-    <ShopProductsSection 
-        products={specialsProducts} 
-        isLoading={isSpecialsLoading} 
-        theme={theme} 
-        selectedItems={selectedItems} 
-        onQuantityChange={handleQuantityChange} 
-        onShowHistory={handleShowPriceHistory} 
-        currentPage={specialsCurrentPage} 
-        totalPages={specialsTotalPages} 
-        onPageChange={setSpecialsCurrentPage} 
-    />  );
+  const renderSpecialsView = () => {
+    if (specialsFilter === 'for_you' && !isSpecialsLoading && specialsProducts.length === 0) {
+      return (
+        <InvoiceUploadPrompt
+          theme={theme}
+          extensionInstalled={extensionInstalled}
+          onStartWoolworthsSync={startWoolworthsSync}
+          onStartColesSync={startColesSync}
+        />
+      );
+    }
+    return (
+      <ShopProductsSection 
+          products={specialsProducts} 
+          isLoading={isSpecialsLoading} 
+          theme={theme} 
+          selectedItems={selectedItems} 
+          onQuantityChange={handleQuantityChange} 
+          onShowHistory={handleShowPriceHistory} 
+          currentPage={specialsCurrentPage} 
+          totalPages={specialsTotalPages} 
+          onPageChange={setSpecialsCurrentPage} 
+      />
+    );
+  };
 
   const renderPriceComparisonView = () => {
     if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
@@ -1162,7 +1174,43 @@ const allAvailableCategories = useMemo(() => {
       <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} />
       <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
       <PriceHistoryModal isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productName={selectedProductForHistory?.name || ''} history={historyData} isLoading={isHistoryLoading} theme={theme} />
-      
+      <AnimatePresence>
+  {showUploadPrompt && (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      onClick={() => setShowUploadPrompt(false)} // Close on backdrop click
+    >
+      <motion.div
+        initial={{ scale: 0.9, y: 20 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.9, y: 20 }}
+        className="relative"
+        onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside the modal
+      >
+        <InvoiceUploadPrompt
+          theme={theme}
+          extensionInstalled={extensionInstalled}
+          onStartWoolworthsSync={startWoolworthsSync}
+          onStartColesSync={startColesSync}
+        />
+        <button
+          onClick={() => setShowUploadPrompt(false)}
+          className={`absolute top-4 right-4 p-2 rounded-full transition-colors ${
+            theme === 'dark'
+              ? 'text-gray-400 bg-gray-900/50 hover:bg-gray-700/70 hover:text-white'
+              : 'text-gray-500 bg-white/50 hover:bg-gray-200/70 hover:text-gray-800'
+          }`}
+          aria-label="Close"
+        >
+          <X size={20} /> {/* You may need to import X from lucide-react */}
+        </button>
+      </motion.div>
+    </motion.div>
+  )}
+</AnimatePresence>
             <InvoiceSyncManager 
         onSuccess={handleSyncSuccess}
         isSyncing={isSyncing}
@@ -1233,6 +1281,8 @@ const allAvailableCategories = useMemo(() => {
               onSpecialsCategoryChange={handleSpecialsCategoryChange}
               onCategorySelect={handleCategorySelect} 
               onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
+              extensionInstalled={extensionInstalled}
+              onShowInstallPrompt={() => setShowUploadPrompt(true)}
             />
           </div>
           <div id="main-content-area">

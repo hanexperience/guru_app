@@ -17,7 +17,7 @@ export type SpecialsFilterType = 'for_you' | 'all' | 'half_price' | 'big_discoun
 
 const comparisonFilterLabels: Record<"all" | "woolworths" | "coles", string> = { all: "Cross-Store", woolworths: "Woolworths Only", coles: "Coles Only" };
 
-const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onStartWoolworthsSync: () => void; onStartColesSync: () => void; isDark: boolean; }) => {
+const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensionInstalled, onShowInstallPrompt }: { onStartWoolworthsSync: () => void; onStartColesSync: () => void; isDark: boolean; extensionInstalled: boolean; onShowInstallPrompt: () => void; }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -31,10 +31,18 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onS
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const handleButtonClick = () => {
+    if (extensionInstalled) {
+      setIsOpen(!isOpen);
+    } else {
+      onShowInstallPrompt();
+    }
+  };
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleButtonClick}
         className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border transition-all duration-200 hover:scale-105 focus:ring-1 focus:ring-offset-2 focus:outline-none ${
           isDark
             ? "bg-gray-700 border-gray-600 hover:bg-gray-600 text-white focus:ring-blue-500"
@@ -42,7 +50,8 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onS
         }`}
       >
         <RefreshCw size={16} />
-        <span>Update Receipts</span>
+        {/* --- CHANGE IS HERE --- */}
+        <span>Update Purchase History</span>
       </button>
       
       <AnimatePresence>
@@ -127,7 +136,9 @@ interface EnhancedControlsProps {
   shopSearchQuery: string;
   onShopSearchQueryChange: (query: string) => void; 
   specialsSearchQuery: string; 
-  onSpecialsSearchQueryChange: (query: string) => void; 
+  onSpecialsSearchQueryChange: (query: string) => void;
+  extensionInstalled: boolean;
+  onShowInstallPrompt: () => void;
 }
 
 const DesktopContextHeader = ({
@@ -139,6 +150,7 @@ const DesktopContextHeader = ({
   handleSelectAll, handleSelectNone, isPastOrdersView,
   specialsStore, setSpecialsStore,
   onStartWoolworthsSync, onStartColesSync,
+  extensionInstalled, onShowInstallPrompt,
 }: {
   currentViewMode: AppViewMode;
   isDarkTheme: boolean;
@@ -155,6 +167,8 @@ const DesktopContextHeader = ({
   setSpecialsStore?: (v: Vendor) => void;
   onStartWoolworthsSync: () => void;
   onStartColesSync: () => void;
+  extensionInstalled: boolean;
+  onShowInstallPrompt: () => void;
 }) => {
   const headerTitle =
     currentViewMode === "predicted" ? "Available At" :
@@ -248,7 +262,7 @@ const DesktopContextHeader = ({
             </button>
           </div>
         )}
-        <SyncDropdown onStartWoolworthsSync={onStartWoolworthsSync} onStartColesSync={onStartColesSync} isDark={isDarkTheme} />
+        <SyncDropdown onStartWoolworthsSync={onStartWoolworthsSync} onStartColesSync={onStartColesSync} isDark={isDarkTheme} extensionInstalled={extensionInstalled} onShowInstallPrompt={onShowInstallPrompt} />
       </div>
     </div>
   );
@@ -283,6 +297,8 @@ export default function EnhancedControls({
   specialsSearchQuery,
   onSpecialsSearchQueryChange,
   onCategorySelect,
+  extensionInstalled,
+  onShowInstallPrompt,
 }: EnhancedControlsProps) {
 
   const isMobileApp = useIsMobileApp();
@@ -755,6 +771,8 @@ export default function EnhancedControls({
                   isPastOrdersView={isPastOrdersView} 
                   onStartColesSync={onStartColesSync} 
                   onStartWoolworthsSync={onStartWoolworthsSync}
+                  extensionInstalled={extensionInstalled}
+                  onShowInstallPrompt={onShowInstallPrompt}
                 />
                 <div className={`p-6 border-t ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
                   <div className="flex items-center gap-4 max-w-lg">
@@ -792,6 +810,8 @@ export default function EnhancedControls({
                   isPastOrdersView={isPastOrdersView} 
                   onStartColesSync={onStartColesSync} 
                   onStartWoolworthsSync={onStartWoolworthsSync}
+                  extensionInstalled={extensionInstalled}
+                  onShowInstallPrompt={onShowInstallPrompt}
                 />
                 <div className={`p-6 border-t flex flex-col lg:flex-row flex-wrap items-start lg:items-center gap-4 ${isDark ? 'border-gray-700 bg-gray-800/50' : 'bg-gray-50/50 border-gray-200'}`}>
                     <select 
@@ -873,7 +893,7 @@ export default function EnhancedControls({
               </>
             )}
 
-            {viewMode === 'specials' && (
+{viewMode === 'specials' && (
               <>
                 <DesktopSpecialsSection 
                   specialsStore={specialsStore} 
@@ -883,7 +903,9 @@ export default function EnhancedControls({
                   isDark={isDark}
                   onStartWoolworthsSync={onStartWoolworthsSync}
                   onStartColesSync={onStartColesSync}
-                />  
+                  extensionInstalled={extensionInstalled}
+                  onShowInstallPrompt={onShowInstallPrompt}
+                /> 
                 <div className={`p-6 border-t flex flex-col lg:flex-row flex-wrap items-start lg:items-center gap-4 ${isDark ? 'border-gray-700 bg-gray-800/50' : 'bg-gray-50/50 border-gray-200'}`}>
                   <select 
                     value={selectedSpecialsDepartmentId ?? ""} 
@@ -954,6 +976,8 @@ export default function EnhancedControls({
                 isPastOrdersView={isPastOrdersView} 
                 onStartColesSync={onStartColesSync} 
                 onStartWoolworthsSync={onStartWoolworthsSync}
+                extensionInstalled={extensionInstalled}
+                onShowInstallPrompt={onShowInstallPrompt}
               />
             )}
           </div>

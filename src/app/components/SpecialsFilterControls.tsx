@@ -16,8 +16,8 @@ import ColesLogo from "@/public/coles.svg";
 
 type Vendor = 'woolworths' | 'coles';
 
-// --- ADD THE SYNC DROPDOWN COMPONENT HERE ---
-const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onStartWoolworthsSync: () => void; onStartColesSync: () => void; isDark: boolean; }) => {
+// --- FIX: Replaced the old SyncDropdown with the correct, more advanced version ---
+const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensionInstalled, onShowInstallPrompt }: { onStartWoolworthsSync: () => void; onStartColesSync: () => void; isDark: boolean; extensionInstalled: boolean; onShowInstallPrompt: () => void; }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -31,14 +31,22 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onS
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const handleButtonClick = () => {
+    if (extensionInstalled) {
+      setIsOpen(!isOpen);
+    } else {
+      onShowInstallPrompt();
+    }
+  };
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors transform hover:scale-105 ${
+        onClick={handleButtonClick}
+        className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border transition-all duration-200 hover:scale-105 focus:ring-1 focus:ring-offset-2 focus:outline-none ${
           isDark
-            ? "bg-gray-600 hover:bg-gray-500 text-white"
-            : "bg-gray-200 hover:bg-gray-300 text-gray-800"
+            ? "bg-gray-700 border-gray-600 hover:bg-gray-600 text-white focus:ring-blue-500"
+            : "bg-white border-gray-300 hover:bg-gray-50 text-gray-800 focus:ring-blue-500 shadow-sm"
         }`}
       >
         <RefreshCw size={16} />
@@ -48,27 +56,27 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onS
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className={`absolute top-full right-0 mt-2 w-56 rounded-lg shadow-xl border z-10 ${
-              isDark ? "bg-gray-700 border-gray-600" : "bg-white border-gray-200"
+            initial={{ opacity: 0, y: -10, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.95 }}
+            className={`absolute top-full right-0 mt-2 w-56 rounded-xl shadow-2xl border z-50 ${
+              isDark ? "bg-gray-800 border-gray-600" : "bg-white border-gray-200"
             }`}
           >
-            <div className="p-2">
+            <div className="p-3 space-y-1">
               <button
                 onClick={() => { onStartWoolworthsSync(); setIsOpen(false); }}
-                className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors ${isDark ? "text-gray-200 hover:bg-gray-600" : "text-gray-700 hover:bg-gray-100"}`}
+                className={`w-full flex items-center gap-3 px-3 py-3 text-sm rounded-lg transition-colors duration-150 ${isDark ? "text-gray-200 hover:bg-gray-700" : "text-gray-700 hover:bg-gray-50"}`}
               >
-                <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />
-                <span>Sync Woolworths</span>
+                <Image src={WoolLogo} alt="Woolworths" width={18} height={18} />
+                <span className="font-medium">Sync Woolworths</span>
               </button>
               <button
                 onClick={() => { onStartColesSync(); setIsOpen(false); }}
-                className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors ${isDark ? "text-gray-200 hover:bg-gray-600" : "text-gray-700 hover:bg-gray-100"}`}
+                className={`w-full flex items-center gap-3 px-3 py-3 text-sm rounded-lg transition-colors duration-150 ${isDark ? "text-gray-200 hover:bg-gray-700" : "text-gray-700 hover:bg-gray-50"}`}
               >
-                <Image src={ColesLogo} alt="Coles" width={16} height={16} />
-                <span>Sync Coles</span>
+                <Image src={ColesLogo} alt="Coles" width={18} height={18} />
+                <span className="font-medium">Sync Coles</span>
               </button>
             </div>
           </motion.div>
@@ -78,16 +86,12 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark }: { onS
   );
 };
 
-
 const specialsFilterConfig = {
     for_you: { label: "For You", icon: Sparkles, gradient: "from-purple-500 to-pink-500", description: "Personalized deals" },
     trending: { label: "Trending", icon: TrendingUp, gradient: "from-green-500 to-emerald-500", description: "Popular right now" },
     half_price: { label: "Half Price", icon: Zap, gradient: "from-yellow-500 to-orange-500", description: "50% off deals" },
     big_discounts: { label: "Big Savings", icon: Percent, gradient: "from-red-500 to-pink-500", description: "Massive discounts" },
-    
-    // --- ADD THIS NEW ENTRY ---
     past_orders: { label: "Past Orders", icon: Clock, gradient: "from-teal-500 to-cyan-500", description: "Deals on your items" },
-    
     new_deals: { label: "New Deals", icon: Gift, gradient: "from-blue-500 to-cyan-500", description: "Fresh offers" },
     clearance: { label: "Clearance", icon: Tag, gradient: "from-orange-500 to-red-600", description: "Last chance deals" },
     all: { label: "All Specials", icon: BadgePercent, gradient: "from-gray-500 to-gray-600", description: "Everything on sale" }
@@ -107,16 +111,21 @@ export const DesktopSpecialsSection = ({
   specialsFilter,
   setSpecialsFilter,
   isDark,
-  onStartWoolworthsSync, // <<< ADD THIS PROP
-  onStartColesSync,      // <<< ADD THIS PROP
+  onStartWoolworthsSync,
+  onStartColesSync,
+  extensionInstalled,
+  onShowInstallPrompt,
 }: {
   specialsStore: Vendor;
   setSpecialsStore: (vendor: Vendor) => void;
   specialsFilter: SpecialsFilterType;
   setSpecialsFilter: (filter: SpecialsFilterType) => void;
   isDark: boolean;
-  onStartWoolworthsSync: () => void; // <<< ADD THIS PROP TYPE
-  onStartColesSync: () => void;      // <<< ADD THIS PROP TYPE
+  onStartWoolworthsSync: () => void;
+  onStartColesSync: () => void;
+  // --- FIX: Added new props to handle extension logic ---
+  extensionInstalled: boolean;
+  onShowInstallPrompt: () => void;
 }) => {
   const primaryFilters: SpecialsFilterType[] = ['for_you', 'trending', 'half_price', 'big_discounts'];
 
@@ -149,11 +158,13 @@ export const DesktopSpecialsSection = ({
                 ))}
               </div>
             </div>
-            {/* <<< REPLACE the "Hot Deals" text with the new dropdown */}
+            {/* --- FIX: Pass the new props to the unified SyncDropdown component --- */}
             <SyncDropdown 
                 onStartWoolworthsSync={onStartWoolworthsSync} 
                 onStartColesSync={onStartColesSync} 
                 isDark={isDark} 
+                extensionInstalled={extensionInstalled}
+                onShowInstallPrompt={onShowInstallPrompt}
             />
         </div>
       </div>

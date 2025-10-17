@@ -104,13 +104,11 @@ export default function Dashboard() {
   const [hasSeenTour, setHasSeenTour] = useState(false);
   const [userLocation, setUserLocation] = useState(null);
   const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
-   const [pageTitle, setPageTitle] = useState('Dashboard');
-    const [isCreator, setIsCreator] = useState(false);
-    const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); // ✅ ADD THIS LINE
+  const [pageTitle, setPageTitle] = useState('Dashboard');
+  const [isCreator, setIsCreator] = useState(false);
+  const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); // ✅ ADD THIS LINE
   // Conditionally set upCompleted based on mobile vs desktop
-  const setupCompleted = isMobileApp
-    ? onboardingComplete
-    : onboardingComplete && ((extensionInstalled && totalInvoices > 0) || postOnboardingSkipped);
+  const setupCompleted = onboardingComplete;
 
   const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
   
@@ -367,16 +365,15 @@ const handleManageSubscription = async () => {
   };
   const isSubscribed = () => subscriptionStatus === 'active' || isTrialActive();
 
-    useEffect(() => {
-    // Wait until we're done loading the user's fresh data
-    if (isSetupLoading) {
+useEffect(() => {
+    if (isSetupLoading || isUserDataLoading) {
       return;
     }
-    // If on mobile and onboarding is not complete, redirect
-    if (isMobileApp && !onboardingComplete) {
+
+    if (!onboardingComplete) {
       router.replace('/grocery-onboarding');
     }
-  }, [isMobileApp, onboardingComplete, isSetupLoading, router]);
+  }, [onboardingComplete, isSetupLoading, isUserDataLoading, router]);
 
   if (sessionLoading || isSetupLoading || isUserDataLoading) {
     return (
