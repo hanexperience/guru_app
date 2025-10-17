@@ -582,7 +582,7 @@ export default function GroceryOnboardingPage() {
       if (isMobileApp) {
         router.replace('/smart_groceries');
       } else {
-        router.replace('/dashboard');
+        router.replace('/smart_groceries');
       }
       
     } catch (error: any) {
