@@ -1,9 +1,8 @@
 "use client";
 import React, { createContext, useContext, useState, useEffect } from 'react';
-// ✅ This import now works because iapService.ts will handle the logic
 import { initializeIAP } from '@/services/iapService';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
-import { useSessionContext } from "@supabase/auth-helpers-react"; 
+import { supabase } from '@/lib/supabaseClient'; 
 
 const IAPContext = createContext({ isIAPReady: false });
 
@@ -12,30 +11,41 @@ export const useIAP = () => useContext(IAPContext);
 export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
   const [isIAPReady, setIsIAPReady] = useState(false);
   const isMobileApp = useIsMobileApp();
-  const { isLoading: isSessionLoading, session } = useSessionContext();
 
   useEffect(() => {
-    // ❌ THE SWITCHING LOGIC HAS BEEN REMOVED FROM HERE
-    if (!isMobileApp || isSessionLoading) {
+    // Only run this logic if we are in a native mobile app.
+    if (!isMobileApp) {
       return;
     }
 
-    const appUserID = session?.user?.id || null;
+    console.log('[IAP] Subscribing to auth state changes...');
 
-    initializeIAP(appUserID)
-      .then(() => {
-        if (appUserID) {
-          console.log(`[IAP FINAL] ✅ RevenueCat initialized for user ${appUserID}.`);
-        } else {
-          console.log("[IAP FINAL] ✅ RevenueCat initialized for anonymous user.");
-        }
-        setIsIAPReady(true);
-      })
-      .catch(err => {
-        console.error("[IAP FINAL] ❌ RevenueCat failed to initialize:", err);
-      });
+    // Subscribe directly to Supabase auth changes to get the user ID.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log(`[IAP] Auth state changed. Event: ${event}`);
 
-  }, [isMobileApp, isSessionLoading, session]);
+      const appUserID = session?.user?.id || null;
+      
+      initializeIAP(appUserID)
+        .then(() => {
+          if (appUserID) {
+            console.log(`[IAP] ✅ RevenueCat initialized for user ${appUserID}.`);
+          } else {
+            console.log("[IAP] ✅ RevenueCat initialized for anonymous user.");
+          }
+          setIsIAPReady(true);
+        })
+        .catch(err => {
+          console.error("[IAP] ❌ RevenueCat failed to initialize:", err);
+        });
+    });
+
+    // Cleanup function to unsubscribe when the component unmounts.
+    return () => {
+      console.log('[IAP] Unsubscribing from auth state changes.');
+      subscription.unsubscribe();
+    };
+  }, [isMobileApp]);
 
   return (
     <IAPContext.Provider value={{ isIAPReady }}>
