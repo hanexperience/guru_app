@@ -29,51 +29,8 @@ import InvoiceSyncManager from "@/app/components/invoices/InvoiceSyncManager";
 import ShopProductCard from '../components/ShopProductCard';
 import CustomLoader from '../components/CustomLoader';
 
-// Your type definitions and constants can remain here...
-const smartGroceriesTourSteps: TourStep[] = [
-  {
-    emoji: "🛒",
-    title: "Welcome to Smart Groceries!",
-    description: "This is your hub for shopping smarter. Let's explore the main features.",
-  },
-  {
-    emoji: "🔮",
-    title: "My Predictions",
-    description: "This is your default view. Based on your past purchases, we predict what you'll need for your next shop.",
-    targetId: "tour-tab-predicted",
-  },
-  {
-    emoji: "🛍️",
-    title: "Browse Store",
-    description: "Want to browse for something specific? Use this tab to search and explore products from different stores.",
-    targetId: "tour-tab-shop",
-  },
-  {
-    emoji: "✨",
-    title: "Specials",
-    description: "Find the best deals here! We gather all the current specials, including half-price items and personalized offers.",
-    targetId: "tour-tab-specials",
-  },
-  {
-    emoji: "💸",
-    title: "Compare Prices",
-    description: "After adding items to your cart, come here to see a side-by-side price comparison and find the cheapest options.",
-    targetId: "tour-tab-compare",
-  },
-    {
-    emoji: "✅",
-    title: "Download our Free Extension",
-    description: "To get even better insights, download our free chrome extension to sync to woolworths and coles",
-    targetId: "main-content-area",
-  },
-  {
-    emoji: "✅",
-    title: "You're Ready!",
-    description: "The items for your selected view will appear here. You can add them to your cart with a single click.",
-    targetId: "main-content-area",
-  },
-];
-export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
+
+  export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
 const SPECIALS_DEPARTMENT_ID = -1;
 // ... (Your other type definitions like VendorPrice, GroceryItem, etc. remain here) ...
 export type VendorPrice = { price: number; source: "woolworths" | "coles"; };
@@ -211,6 +168,59 @@ export default function SmartGroceries() {
       shopProductsCount: shopProducts.length
     }
   );
+
+  const smartGroceriesTourSteps = useMemo(() => {
+    const allSteps: TourStep[] = [
+      {
+        emoji: "🛒",
+        title: "Welcome to Smart Groceries!",
+        description: "This is your hub for shopping smarter. Let's explore the main features.",
+      },
+      {
+        emoji: "🔮",
+        title: "My Predictions",
+        description: "Based on your past purchases, we predict what you'll need for your next shop.",
+        targetId: "tour-tab-predicted",
+      },
+      {
+        emoji: "🛍️",
+        title: "Browse Store",
+        description: "Want to browse for something specific? Use this tab to search and explore products from different stores.",
+        targetId: "tour-tab-shop",
+      },
+      {
+        emoji: "✨",
+        title: "Specials",
+        description: "Find the best deals here! We gather all the current specials, including half-price items and personalized offers.",
+        targetId: "tour-tab-specials",
+      },
+      {
+        emoji: "💸",
+        title: "Compare Prices",
+        description: "After adding items to your cart, come here to see a side-by-side price comparison and find the cheapest options.",
+        targetId: "tour-tab-compare",
+      },
+      {
+        emoji: "✅",
+        title: "Download our Free Extension",
+        description: "To get even better insights, download our free chrome extension to sync to woolworths and coles",
+        targetId: "main-content-area",
+      },
+      {
+        emoji: "✅",
+        title: "You're Ready!",
+        description: "The items for your selected view will appear here. You can add them to your cart with a single click.",
+        targetId: "main-content-area",
+      },
+    ];
+
+    // If it's the mobile app, filter out the extension step
+    if (isMobileApp) {
+      return allSteps.filter(step => step.title !== "Download our Free Extension");
+    }
+
+    return allSteps;
+  }, [isMobileApp]);
   
   useEffect(() => {
     const checkPendingStatus = async () => {
