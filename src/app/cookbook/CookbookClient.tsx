@@ -340,7 +340,19 @@ const handleCookbookMealImageUpdate = async (mealId: string, newImageUrl: string
   const handleCloseCookingModal = () => { setIsCookingModalOpen(false); setSelectedMeal(null); };
 
   if (sessionLoading || !userId) {
-    return <div className="flex items-center justify-center h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
+    return (
+      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+        <CustomLoader className="mr-3" size={48} speed="fast" />
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+        <CustomLoader className="mr-3" size={48} speed="fast" />
+      </div>
+    );
   }
 
   return (

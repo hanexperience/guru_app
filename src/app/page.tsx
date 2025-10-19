@@ -296,6 +296,16 @@ const FeaturesSection = () => {
 };
 
 const PricingSection = ({ platform }) => {
+    // Determine the price based on the platform
+    let displayPrice = "$3.99"; // Default web price
+    if (platform.isNativeApp) {
+        if (platform.isIOS) {
+            displayPrice = "$4.99"; // Price for iOS App
+        } else if (platform.isAndroid) {
+            displayPrice = "$3.99"; // Price for Android App
+        }
+    }
+
     return (
         <section id="pricing" className={`relative px-6 bg-gray-100 ${platform.isNativeApp ? 'py-16' : 'py-24'}`}>
             <div className="max-w-6xl mx-auto text-center">
@@ -304,7 +314,13 @@ const PricingSection = ({ platform }) => {
                 </motion.h2>
                 <motion.div className="inline-block bg-white rounded-3xl p-8 md:p-12 border border-slate-200/50 shadow-2xl mt-8 w-full max-w-lg" initial={{ opacity: 0, y: 50, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
                     <p className="text-lg md:text-xl font-semibold text-slate-800">Covered Premium</p>
-                    <p className="text-5xl md:text-6xl font-black tracking-tighter my-4 text-slate-900">$3.99<span className="text-xl font-semibold text-slate-500">/month</span></p>
+                    
+                    {/* --- CHANGE: Use the dynamic displayPrice variable --- */}
+                    <p className="text-5xl md:text-6xl font-black tracking-tighter my-4 text-slate-900">
+                        {displayPrice}
+                        <span className="text-xl font-semibold text-slate-500">/month</span>
+                    </p>
+
                     <p className="text-md md:text-lg text-emerald-600 font-semibold mb-6">Includes a 2 week free trial</p>
                     <div className="space-y-3 text-left my-8">
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-[#00ff9f]" /><span>Stay organised with lists that write themselves.</span></div>
@@ -323,6 +339,7 @@ const PricingSection = ({ platform }) => {
         </section>
     );
 };
+
 
 const CTASection = ({ platform }) => {
     return (

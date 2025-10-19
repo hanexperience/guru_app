@@ -312,9 +312,9 @@ const handleManageSubscription = async () => {
 
 if (loading) {
     return (
-      <div className={`min-h-screen flex items-center justify-center ${
-        theme === 'dark' ? 'bg-gray-900' : 'bg-white'
-      }`}>
+      <div className={`fixed inset-0 flex items-center justify-center ${
+        theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'
+      }`} >
         <CustomLoader className="mr-3" size={48} speed="fast" />
       </div>
     );

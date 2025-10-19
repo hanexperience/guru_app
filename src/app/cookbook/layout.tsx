@@ -46,7 +46,11 @@ useEffect(() => {
   }, [pathname, isCreator]);
   
   if (sessionLoading) {
-    return <div className="flex items-center justify-center h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
+    return (
+      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+        <CustomLoader className="mr-3" size={48} speed="fast" />
+      </div>
+    );
   }
   
 

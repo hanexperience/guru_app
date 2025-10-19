@@ -4,26 +4,35 @@ import { useState, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 
 export const usePlatformDetection = () => {
-  const [platform, setPlatform] = useState({
+  const [platformInfo, setPlatformInfo] = useState({
     isNativeApp: false,
+    isIOS: false,
+    isAndroid: false,
+    isDesktop: true, // Default to desktop for server-side rendering
     isMobileBrowser: false,
-    isDesktop: true, // Default to desktop
   });
 
   useEffect(() => {
-    // This check only runs on the client side
-    if (Capacitor.isNativePlatform()) {
-      setPlatform({ isNativeApp: true, isMobileBrowser: false, isDesktop: false });
-    } else {
-      // Use the navigator user agent to detect mobile browsers
-      const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      if (isMobile) {
-        setPlatform({ isNativeApp: false, isMobileBrowser: true, isDesktop: false });
-      } else {
-        setPlatform({ isNativeApp: false, isMobileBrowser: false, isDesktop: true });
-      }
-    }
-  }, []); // The empty array ensures this runs only once
+    // This logic runs client-side after the component mounts
+    const platform = Capacitor.getPlatform(); // This is the key change
 
-  return platform;
+    const isNative = platform !== 'web';
+    const isIOSPlatform = platform === 'ios';
+    const isAndroidPlatform = platform === 'android';
+    
+    // Fallback for web browsers
+    const userAgent = navigator.userAgent;
+    const isMobileUA = /Mobi|Android|iPhone|iPad|iPod/i.test(userAgent);
+    const isDesktopUA = !isMobileUA;
+
+    setPlatformInfo({
+      isNativeApp: isNative,
+      isIOS: isIOSPlatform,
+      isAndroid: isAndroidPlatform,
+      isDesktop: !isNative && isDesktopUA,
+      isMobileBrowser: !isNative && isMobileUA,
+    });
+  }, []); // Empty array ensures this runs only once on the client
+
+  return platformInfo;
 };

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { Camera, Loader } from 'lucide-react';
+import { Camera} from 'lucide-react';
 import toast from 'react-hot-toast';
+import CustomLoader from '../components/CustomLoader';
 
 interface AvatarUploaderProps {
   userId: string;
@@ -72,7 +73,7 @@ export default function AvatarUploader({ userId, currentAvatarUrl, onUploadSucce
         className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
       >
         {isUploading ? (
-          <Loader size={24} className="animate-spin" />
+          <CustomLoader className="mr-3" size={48} speed="fast" />
         ) : (
           <Camera size={24} />
         )}

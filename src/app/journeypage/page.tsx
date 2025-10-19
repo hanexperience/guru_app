@@ -28,6 +28,7 @@ import useSupabaseSession from "@/lib/useSupabaseSession";
 import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar"; 
 import NavBar from "../components/Header";
 import { API_URL } from '@/lib/config';
+import CustomLoader from '../components/CustomLoader';
 
 // --- Data Interfaces ---
 interface InvoiceItem {
@@ -544,7 +545,11 @@ export default function JourneyPage() {
   };
   
   if (sessionLoading) {
-      return <div className="min-h-screen flex items-center justify-center bg-white dark:bg-gray-900"><div className="animate-spin h-10 w-10 rounded-full border-4 border-t-purple-500"></div></div>;
+      return (
+        <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+          <CustomLoader className="mr-3" size={48} speed="fast" />
+        </div>
+      );
   }
 
   return (
