@@ -108,8 +108,6 @@ export default function Dashboard() {
   const [pageTitle, setPageTitle] = useState('Dashboard');
   const [isCreator, setIsCreator] = useState(false);
   const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); // ✅ ADD THIS LINE
-  // Conditionally set upCompleted based on mobile vs desktop
-  const setupCompleted = onboardingComplete;
 
   const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
   
@@ -456,49 +454,29 @@ const isTrialActive = () => {
         </div>
         <main className="flex-1 overflow-y-auto">
           <AnimatePresence mode="wait">
-            {!setupCompleted ? (
-              <motion.div
-                key="setup"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-              >
-                {/* CHANGED: Adjusted padding for consistency */}
-                <div className="max-w-4xl mx-auto p-4 sm:p-6">
-
-                  <SmartSetupSteps
-                    userId={userId}
-                    extensionInstalled={extensionInstalled}
-                    invoicesUploaded={totalInvoices > 0}
-                    onboardingComplete={onboardingComplete}
-                    onUploadClick={loadDashboardData}
-                    onSkip={handleSetupSkipped}
-                  />
-                </div>
-              </motion.div>
-              ) : !isSubscriptionActive ? (
-              <motion.div
-                key="inactive"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="max-w-4xl mx-auto p-4 sm:p-6 h-full"
-              >
-                <SubscriptionInactive
-                  handleSubscribe={handleSubscribe}
-                  handleManageSubscription={handleManageSubscription}
-                  theme={theme}
-                />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="dashboard"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                 // CHANGED: Adjusted padding for consistency
-                className="max-w-5xl mx-auto p-4 sm:p-6"
-              >
+        {!isSubscriptionActive ? (
+          <motion.div
+            key="inactive"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="max-w-4xl mx-auto p-4 sm:p-6 h-full"
+          >
+            <SubscriptionInactive
+              handleSubscribe={handleSubscribe}
+              handleManageSubscription={handleManageSubscription}
+              theme={theme}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="dashboard"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            // CHANGED: Adjusted padding for consistency
+            className="max-w-5xl mx-auto p-4 sm:p-6"
+          >
                 {/* REVISED HEADER SECTION START */}
                 {/* CHANGED: Made flex layout responsive for mobile */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
