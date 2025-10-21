@@ -29,6 +29,8 @@ import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import NavBar from "../components/Header";
 import { API_URL } from '@/lib/config';
 import CustomLoader from '../components/CustomLoader';
+import moment from "moment";
+import toast from 'react-hot-toast'; 
 
 // --- Data Interfaces ---
 interface InvoiceItem {
@@ -438,7 +440,8 @@ export default function JourneyPage() {
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('');
   const [isCreator, setIsCreator] = useState(false); 
-
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const router = useRouter(); // Already imported
   const [pageTitle, setPageTitle] = useState('Dashboard');
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
@@ -482,13 +485,14 @@ export default function JourneyPage() {
     const fetchUserData = async () => {
         const { data, error } = await supabase
             .from('users')
-            .select('user_nickname, subscription_status, trial_ends_at')
+            .select('user_nickname, subscription_status, trial_ends_at, onboarding_complete')
             .eq('user_id', session.user.id)
             .single();
         if (data) {
             setUserName(data.user_nickname || session.user.email || 'User');
             setSubscriptionStatus(data.subscription_status);
             setTrialEndsAt(data.trial_ends_at);
+            setOnboardingComplete(data.onboarding_complete);
         }
     };
     fetchUserData();
@@ -525,6 +529,24 @@ export default function JourneyPage() {
     fetchData();
   }, [session, sessionLoading]);
 
+const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
+  const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
+
+  // ✅ --- UPDATE REDIRECT EFFECT ---
+  useEffect(() => {
+    if (loading) return; // Wait for data
+
+    if (!onboardingComplete) {
+      router.replace('/grocery-onboarding'); // or '/dashboard'
+      return;
+    }
+
+    if (onboardingComplete && !isSubscriptionActive) {
+      toast.error("Your subscription is inactive.", { id: "sub-toast" });
+      router.replace('/dashboard');
+    }
+  }, [onboardingComplete, isSubscriptionActive, loading, router]);
+  
   const handleWrapUpClick = (wrapUp: PastWrapUp) => {
     setSelectedWrapUp(wrapUp);
     setIsModalOpen(true);

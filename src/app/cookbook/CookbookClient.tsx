@@ -11,6 +11,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 import CustomLoader from '../components/CustomLoader';
 import { Session } from '@supabase/supabase-js'; 
 import { useRouter, usePathname } from "next/navigation"; 
+import moment from "moment";
 
 // Interfaces
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; author: { id: string; user_id: string; nickname: string; avatar_url: string; isVerified?: boolean; }; }
@@ -19,7 +20,7 @@ interface Meal { id: string; name: string; image?: string; calories: number; pro
 export default function CookbookPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
   const { theme } = useUserData();
-
+  const router = useRouter();
   // State Management
   const [isLoading, setIsLoading] = useState(true);
   const [myMeals, setMyMeals] = useState<Meal[]>([]);
@@ -61,6 +62,12 @@ export default function CookbookPage() {
   // State for Cooking Modal
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
+
+  const { subscriptionStatus, trialEndsAt, onboardingComplete } = useUserData();
+
+  // ✅ --- CALCULATE SUBSCRIPTION STATUS ---
+  const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
+  const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
 
   const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
@@ -125,6 +132,20 @@ export default function CookbookPage() {
   useEffect(() => {
     if (userId) { fetchAllCookbookData(); }
   }, [userId, fetchAllCookbookData]);
+
+useEffect(() => {
+    if (sessionLoading) return; // Wait for data
+
+    if (!onboardingComplete) {
+      router.replace('/grocery-onboarding'); // or '/dashboard'
+      return;
+    }
+    
+    if (onboardingComplete && !isSubscriptionActive) {
+      toast.error("Your subscription is inactive.", { id: "sub-toast" });
+      router.replace('/dashboard');
+    }
+  }, [onboardingComplete, isSubscriptionActive, sessionLoading, router]);
 
   useEffect(() => {
     const searchTimeout = setTimeout(async () => {
@@ -339,7 +360,7 @@ const handleCookbookMealImageUpdate = async (mealId: string, newImageUrl: string
   const handleOpenCookingModal = (meal: Meal) => { setSelectedMeal(meal); setIsCookingModalOpen(true); };
   const handleCloseCookingModal = () => { setIsCookingModalOpen(false); setSelectedMeal(null); };
 
-  if (sessionLoading || !userId) {
+if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
     return (
       <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
         <CustomLoader className="mr-3" size={48} speed="fast" />

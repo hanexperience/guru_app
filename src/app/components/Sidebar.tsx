@@ -62,16 +62,18 @@ export default function Sidebar({
   onClose,
   userName,
   onboardingComplete: initialOnboardingComplete,
+  subscriptionStatus: propsSubscriptionStatus,
+  trialEndsAt: propsTrialEndsAt,
 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { totalLifetimeSavings } = useCart();
 
-  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(propsSubscriptionStatus);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(propsTrialEndsAt);
   const [userNickname, setUserNickname] = useState(userName || '');
   const [hasUploadedInvoices, setHasUploadedInvoices] = useState(false);
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
-  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete || false);
   const [isCreator, setIsCreator] = useState(false);
 
@@ -107,9 +109,9 @@ export default function Sidebar({
 
         if (userInfo) {
             setUserNickname(userInfo.user_nickname ?? '');
-            setSubscriptionStatus(userInfo.subscription_status || null);
-            setTrialEndsAt(userInfo.trial_ends_at || null);
             setOnboardingComplete(userInfo.onboarding_complete || false);
+            setSubscriptionStatus(userInfo.subscription_status || null); // <-- Update state
+            setTrialEndsAt(userInfo.trial_ends_at || null);
         }
 
         if (creatorInfo && creatorInfo.is_verified) {
@@ -178,9 +180,13 @@ export default function Sidebar({
     }
   };
 
-  const isFeatureLocked = (href: string) => {
-    if (href === '/dashboard') return false;
-    return !onboardingComplete;
+const isFeatureLocked = (href: string) => {
+    if (href === '/dashboard') return false; 
+
+    const isSubscribed = (subscriptionStatus === 'active') || 
+                         (subscriptionStatus === 'trialing' && (daysLeft || 0) > 0);
+
+    return !onboardingComplete || !isSubscribed;
   };
 
   const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;

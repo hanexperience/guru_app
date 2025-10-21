@@ -53,7 +53,10 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
   const isDevelopmentMock = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_MOCK_IAP === 'true';
-  // ... (the rest of your useEffects and functions remain unchanged)
+  const isSubscribed = subscriptionStatus === 'active';
+  const isTrialing = subscriptionStatus === 'trialing';
+  const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
+  const isSubscriptionActive = isSubscribed || (isTrialing && !isTrialEnded);
   useEffect(() => {
     const checkCreatorStatus = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -153,9 +156,7 @@ const getStripe = async () => {
     }
   };
 
-  const isSubscribed = subscriptionStatus === 'active';
-  const isTrialing = subscriptionStatus === 'trialing';
-  const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
+
 
   const getPremiumTooltip = () => {
     if (isSubscribed) {
@@ -424,14 +425,25 @@ const mobileNavItems = [
           {mobileNavItems.map((item) => {
             const isActive = pathname === item.href;
             const isListsIcon = item.href === '/shopping-lists';
+            const isDisabled = !isSubscriptionActive;
             return (
               <button
                 key={item.label}
-                onClick={() => router.push(item.href)}
+                onClick={() => {
+                  if (isDisabled) {
+                    toast.error("Your subscription is inactive. Please go to your dashboard.");
+                  } else {
+                    router.push(item.href);
+                  }
+                }}
                 className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
                   isActive
                     ? 'text-emerald-500'
-                    : (theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-black')
+                    : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
+                } ${
+                  isDisabled
+                    ? 'opacity-50 cursor-not-allowed'
+                    : (theme === 'dark' ? 'hover:text-white' : 'hover:text-black')
                 }`}
               >
                 <item.icon size={24} strokeWidth={isActive ? 2.5 : 2} />

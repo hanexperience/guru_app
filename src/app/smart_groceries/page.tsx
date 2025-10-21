@@ -1,4 +1,5 @@
 "use client";
+import moment from "moment";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
@@ -44,6 +45,7 @@ const normalizeName = (name: string | null | undefined): string => {
 };
 
 export default function SmartGroceries() {
+  const router = useRouter();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
   const [isMobile, setIsMobile] = useState(false); // --- FIX: State for mobile view
@@ -77,6 +79,8 @@ export default function SmartGroceries() {
   const [error, setError] = useState<string | null>(null);
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [extensionInstalled, setExtensionInstalled] = useState(false);
+  const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
+  const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [invoiceStatusByStore, setInvoiceStatusByStore] = useState<Record<string, boolean>>({ woolworths: false, coles: false });
   const [isVerifyingOnboarding, setIsVerifyingOnboarding] = useState(true);
@@ -1170,7 +1174,31 @@ const allAvailableCategories = useMemo(() => {
     }
     return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
   };
+useEffect(() => {
+    // Wait for all data to load before checking
+    if (sessionLoading || isUserDataLoading || isVerifyingOnboarding) {
+      return;
+    }
 
+    // If onboarding isn't done, that's the first priority
+    if (!verifiedOnboardingComplete) {
+      router.replace('/grocery-onboarding'); // or '/dashboard' if you prefer
+      return;
+    }
+
+    // If onboarding is done but subscription is inactive, go to dashboard
+    if (verifiedOnboardingComplete && !isSubscriptionActive) {
+      toast.error("Your subscription is inactive.", { id: "sub-toast" });
+      router.replace('/dashboard');
+    }
+  }, [
+    verifiedOnboardingComplete, 
+    isSubscriptionActive, 
+    sessionLoading, 
+    isUserDataLoading, 
+    isVerifyingOnboarding, 
+    router
+  ]);
  if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboarding || (!verifiedOnboardingComplete && isMobile)) {
     return (
       <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>

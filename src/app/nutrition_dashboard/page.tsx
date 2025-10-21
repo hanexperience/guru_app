@@ -1,5 +1,6 @@
 "use client";
 
+import moment from "moment";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -37,27 +38,30 @@ function HealthNutritionDashboard() {
   const [pantryItems, setPantryItems] = useState([]);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
   const [isCreator, setIsCreator] = useState(false); // ✅ ADDED: State to check for creator status
-
+  const router = useRouter();
   const [pageTitle, setPageTitle] = useState('Dashboard');
-const refreshMealPlan = useCallback(async () => {
-  if (!userId || !session?.access_token) return;
+  const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
+  const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
 
-  setIsPlanLoading(true);
-  try {
-    const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
-      headers: { 'Authorization': `Bearer ${session.access_token}` },
-      cache: 'no-store'
-    });
-    if (!response.ok) throw new Error('Failed to refresh meal plan');
-    const data = await response.json();
-    setMealPlan(data.meals || {});
-  } catch (error) {
-    console.error("Error refreshing meal plan:", error);
-    toast.error("Could not refresh your meal plan.");
-  } finally {
-    setIsPlanLoading(false);
-  }
-}, [userId, session]);
+  const refreshMealPlan = useCallback(async () => {
+    if (!userId || !session?.access_token) return;
+
+    setIsPlanLoading(true);
+    try {
+      const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` },
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Failed to refresh meal plan');
+      const data = await response.json();
+      setMealPlan(data.meals || {});
+    } catch (error) {
+      console.error("Error refreshing meal plan:", error);
+      toast.error("Could not refresh your meal plan.");
+    } finally {
+      setIsPlanLoading(false);
+    }
+  }, [userId, session]);
 
   useEffect(() => {
     if (sessionLoading || !userId) {
@@ -128,7 +132,31 @@ const refreshMealPlan = useCallback(async () => {
   }, [pathname, isCreator]);
 
 
+useEffect(() => {
+    if (sessionLoading || isUserDataLoading) {
+      return; // Wait for data
+    }
 
+    if (!onboardingComplete) {
+      router.replace('/grocery-onboarding'); // or '/dashboard'
+      return;
+    }
+
+    if (onboardingComplete && !isSubscriptionActive) {
+      toast.error("Your subscription is inactive.", { id: "sub-toast" });
+      router.replace('/dashboard');
+    }
+  }, [onboardingComplete, isSubscriptionActive, sessionLoading, isUserDataLoading, router]);
+
+  // ✅ --- UPDATE LOADER ---
+  if (sessionLoading || isUserDataLoading || areCreditsLoading || !onboardingComplete || !isSubscriptionActive) {
+    return (
+      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+        <CustomLoader className="mr-3" size={48} speed="fast" />
+      </div>
+    );
+  }
+  
  return (
     // ✅ --- CHANGE IS HERE --- ✅
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen safe-area-padding`}>

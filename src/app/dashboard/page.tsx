@@ -31,7 +31,7 @@ import CustomLoader from '../components/CustomLoader';
 import { purchasePremium } from "@/services/iapService";
 import { useIAP } from "@/contexts/IAPContext";
 import { Browser } from '@capacitor/browser';
-
+import SubscriptionInactive from "../components/SubscriptionInactive";
 const dashboardTourSteps: TourStep[] = [
    { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
     { emoji: "💡", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
@@ -194,10 +194,12 @@ export default function Dashboard() {
     }
   }, [userId]);
 
-  useEffect(() => {
+useEffect(() => {
     if (isSetupLoading || !userId || !session?.user?.email) return;
-    const isAlreadySubscribed = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
-    if (setupCompleted && !isAlreadySubscribed && !trialActivatedRef.current) {
+    
+    const hasEverHadSubscription = subscriptionStatus !== null && subscriptionStatus !== undefined;
+
+    if (setupCompleted && !hasEverHadSubscription && !trialActivatedRef.current) {
         trialActivatedRef.current = true;
         const activateTrial = async () => {
             try {
@@ -365,7 +367,7 @@ const handleManageSubscription = async () => {
     }
   };
 
-  
+
   const handleAlertsLoaded = useCallback((alerts) => {
       const newProducts = alerts.map(alert => {
         const priceNum = parseFloat(alert.price);
@@ -387,13 +389,13 @@ const handleManageSubscription = async () => {
     if (newProducts.length > 0) addDynamicProducts(newProducts);
   }, [addDynamicProducts]);
 
-  const isTrialActive = () => {
+const isTrialActive = () => {
     if (subscriptionStatus === 'trialing' && trialEndsAt) {
       return moment(trialEndsAt).isAfter(moment());
     }
     return false;
   };
-  const isSubscribed = () => subscriptionStatus === 'active' || isTrialActive();
+  const isSubscriptionActive = subscriptionStatus === 'active' || isTrialActive();
 
 useEffect(() => {
     if (isSetupLoading || isUserDataLoading) {
@@ -482,6 +484,20 @@ useEffect(() => {
                   />
                 </div>
               </motion.div>
+              ) : !isSubscriptionActive ? (
+              <motion.div
+                key="inactive"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="max-w-4xl mx-auto p-4 sm:p-6 h-full"
+              >
+                <SubscriptionInactive
+                  handleSubscribe={handleSubscribe}
+                  handleManageSubscription={handleManageSubscription}
+                  theme={theme}
+                />
+              </motion.div>
             ) : (
               <motion.div
                 key="dashboard"
@@ -498,7 +514,7 @@ useEffect(() => {
                   <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: "#2bff88" }}>
                     Welcome back, {userNickname || "Explorer"}!
                   </h1>
-                  {!isSubscribed() ? (
+                  {!isSubscriptionActive ? (
                      // CHANGED: Removed ml-4 for better stacking on mobile
                     <motion.button onClick={handleSubscribe} className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-2 px-4 rounded-lg flex items-center justify-center shadow-md hover:shadow-lg transition-all duration-300">
                       <Zap size={18} className="mr-2" />
