@@ -98,11 +98,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       {(isLoading && isMobileApp) ? (
         <SplashScreen />
       ) : (
-        <PHProvider>
+        
           <DynamicPHProvider>
           <AppLayout>{children}</AppLayout>
           </DynamicPHProvider>
-        </PHProvider>
+        
       )}
       <Toaster position="top-right" />
       <div id="modal-root"></div>
