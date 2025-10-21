@@ -53,7 +53,7 @@ export default function LoginPage() {
         if (loginMethod === 'password') {
             const { error } = await supabase.auth.signInWithPassword({ email, password });
             if (error) throw error;
-            router.replace('/dashboard');
+            router.replace('/smart_groceries');
         } else {
             const { error } = await supabase.auth.signInWithOtp({ 
                 email,

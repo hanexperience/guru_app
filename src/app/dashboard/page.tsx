@@ -397,15 +397,7 @@ const isTrialActive = () => {
   };
   const isSubscriptionActive = subscriptionStatus === 'active' || isTrialActive();
 
-useEffect(() => {
-    if (isSetupLoading || isUserDataLoading) {
-      return;
-    }
 
-    if (!onboardingComplete) {
-      router.replace('/grocery-onboarding');
-    }
-  }, [onboardingComplete, isSetupLoading, isUserDataLoading, router]);
 
   if (sessionLoading || isSetupLoading || isUserDataLoading) {
     return (

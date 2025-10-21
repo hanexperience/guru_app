@@ -100,7 +100,7 @@ const WelcomeScreen = ({ onStart, userName }: { onStart: () => void; userName: s
                 transition={{ duration: 0.7, delay: 0.7 }}
             >
                 <p className="mb-6">
-                    A huge welcome from the entire team! You're joining us right at the beginning of our journey to revolutionize the grocery experience, and we couldn't be more thrilled to have you on board.
+                    A huge welcome from the entire team! You're joining us right at the beginning of our journey to enhance your grocery experience, and we couldn't be more thrilled to have you on board.
                 </p>
                 <p className="mb-8 font-semibold">
                     Let's get you set up in just a few quick steps!

@@ -264,38 +264,7 @@ export default function SmartSetupSteps({
                   <motion.div key={stepNum} className="relative group" variants={{ hidden: { opacity: 0, y: 30, x: -20 }, visible: { opacity: 1, y: 0, x: 0 } }} transition={{ type: "spring", stiffness: 200, damping: 20 }} >
                       <div className={`relative overflow-hidden rounded-2xl transition-all duration-500 ${isActive ? 'bg-white dark:bg-gray-800/90 backdrop-blur-sm border-l-4 border-[#10b981] shadow-2xl scale-[1.02] border-2 border-emerald-300 dark:border-gray-700' : 'bg-white/70 dark:bg-gray-800/60 backdrop-blur-md border-2 border-gray-200/60 dark:border-gray-700/50 hover:bg-white dark:hover:bg-gray-800/80 hover:border-emerald-300/80 shadow-lg hover:shadow-xl' }`} >
                           <div className="flex items-center justify-between p-6">
-                            <div className="flex items-center gap-6">
-                                <motion.div className={`relative p-4 rounded-2xl transition-all duration-300 shadow-md ${isActive || isCompleted ? 'bg-gradient-to-br from-[#10b981] to-[#3effb6] shadow-xl' : 'bg-gray-100 dark:bg-gray-700 shadow-sm' }`} whileHover={{ scale: 1.05, rotate: [0, -5, 5, 0] }} transition={{ type: "spring", stiffness: 400 }} >
-                                <div className={isActive || isCompleted ? "text-white drop-shadow-sm" : "text-[#009e74]"}>{icon}</div>
-                                {isActive && !isCompleted && (<motion.div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#10b981] to-[#3effb6]" animate={{ scale: [1, 1.1, 1], opacity: [0.5, 0, 0.5] }} transition={{ duration: 2, repeat: Infinity }} />)}
-                                </motion.div>
-                                <div className="flex-1">
-                                <motion.h4 className="text-xl font-bold text-[#009e74] dark:text-emerald-400 mb-2 flex items-center gap-3" layoutId={`title-${stepNum}`} >
-                                    <span className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold shadow-sm ${isActive ? 'bg-gradient-to-r from-[#10b981] to-[#3effb6] text-white shadow-lg border-2 border-white/30' : 'bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 border-2 border-gray-400/30' }`} > {stepNum} </span> {title} </motion.h4>
-                                <p className="text-[#009e74]/80 dark:text-emerald-400/80 leading-relaxed font-medium">{description}</p>
-                                </div>
-                            </div>
-                            <div className="ml-6 flex items-center gap-4">
-                                {stepNum === 2 && !isCompleted && (
-                                    <motion.button 
-                                        onClick={handleSkip}
-                                        disabled={isSkipping}
-                                        className="text-sm font-semibold text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white transition-colors flex items-center gap-1"
-                                        whileHover={{ scale: 1.05 }}
-                                        whileTap={{ scale: 0.95 }}
-                                    >
-                                        <X size={14} />
-                                        Skip for now
-                                    </motion.button>
-                                )}
-                                {action.icon ? (
-                                    <motion.div className="flex items-center gap-3 px-6 py-3 bg-[#e2fff4] dark:bg-emerald-900/50 text-[#009e74] dark:text-emerald-300 font-semibold rounded-xl border-2 border-[#3effb6]/50" initial={{ scale: 0, rotate: -180 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.5, type: "spring", stiffness: 200 }} > <motion.div animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 1.5, repeat: Infinity }} > {action.icon} </motion.div> <span>{action.text}</span> </motion.div>
-                                ) : (
-                                    <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} >
-                                    <Link href={action.href!} className="group relative overflow-hidden flex items-center gap-3 px-6 py-3 bg-gradient-to-r from-[#00ff9f] to-[#3effb6] text-gray-800 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300" target={action.href?.startsWith('http') ? '_blank' : '_self'} rel="noopener noreferrer" > <span className="relative z-10">{action.text}</span> <ChevronRight size={18} className="relative z-10 group-hover:translate-x-1 transition-transform duration-300" /> <motion.div className="absolute inset-0 bg-white/30" initial={{ x: "-100%" }} whileHover={{ x: "100%" }} transition={{ duration: 0.6 }} /> </Link>
-                                    </motion.div>
-                                )}
-                            </div>
+
                           </div>
                       </div>
                   </motion.div>

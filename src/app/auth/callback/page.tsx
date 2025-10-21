@@ -25,7 +25,7 @@ export default function CallbackPage() {
       if (type === 'invite') {
         router.replace('/auth/complete-profile');
       } else {
-        router.replace('/dashboard');
+        router.replace('/grocery-onboarding');
       }
     }
   }, [session, router, isMobileApp]);
