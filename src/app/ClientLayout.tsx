@@ -18,7 +18,10 @@ import CookingModal from "./components/CookingModal";
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
 
-// --- Logic moved from layout.tsx starts here ---
+const DynamicPHProvider = dynamic(() => import('./providers').then(mod => mod.PHProvider), {
+  ssr: false,
+  loading: () => null, // Optional: You can render a loading state here if needed
+});
 
 const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
   const { isCookingModalOpen, cookingModalMeal, closeCookingModal } = useChat();
@@ -97,7 +100,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         <SplashScreen />
       ) : (
         <PHProvider>
+          <DynamicPHProvider>
           <AppLayout>{children}</AppLayout>
+          </DynamicPHProvider>
         </PHProvider>
       )}
       <Toaster position="top-right" />
