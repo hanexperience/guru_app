@@ -116,20 +116,13 @@ export default function InvoiceSyncManager({
               <p className="text-gray-600 dark:text-gray-300 mb-6">Your invoices are being processed in the background. What's next?</p>
               <div className="flex flex-col sm:flex-row gap-4">
                 <button 
-                  onClick={() => { setShowCompletionPrompt(false); router.push('/'); }} 
-                  className="w-full px-6 py-3 font-semibold rounded-lg bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100"
-                >
-                  Go to Dashboard
-                </button>
-                {/* --- FIX #2: ADD window.location.reload() --- */}
-                <button 
                   onClick={() => {
                     setShowCompletionPrompt(false);
                     window.location.reload(); 
                   }} 
                   className="w-full px-6 py-3 font-semibold rounded-lg bg-green-500 hover:bg-green-600 text-white"
                 >
-                  See Progress
+                  Return to Grocery Hub
                 </button>
               </div>
             </motion.div>

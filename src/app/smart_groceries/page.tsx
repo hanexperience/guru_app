@@ -358,7 +358,7 @@ export default function SmartGroceries() {
     if (sessionLoading) return;
     // --- FIX: Use `isMobile` to set default view mode ---
     if (!isMobile && viewMode === null) {
-      setViewMode("specials");
+      setViewMode("predicted");
     }
   }, [isMobile, viewMode, sessionLoading]);
 
@@ -445,14 +445,14 @@ useEffect(() => {
       setIsLoadingGroceries(false); return;
   }
   // Use the verified variable here
-  if (!userId || !verifiedOnboardingComplete) {
-    setIsLoadingGroceries(false); return;
-  }
-  if (!isMobileApp && (!extensionInstalled || totalInvoices === 0)) {
-      setIsLoadingGroceries(false);
-      // The problematic line has been removed.
-      return;
-  }
+if (!userId || !verifiedOnboardingComplete) {
+      setIsLoadingGroceries(false); return;
+    }
+if (!isMobileApp && !extensionInstalled && totalInvoices === 0) {
+        setIsLoadingGroceries(false);
+        if (!isMobileApp) setShowUploadPrompt(true); // Show the prompt
+        return;
+    }
   setIsLoadingGroceries(true);
   setShowUploadPrompt(false);
     const fetchAllGroceries = async () => {
@@ -489,17 +489,22 @@ useEffect(() => {
     setViewMode('compare');
   };
 
-  useEffect(() => {
+useEffect(() => {
+    // 1. This function sets our state when it hears from the extension
     const handleExtensionResponse = (event: MessageEvent) => {
       if (event.source === window && event.data?.action === "extensionLoaded") {
         setExtensionInstalled(true);
-        window.removeEventListener("message", handleExtensionResponse);
       }
     };
+
+    // 2. Set up the listener
     window.addEventListener("message", handleExtensionResponse);
-    window.postMessage({ action: "pingExtension" }, "*");
-    return () => window.removeEventListener("message", handleExtensionResponse);
-  }, []); 
+
+    // 3. Clean up the listener
+    return () => {
+      window.removeEventListener("message", handleExtensionResponse);
+    };
+  }, []);
 
   useEffect(() => {
     if (viewMode === 'shop') {
@@ -992,7 +997,21 @@ const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
   const filteredPredictedItems = useMemo(() => {
     if (viewMode !== 'predicted') return [];
     const currentData = isPastOrdersView ? orderedGroceries : groceries;
-    let itemsToDisplay = (filteredCategory === 'Next Shop Prediction' || isPastOrdersView) ? Object.values(currentData).flat().filter(Boolean) : currentData[filteredCategory] || [];
+    let sourceItems = (filteredCategory === 'Next Shop Prediction' || isPastOrdersView) ? Object.values(currentData).flat().filter(Boolean) : currentData[filteredCategory] || [];
+    
+    // Deduplicate items for the "All Past Orders" view
+    if (isPastOrdersView) {
+      const seenNames = new Set<string>();
+      sourceItems = sourceItems.filter(item => {
+        if (seenNames.has(item.item_name)) {
+          return false;
+        }
+        seenNames.add(item.item_name);
+        return true;
+      });
+    }
+
+    let itemsToDisplay = sourceItems;
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }

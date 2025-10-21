@@ -38,6 +38,7 @@ interface Props {
   onOpenLeftoversModal: () => void;
   onOpenCookingModal: (meal: Meal) => void;
   onMealImageUpdate: (mealId: string, newImageUrl: string) => void;
+  isLoadingCard: boolean;
 }
 // --- HELPER FUNCTIONS ---
 const getGradient = (mealType: string, status?: Meal['status']) => {
@@ -104,7 +105,7 @@ const MealCardPlaceholder = ({ mealType, onGenerate, onUpdateMealStatus }: Pick<
   </motion.div>
 );
 
-const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdate, setIsLoadingCard, isLoadingCard }: Pick<Props, 'meal' | 'mealType' | 'onGenerate' | 'onDelete' | 'onMealImageUpdate'> & { setIsLoadingCard: (loading: boolean) => void, isLoadingCard: boolean }) => {
+const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdate, setIsLoadingCard, isLoadingCard, onOpenCookingModal }: Pick<Props, 'meal' | 'mealType' | 'onGenerate' | 'onDelete' | 'onMealImageUpdate' | 'onOpenCookingModal'> & { setIsLoadingCard: (loading: boolean) => void, isLoadingCard: boolean }) => {
     const [showSwapOptions, setShowSwapOptions] = useState(false);
     const swapOptionsRef = useRef<HTMLDivElement>(null);
     
@@ -144,7 +145,7 @@ const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdat
                 <div className="flex items-center gap-2" ref={swapOptionsRef}>
                     {meal.id && meal.plan_item_id && <ImageUploadButton mealId={meal.id} onUploadSuccess={(url) => onMealImageUpdate(meal.id, url)} isLoading={isLoadingCard} setIsLoading={setIsLoadingCard} />}
                     <div className="relative">
-                        <button onClick={(e) => { e.stopPropagation(); setShowSwapOptions(p => !p); }} className="p-2.5 bg-black/30 backdrop-blur-md rounded-full text-white border border-white/20 hover:bg-black/50 transition-colors" title="Regenerate"><RefreshCw size={18} /></button>
+                        <button onClick={(e) => { e.stopPropagation(); setShowSwapOptions(p => !p); }} className="p-2.5 bg-black/30 backdrop-blur-md rounded-full text-white border border-white/20 hover:bg-black/50 transition-colors" title="Regenerate"><RefreshCw size={14} /></button>
                         <AnimatePresence>
                             {showSwapOptions && (
                                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="absolute top-full right-0 mt-2 w-56 bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-gray-200/60 z-30 overflow-hidden">
@@ -154,7 +155,7 @@ const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdat
                             )}
                         </AnimatePresence>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); onDelete(); }} disabled={!meal.plan_item_id} className="p-2.5 bg-red-600/80 backdrop-blur-md rounded-full text-white border border-red-400/30 hover:bg-red-600 transition-colors disabled:opacity-50" title="Delete Meal"><Trash2 size={18} /></button>
+                    <button onClick={(e) => { e.stopPropagation(); onDelete(); }} disabled={!meal.plan_item_id} className="p-2.5 bg-red-600/80 backdrop-blur-md rounded-full text-white border border-red-400/30 hover:bg-red-600 transition-colors disabled:opacity-50" title="Delete Meal"><Trash2 size={14} /></button>
                 </div>
             </div>
 
@@ -165,8 +166,14 @@ const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdat
                 </div>
             )}
             
-            <div className="absolute bottom-0 left-0 right-0 p-5">
-                <h1 className="text-white font-bold text-2xl leading-tight drop-shadow-lg">{meal.name}</h1>
+            <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-between items-end">
+                <h1 className="text-white font-bold text-2xl leading-tight drop-shadow-lg max-w-[70%]">{meal.name}</h1>
+                <motion.button
+                    onClick={(e) => { e.stopPropagation(); onOpenCookingModal(meal); }}
+                    className="px-4 py-2 bg-white/20 backdrop-blur-md text-white text-sm font-semibold rounded-lg border border-white/30 hover:bg-white/30 transition-colors"
+                >
+                    View Recipe
+                </motion.button>
             </div>
         </div>
     );
@@ -199,7 +206,6 @@ const MealCardBody = ({ meal, mealRatings, session, handleRateMeal, onOpenLeftov
                 <div className="flex items-center gap-1.5 bg-red-50 text-red-700 px-3 py-1.5 rounded-full font-medium"><Heart size={14} />{meal.protein}g protein</div>
                 {meal.carbs && <div className="bg-yellow-50 text-yellow-700 px-3 py-1.5 rounded-full font-medium">{meal.carbs}g carbs</div>}
                 {meal.fats && <div className="bg-purple-50 text-purple-700 px-3 py-1.5 rounded-full font-medium">{meal.fats}g fats</div>}
-                <div className="flex items-center gap-1.5 bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full font-medium"><Utensils size={14} />{meal.ingredients.length} ingredients</div>
             </div>
 
             <div className="border-t border-gray-100 pt-4 mb-4">
@@ -229,27 +235,12 @@ const MealCardBody = ({ meal, mealRatings, session, handleRateMeal, onOpenLeftov
 
             <div className="border-t border-gray-100 pt-4">
                 <div className="flex justify-between items-center">
-                    <button onClick={() => setIsInstructionsExpanded(!isInstructionsExpanded)} className="text-sm font-medium text-teal-600 hover:text-teal-500">
-                        {isInstructionsExpanded ? 'Hide' : 'View'} Instructions
-                    </button>
                     <div className="flex items-center gap-1">
                         <button onClick={(e) => { e.stopPropagation(); onOpenLeftoversModal(); }} disabled={!meal.plan_item_id} className="p-2.5 rounded-xl text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors disabled:opacity-50" title="Use as Leftovers"><Repeat size={18} /></button>
                         <button onClick={(e) => handleRateMeal('liked', e)} disabled={!session} className={`p-2.5 rounded-xl transition-colors ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-green-500 hover:bg-green-50'} disabled:opacity-50`} title="I like this"><ThumbsUp size={18} /></button>
                         <button onClick={(e) => handleRateMeal('disliked', e)} disabled={!session} className={`p-2.5 rounded-xl transition-colors ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'text-gray-400 hover:text-red-500 hover:bg-red-50'} disabled:opacity-50`} title="Not for me"><ThumbsDown size={18} /></button>
                     </div>
                 </div>
-                <AnimatePresence>
-                    {isInstructionsExpanded && (
-                        <motion.div initial={{ height: 0, opacity: 0, marginTop: 0 }} animate={{ height: 'auto', opacity: 1, marginTop: '12px' }} exit={{ height: 0, opacity: 0, marginTop: 0 }} className="overflow-hidden bg-gray-50 p-4 rounded-xl border border-gray-200/80">
-                            <h5 className="font-semibold text-gray-700 mb-2 text-sm">Cooking Instructions:</h5>
-                            {Array.isArray(meal.instructions) ? (
-                                <ol className="list-decimal list-inside space-y-2 text-sm text-gray-700 leading-relaxed">
-                                    {meal.instructions.map((step, index) => <li key={index}>{step}</li>)}
-                                </ol>
-                            ) : <p className="text-sm text-gray-700 leading-relaxed">{meal.instructions || 'No instructions available.'}</p>}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
             </div>
         </div>
     );
@@ -332,6 +323,7 @@ export default function EnhancedMealCard(props: Props) {
         onMealImageUpdate={props.onMealImageUpdate}
         setIsLoadingCard={setIsLoadingCard}
         isLoadingCard={isLoadingCard}
+        onOpenCookingModal={onOpenCookingModal}
       />
       <MealCardBody
         meal={meal}
