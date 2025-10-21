@@ -1176,63 +1176,67 @@ const allAvailableCategories = useMemo(() => {
     }
     return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
   };
-if (sessionLoading || isSetupLoading || isUserDataLoading) {
-    return (
-      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
-        <CustomLoader className="mr-3" size={48} speed="fast" />
-      </div>
-    );
-  }
-
-// 2. The Core Redirect/Subscription Check (useEffect)
-// This is correct as you showed it. It is solely responsible for navigation decisions.
-  useEffect(() => {
+useEffect(() => {
     // Wait for ALL initial loading/verification to finish
     if (sessionLoading || isUserDataLoading || isVerifyingOnboarding || !userId) {
       console.log("Smart Groceries: Waiting for loading/verification before redirect check.");
-      return;
+      return; // DO NOTHING until loading/verification is complete and we have a userId
     }
 
     console.log("Smart Groceries: Checking redirect conditions. Verified Onboarding:", verifiedOnboardingComplete);
 
+    // If onboarding isn't done, redirect there first (this check should already be robust)
     if (!verifiedOnboardingComplete) {
       console.log("Smart Groceries: Redirecting to onboarding.");
-      router.replace('/grocery-onboarding'); // <<< The primary action!
-      return;
+      router.replace('/grocery-onboarding');
+      return; // Stop further checks
     }
 
+    // --- NEW: Fetch CURRENT subscription status directly ---
     const checkSubscriptionAndRedirect = async () => {
-       // ... (rest of the robust subscription check logic remains the same)
-       console.log("Smart Groceries: Onboarding complete. Now checking current subscription status directly...");
-       try {
-         const { data: userSubData, error: subError } = await supabase
-           .from('users')
-           .select('subscription_status, trial_ends_at')
-           .eq('user_id', userId)
-           .single();
+      console.log("Smart Groceries: Onboarding complete. Now checking current subscription status directly...");
+      try {
+        const { data: userSubData, error: subError } = await supabase
+          .from('users')
+          .select('subscription_status, trial_ends_at')
+          .eq('user_id', userId)
+          .single();
 
-         if (subError) throw subError;
+        if (subError) {
+          console.error("Smart Groceries: Error fetching subscription status:", subError);
+          throw subError; // Let the catch block handle it
+        }
 
-         const currentStatus = userSubData?.subscription_status;
-         const currentTrialEnd = userSubData?.trial_ends_at;
-         const trialStillActive = currentStatus === 'trialing' && currentTrialEnd && moment(currentTrialEnd).isAfter(moment());
-         const isCurrentlyActive = currentStatus === 'active' || trialStillActive;
+        const currentStatus = userSubData?.subscription_status;
+        const currentTrialEnd = userSubData?.trial_ends_at;
+        console.log("Smart Groceries: DB Subscription Status:", currentStatus, "Trial End:", currentTrialEnd);
 
-         if (!isCurrentlyActive) {
-           console.log("Smart Groceries: Redirecting to dashboard (inactive subscription based on DB check).");
-           toast.error("Your subscription is inactive.", { id: "sub-toast" });
-           router.replace('/dashboard');
-         } else {
-           console.log("Smart Groceries: User is onboarded and subscription active (based on DB check). Staying on page.");
-         }
-       } catch (err) {
-         console.error("Smart Groceries: Failed to check subscription status, redirecting to dashboard as fallback:", err);
-         toast.error("Could not verify subscription. Please try again.", { id: "sub-toast" });
-         router.replace('/dashboard');
-       }
-     };
+        // Calculate if subscription is active based on FRESH data
+        const trialStillActive = currentStatus === 'trialing' && currentTrialEnd && moment(currentTrialEnd).isAfter(moment());
+        const isCurrentlyActive = currentStatus === 'active' || trialStillActive;
 
-     checkSubscriptionAndRedirect();
+        // --- Make redirect decision based on FRESH data ---
+        if (!isCurrentlyActive) {
+          console.log("Smart Groceries: Redirecting to dashboard (inactive subscription based on DB check).");
+          toast.error("Your subscription is inactive.", { id: "sub-toast" });
+          router.replace('/dashboard');
+        } else {
+          console.log("Smart Groceries: User is onboarded and subscription active (based on DB check). Staying on page.");
+          // No redirect needed, stay here.
+        }
+
+      } catch (err) {
+        console.error("Smart Groceries: Failed to check subscription status, redirecting to dashboard as fallback:", err);
+        toast.error("Could not verify subscription. Please try again.", { id: "sub-toast" });
+        router.replace('/dashboard'); // Fallback redirect on error
+      }
+    };
+
+    // Only run the subscription check if onboarding is verified complete
+    if (verifiedOnboardingComplete) {
+       checkSubscriptionAndRedirect();
+    }
+    // --- End of NEW logic ---
 
   }, [
     verifiedOnboardingComplete,
@@ -1243,8 +1247,41 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
     router,
     supabase
   ]);
-  
 
+  if (sessionLoading || isSetupLoading || isUserDataLoading || (!verifiedOnboardingComplete && isMobile)) {
+    return (
+      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+        <CustomLoader className="mr-3" size={48} speed="fast" />
+      </div>
+    );
+  }
+
+  if (!verifiedOnboardingComplete && !isVerifyingOnboarding) {
+      return <SmartSetupSteps userId={userId as string} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices > 0} onboardingComplete={false} onUploadClick={() => {}} isMobileView={isMobile} />;
+  }
+
+
+  if (!verifiedOnboardingComplete && !isVerifyingOnboarding) {
+      return (
+          // Render the SmartSetupSteps component directly or a simplified prompt
+          <div className={`${theme === "dark" ? "bg-gray-900" : "bg-gray-50"} min-h-screen pt-16`}>
+              {/* Maybe add NavBar here too for consistency */}
+              <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={"Setup Required"} />
+              <div className="p-4 sm:p-6">
+                 <SmartSetupSteps
+                     userId={userId as string}
+                     extensionInstalled={extensionInstalled}
+                     invoicesUploaded={totalInvoices > 0}
+                     onboardingComplete={false}
+                     onUploadClick={() => {}} // Might need a refresh function
+                     isMobileView={isMobile}
+                 />
+              </div>
+          </div>
+      );
+  }
+
+  // --- Main component rendering happens from here ---
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
       <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} />
