@@ -472,20 +472,27 @@ useEffect(() => {
     }
   }, [userId]);
 
+// src/app/smart_groceries/page.tsx (around line 324)
+
 useEffect(() => {
   if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
       setIsLoadingGroceries(false); return;
   }
-if (!userId || !verifiedOnboardingComplete) {
+  if (!userId || !verifiedOnboardingComplete) {
       setIsLoadingGroceries(false); return;
     }
-if (!isMobileApp && !extensionInstalled && totalInvoices === 0) {
-        setIsLoadingGroceries(false);
-        if (!isMobileApp) setShowUploadPrompt(true);
-        return;
-    }
+    
+  // *** REMOVED THE CONDITIONAL setShowUploadPrompt(true) ***
+  // We will no longer show the prompt automatically.
+  if (!isMobileApp && !extensionInstalled && totalInvoices === 0) {
+      setIsLoadingGroceries(false);
+      // NOTE: We do not call setShowUploadPrompt(true) here anymore.
+      return;
+  }
+  
   setIsLoadingGroceries(true);
-  setShowUploadPrompt(false);
+  setShowUploadPrompt(false); // Ensure it's false before fetching
+
     const fetchAllGroceries = async () => {
       try {
         if (!session?.access_token) throw new Error("Auth token not available.");
@@ -498,7 +505,7 @@ if (!isMobileApp && !extensionInstalled && totalInvoices === 0) {
         setOrderedGroceries(orderedData?.ordered_groceries || {});
       } catch (e: any) {
         console.error("Failed to fetch groceries:", e.message);
-        if (!isMobileApp) setShowUploadPrompt(true);
+        // We can keep the fallback message showing (not the modal)
       } finally {
         setIsLoadingGroceries(false);
       }
@@ -521,25 +528,33 @@ if (!isMobileApp && !extensionInstalled && totalInvoices === 0) {
   };
 
 useEffect(() => {
+    // 1. Message handler
     const handleExtensionResponse = (event: MessageEvent) => {
       if (event.source === window && event.data?.action === "extensionLoaded") {
+        console.log("Extension detected and loaded.");
         setExtensionInstalled(true);
       }
     };
 
     window.addEventListener("message", handleExtensionResponse);
 
+    // 2. Polling mechanism to check for installation
+    // We only need to poll if we haven't detected it yet.
+    const pingInterval = setInterval(() => {
+        if (!extensionInstalled) {
+            console.log("Pinging extension...");
+            window.postMessage({ action: "pingExtension" }, "*");
+        }
+    }, 3000); // Ping every 3 seconds
+
+    // 3. Cleanup
     return () => {
       window.removeEventListener("message", handleExtensionResponse);
+      clearInterval(pingInterval); // Stop polling when component unmounts
     };
-  }, []);
-
-  useEffect(() => {
-    if (viewMode === 'shop') {
-      setShopProducts([]);
-      setIsShopLoading(true);
-    }
-  }, [viewMode]);
+    
+    // Rerun effect if extensionInstalled changes (stops polling once true)
+  }, [extensionInstalled]);
 
 
   useEffect(() => {

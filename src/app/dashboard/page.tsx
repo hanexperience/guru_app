@@ -108,7 +108,7 @@ export default function Dashboard() {
   const [pageTitle, setPageTitle] = useState('Dashboard');
   const [isCreator, setIsCreator] = useState(false);
   const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); // ✅ ADD THIS LINE
-
+  const setupCompleted = onboardingComplete;
   const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
   
   const loadDashboardData = useCallback(async () => {
