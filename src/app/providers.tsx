@@ -1,48 +1,16 @@
 // src/app/providers.tsx
 'use client'
 
-import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect } from 'react'
-import React from 'react'
+import dynamic from 'next/dynamic';
+import React from 'react';
 
-// IMPORTANT: No top-level imports for 'posthog-js' packages here!
+// Use dynamic import to load the wrapper component
+const PostHogWrapper = dynamic(() => import('./PostHogWrapper'), {
+    ssr: false,
+    loading: () => null,
+});
 
 export function PHProvider({ children }: { children: React.ReactNode }) {
-    // Use require inside the function scope to defer loading until the client side
-    const posthog = require('posthog-js').default
-    const { PostHogProvider } = require('posthog-js/react')
-
-    if (typeof window !== 'undefined' && !posthog.__loaded) {
-      posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY as string, {
-        api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
-        capture_pageview: false
-      })
-    }
-
-
-    function PostHogPageviewTracker(): null {
-      const pathname = usePathname()
-      const searchParams = useSearchParams()
-
-      useEffect(() => {
-        if (pathname && posthog.__loaded) {
-          let url = window.origin + pathname
-          if (searchParams && searchParams.toString()) {
-            url = url + `?${searchParams.toString()}`
-          }
-          posthog.capture('$pageview', { '$current_url': url })
-        }
-      }, [pathname, searchParams])
-
-      return null
-    }
-
-    return (
-      <PostHogProvider client={posthog}>
-        <Suspense>
-          <PostHogPageviewTracker />
-        </Suspense>
-        {children}
-      </PostHogProvider>
-    )
+    // PHProvider is now just a container for the dynamic component
+    return <PostHogWrapper>{children}</PostHogWrapper>;
 }
