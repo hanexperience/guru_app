@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
 import { Toaster } from 'react-hot-toast';
-
+import { PHProvider } from './providers';
 // Contexts and other client components
 import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
@@ -17,10 +17,7 @@ import CookingModal from "./components/CookingModal";
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
 
-const DynamicPHProvider = dynamic(() => import('./providers').then(mod => mod.PHProvider), {
-  ssr: false, 
-  loading: () => null,
-});
+
 
 const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
   const { isCookingModalOpen, cookingModalMeal, closeCookingModal } = useChat();
@@ -99,9 +96,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         <SplashScreen />
       ) : (
         
-          <DynamicPHProvider>
+          <PHProvider>
           <AppLayout>{children}</AppLayout>
-          </DynamicPHProvider>
+         </PHProvider>
         
       )}
       <Toaster position="top-right" />

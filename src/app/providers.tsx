@@ -1,16 +1,17 @@
 // src/app/providers.tsx
+
+// 'use client' is optional if this is now a simple pass-through client component
+// but keep it for now as a client boundary.
 'use client'
 
-import dynamic from 'next/dynamic';
-import React from 'react';
+import React from 'react'
 
-// Use dynamic import to load the wrapper component
-const PostHogWrapper = dynamic(() => import('./PostHogWrapper'), {
-    ssr: false,
-    loading: () => null,
-});
-
+// This component is now a temporary simple wrapper
 export function PHProvider({ children }: { children: React.ReactNode }) {
-    // PHProvider is now just a container for the dynamic component
-    return <PostHogWrapper>{children}</PostHogWrapper>;
+    return (
+        <React.Fragment>
+            {/* PostHog logic removed */}
+            {children}
+        </React.Fragment>
+    )
 }
