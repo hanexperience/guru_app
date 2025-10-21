@@ -338,7 +338,10 @@ if (isMobileApp) {
 
           {/* Social login buttons remain grayscale/social color for brand consistency */}
           <div className="space-y-3">
-            <button 
+          
+            <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
+            <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>
+           <button 
               type="button" 
               onClick={() => handleSocialLogin('apple')} 
               className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-900 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm font-medium"
@@ -346,8 +349,6 @@ if (isMobileApp) {
               {/* You can add a smaller Apple SVG here if you want, or just text */}
               Log in with Apple
             </button>
-            <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
-            <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>
           </div>
 
           {message && 
