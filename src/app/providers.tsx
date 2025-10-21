@@ -5,12 +5,10 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect } from 'react'
 import React from 'react'
 
-// NO TOP-LEVEL IMPORT OF 'posthog-js' HERE!
+// IMPORTANT: No top-level imports for 'posthog-js' packages here!
 
-// PostHog will be required inside this component's scope.
-// This is the file exported and dynamically imported in ClientLayout.
 export function PHProvider({ children }: { children: React.ReactNode }) {
-    // This is the ONLY place 'posthog-js' should be loaded in this file.
+    // Use require inside the function scope to defer loading until the client side
     const posthog = require('posthog-js').default
     const { PostHogProvider } = require('posthog-js/react')
 
@@ -20,6 +18,7 @@ export function PHProvider({ children }: { children: React.ReactNode }) {
         capture_pageview: false
       })
     }
+
 
     function PostHogPageviewTracker(): null {
       const pathname = usePathname()

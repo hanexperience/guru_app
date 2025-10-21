@@ -18,8 +18,8 @@ import { useSession } from "@supabase/auth-helpers-react";
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
 
 const DynamicPHProvider = dynamic(() => import('./providers').then(mod => mod.PHProvider), {
-  ssr: false,
-  loading: () => null, // Optional: You can render a loading state here if needed
+  ssr: false, 
+  loading: () => null,
 });
 
 const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
