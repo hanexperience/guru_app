@@ -39,7 +39,7 @@ interface FormData {
     primary_store: StoreLocation | null;
     household_dietary_needs: { needs: string[] }[];
     specials_importance: string;
-    food_waste_frequency: string;
+    food_waste_frequency: string; // Still exists in FormData but won't be collected
 }
 
 interface MobileOnboardingScreenProps {
@@ -145,7 +145,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
         setOpenAccordion(openAccordion === index ? null : index);
     };
 
-    const TOTAL_STEPS = 8;
+    const TOTAL_STEPS = 8; // UPDATED to 8
     const stepConfig: { [key: number]: any } = {
         1: { icon: Sparkles, gradient: 'from-purple-500 via-pink-500 to-red-500', title: "What should we call you?", subtitle: "Let's personalize your experience", emoji: "👋" },
         2: { icon: Users, gradient: 'from-orange-500 via-amber-500 to-yellow-500', title: "How many people live in your home?", subtitle: "We'll tailor recommendations for your household", emoji: "👨‍👩‍👧‍👦" },
@@ -155,6 +155,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
         6: { icon: Store, gradient: 'from-lime-500 via-green-500 to-emerald-500', title: "Select your primary store", subtitle: "This helps us check stock and specials accurately", emoji: "🏪" },
         7: { icon: Heart, gradient: 'from-rose-500 via-pink-500 to-fuchsia-500', title: "Any dietary requirements?", subtitle: "Select requirements for each household member", emoji: "🥗" },
         8: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', title: "How important are specials?", subtitle: "Help us prioritize deals for you", emoji: "⭐" },
+        // Step 9 is now removed and Step 8 is the final step for this component.
     };
     const currentStep = stepConfig[step];
 
@@ -290,7 +291,6 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                   </div>
                )}
                  {step === 8 && ( <div className="w-full max-w-sm space-y-4">{["Very", "Somewhat", "Not Important"].map((level) => (<button key={level} onClick={() => onChange("specials_importance", level)} className={`w-full p-4 rounded-2xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.specials_importance === level ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{level}</button>))}</div>)}
-                 {step === 9 && ( <div className="w-full max-w-sm space-y-4">{["Important", "Kind of Important", "Not Important"].map((freq) => (<button key={freq} onClick={() => onChange("food_waste_frequency", freq)} className={`w-full p-4 rounded-2xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.food_waste_frequency === freq ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{freq}</button>))}</div>)}
               </div>
             </div>
             <div className="flex-shrink-0 px-6 pb-8 pt-4">
@@ -362,8 +362,9 @@ export default function GroceryOnboardingPage() {
   }, [formData.location, formData.usual_shops, allStores]);
 
   useEffect(() => {
+    // Progress calculation is now based on 8 steps (1 through 8)
     if (step > 0) {
-        setProgress(Math.round(((step -1) / 9) * 100));
+        setProgress(Math.round(((step -1) / 8) * 100));
     } else {
         setProgress(0);
     }
@@ -445,8 +446,7 @@ export default function GroceryOnboardingPage() {
         if (!formData.usual_shops.some(s => ['Woolworths', 'Coles', 'Both'].includes(s))) return true;
         return formData.primary_store !== null;
       case 7: return true;
-      case 8: return formData.specials_importance !== '';
-      case 9: return formData.food_waste_frequency !== '';
+      case 8: return formData.specials_importance !== ''; // Step 8 is now the final step
       default: return false;
     }
   }, [formData]);
@@ -454,16 +454,19 @@ export default function GroceryOnboardingPage() {
   const nextStep = useCallback(() => {
     setStep(prev => {
         let next = prev + 1;
+        // Skip Step 6 (Store Selection) if user only selected 'Other'
         if (prev === 5 && !formData.usual_shops.some(s => ['Woolworths', 'Coles', 'Both'].includes(s))) {
             next = 7;
         }
-        return Math.min(next, 9);
+        // Max step is now 8
+        return Math.min(next, 8); 
     });
   }, [formData.usual_shops]);
 
   const prevStep = useCallback(() => {
     setStep(prev => {
         let previous = prev - 1;
+        // Adjust back step if they skipped 6
         if (prev === 7 && !formData.usual_shops.some(s => ['Woolworths', 'Coles', 'Both'].includes(s))) {
             previous = 5;
         }
@@ -567,7 +570,7 @@ export default function GroceryOnboardingPage() {
         household_dietary_needs: formData.household_dietary_needs,
         dietary_needs: combinedDietaryNeeds,
         specials_importance: formData.specials_importance,
-        food_waste_frequency: formData.food_waste_frequency,
+        // food_waste_frequency: formData.food_waste_frequency, // Removed from collection, but leave the field if the DB expects it. Set to a default/empty string if needed.
         trial_ends_at: trialEndDate.toISOString(),
         subscription_status: 'trialing',
       };
@@ -595,8 +598,9 @@ export default function GroceryOnboardingPage() {
   
   useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
+      // TOTAL_STEPS is now 8
       if (step > 0 && event.key === 'Enter' && isStepComplete(step) && !isLoading) {
-        if (step === 9) {
+        if (step === 8) {
           handleSubmit();
         } else {
           nextStep();
@@ -644,4 +648,3 @@ export default function GroceryOnboardingPage() {
     </>
   );
 }
-
