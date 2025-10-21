@@ -144,7 +144,7 @@ type InjectionStatus = {
 const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, extensionInstalled, isMobileBrowser }) => {
     const STORE_URLS = {
         woolworths: { name: 'Woolworths', cartUrl: 'https://www.woolworths.com.au/shop/cart' },
-        coles: { name: 'Coles', cartUrl: 'https://www.coles.com.au/cart' }
+        coles: { name: 'Coles', cartUrl: 'https://www.coles.com.au' }
     };
     const storeName = STORE_URLS[store]?.name || store.charAt(0).toUpperCase() + store.slice(1);
     

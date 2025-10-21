@@ -1,24 +1,42 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from '@/lib/supabaseClient';
+// ✅ FIX: Import from the installed package, not a URL
+import { createClient } from '@supabase/supabase-js';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, UploadCloud, FileText, Loader, ArrowRight, RefreshCw } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
+// Your original component imports
 import { InvoiceComparison } from '@/app/components/InvoiceComparison';
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Image from 'next/image';
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 
+// ✅ FIX: Initialize the Supabase client
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
 type Step = 'email' | 'upload' | 'syncing' | 'comparing' | 'results';
 
+// ✅ IMPROVEMENT: More robust date normalization
 const normalizeDate = (dateStr: string | null | undefined): string => {
-  if (!dateStr) {
-    return new Date().toISOString().split('T')[0];
-  }
+  if (!dateStr) return new Date().toISOString().split('T')[0];
   const monthMap: { [key: string]: number } = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
   try {
+    // Check if it's already in ISO format (YYYY-MM-DD)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        return dateStr;
+    }
+    // Check for "21/10/2025" format
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) {
+        const parts = dateStr.split('/');
+        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0])).toISOString().split('T')[0];
+    }
+    
+    // Handle "21st Oct 2025" format
     const cleanedStr = dateStr.replace(/(\d+)(st|nd|rd|th)/, '$1').trim();
     const parts = cleanedStr.split(' ');
     if (parts.length !== 3) throw new Error('Invalid date parts');
@@ -26,9 +44,16 @@ const normalizeDate = (dateStr: string | null | undefined): string => {
     const monthIndex = monthMap[parts[1].toLowerCase().substring(0, 3)];
     const year = parseInt(parts[2], 10);
     if (isNaN(day) || monthIndex === undefined || isNaN(year)) throw new Error('Could not parse date components');
-    const dateObj = new Date(year, monthIndex, day);
-    return dateObj.toISOString().split('T')[0];
+    return new Date(year, monthIndex, day).toISOString().split('T')[0];
   } catch (error) {
+    // Fallback for other JS-parsable formats
+    try {
+        const date = new Date(dateStr);
+        if (!isNaN(date.getTime())) {
+            return date.toISOString().split('T')[0];
+        }
+    } catch (e) {}
+    // Final fallback
     return new Date().toISOString().split('T')[0];
   }
 };
@@ -45,18 +70,21 @@ const GuestComparisonPage = () => {
     const [comparisonData, setComparisonData] = useState(null);
     const [syncStore, setSyncStore] = useState<'woolworths' | 'coles' | null>(null);
     const [isSyncing, setIsSyncing] = useState(false);
-    
     const hasProcessedColes = useRef(false);
 
+    // This function is correct. It calls the `compare-guest-invoice`
+    // Edge Function (index.ts) to do the *final comparison*.
     const runComparison = useCallback(async (invoiceItems: any[], store: string, purchaseDate: string) => {
+        // ... (no changes to this function)
         setStep('comparing');
         setError(null);
         try {
-            const normalized = normalizeDate(purchaseDate);
+            const normalizedDate = normalizeDate(purchaseDate);
             const { data, error: funcError } = await supabase.functions.invoke('compare-guest-invoice', {
-                body: { items: invoiceItems, originalStore: store, email, purchaseDate: normalized },
+                body: { items: invoiceItems, originalStore: store, email, purchaseDate: normalizedDate },
             });
             if (funcError) throw funcError;
+            if (data.error) throw new Error(data.error);
             setComparisonData(data);
             setStep('results');
         } catch (err: any) {
@@ -67,65 +95,85 @@ const GuestComparisonPage = () => {
         }
     }, [email]);
 
-    const processColesPdf = useCallback(async (base64Pdf: string) => {
-        setStep('comparing');
-        try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/compare_guest_pdf`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ pdf_base64: base64Pdf }),
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Failed to process PDF.");
-            await runComparison(result.items, 'coles', new Date().toISOString());
-        } catch (err: any) {
-            setError(`Failed to process Coles invoice: ${err.message}`);
-            setStep('upload');
-        } finally {
-            setIsSyncing(false);
-        }
-    }, [runComparison]);
 
-    // ✅ THE DEFINITIVE FIX: This useEffect now runs ONLY ONCE.
+const processColesPdf = useCallback(async (base64Pdf: string) => {
+    setStep('comparing');
+    setError(null);
+
+    // Check if the API_URL is set
+    if (!API_URL) {
+        setError("Configuration error: The API URL is not set. Please set NEXT_PUBLIC_API_URL.");
+        setStep('upload');
+        setIsSyncing(false);
+        return;
+    }
+
+    try {
+        // Call your Python backend's /compare_guest_pdf endpoint
+        const response = await fetch(`${API_URL}/compare_guest_pdf`, {
+            method: 'POST',
+            mode: 'cors', // Your app.py has @cross_origin()
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ pdf_base_64: base64Pdf })
+        });
+
+        const extractedData = await response.json();
+
+        if (!response.ok) {
+            // Throw the error message from the Python backend
+            throw new Error(extractedData.error || `Failed to process PDF (HTTP ${response.status})`);
+        }
+
+        // Your Python endpoint returns { "items": [...] }
+        const items = extractedData.items || [];
+
+        // The `compare-guest-invoice` (index.ts) function needs store and date
+        const purchaseDate = extractedData.purchaseDate || new Date().toISOString().split('T')[0];
+        const store = "coles"; // This endpoint is only for Coles
+
+        if (items.length > 0) {
+            // Now, call the *real* comparison function (index.ts)
+            await runComparison(items, store, purchaseDate);
+        } else {
+            throw new Error("No items could be extracted from the invoice PDF.");
+        }
+    } catch (err: any) {
+        setError(`Failed to process Coles invoice: ${err.message}`);
+        setStep('upload');
+    } finally {
+        setIsSyncing(false);
+    }
+}, [runComparison, email]);
+    
+    // ✅ IMPROVEMENT: Cleaned up useEffect logic
     useEffect(() => {
         const handleExtensionMessage = (event: MessageEvent) => {
-            // We use React's state updater function to access the latest state
-            // without needing it in the dependency array.
-            setStep(currentStep => {
-                setSyncStore(currentSyncStore => {
-                    const { action, data, base64Pdf } = event.data;
-                    
-                    if (currentStep !== 'syncing' || !currentSyncStore) {
-                        return currentSyncStore;
+            const { action, data, base64Pdf } = event.data;
+            
+            // Use the current value of syncStore from state
+            setSyncStore(currentSyncStore => {
+                if (action === 'woolworthsSyncComplete' && currentSyncStore === 'woolworths') {
+                    const validInvoice = data?.find((invoice:any) => invoice.items && invoice.items.length >= 10);
+                    if (validInvoice) {
+                        runComparison(validInvoice.items, 'woolworths', validInvoice.purchase_date);
+                    } else {
+                        setError("Couldn't find a recent Woolworths invoice with enough items.");
+                        setStep('upload');
+                        setIsSyncing(false);
                     }
-
-                    if (action === 'woolworthsSyncComplete' && currentSyncStore === 'woolworths') {
-                        const validInvoice = data?.find(invoice => invoice.items && invoice.items.length >= 10);
-                        if (validInvoice) {
-                            runComparison(validInvoice.items, 'woolworths', validInvoice.purchase_date);
-                        } else {
-                            setError("Couldn't find a recent Woolworths invoice with enough items.");
-                            setStep('upload');
-                            setIsSyncing(false);
-                        }
-                    }
-                    
-                    if (action === 'processColesInvoiceBase64' && currentSyncStore === 'coles' && !hasProcessedColes.current) {
-                        hasProcessedColes.current = true;
-                        processColesPdf(base64Pdf);
-                    }
-                    return currentSyncStore;
-                });
-                return currentStep;
+                } else if (action === 'processColesInvoiceBase64' && currentSyncStore === 'coles' && !hasProcessedColes.current) {
+                    hasProcessedColes.current = true;
+                    processColesPdf(base64Pdf);
+                }
+                return currentSyncStore;
             });
         };
 
         window.addEventListener('message', handleExtensionMessage);
         return () => window.removeEventListener('message', handleExtensionMessage);
-        
-    // The empty dependency array `[]` is crucial. It ensures this effect
-    // runs only once on mount, preventing multiple listeners.
-    }, [runComparison, processColesPdf]);
+    }, [runComparison, processColesPdf]); // Dependencies are correct
 
     const handleEmailSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -143,8 +191,55 @@ const GuestComparisonPage = () => {
     };
 
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
-      // Manual upload logic
-    }, [runComparison]);
+        const file = acceptedFiles[0];
+        if (!file) return;
+
+        setError(null);
+        setStep('comparing');
+
+        try {
+            if (file.type === 'application/pdf') {
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    if (event.target?.result) {
+                        const base64 = (event.target.result as string).split(',')[1];
+                        await processColesPdf(base64);
+                    }
+                };
+                reader.onerror = () => { throw new Error("Failed to read the PDF file."); };
+                reader.readAsDataURL(file);
+            } else if (file.type === 'application/json') {
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    if (event.target?.result) {
+                        const invoiceJson = JSON.parse(event.target.result as string);
+                        const invoiceData = invoiceJson.Order || invoiceJson;
+                        const products = invoiceData.Products || invoiceData.items;
+
+                        if (products && products.length > 0) {
+                            const items = products.map((p: any) => ({
+                                item_name: p.DisplayName || p.item_name,
+                                woolworths_product_id: p.Stockcode || p.woolworths_product_id,
+                                price: p.Price || p.price,
+                                quantity: p.DisplayQuantity || p.quantity,
+                            }));
+                            const purchaseDate = invoiceData.purchaseDate || invoiceData.DeliveryDate || new Date().toISOString();
+                            await runComparison(items, 'woolworths', purchaseDate);
+                        } else {
+                            throw new Error("JSON file does not contain valid invoice items.");
+                        }
+                    }
+                };
+                reader.onerror = () => { throw new Error("Failed to read the JSON file."); };
+                reader.readAsText(file);
+            } else {
+                throw new Error("Unsupported file type. Please upload a PDF or JSON file.");
+            }
+        } catch (err: any) {
+            setError(err.message);
+            setStep('upload');
+        }
+    }, [runComparison, processColesPdf]);
     
     const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'], 'application/json': ['.json'] }, maxFiles: 1 });
     
@@ -183,15 +278,13 @@ const GuestComparisonPage = () => {
                     <button 
                         onClick={() => handleSyncClick('woolworths')} 
                         disabled={isSyncing}
-                        className={`flex items-center justify-center gap-3 w-full px-4 py-3 bg-white border border-gray-300 text-gray-700 font-semibold rounded-lg transition-colors 
-                        ${isSyncing ? 'opacity-60 cursor-not-allowed' : 'hover:bg-gray-50'}`}>
+                        className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-white border border-gray-300 text-gray-700 font-semibold rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed hover:bg-gray-50">
                       <Image src={WoolLogo} alt="Woolworths" width={20} height={20} /> Sync Latest Woolies Shop
                     </button>
                     <button 
                         onClick={() => handleSyncClick('coles')} 
                         disabled={isSyncing}
-                        className={`flex items-center justify-center gap-3 w-full px-4 py-3 bg-white border border-gray-300 text-gray-700 font-semibold rounded-lg transition-colors
-                        ${isSyncing ? 'opacity-60 cursor-not-allowed' : 'hover:bg-gray-50'}`}>
+                        className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-white border border-gray-300 text-gray-700 font-semibold rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed hover:bg-gray-50">
                       <Image src={ColesLogo} alt="Coles" width={20} height={20} /> Sync Latest Coles Shop
                     </button>
                   </div>
@@ -199,7 +292,7 @@ const GuestComparisonPage = () => {
                     <div className="absolute inset-0 flex items-center" aria-hidden="true"><div className="w-full border-t border-gray-300" /></div>
                     <div className="relative flex justify-center"><span className="bg-gray-50 px-2 text-sm text-gray-500">OR</span></div>
                   </div>
-                  <div {...getRootProps()} className={`p-10 border-2 border-dashed rounded-lg cursor-pointer ${isDragActive ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}>
+                  <div {...getRootProps()} className={`p-10 border-2 border-dashed rounded-lg cursor-pointer transition-colors ${isDragActive ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}>
                       <input {...getInputProps()} />
                       <FileText className="mx-auto h-10 w-10 text-gray-400" />
                       <p className="mt-2 text-sm text-gray-600"><strong>Upload a file</strong><br/>Drop Woolworths JSON or Coles PDF</p>
@@ -208,19 +301,15 @@ const GuestComparisonPage = () => {
                </motion.div>
             )}
 
-            {step === 'syncing' && (
-              <motion.div key="syncing" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} className="text-center">
-                <RefreshCw className="w-16 h-16 mx-auto text-red-500 animate-spin" />
-                <h2 className="text-2xl font-bold mt-4">Syncing with {syncStore}...</h2>
-                <p className="text-gray-600 mt-2">Please wait, we're securely fetching your latest invoice.</p>
-              </motion.div>
-            )}
-
-            {step === 'comparing' && (
-              <motion.div key="comparing" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} className="text-center">
+            {(step === 'syncing' || step === 'comparing') && (
+              <motion.div key="processing" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} className="text-center">
                 <Loader className="w-16 h-16 mx-auto text-red-500 animate-spin" />
-                <h2 className="text-2xl font-bold mt-4">Analyzing Your Shop...</h2>
-                <p className="text-gray-600 mt-2">Finding the best deals and crunching the numbers!</p>
+                <h2 className="text-2xl font-bold mt-4">
+                    {step === 'syncing' ? `Syncing with ${syncStore}...` : 'Analyzing Your Shop...'}
+                </h2>
+                <p className="text-gray-600 mt-2">
+                    {step === 'syncing' ? "Please wait, we're securely fetching your latest invoice." : 'Finding the best deals and crunching the numbers!'}
+                </p>
               </motion.div>
             )}
 
@@ -236,3 +325,4 @@ const GuestComparisonPage = () => {
 };
 
 export default GuestComparisonPage;
+

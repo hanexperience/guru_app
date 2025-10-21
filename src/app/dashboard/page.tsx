@@ -303,49 +303,69 @@ const handleSubscribe = async () => {
 };
 const handleManageSubscription = async () => {
     // Check the user's subscription provider from your database.
-    const provider = subscription_provider;
+    // const provider = subscription_provider; // <-- OLD (uses stale context)
+
+    // ✅ NEW: Fetch the provider on-demand to get fresh data
+    if (!userId) {
+      toast.error("You must be logged in.");
+      return;
+    }
+
+    const toastId = toast.loading("Checking subscription...");
+    
+    // Fetch the single column we need, right now.
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('subscription_provider')
+      .eq('user_id', userId)
+      .single();
+
+    if (userError || !userData) {
+      toast.error("Could not find your subscription data. Please try again.", { id: toastId });
+      return;
+    }
+
+    const provider = userData.subscription_provider; // <-- FRESH DATA
 
     if (provider === 'apple') {
-        // --- APPLE SUBSCRIBER ---
-        // For Apple, we open the native subscription settings page.
-        toast.success("Opening App Store subscription settings...");
-        await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
-        
+      // --- APPLE SUBSCRIBER ---
+      toast.success("Opening App Store subscription settings...", { id: toastId });
+      await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
+      
     } else if (provider === 'stripe') {
-        // --- STRIPE SUBSCRIBER ---
-        // This is your existing logic to open the Stripe Customer Portal.
-        const toastId = toast.loading("Opening billing portal...");
-        try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) throw new Error("User not authenticated.");
+      // --- STRIPE SUBSCRIBER ---
+      toast.loading("Opening billing portal...", { id: toastId });
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error("User not authenticated.");
 
-            const response = await fetch(`${API_URL}/create-customer-portal-session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ return_url: window.location.href }),
-            });
+        const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+          body: JSON.stringify({ return_url: window.location.href }),
+        });
 
-            const data = await response.json();
-            if (response.ok && data.url) {
-                toast.dismiss(toastId);
-                // On mobile, use the Capacitor Browser for a better experience (for Android Stripe users)
-                if (isMobileApp) {
-                    await Browser.open({ url: data.url });
-                } else {
-                    window.location.href = data.url;
-                }
-            } else {
-                throw new Error(data.error || 'Failed to open the billing page.');
-            }
-        } catch (error: any) {
-            toast.error(error.message, { id: toastId });
+        const data = await response.json();
+        if (response.ok && data.url) {
+          toast.dismiss(toastId);
+          if (isMobileApp) {
+            await Browser.open({ url: data.url });
+          } else {
+            window.location.href = data.url;
+          }
+        } else {
+          throw new Error(data.error || 'Failed to open the billing page.');
         }
+      } catch (error: any) {
+        toast.error(error.message, { id: toastId });
+      }
     } else {
-        // Fallback for users with no subscription
-        toast.error("No active subscription found to manage.");
+      // Fallback for users with no subscription
+      toast.error("No active subscription found to manage.", { id: toastId });
     }
-};
+  };
 
+  
   const handleAlertsLoaded = useCallback((alerts) => {
       const newProducts = alerts.map(alert => {
         const priceNum = parseFloat(alert.price);

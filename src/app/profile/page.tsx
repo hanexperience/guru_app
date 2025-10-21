@@ -29,7 +29,7 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import CustomLoader from '../components/CustomLoader';
 import { Browser } from '@capacitor/browser';
 import MobileProfileLayout from '../components/MobileProfileLayout';
-
+import { toast } from "react-hot-toast";
 // --- Helper Components ---
 
 const SettingsCard = ({ icon, title, description, children }) => (
