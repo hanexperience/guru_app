@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
-import { PHProvider } from './providers';
 import { Toaster } from 'react-hot-toast';
 
 // Contexts and other client components
