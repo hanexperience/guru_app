@@ -1248,38 +1248,13 @@ useEffect(() => {
     supabase
   ]);
 
-  if (sessionLoading || isSetupLoading || isUserDataLoading || (!verifiedOnboardingComplete && isMobile)) {
+if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboarding) {
     return (
       <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
         <CustomLoader className="mr-3" size={48} speed="fast" />
       </div>
     );
-  }
-
-  if (!verifiedOnboardingComplete && !isVerifyingOnboarding) {
-      return <SmartSetupSteps userId={userId as string} extensionInstalled={extensionInstalled} invoicesUploaded={totalInvoices > 0} onboardingComplete={false} onUploadClick={() => {}} isMobileView={isMobile} />;
-  }
-
-
-  if (!verifiedOnboardingComplete && !isVerifyingOnboarding) {
-      return (
-          // Render the SmartSetupSteps component directly or a simplified prompt
-          <div className={`${theme === "dark" ? "bg-gray-900" : "bg-gray-50"} min-h-screen pt-16`}>
-              {/* Maybe add NavBar here too for consistency */}
-              <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={"Setup Required"} />
-              <div className="p-4 sm:p-6">
-                 <SmartSetupSteps
-                     userId={userId as string}
-                     extensionInstalled={extensionInstalled}
-                     invoicesUploaded={totalInvoices > 0}
-                     onboardingComplete={false}
-                     onUploadClick={() => {}} // Might need a refresh function
-                     isMobileView={isMobile}
-                 />
-              </div>
-          </div>
-      );
-  }
+}
 
   // --- Main component rendering happens from here ---
   return (
