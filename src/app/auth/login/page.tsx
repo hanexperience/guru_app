@@ -378,10 +378,6 @@ if (isMobileApp) {
             </button>
           </div>
 
-          {message && 
-            // 🎨 UPDATED: Success message background/text/border color
-            <div className={`mt-4 p-3 rounded-lg text-sm text-center ${message.includes('Check') ? 'bg-[#e6f8f2] text-[#0e9c6f] border border-[#2fd29c]' : 'bg-red-100 text-red-800'}`}>{message}</div>
-          }
 
           <div className="mt-6 text-center text-sm">
             <p className="text-gray-600">
