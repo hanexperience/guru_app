@@ -531,32 +531,37 @@ useEffect(() => {
     // 1. Message handler
     const handleExtensionResponse = (event: MessageEvent) => {
       if (event.source === window && event.data?.action === "extensionLoaded") {
-        console.log("Extension detected and loaded.");
+        console.log("Smart Groceries Page: Extension detected and loaded.");
         setExtensionInstalled(true);
       }
     };
-
     window.addEventListener("message", handleExtensionResponse);
 
-    // 2. Polling mechanism to check for installation
-    // We only need to poll if we haven't detected it yet.
+    // If we've already found it, just keep the listener and don't poll.
+    if (extensionInstalled) {
+        // Cleanup function just removes the listener
+        return () => {
+            window.removeEventListener("message", handleExtensionResponse);
+        };
+    }
+
+    // 2. Polling mechanism (only if not yet installed)
     const pingInterval = setInterval(() => {
-        if (!extensionInstalled) {
-            console.log("Pinging extension...");
-            window.postMessage({ action: "pingExtension" }, "*");
-        }
+        // We don't need to check state here, just ping.
+        // The listener will catch the reply and update state,
+        // which will cause this effect to re-run and stop the interval.
+        console.log("Smart Groceries Page: Pinging extension...");
+        window.postMessage({ action: "pingExtension" }, "*");
     }, 3000); // Ping every 3 seconds
 
     // 3. Cleanup
     return () => {
       window.removeEventListener("message", handleExtensionResponse);
-      clearInterval(pingInterval); // Stop polling when component unmounts
+      clearInterval(pingInterval); // Stop polling when component unmounts or re-runs
     };
     
-    // Rerun effect if extensionInstalled changes (stops polling once true)
   }, [extensionInstalled]);
-
-
+  
   useEffect(() => {
     if (!session?.access_token) return;
     const headers = { 'Authorization': `Bearer ${session.access_token}` };

@@ -16,42 +16,51 @@ import useSupabaseSession from '@/lib/useSupabaseSession'
 
 
 export interface TopItem {
-  item_name: string
-  count: number
+  name: string; // Changed from item_name to match new Python output
+  count: number;
 }
 
 export interface CategoryBreakdown {
-  category: string
-  spent: number
+  category: string;
+  amount: number; // Changed from spent to match new Python output
 }
 
+// This interface now reflects the 'wrapup_data' object
 export interface WrapUpData {
-  total_spent: number
-  average_spent_per_trip: number
-  top_items: TopItem[]
-  category_breakdown: CategoryBreakdown[]
-  diet_score: string
-  fun_fact: string
-  points: number
+  total_spent: number;
+  total_items: number;
+  points_earned: number;
+  top_categories: CategoryBreakdown[];
+  most_frequent_item: TopItem | null;
+}
+
+// This is the full object returned by our new endpoint
+interface PastWrapUp {
+  id: string;
+  created_at: string;
+  title: string;
+  summary: string;
+  diet_alignment: string;
+  wrapup_data: WrapUpData;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL!
 
 const slides = [
-  { id: 'welcome',     title: 'Your 2024 Grocery Journey' },
+  { id: 'welcome',     title: 'Your Latest Grocery Journey' },
   { id: 'spending',    title: 'Money Matters' },
   { id: 'points',      title: 'Points Earned' },
   { id: 'diet',        title: 'Health Score' },
-  { id: 'top-items',   title: 'Your Top Items' },
+  { id: 'top-items',   title: 'Your Top Item' },
   { id: 'categories',  title: 'Category Breakdown' },
-  { id: 'fun-fact',    title: 'Fun Fact' },
-  { id: 'summary',     title: 'Year in Review' },
+  { id: 'summary',     title: 'Your Summary' },
 ]
 
 export default function GroceryWrapUp() {
   const [data, setData]           = useState<WrapUpData | null>(null)
   const [summary, setSummary]     = useState<string>('')
   const [dietAlignment, setDietAlignment] = useState<string>('')
+  const [title, setTitle]         = useState<string>('Your Wrap-Up')
   const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState<string | null>(null)
   const [currentSlide, setCurrentSlide] = useState(0)
@@ -61,29 +70,44 @@ export default function GroceryWrapUp() {
 
   useEffect(() => {
     if (!session) return;
+    // This login is still needed for cookie auth
     fetch(`${API_URL}/login`, {
       method: "POST",
-      credentials: "include",                // ← send+store the Flask cookie
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user_id: session.user.id }),
     }).catch(console.error);
   }, [session]);
 
-  // fetch wrap-up + summary
+  // --- UPDATED FETCH LOGIC ---
   useEffect(() => {
     async function fetchWrapUp() {
+      if (!session) return; // Wait for session
+      
       try {
-        const res = await fetch(`${API_URL}/grocery_wrapup`, { credentials: 'include' })
-        if (!res.ok) throw new Error('Failed to fetch wrap-up data')
-        const wrap: WrapUpData = await res.json()
-        setData(wrap)
-
-        const sumRes = await fetch(`${API_URL}/grocery_wrapup_summary`, { credentials: 'include' })
-        if (sumRes.ok) {
-          const json = await sumRes.json() as { summary: string; diet_alignment?: string }
-          setSummary(json.summary)
-          if (json.diet_alignment) setDietAlignment(json.diet_alignment)
+        // We now call the /get_past_wrapups endpoint
+        const res = await fetch(`${API_URL}/get_past_wrapups`, { 
+          method: "POST", // This endpoint is a POST
+          credentials: 'include' 
+        })
+        
+        if (!res.ok) throw new Error('Failed to fetch wrap-up data');
+        
+        const wrapups: PastWrapUp[] = await res.json();
+        
+        if (wrapups.length === 0) {
+          throw new Error('No wrap-up data found.');
         }
+
+        // Get the MOST RECENT wrap-up (it's the first one)
+        const latestWrapUp = wrapups[0];
+        
+        // Set all our state from this single object
+        setData(latestWrapUp.wrapup_data);
+        setSummary(latestWrapUp.summary);
+        setDietAlignment(latestWrapUp.diet_alignment);
+        setTitle(latestWrapUp.title);
+
       } catch (e: any) {
         setError(e.message)
       } finally {
@@ -91,7 +115,7 @@ export default function GroceryWrapUp() {
       }
     }
     fetchWrapUp()
-  }, [])
+  }, [session]) // Depend on session to run
 
   // autoplay
   useEffect(() => {
@@ -105,7 +129,6 @@ export default function GroceryWrapUp() {
   const nextSlide = () => setCurrentSlide((s) => (s + 1) % slides.length)
   const prevSlide = () => setCurrentSlide((s) => (s - 1 + slides.length) % slides.length)
 
-  // GlassCard moved here so it's always defined
   const GlassCard = ({ children, className = '', gradient = '' }: {
     children: React.ReactNode; className?: string; gradient?: string
   }) => (
@@ -124,7 +147,7 @@ export default function GroceryWrapUp() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50">
         <GlassCard className="p-8">
-          <p className="text-xl text-gray-600">Loading your wrap-up…</p>
+          <p className="text-xl text-gray-600">Loading your latest wrap-up…</p>
         </GlassCard>
       </div>
     )
@@ -140,10 +163,10 @@ export default function GroceryWrapUp() {
   }
 
   // safe data references
-  const breakdown = data.category_breakdown
+  const breakdown = data.top_categories || [];
   const maxSpent  = breakdown.length > 0
-    ? Math.max(...breakdown.map((c) => c.spent))
-    : 0
+    ? Math.max(...breakdown.map((c) => c.amount))
+    : 0;
 
   const slideVariants = {
     enter: { opacity: 0, x: 30, scale: 0.98 },
@@ -159,7 +182,6 @@ export default function GroceryWrapUp() {
       transition: { delay: i * 0.08, duration: 0.4 }
     })
   };
-
 
   const renderSlideContent = () => {
     const slide = slides[currentSlide];
@@ -186,13 +208,10 @@ export default function GroceryWrapUp() {
               className="space-y-6"
             >
               <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">
-                Your 2024
+                {title} {/* Use dynamic title */}
               </h1>
-              <h2 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">
-                Grocery Journey
-              </h2>
               <p className="text-lg text-gray-700 max-w-md mx-auto leading-relaxed">
-                Discover your year of mindful shopping and healthy choices ✨
+                Here are your latest grocery insights ✨
               </p>
             </motion.div>
           </div>
@@ -216,15 +235,7 @@ export default function GroceryWrapUp() {
                     transition={{ type: "spring", delay: 0.5 }}
                     className="text-5xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent"
                   >
-                    ${data.total_spent.toLocaleString()}
-                  </motion.div>
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.8 }}
-                    className="absolute -top-2 -right-6 bg-gradient-to-r from-yellow-400 to-orange-400 text-white px-3 py-1 rounded-full text-sm font-semibold transform rotate-12 shadow-lg"
-                  >
-                    Smart! 💰
+                    ${data.total_spent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </motion.div>
                 </div>
                 <motion.p
@@ -233,7 +244,7 @@ export default function GroceryWrapUp() {
                   transition={{ delay: 1 }}
                   className="text-gray-600 mt-4"
                 >
-                  ${data.average_spent_per_trip.toFixed(2)} average per trip
+                  Across {data.total_items} items
                 </motion.p>
               </GlassCard>
             </motion.div>
@@ -257,9 +268,9 @@ export default function GroceryWrapUp() {
                 </div>
                 <h2 className="text-2xl font-semibold text-gray-800 mb-4">Rewards Earned</h2>
                 <div className="text-5xl font-bold bg-gradient-to-r from-yellow-600 to-orange-600 bg-clip-text text-transparent mb-2">
-                  {data.points.toLocaleString()}
+                  {data.points_earned.toLocaleString()}
                 </div>
-                <p className="text-gray-600">points collected this year! 🏆</p>
+                <p className="text-gray-600">points from this batch! 🏆</p>
               </GlassCard>
             </motion.div>
           </div>
@@ -299,52 +310,42 @@ export default function GroceryWrapUp() {
           </div>
         );
   
-
-      case "top-items":
+      case "top-items": // Updated to show only the single most-frequent item
         return (
           <div className="space-y-8 max-w-2xl mx-auto">
             <div className="text-center">
-              <h2 className="text-3xl font-bold text-gray-800 mb-2">Your Top 5 Items</h2>
-              <p className="text-gray-600">Your grocery hall of fame</p>
+              <h2 className="text-3xl font-bold text-gray-800 mb-2">Your Top Item</h2>
+              <p className="text-gray-600">Your most frequent purchase in this batch</p>
             </div>
-            <div className="space-y-3">
-              {data.top_items.map((item, idx) => (
-                <motion.div
-                  key={idx}
-                  custom={idx}
-                  variants={itemVariants}
-                  initial="hidden"
-                  animate="visible"
-                >
-                  <GlassCard className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-4">
-                        <div
-                          className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-lg shadow-lg ${
-                            idx === 0
-                              ? "bg-gradient-to-r from-yellow-400 to-orange-400"
-                              : idx === 1
-                              ? "bg-gradient-to-r from-gray-400 to-gray-500"
-                              : idx === 2
-                              ? "bg-gradient-to-r from-amber-500 to-orange-500"
-                              : "bg-gradient-to-r from-emerald-400 to-teal-400"
-                          }`}
-                        >
-                          {idx + 1}
-                        </div>
-                        <div>
-                          <h3 className="text-lg font-semibold text-gray-800">{item.item_name}</h3>
-                          <p className="text-gray-600 text-sm">{item.count} purchases</p>
-                        </div>
+            {data.most_frequent_item ? (
+              <motion.div
+                custom={0}
+                variants={itemVariants}
+                initial="hidden"
+                animate="visible"
+              >
+                <GlassCard className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-4">
+                      <div
+                        className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-lg shadow-lg bg-gradient-to-r from-yellow-400 to-orange-400"
+                      >
+                        1
                       </div>
-                      <div className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
-                        {item.count}
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-800">{data.most_frequent_item.name}</h3>
+                        <p className="text-gray-600 text-sm">{data.most_frequent_item.count} purchases</p>
                       </div>
                     </div>
-                  </GlassCard>
-                </motion.div>
-              ))}
-            </div>
+                    <div className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+                      {data.most_frequent_item.count}
+                    </div>
+                  </div>
+                </GlassCard>
+              </motion.div>
+            ) : (
+              <p className="text-center text-gray-600">No frequent items found in this batch.</p>
+            )}
           </div>
         );
 
@@ -357,7 +358,7 @@ export default function GroceryWrapUp() {
               <p className="text-gray-600">Where your grocery budget went</p>
             </div>
             <div className="space-y-3 max-h-80 overflow-y-auto">
-              {data.category_breakdown.map((cat, i) => (
+              {data.top_categories.map((cat, i) => (
                 <motion.div
                   key={i}
                   custom={i}
@@ -368,12 +369,12 @@ export default function GroceryWrapUp() {
                   <GlassCard className="p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-lg font-semibold text-gray-800">{cat.category}</h3>
-                      <span className="text-xl font-bold text-gray-800">${cat.spent.toFixed(0)}</span>
+                      <span className="text-xl font-bold text-gray-800">${cat.amount.toFixed(0)}</span>
                     </div>
                     <div className="w-full bg-gray-200/50 rounded-full h-2">
                       <motion.div
                         initial={{ width: 0 }}
-                        animate={{ width: `${(cat.spent / maxSpent) * 100}%` }}
+                        animate={{ width: `${(cat.amount / maxSpent) * 100}%` }}
                         transition={{ delay: i * 0.1, duration: 0.8 }}
                         className="bg-gradient-to-r from-emerald-400 to-teal-400 h-2 rounded-full shadow-sm"
                       />
@@ -385,28 +386,11 @@ export default function GroceryWrapUp() {
           </div>
         );
 
-      case "fun-fact":
-        return (
-          <div className="text-center space-y-8">
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", delay: 0.2 }}
-            >
-              <GlassCard className="p-8 max-w-lg mx-auto" gradient="bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-                <Sparkles className="w-16 h-16 text-purple-600 mx-auto mb-6" />
-                <h2 className="text-3xl font-bold text-gray-800 mb-6">Fun Fact</h2>
-                <p className="text-lg text-gray-700 leading-relaxed">{data.fun_fact}</p>
-              </GlassCard>
-            </motion.div>
-          </div>
-        );
-
       case "summary":
         return (
           <div className="text-center space-y-8 max-w-2xl mx-auto">
             <GlassCard className="p-8" gradient="bg-gradient-to-br from-indigo-500/20 to-purple-500/20">
-              <h2 className="text-3xl font-bold text-gray-800 mb-6">Year in Review</h2>
+              <h2 className="text-3xl font-bold text-gray-800 mb-6">Your AI Summary</h2>
               <p className="text-lg text-gray-700 leading-relaxed whitespace-pre-line">{summary}</p>
             </GlassCard>
           </div>
