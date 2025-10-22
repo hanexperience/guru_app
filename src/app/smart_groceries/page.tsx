@@ -474,19 +474,20 @@ useEffect(() => {
 
 // src/app/smart_groceries/page.tsx (around line 324)
 
+const hasFetchedGroceries = useRef(false);
+
 useEffect(() => {
-  if (Object.keys(groceries).length > 0 || Object.keys(orderedGroceries).length > 0) {
-      setIsLoadingGroceries(false); return;
-  }
+  // If the component is in a state where it should not fetch (e.g., waiting for user/onboarding)
   if (!userId || !verifiedOnboardingComplete) {
       setIsLoadingGroceries(false); return;
-    }
-    
-  // *** REMOVED THE CONDITIONAL setShowUploadPrompt(true) ***
-  // We will no longer show the prompt automatically.
+  }
+  
+  // If we've already fetched the initial data and the user/onboarding state hasn't changed, exit.
+  if (hasFetchedGroceries.current) return;
+
+  // Additional check to prevent fetch if not ready (as per your original logic)
   if (!isMobileApp && !extensionInstalled && totalInvoices === 0) {
       setIsLoadingGroceries(false);
-      // NOTE: We do not call setShowUploadPrompt(true) here anymore.
       return;
   }
   
@@ -503,15 +504,16 @@ useEffect(() => {
         ]);
         setGroceries(predictedData?.predicted_groceries || {});
         setOrderedGroceries(orderedData?.ordered_groceries || {});
+        hasFetchedGroceries.current = true; // Set ref to true after a successful fetch
       } catch (e: any) {
         console.error("Failed to fetch groceries:", e.message);
-        // We can keep the fallback message showing (not the modal)
       } finally {
         setIsLoadingGroceries(false);
       }
     };
     fetchAllGroceries();
-  }, [userId, verifiedOnboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session, groceries, orderedGroceries]);
+  // We only want to re-run this effect when a core dependency changes, NOT when the state it sets changes.
+}, [userId, verifiedOnboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session]);
 
 
   const handleNavigateToCompareView = () => {
