@@ -12,29 +12,36 @@ import {
   Play,
   Pause
 } from 'lucide-react'
+import { useRouter, usePathname } from 'next/navigation' // Added
+import toast from 'react-hot-toast' // Added
+import moment from 'moment' // Added
+
+// --- Component & Hook Imports ---
+import { supabase } from '@/lib/supabaseClient' // Added
 import useSupabaseSession from '@/lib/useSupabaseSession'
+import Sidebar, { navItems, creatorNavItem } from '../components/Sidebar' // Added
+import NavBar from '../components/Header' // Added
+import { API_URL } from '@/lib/config' // Added
+import CustomLoader from '../components/CustomLoader' // Added
 
-
+// --- Data Interfaces (unchanged) ---
 export interface TopItem {
-  name: string; // Changed from item_name to match new Python output
+  name: string;
   count: number;
 }
 
 export interface CategoryBreakdown {
   category: string;
-  amount: number; // Changed from spent to match new Python output
+  amount: number;
 }
 
-// This interface now reflects the 'wrapup_data' object
 export interface WrapUpData {
   total_spent: number;
   total_items: number;
-  points_earned: number;
   top_categories: CategoryBreakdown[];
   most_frequent_item: TopItem | null;
 }
 
-// This is the full object returned by our new endpoint
 interface PastWrapUp {
   id: string;
   created_at: string;
@@ -43,13 +50,11 @@ interface PastWrapUp {
   diet_alignment: string;
   wrapup_data: WrapUpData;
 }
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL!
+// --- End Interfaces ---
 
 const slides = [
   { id: 'welcome',     title: 'Your Latest Grocery Journey' },
   { id: 'spending',    title: 'Money Matters' },
-  { id: 'points',      title: 'Points Earned' },
   { id: 'diet',        title: 'Health Score' },
   { id: 'top-items',   title: 'Your Top Item' },
   { id: 'categories',  title: 'Category Breakdown' },
@@ -57,39 +62,100 @@ const slides = [
 ]
 
 export default function GroceryWrapUp() {
+  // --- Page Content State ---
   const [data, setData]           = useState<WrapUpData | null>(null)
   const [summary, setSummary]     = useState<string>('')
   const [dietAlignment, setDietAlignment] = useState<string>('')
   const [title, setTitle]         = useState<string>('Your Wrap-Up')
-  const [loading, setLoading]     = useState(true)
+  const [loading, setLoading]     = useState(true) // This is now for page content
   const [error, setError]         = useState<string | null>(null)
   const [currentSlide, setCurrentSlide] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(false)
-  const { session } = useSupabaseSession()
+  
+  // --- App Shell State (from journeypage) ---
+  const { session, loading: sessionLoading, userId } = useSupabaseSession() // Use sessionLoading for the main loader
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string>('');
+  const [isCreator, setIsCreator] = useState(false); 
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [pageTitle, setPageTitle] = useState('Grocery Wrapped');
+  const router = useRouter();
+  const pathname = usePathname();
 
+  // --- Theme Management (from journeypage) ---
+  useEffect(() => {
+    const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
+    setTheme(savedTheme);
+  }, []);
 
   useEffect(() => {
-    if (!session) return;
-    // This login is still needed for cookie auth
-    fetch(`${API_URL}/login`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: session.user.id }),
-    }).catch(console.error);
-  }, [session]);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+  
+  const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
-  // --- UPDATED FETCH LOGIC ---
+  // --- Creator & Page Title Hooks (from journeypage) ---
   useEffect(() => {
-    async function fetchWrapUp() {
-      if (!session) return; // Wait for session
+    const checkCreatorStatus = async () => {
+      if (userId) {
+        const { data } = await supabase
+          .from('creators')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .single();
+        setIsCreator(data?.is_verified || false);
+      }
+    };
+    checkCreatorStatus();
+  }, [userId]);
+
+  useEffect(() => {
+    const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
+    const currentPage = allNavItems.find(item => pathname.startsWith(item.href));
+    setPageTitle(currentPage ? currentPage.label : 'Grocery Wrapped'); // Set title
+  }, [pathname, isCreator]);
+
+
+  // --- Combined Data Fetching (App Shell + Page Content) ---
+  useEffect(() => {
+    if (!session?.access_token) {
+      if (!sessionLoading) setLoading(false);
+      return;
+    }
+
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
       
       try {
-        // We now call the /get_past_wrapups endpoint
+        const token = session.access_token;
+        const headers = { 'Authorization': `Bearer ${token}` };
+
+        // 1. Fetch App Shell Data (User info, sub status, etc.)
+        const { data: userData, error: userError } = await supabase
+            .from('users')
+            .select('user_nickname, subscription_status, trial_ends_at, onboarding_complete')
+            .eq('user_id', session.user.id)
+            .single();
+
+        if (userError) throw new Error(`Failed to fetch user data: ${userError.message}`);
+        
+        if (userData) {
+            setUserName(userData.user_nickname || session.user.email || 'User');
+            setSubscriptionStatus(userData.subscription_status);
+            setTrialEndsAt(userData.trial_ends_at);
+            setOnboardingComplete(userData.onboarding_complete);
+        }
+
+        // 2. Fetch Page Content Data (Wrap-up)
         const res = await fetch(`${API_URL}/get_past_wrapups`, { 
-          method: "POST", // This endpoint is a POST
-          credentials: 'include' 
-        })
+          method: "POST",
+          credentials: 'omit',
+          headers: headers
+        });
         
         if (!res.ok) throw new Error('Failed to fetch wrap-up data');
         
@@ -99,10 +165,7 @@ export default function GroceryWrapUp() {
           throw new Error('No wrap-up data found.');
         }
 
-        // Get the MOST RECENT wrap-up (it's the first one)
         const latestWrapUp = wrapups[0];
-        
-        // Set all our state from this single object
         setData(latestWrapUp.wrapup_data);
         setSummary(latestWrapUp.summary);
         setDietAlignment(latestWrapUp.diet_alignment);
@@ -113,11 +176,30 @@ export default function GroceryWrapUp() {
       } finally {
         setLoading(false)
       }
-    }
-    fetchWrapUp()
-  }, [session]) // Depend on session to run
+    };
+    
+    fetchData();
+  }, [session, sessionLoading]) // Depend on session
 
-  // autoplay
+  // --- Subscription & Redirect Logic (from journeypage) ---
+  const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
+  const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
+
+  useEffect(() => {
+    if (sessionLoading || loading) return; // Wait for *all* data
+
+    if (!onboardingComplete) {
+      router.replace('/grocery-onboarding');
+      return;
+    }
+
+    if (onboardingComplete && !isSubscriptionActive) {
+      toast.error("Your subscription is inactive.", { id: "sub-toast" });
+      router.replace('/dashboard');
+    }
+  }, [onboardingComplete, isSubscriptionActive, sessionLoading, loading, router]);
+
+  // --- Autoplay (unchanged) ---
   useEffect(() => {
     if (!isAutoPlaying) return
     const id = setInterval(() => {
@@ -129,6 +211,8 @@ export default function GroceryWrapUp() {
   const nextSlide = () => setCurrentSlide((s) => (s + 1) % slides.length)
   const prevSlide = () => setCurrentSlide((s) => (s - 1 + slides.length) % slides.length)
 
+
+  // --- GlassCard Component (unchanged) ---
   const GlassCard = ({ children, className = '', gradient = '' }: {
     children: React.ReactNode; className?: string; gradient?: string
   }) => (
@@ -143,37 +227,12 @@ export default function GroceryWrapUp() {
     </div>
   )
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50">
-        <GlassCard className="p-8">
-          <p className="text-xl text-gray-600">Loading your latest wrap-up…</p>
-        </GlassCard>
-      </div>
-    )
-  }
-  if (error || !data) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50">
-        <GlassCard className="p-8">
-          <p className="text-xl text-red-500">{error || 'No data available.'}</p>
-        </GlassCard>
-      </div>
-    )
-  }
-
-  // safe data references
-  const breakdown = data.top_categories || [];
-  const maxSpent  = breakdown.length > 0
-    ? Math.max(...breakdown.map((c) => c.amount))
-    : 0;
-
+  // --- FIXED: Definitions moved to the component scope ---
   const slideVariants = {
     enter: { opacity: 0, x: 30, scale: 0.98 },
     center: { opacity: 1, x: 0, scale: 1 },
     exit: { opacity: 0, x: -30, scale: 0.98 }
   };
-
   const itemVariants = {
     hidden: { opacity: 0, y: 15 },
     visible: (i: number) => ({
@@ -183,8 +242,20 @@ export default function GroceryWrapUp() {
     })
   };
 
+  // --- Slide Content Renderer (now uses the definitions from outside) ---
   const renderSlideContent = () => {
+    if (!data) return null; // Guard against null data
+
     const slide = slides[currentSlide];
+    
+    // safe data references
+    const breakdown = data.top_categories || [];
+    const maxSpent  = breakdown.length > 0
+      ? Math.max(...breakdown.map((c) => c.amount))
+      : 0;
+
+    // The variant definitions are no longer in here
+
     switch (slide.id) {
       case "welcome":
         return (
@@ -208,7 +279,7 @@ export default function GroceryWrapUp() {
               className="space-y-6"
             >
               <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">
-                {title} {/* Use dynamic title */}
+                {title}
               </h1>
               <p className="text-lg text-gray-700 max-w-md mx-auto leading-relaxed">
                 Here are your latest grocery insights ✨
@@ -216,7 +287,6 @@ export default function GroceryWrapUp() {
             </motion.div>
           </div>
         );
-
       case "spending":
         return (
           <div className="text-center space-y-10">
@@ -251,31 +321,6 @@ export default function GroceryWrapUp() {
           </div>
         );
 
-      case "points":
-        return (
-          <div className="text-center space-y-10">
-            <motion.div
-              initial={{ rotate: -90, scale: 0 }}
-              animate={{ rotate: 0, scale: 1 }}
-              transition={{ type: "spring", duration: 1 }}
-            >
-              <GlassCard className="p-8 max-w-md mx-auto" gradient="bg-gradient-to-br from-yellow-500/20 to-orange-500/20">
-                <div className="relative w-20 h-20 mx-auto mb-6">
-                  <div className="absolute inset-0 bg-gradient-to-br from-yellow-400 via-orange-400 to-red-400 rounded-full shadow-2xl shadow-orange-500/30" />
-                  <div className="absolute inset-2 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center">
-                    <Award className="w-10 h-10 text-white" />
-                  </div>
-                </div>
-                <h2 className="text-2xl font-semibold text-gray-800 mb-4">Rewards Earned</h2>
-                <div className="text-5xl font-bold bg-gradient-to-r from-yellow-600 to-orange-600 bg-clip-text text-transparent mb-2">
-                  {data.points_earned.toLocaleString()}
-                </div>
-                <p className="text-gray-600">points from this batch! 🏆</p>
-              </GlassCard>
-            </motion.div>
-          </div>
-        );
-
       case "diet":
         return (
           <div className="text-center space-y-10">
@@ -299,7 +344,7 @@ export default function GroceryWrapUp() {
                   className="space-y-3"
                 >
                   <div className="text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
-                    {dietAlignment || data.diet_score}
+                    {dietAlignment}
                   </div>
                   <div className="inline-block bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-semibold">
                     Keep thriving! 🌱
@@ -310,7 +355,7 @@ export default function GroceryWrapUp() {
           </div>
         );
   
-      case "top-items": // Updated to show only the single most-frequent item
+      case "top-items":
         return (
           <div className="space-y-8 max-w-2xl mx-auto">
             <div className="text-center">
@@ -395,90 +440,147 @@ export default function GroceryWrapUp() {
             </GlassCard>
           </div>
         );
-
       default:
         return null;
     }
   };
+  // --- NEW: Full Page Loader (for session) ---
+  if (sessionLoading) {
+    return (
+      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+        <CustomLoader className="mr-3" size={48} speed="fast" />
+      </div>
+    );
+  }
 
+  // --- NEW: Full App Shell Layout ---
   return (
-    <div className="relative bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 overflow-hidden min-h-screen">
-      {/* Enhanced floating elements */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-300/30 rounded-full filter blur-3xl" />
-      <div className="absolute top-20 right-[-6rem] w-80 h-80 bg-teal-300/25 rounded-full filter blur-3xl" />
-      <div className="absolute bottom-[-4rem] left-1/3 w-96 h-96 bg-cyan-300/20 rounded-full filter blur-3xl" />
-      <div className="absolute top-1/2 left-[-2rem] w-64 h-64 bg-purple-300/15 rounded-full filter blur-2xl" />
+    <div className={`min-h-screen ${theme === 'light' ? 'bg-gradient-to-br from-gray-50 to-gray-100' : 'bg-gradient-to-br from-gray-900 to-gray-800'}`}>
+      <NavBar 
+        theme={theme} 
+        toggleTheme={toggleTheme}
+        subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
+        title={pageTitle} 
+      />
 
-      <div className="relative z-10 p-6 max-w-5xl mx-auto flex flex-col h-screen">
-        {/* Refined header */}
-        <header className="flex justify-between items-center mb-8 pt-4">
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
-            Grocery Wrapped ✨
-          </h1>
-          <div className="flex items-center space-x-4">
-            <GlassCard className="px-4 py-2">
-              <button
-                onClick={() => setIsAutoPlaying(!isAutoPlaying)}
-                className="flex items-center space-x-2 text-sm font-medium text-gray-700 hover:text-emerald-600 transition-colors"
-              >
-                {isAutoPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                <span>{isAutoPlaying ? "Pause" : "Auto"}</span>
-              </button>
-            </GlassCard>
-            <div className="text-sm text-gray-600 font-medium">
-              {currentSlide + 1} / {slides.length}
-            </div>
-          </div>
-        </header>
-
-        {/* Slides container */}
-        <div className="flex-grow flex items-center justify-center py-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={slides[currentSlide].id}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: 0.4, ease: "easeInOut" }}
-              className="w-full max-w-4xl"
-            >
-              {renderSlideContent()}
-            </motion.div>
-          </AnimatePresence>
+      <div className="flex h-screen pt-16">
+        <div className="hidden lg:block">
+          <Sidebar theme={theme} userName={userName} />
         </div>
 
-        {/* Navigation footer */}
-        <footer className="flex items-center justify-center space-x-4 pb-6">
-          <button
-            onClick={prevSlide}
-            className="group p-3 rounded-full backdrop-blur-xl bg-white/20 border border-white/30 shadow-lg hover:bg-white/30 transition-all duration-200"
-          >
-            <ChevronRight className="w-5 h-5 transform rotate-180 text-emerald-600 group-hover:text-emerald-700" />
-          </button>
+        {/* MODIFIED <main> tag:
+          - We remove padding and overflow-y-auto.
+          - We make it a flex container so the slide show fills it.
+          - overflow-hidden prevents any weird double scrollbars.
+        */}
+        <main className="flex-1 flex flex-col overflow-hidden">
           
-          {/* Slide indicators */}
-          <div className="flex space-x-2">
-            {slides.map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => setCurrentSlide(idx)}
-                className={`w-2 h-2 rounded-full transition-all duration-200 ${
-                  idx === currentSlide 
-                    ? "bg-emerald-500 w-6" 
-                    : "bg-white/50 hover:bg-white/70"
-                }`}
-              />
-            ))}
+          {/* MODIFIED Content Wrapper:
+            - This is your original <div> from page.tsx
+            - Changed `min-h-screen` to `h-full` to fill the <main> tag.
+          */}
+          <div className="relative bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 h-full overflow-hidden">
+            
+            {/* Your decorative blurs (unchanged) */}
+            <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-300/30 rounded-full filter blur-3xl" />
+            <div className="absolute top-20 right-[-6rem] w-80 h-80 bg-teal-300/25 rounded-full filter blur-3xl" />
+            <div className="absolute bottom-[-4rem] left-1/3 w-96 h-96 bg-cyan-300/20 rounded-full filter blur-3xl" />
+            <div className="absolute top-1/2 left-[-2rem] w-64 h-64 bg-purple-300/15 rounded-full filter blur-2xl" />
+
+            {/* MODIFIED Loading/Error States:
+              - These now show *inside* the <main> content area.
+              - Changed to `min-h-full` to center them correctly.
+            */}
+            {loading ? (
+              <div className="flex items-center justify-center min-h-full">
+                <GlassCard className="p-8">
+                  <p className="text-xl text-gray-600">Loading your latest wrap-up…</p>
+                </GlassCard>
+              </div>
+            ) : error || !data ? (
+              <div className="flex items-center justify-center min-h-full">
+                <GlassCard className="p-8">
+                  <p className="text-xl text-red-500">{error || 'No data available.'}</p>
+                </GlassCard>
+              </div>
+            ) : (
+              /* MODIFIED Slide Content Wrapper:
+                - Changed `h-screen` to `h-full` to fit inside the <main> tag.
+              */
+              <div className="relative z-10 p-6 max-w-5xl mx-auto flex flex-col h-full">
+                {/* Your original header (unchanged) */}
+                <header className="flex justify-between items-center mb-8 pt-4">
+                  <h1 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+                    Grocery Wrapped ✨
+                  </h1>
+                  <div className="flex items-center space-x-4">
+                    <GlassCard className="px-4 py-2">
+                      <button
+                        onClick={() => setIsAutoPlaying(!isAutoPlaying)}
+                        className="flex items-center space-x-2 text-sm font-medium text-gray-700 hover:text-emerald-600 transition-colors"
+                      >
+                        {isAutoPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                        <span>{isAutoPlaying ? "Pause" : "Auto"}</span>
+                      </button>
+                    </GlassCard>
+                    <div className="text-sm text-gray-600 font-medium">
+                      {currentSlide + 1} / {slides.length}
+                    </div>
+                  </div>
+                </header>
+
+                {/* Your original slides container (unchanged) */}
+                <div className="flex-grow flex items-center justify-center py-8">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={slides[currentSlide].id}
+                      variants={slideVariants}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      transition={{ duration: 0.4, ease: "easeInOut" }}
+                      className="w-full max-w-4xl"
+                    >
+                      {renderSlideContent()}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                {/* Your original navigation footer (unchanged) */}
+                <footer className="flex items-center justify-center space-x-4 pb-6">
+                  <button
+                    onClick={prevSlide}
+                    className="group p-3 rounded-full backdrop-blur-xl bg-white/20 border border-white/30 shadow-lg hover:bg-white/30 transition-all duration-200"
+                  >
+                    <ChevronRight className="w-5 h-5 transform rotate-180 text-emerald-600 group-hover:text-emerald-700" />
+                  </button>
+                  
+                  <div className="flex space-x-2">
+                    {slides.map((_, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setCurrentSlide(idx)}
+                        className={`w-2 h-2 rounded-full transition-all duration-200 ${
+                          idx === currentSlide 
+                            ? "bg-emerald-500 w-6" 
+                            : "bg-white/50 hover:bg-white/70"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  
+                  <button
+                    onClick={nextSlide}
+                    className="group p-3 rounded-full backdrop-blur-xl bg-white/20 border border-white/30 shadow-lg hover:bg-white/30 transition-all duration-200"
+                  >
+                    <ChevronRight className="w-5 h-5 text-emerald-600 group-hover:text-emerald-700" />
+                  </button>
+                </footer>
+              </div>
+            )}
           </div>
-          
-          <button
-            onClick={nextSlide}
-            className="group p-3 rounded-full backdrop-blur-xl bg-white/20 border border-white/30 shadow-lg hover:bg-white/30 transition-all duration-200"
-          >
-            <ChevronRight className="w-5 h-5 text-emerald-600 group-hover:text-emerald-700" />
-          </button>
-        </footer>
+        </main>
       </div>
     </div>
   );
