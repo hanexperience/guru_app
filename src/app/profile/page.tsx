@@ -456,7 +456,7 @@ if (loading) {
                   >
                   <ActionButton onClick={handleManageSubscription} className="bg-blue-600 hover:bg-blue-700 text-white">
                     <ExternalLink size={18} />
-                    {subscriptionProvider === 'apple' ? 'Manage in App Store' : 'Go to Stripe Portal'}
+                    {subscriptionProvider === 'apple' ? 'Manage in App Store' : 'Go to Stripe Portal (if subscribed)'}
                   </ActionButton>
                   </SettingsCard>
 
