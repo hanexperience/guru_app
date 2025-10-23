@@ -27,9 +27,6 @@ export default function SignUpPage() {
 const redirectUrl = isMobileApp
     ? 'com.covered.app://auth/callback' 
     : `${window.location.origin}/auth/callback`;
-    // 💥 DEBUG ADDITION
-    console.log(`[AUTH] isMobileApp: ${isMobileApp}. Generated Redirect URL: ${redirectUrl}`);
-    // 💥 END DEBUG ADDITION
     await supabase.auth.signInWithOAuth({
       provider,
       options: {
@@ -193,18 +190,18 @@ if (isMobileApp) {
               </div>
               Continue with Facebook
             </button>
-            <button 
+            {/* <button 
               type="button"
               onClick={() => handleSocialLogin('apple')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-800 bg-black text-white rounded-xl hover:bg-gray-800 transition text-base font-medium"
             >
               <div className="w-5 h-5">
-                <svg viewBox="0 0 24 24" className="w-full h-full fill-current">
+                <svg viewBox="0 0 24 24" className="w-full h-full fill-white">
                   <path d="M19.35,14.35c-1.3,0-2.43,0.8-3.23,1.9c-0.43,0.59-0.8,1.29-1.04,2.05c-0.1,0.31-0.19,0.63-0.26,0.96 c-0.28,1.23-0.07,2.53,0.6,3.65c0.88,1.45,2.3,2.55,4.13,2.55c0.2,0,0.39-0.02,0.58-0.05c1.7-0.23,3.12-1.3,3.88-2.6 c-1.48-0.9-2.4-2.58-2.4-4.45C21.58,15.86,20.59,14.35,19.35,14.35z M12.63,0.18C10.13,0.04,7.23,1.54,5.6,3.83 C3.8,6.38,3.54,9.87,5.2,12.3c1.53,2.24,4.1,3.7,6.5,3.78c0.2,0.01,0.4-0.01,0.59-0.02c2.2-0.15,4.39-1.63,5.85-3.5 c-0.04-0.02-0.08-0.04-0.12-0.07c-1.8-1.2-2.93-3.2-2.93-5.45C15.19,4.01,13.89,0.32,12.63,0.18z" />
                 </svg>
               </div>
               Continue with Apple
-            </button>
+            </button> */}
           </div>
 
           {message && (
@@ -331,7 +328,7 @@ if (isMobileApp) {
           <div className="space-y-3">
             <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Google</button>
             <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Facebook</button>
-            <button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-800 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm">Sign up with Apple</button>
+            {/* <button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-800 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm">Sign up with Apple</button> */}
           </div>
 
           <div className="mt-6 text-center text-sm">
