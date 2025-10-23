@@ -12,6 +12,17 @@ import CustomLoader from '../components/CustomLoader';
 import { Session } from '@supabase/supabase-js'; 
 import { useRouter, usePathname } from "next/navigation"; 
 import moment from "moment";
+import GuidedTour, { type TourStep } from "../components/GuidedTour";
+
+// ✅ DEFINE YOUR TOUR STEPS
+const cookbookTourSteps: TourStep[] = [
+  { emoji: "👋", title: "Welcome to Your Cookbook!", description: "This is your central hub for all recipes, personal and social." },
+  { emoji: "📖", title: "My Cookbook", description: "This is your personal space. All your saved recipes and custom cookbooks live here.", targetId: "tour-target-personal" },
+  { emoji: "🌍", title: "Community", description: "Explore cookbooks published by other creators and users in the community.", targetId: "tour-target-community" },
+  { emoji: "❤️", title: "Following (Foodies)", description: "Follow friends, family, and creators to see their recipes and share your own.", targetId: "tour-target-following" },
+  { emoji: "➕", title: "Manage Cookbooks", description: "Click here to create a new cookbook or manage the ones you've already made.", targetId: "tour-target-create-cookbook" },
+  { emoji: "🎉", title: "Start Exploring!", description: "Enjoy exploring! We'll be adding more features and inviting your favorite creators soon." }
+];
 
 // Interfaces
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; author: { id: string; user_id: string; nickname: string; avatar_url: string; isVerified?: boolean; }; }
@@ -43,6 +54,9 @@ export default function CookbookPage() {
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
   
+  const [showCookbookTour, setShowCookbookTour] = useState(false);
+  const [hasSeenTour, setHasSeenTour] = useState(false);
+
   // State for Profile Modal & Author Page
   const [selectedUser, setSelectedUser] = useState(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -72,9 +86,12 @@ export default function CookbookPage() {
   const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
+    let seenTour = false;
     try {
-      const { data: profileData } = await supabase.from('users').select('id').eq('user_id', userId).single();
-      const bigIntId = profileData?.id;
+      const { data: profileData } = await supabase.from('users').select('id, has_seen_cookbook_tour').eq('user_id', userId).single();      const bigIntId = profileData?.id;
+      seenTour = profileData?.has_seen_cookbook_tour || false; 
+      setHasSeenTour(seenTour); 
+
       if (bigIntId) { setUserBigIntId(bigIntId); }
 
       const [
@@ -126,6 +143,9 @@ export default function CookbookPage() {
       toast.error("Could not load cookbook data.");
     } finally {
       setIsLoading(false);
+      if (!seenTour) { // ✅ Use the local variable to show tour
+          setShowCookbookTour(true);
+      }
     }
   }, [userId]);
 
@@ -160,6 +180,18 @@ useEffect(() => {
     }, 300);
     return () => clearTimeout(searchTimeout);
   }, [globalUserSearchTerm]);
+
+const handleTourComplete = useCallback(async () => {
+    setShowCookbookTour(false);
+    setHasSeenTour(true);
+    if (userId) {
+      try {
+        await supabase.from('users').update({ has_seen_cookbook_tour: true }).eq('user_id', userId);
+      } catch (error) {
+        console.error('Failed to save cookbook tour completion:', error);
+      }
+    }
+  }, [userId]);
 
   const handleSelectCookbook = async (cookbook: CookbookType) => {
     setSelectedCookbook(cookbook);
@@ -378,11 +410,19 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
 
   return (
     <div className={`${theme === "dark" ? "bg-gray-900" : "bg-gray-50"} min-h-screen`}>
-      <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto pt-8">
+      <GuidedTour
+        steps={cookbookTourSteps}
+        isOpen={showCookbookTour}
+        onClose={handleTourComplete}
+        onComplete={handleTourComplete}
+      />
+<main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto pt-8">
         <Suspense fallback={<div className="flex items-center justify-center h-full"><CustomLoader className="mr-3" size={48} speed="fast" /></div>}>
           {isLoading ? (
             <div className="flex items-center justify-center h-full"><CustomLoader className="mr-3" size={48} speed="fast" /></div>
           ) : (
+              // ✅ ADDED CHECK: Don't render UI if tour is active
+
               <Cookbook
                 myMeals={myMeals}
                 myCookbooks={myCookbooks}
@@ -424,7 +464,7 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
                 viewingAuthor={viewingAuthor}
                 handleBackToPreviousView={handleBackToPreviousView}
                 onDeleteRecipe={handleDeleteRecipe}
-              />
+            />
           )}
         </Suspense>
       </main>

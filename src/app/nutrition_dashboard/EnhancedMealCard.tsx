@@ -88,15 +88,20 @@ const MealCardPlaceholder = ({ mealType, onGenerate, onUpdateMealStatus }: Pick<
             <h4 className="text-gray-600 font-medium">Choose how to fill this slot</h4>
         </div>
         <div className="space-y-3">
-            <button onClick={() => onGenerate('pantry')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gradient-to-r from-teal-500 to-cyan-500 text-white rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 group">
+            <button
+             id="tour-target-pantry-btn"
+             onClick={() => onGenerate('pantry')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gradient-to-r from-teal-500 to-cyan-500 text-white rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 group">
                 <Zap size={18} className="group-hover:rotate-12 transition-transform" />
                 <span className="font-medium">Use Pantry Items</span>
             </button>
-            <button onClick={() => onGenerate('preference')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gradient-to-r from-violet-500 to-purple-500 text-white rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 group">
+            <button
+             id="tour-target-ideal-btn"
+             onClick={() => onGenerate('preference')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gradient-to-r from-violet-500 to-purple-500 text-white rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 group">
                 <Sparkles size={18} className="group-hover:rotate-12 transition-transform" />
                 <span className="font-medium">Generate Ideal Meal</span>
             </button>
-            <button onClick={() => onUpdateMealStatus('eaten_out')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl border-2 border-gray-200/80 transition-all duration-300 group">
+            <button
+             onClick={() => onUpdateMealStatus('eaten_out')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl border-2 border-gray-200/80 transition-all duration-300 group">
                 <Pizza size={18} className="group-hover:rotate-12 transition-transform" />
                 <span className="font-medium">I'm Dining Out</span>
             </button>
@@ -170,6 +175,7 @@ const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdat
                 <h1 className="text-white font-bold text-2xl leading-tight drop-shadow-lg max-w-[70%]">{meal.name}</h1>
                 <motion.button
                     onClick={(e) => { e.stopPropagation(); onOpenCookingModal(meal); }}
+                    id="tour-recipe-card-btn"
                     className="px-4 py-2 bg-white/20 backdrop-blur-md text-white text-sm font-semibold rounded-lg border border-white/30 hover:bg-white/30 transition-colors"
                 >
                     View Recipe

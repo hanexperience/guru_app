@@ -472,20 +472,27 @@ const Cookbook: React.FC<CookbookProps> = ({
 
             {activeView !== 'cookbookDetail' && activeView !== 'author' && (
                 <div className="p-1 bg-gray-100 rounded-2xl flex items-center gap-2 shadow-inner overflow-x-auto">
-                    <button onClick={() => setActiveView('personal')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'personal' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                    <button
+                     id="tour-target-personal"
+                     onClick={() => setActiveView('personal')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'personal' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
                         <BookOpen size={16} />
                         <span className="hidden sm:inline">My Cookbook</span>
                     </button>
-                    <button onClick={() => setActiveView('community')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'community' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                    <button
+                     id="tour-target-community"
+                     onClick={() => setActiveView('community')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'community' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
                         <Users size={16} />
                         <span className="hidden sm:inline">Community</span>
                     </button>
-                    <button onClick={() => setActiveView('following')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'following' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                    <button
+                     id="tour-target-following"
+                     onClick={() => setActiveView('following')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'following' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
                         <Heart size={16} />
                         <span className="hidden sm:inline">Following</span>
                     </button>
                     <div className="flex-grow h-full min-w-[24px]"></div>
                     <motion.button
+                        id="tour-target-create-cookbook"
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => setIsCookbookManagerOpen(true)}

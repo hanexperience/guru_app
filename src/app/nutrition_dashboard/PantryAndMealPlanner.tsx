@@ -925,7 +925,7 @@ const handleUpgradeNowClick = async () => {
                           <button
                               key={tab.id}
                               onClick={() => setActiveTab(tab.id)}
-                              className={`w-full flex items-center justify-center gap-2 rounded-md p-2 text-sm font-medium transition-all ${
+                                    id={tab.id === 'Meal Plan' ? 'tour-target-meal-plan' : tab.id === 'Meal Ingredients' ? 'tour-target-shopping' : tab.id === 'Pantry Manager' ? 'tour-target-pantry' : undefined}                              className={`w-full flex items-center justify-center gap-2 rounded-md p-2 text-sm font-medium transition-all ${
                                   isActive ? 'bg-white text-blue-600 shadow' : 'text-gray-500 hover:bg-white/50'
                               }`}
                           >
@@ -991,7 +991,9 @@ const handleUpgradeNowClick = async () => {
       <div className='bg-gray-50 text-gray-900 px-0 sm:px-4 py-6 max-w-7xl mx-auto'>
           <div className="flex gap-3 justify-center mb-8">
               {desktopTabs.map(tab => (
-                  <motion.button key={tab} onClick={() => setActiveTab(tab)} className={`px-6 py-2 rounded-xl transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-gradient-to-r from-green-400 to-teal-400 text-white shadow' : 'bg-white text-gray-700 border border-gray-200 hover:shadow-sm'}`}>
+                  <motion.button key={tab} onClick={() => setActiveTab(tab)} 
+                  id={tab === 'Meal Plan' ? 'tour-target-meal-plan' : tab === 'Meal Ingredients' ? 'tour-target-shopping' : tab === 'Pantry Manager' ? 'tour-target-pantry' : undefined}
+                  className={`px-6 py-2 rounded-xl transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-gradient-to-r from-green-400 to-teal-400 text-white shadow' : 'bg-white text-gray-700 border border-gray-200 hover:shadow-sm'}`}>
                       {tab === 'Pantry Manager' ? <ShoppingBag size={16} /> : 
                        tab === 'Meal Plan' ? <Calendar size={16} /> : 
                        <FileText size={16} />}
