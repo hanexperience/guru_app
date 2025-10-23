@@ -1,14 +1,24 @@
 // app/shopping-lists/page.tsx
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { ListChecks, ChevronDown, ServerCrash, Inbox, Trash2, CheckCircle } from 'lucide-react';
+import { ListChecks, ChevronDown, ServerCrash, Inbox, Trash2, CheckCircle, Zap } from 'lucide-react';
 import moment from 'moment';
-import NavBar from '../components/Header'; // 1. Import the NavBar component
+import NavBar from '../components/Header';
 import CustomLoader from '../components/CustomLoader';
+import { useRouter } from 'next/navigation';
+import { useUserData } from '@/contexts/UserDataContext';
+import useSupabaseSession from '@/lib/useSupabaseSession';
+import SubscriptionInactive from '../components/SubscriptionInactive';
+import { useIsMobileApp } from '@/hooks/useIsMobileApp';
+import { API_URL } from '@/lib/config';
+import { loadStripe } from "@stripe/stripe-js";
+import { purchasePremium } from "@/services/iapService";
+import { Browser } from '@capacitor/browser';
+import { toast } from 'react-hot-toast';
 
 // Define the types for our list data
 interface SavedItem {
@@ -33,28 +43,27 @@ export default function ShoppingListsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
-  
-  // 2. Add state for theme management
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
-  useEffect(() => {
-    // Set theme from localStorage on component mount
-    const storedTheme = localStorage.getItem("theme") || "light";
-    setTheme(storedTheme as 'light' | 'dark');
-  }, []);
+  // --- NEW HOOKS ---
+  const router = useRouter();
+  const isMobileApp = useIsMobileApp();
+  const { session, userId, loading: sessionLoading } = useSupabaseSession();
+  const {
+    isLoading: isUserDataLoading,
+    subscriptionStatus,
+    trialEndsAt,
+    theme,
+    toggleTheme,
+  } = useUserData();
   
-  const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    localStorage.setItem("theme", newTheme);
-  };
+  const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false);
+  // --- END NEW HOOKS ---
 
   useEffect(() => {
     const fetchLists = async () => {
       setLoading(true);
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
+      
+      if (!userId) {
         setError("You must be logged in to view your lists.");
         setLoading(false);
         return;
@@ -63,7 +72,7 @@ export default function ShoppingListsPage() {
       const { data, error } = await supabase
         .from('shopping_lists')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -75,15 +84,18 @@ export default function ShoppingListsPage() {
       setLoading(false);
     };
 
-    fetchLists();
-  }, []);
+    if (userId) {
+      fetchLists();
+    } else if (!sessionLoading) {
+      setLoading(false); // Not loading lists if no user
+    }
+  }, [userId, sessionLoading]);
 
   const toggleList = (listId: string) => {
     setExpandedListId(prevId => (prevId === listId ? null : listId));
   };
 
   const handleDeleteList = async (listId: string) => {
-    // 3. Add a confirmation dialog before deleting
     if (window.confirm("Are you sure you want to delete this list? This action cannot be undone.")) {
       setLists(prevLists => prevLists.filter(list => list.id !== listId));
 
@@ -98,6 +110,114 @@ export default function ShoppingListsPage() {
       }
     }
   };
+
+  // --- NEW HELPER FUNCTIONS ---
+  const isTrialActive = () => {
+    if (subscriptionStatus === 'trialing' && trialEndsAt) {
+      return moment(trialEndsAt).isAfter(moment());
+    }
+    return false;
+  };
+  const isSubscriptionActive = subscriptionStatus === 'active' || isTrialActive();
+
+  const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+  };
+
+  const handleSubscribe = useCallback(async () => {
+    setIsRedirectingToCheckout(true);
+    try {
+      if (isMobileApp) {
+        const purchaseSuccess = await purchasePremium();
+        if (!purchaseSuccess) {
+          throw new Error("Purchase was cancelled or failed.");
+        }
+      } else {
+        const stripe = await getStripe();
+        if (!stripe) throw new Error("Payment service failed to load.");
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session) throw new Error("User not authenticated.");
+
+        const response = await fetch(`${API_URL}/create-checkout-session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+          body: JSON.stringify({ returnUrl: window.location.href }),
+        });
+
+        const data = await response.json();
+        if (response.ok && data.url) {
+          window.location.href = data.url;
+        } else {
+          throw new Error(data.error || 'Failed to create a checkout session.');
+        }
+      }
+    } catch (error: any) {
+      if (!error.message.includes("cancelled")) {
+        toast.error(`Failed to start subscription: ${error.message}`);
+      }
+    } finally {
+      setIsRedirectingToCheckout(false); 
+    }
+  }, [isMobileApp, session]);
+
+  const handleManageSubscription = useCallback(async () => {
+    if (!userId) {
+      toast.error("You must be logged in.");
+      return;
+    }
+    const toastId = toast.loading("Checking subscription...");
+    
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('subscription_provider')
+      .eq('user_id', userId)
+      .single();
+
+    if (userError || !userData) {
+      toast.error("Could not find your subscription data.", { id: toastId });
+      return;
+    }
+
+    const provider = userData.subscription_provider;
+
+    if (provider === 'apple') {
+      toast.success("Opening App Store subscription settings...", { id: toastId });
+      await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
+    } else if (provider === 'stripe') {
+      toast.loading("Opening billing portal...", { id: toastId });
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error("User not authenticated.");
+
+        const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+          body: JSON.stringify({ return_url: window.location.href }),
+        });
+
+        const data = await response.json();
+        if (response.ok && data.url) {
+          toast.dismiss(toastId);
+          if (isMobileApp) {
+            await Browser.open({ url: data.url });
+          } else {
+            window.location.href = data.url;
+          }
+        } else {
+          throw new Error(data.error || 'Failed to open the billing page.');
+        }
+      } catch (error: any) {
+        toast.error(error.message, { id: toastId });
+      }
+    } else {
+      toast.error("No active subscription found to manage.", { id: toastId });
+    }
+  }, [userId, isMobileApp]);
+  // --- END OF HELPER FUNCTIONS ---
 
 
   const ListCard = ({ list }: { list: ShoppingList }) => {
@@ -170,43 +290,84 @@ export default function ShoppingListsPage() {
     );
   }
 
-  if (loading) {
+  if (loading || sessionLoading || isUserDataLoading) {
     return <div className={`flex justify-center items-center h-screen ${theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
   
-  if (error) {
-    return <div className={`flex flex-col justify-center items-center h-screen text-center p-4 ${theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}><ServerCrash className="text-red-500 mb-4" size={48} /><p className="font-semibold text-red-600">{error}</p></div>;
-  }
-
   return (
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}>
-        {/* 4. Add the NavBar to the page */}
+        <AnimatePresence>
+          {isRedirectingToCheckout && (
+            <motion.div
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <CustomLoader size={64} />
+              <p className="mt-4 text-white font-semibold text-lg">
+                Connecting to secure payment...
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <NavBar 
             theme={theme} 
             toggleTheme={toggleTheme}
-            subscriptionStatus={null} // Pass appropriate props if available
-            trialEndsAt={null}        // Pass appropriate props if available
+            subscriptionStatus={subscriptionStatus}
+            trialEndsAt={trialEndsAt}
         />
-        <div className="p-4 pt-24">
-            <header className="text-center mb-8">
-                <h1 className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>My Shopping Lists</h1>
-                <p className="text-gray-500">View and manage your saved lists.</p>
-            </header>
-            
-            <div className="max-w-2xl mx-auto space-y-4 pb-16">
-                {lists.length > 0 ? (
-                    <AnimatePresence>
-                       {lists.map(list => <ListCard key={list.id} list={list} />)}
-                    </AnimatePresence>
-                ) : (
-                    <div className={`flex flex-col justify-center items-center text-center py-20 px-4 rounded-2xl shadow-sm ${theme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
-                        <Inbox className="text-gray-400 dark:text-gray-500 mb-4" size={48} />
-                        <h3 className={`text-xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-700'}`}>No Lists Yet</h3>
-                        <p className="text-gray-500">Create a list in your cart and save it to see it here.</p>
-                    </div>
-                )}
-            </div>
-        </div>
+        
+        <AnimatePresence mode="wait">
+          {!isSubscriptionActive ? (
+            <motion.div
+              key="inactive"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="max-w-4xl mx-auto p-4 sm:p-6 h-full pt-24"
+            >
+              <SubscriptionInactive
+                handleSubscribe={handleSubscribe}
+                handleManageSubscription={handleManageSubscription}
+                theme={theme}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="lists"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              {error ? (
+                <div className={`flex flex-col justify-center items-center h-screen text-center p-4 ${theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}><ServerCrash className="text-red-500 mb-4" size={48} /><p className="font-semibold text-red-600">{error}</p></div>
+              ) : (
+                <div className="p-4 pt-24">
+                  <header className="text-center mb-8">
+                      <h1 className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>My Shopping Lists</h1>
+                      <p className="text-gray-500">View and manage your saved lists.</p>
+                  </header>
+                  
+                  <div className="max-w-2xl mx-auto space-y-4 pb-16">
+                      {lists.length > 0 ? (
+                          <AnimatePresence>
+                            {lists.map(list => <ListCard key={list.id} list={list} />)}
+                          </AnimatePresence>
+                      ) : (
+                          <div className={`flex flex-col justify-center items-center text-center py-20 px-4 rounded-2xl shadow-sm ${theme === 'dark' ? 'bg-gray-800' : 'bg-white'}`}>
+                              <Inbox className="text-gray-400 dark:text-gray-500 mb-4" size={48} />
+                              <h3 className={`text-xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-700'}`}>No Lists Yet</h3>
+                              <p className="text-gray-500">Create a list in your cart and save it to see it here.</p>
+                          </div>
+                      )}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
     </div>
   );
 }

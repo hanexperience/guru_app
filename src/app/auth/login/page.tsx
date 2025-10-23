@@ -30,7 +30,9 @@ export default function LoginPage() {
     const redirectUrl = isMobileApp 
         ? 'com.covered.app://auth/callback'
         : `${window.location.origin}/auth/callback`;
-
+      // 💥 DEBUG ADDITION
+      console.log(`[AUTH] isMobileApp: ${isMobileApp}. Generated Redirect URL: ${redirectUrl}`);
+      // 💥 END DEBUG ADDITION
     await supabase.auth.signInWithOAuth({
       provider,
       options: {

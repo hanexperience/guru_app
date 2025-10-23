@@ -6,15 +6,28 @@ import { supabase } from '@/lib/supabaseClient';
 import { useIsMobileApp } from '../hooks/useIsMobileApp';
 import type { PluginListenerHandle } from '@capacitor/core';
 
+// These variables are stored at the module level (outside the hook) 
+// to persist their state across renders and hook calls.
+
+// 1. Debouncing mechanism for 'appUrlOpen' events
 let lastProcessedUrl: string | null = null;
 let lastProcessedTimestamp: number = 0;
 
+// 2. State for the initial 'App.getLaunchUrl()' check
+let hasProcessedLaunchUrl: boolean = false; 
+
+/**
+ * Processes the incoming deep link URL to exchange code or set session tokens with Supabase.
+ * @param url The deep link URL received.
+ * @param router The Next.js router instance for redirection.
+ */
 const processAuthUrl = async (url: URL, router: any) => {
  
   const now = Date.now();
-  if (url.href === lastProcessedUrl && (now - lastProcessedTimestamp) < 3000) { // 3 second cooldown
+  // Debouncing: If the exact same URL was processed in the last 3 seconds, skip it.
+  if (url.href === lastProcessedUrl && (now - lastProcessedTimestamp) < 3000) { 
     console.log(`[DEBUG] Debouncing duplicate URL received: ${url.href}. SKIPPING.`);
-    return; // Exit immediately
+    return;
   }
   lastProcessedUrl = url.href;
   lastProcessedTimestamp = now;
@@ -22,6 +35,7 @@ const processAuthUrl = async (url: URL, router: any) => {
   console.log('[DEBUG] processAuthUrl: Received URL ->', url.toString());
 
   const searchParams = url.searchParams;
+  // Supabase often puts tokens in the hash (#) part of the URL
   const hashParams = new URLSearchParams(url.hash.substring(1));
 
   const code = searchParams.get('code');
@@ -32,7 +46,6 @@ const processAuthUrl = async (url: URL, router: any) => {
   console.log('[DEBUG] processAuthUrl: Parsed type from hash ->', type);
   console.log('[DEBUG] processAuthUrl: Parsed Code ->', code);
   console.log('[DEBUG] processAuthUrl: Parsed Access Token ->', accessToken);
-  // --- END LOGS ---
 
   let sessionData = null;
   let sessionError = null;
@@ -42,10 +55,8 @@ const processAuthUrl = async (url: URL, router: any) => {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     sessionData = data;
     sessionError = error;
-    // --- ADDED LOGS ---
     console.log('[DEBUG] processAuthUrl: exchangeCodeForSession DATA ->', JSON.stringify(data, null, 2));
     console.log('[DEBUG] processAuthUrl: exchangeCodeForSession ERROR ->', JSON.stringify(error, null, 2));
-    // --- END LOGS ---
   } else if (accessToken && refreshToken) {
     console.log('[DEBUG] processAuthUrl: Found magic link tokens. Setting session...');
     const { data, error } = await supabase.auth.setSession({
@@ -55,7 +66,9 @@ const processAuthUrl = async (url: URL, router: any) => {
     sessionData = data;
     sessionError = error;
   } else {
-    console.warn('[DEBUG] processAuthUrl: No usable code or tokens found in the URL.');
+    console.warn('[DEBUG] processAuthUrl: No usable code or tokens found in the URL. Returning to login.');
+    // Optional: Redirect to login if auth failed
+    router.replace('/auth/login?error=no_tokens');
     return;
   }
 
@@ -65,8 +78,8 @@ const processAuthUrl = async (url: URL, router: any) => {
     return;
   }
 
- if (sessionData && sessionData.session) {
-
+  if (sessionData && sessionData.session) {
+    // --- Successful Login/Signup/Invite ---
     if (type === 'invite') {
       console.log('[DEBUG] processAuthUrl: Invite flow detected. Redirecting to complete-profile.');
       router.replace('/auth/complete-profile');
@@ -74,17 +87,18 @@ const processAuthUrl = async (url: URL, router: any) => {
       console.log('[DEBUG] processAuthUrl: Standard flow. Redirecting to dashboard.');
       router.replace('/dashboard');
     }
-    // --- END UPDATE ---
   } else {
     console.warn('[DEBUG] processAuthUrl: Auth process completed, but no session was returned.');
+    router.replace('/auth/login?error=no_session');
   }
 };
 
+/**
+ * Hook to listen for deep link events in a Capacitor mobile app.
+ */
 export const useDeepLinkHandler = () => {
   const router = useRouter();
   const isMobileApp = useIsMobileApp();
-  // 3. REMOVE the useRef declaration from inside the hook.
-  // const hasProcessedLaunchUrl = useRef(false); // <-- DELETE THIS LINE
 
   useEffect(() => {
     console.log('[DEBUG] useDeepLinkHandler: Hook is mounting. isMobileApp ->', isMobileApp);
@@ -92,19 +106,22 @@ export const useDeepLinkHandler = () => {
 
     const setupMobileListeners = async () => {
       console.log('[DEBUG] useDeepLinkHandler: Setting up mobile listeners.');
+      // Dynamically import Capacitor's App plugin, which is only available in a native context
       const { App } = await import('@capacitor/app');
 
+      // 1. Setup listener for subsequent deep links (app is already running)
       listener = await App.addListener('appUrlOpen', async (event) => {
         console.log('[DEBUG] useDeepLinkHandler: appUrlOpen event fired!');
         const url = new URL(event.url);
         await processAuthUrl(url, router);
       });
   
+      // 2. Check for the URL that launched the app initially
       const launchUrl = await App.getLaunchUrl();
 
-      // 4. Update the condition to use the module-level variable.
+      // Only process the launch URL if it exists AND we haven't processed it yet
       if (launchUrl && launchUrl.url && !hasProcessedLaunchUrl) {
-        // Mark as processed immediately.
+        // Mark as processed immediately to prevent re-runs
         hasProcessedLaunchUrl = true; 
         
         console.log('[DEBUG] useDeepLinkHandler: App was launched with a URL. PROCESSING...');
@@ -122,8 +139,10 @@ export const useDeepLinkHandler = () => {
     }
 
     return () => {
+      // Clean up the listener when the component unmounts
       if (listener) {
         listener.remove();
+        console.log('[DEBUG] useDeepLinkHandler: Listener cleaned up.');
       }
     };
     

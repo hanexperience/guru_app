@@ -14,7 +14,7 @@ export const usePlatformDetection = () => {
 
   useEffect(() => {
     // This logic runs client-side after the component mounts
-    const platform = Capacitor.getPlatform(); // This is the key change
+    const platform = Capacitor.getPlatform();
 
     const isNative = platform !== 'web';
     const isIOSPlatform = platform === 'ios';

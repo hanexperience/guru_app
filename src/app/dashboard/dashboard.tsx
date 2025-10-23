@@ -91,6 +91,22 @@ export default function Dashboard() {
     subscription_provider
   } = useUserData();
 
+useEffect(() => {
+
+    if (sessionLoading || isUserDataLoading) {
+      return; 
+    }
+
+
+    if (userId && !initialOnboardingComplete) {
+      console.log("Dashboard: User not onboarded. Redirecting to /grocery-onboarding.");
+      router.replace('/grocery-onboarding');
+    }
+    
+
+    
+  }, [sessionLoading, isUserDataLoading, userId, initialOnboardingComplete, router]);
+
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);

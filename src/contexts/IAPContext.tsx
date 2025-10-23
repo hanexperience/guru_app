@@ -1,26 +1,38 @@
 "use client";
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { initializeIAP } from '@/services/iapService';
-import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { supabase } from '@/lib/supabaseClient'; 
+// --- CHANGE START ---
+// We will use the more specific platform detection hook
+import { usePlatformDetection } from '@/hooks/usePlatformDetection';
+// --- CHANGE END ---
 
-const IAPContext = createContext({ isIAPReady: false });
+const IAPContext = createContext({ 
+    isIAPReady: false,
+    isUserIdentified: false 
+});
 
 export const useIAP = () => useContext(IAPContext);
 
 export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
   const [isIAPReady, setIsIAPReady] = useState(false);
-  const isMobileApp = useIsMobileApp();
+  // --- CHANGE START ---
+  // Use the new hook to specifically check for iOS
+  const { isIOS } = usePlatformDetection();
+  const [isUserIdentified, setIsUserIdentified] = useState(false);
+  // --- CHANGE END ---
 
   useEffect(() => {
-    // Only run this logic if we are in a native mobile app.
-    if (!isMobileApp) {
+    // --- CHANGE START ---
+    // Only run RevenueCat initialization logic on iOS devices
+    if (!isIOS) {
+      console.log('[IAP] Not an iOS device, skipping RevenueCat initialization.');
       return;
     }
+    // --- CHANGE END ---
 
-    console.log('[IAP] Subscribing to auth state changes...');
+    console.log('[IAP] iOS device detected. Subscribing to auth state changes for RevenueCat...');
 
-    // Subscribe directly to Supabase auth changes to get the user ID.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       console.log(`[IAP] Auth state changed. Event: ${event}`);
 
@@ -30,8 +42,10 @@ export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
         .then(() => {
           if (appUserID) {
             console.log(`[IAP] ✅ RevenueCat initialized for user ${appUserID}.`);
+            setIsUserIdentified(true);
           } else {
             console.log("[IAP] ✅ RevenueCat initialized for anonymous user.");
+            setIsUserIdentified(false); // User is not identified if they are anonymous
           }
           setIsIAPReady(true);
         })
@@ -40,15 +54,14 @@ export const IAPProvider = ({ children }: { children: React.ReactNode }) => {
         });
     });
 
-    // Cleanup function to unsubscribe when the component unmounts.
     return () => {
       console.log('[IAP] Unsubscribing from auth state changes.');
       subscription.unsubscribe();
     };
-  }, [isMobileApp]);
+  }, [isIOS]); // Depend on isIOS to re-evaluate if the platform detection changes
 
   return (
-    <IAPContext.Provider value={{ isIAPReady }}>
+    <IAPContext.Provider value={{ isIAPReady, isUserIdentified }}>
       {children}
     </IAPContext.Provider>
   );

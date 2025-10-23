@@ -8,7 +8,7 @@ import { RecommendationsOverlay } from '../components/RecommendationsOverlay';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import type { GroceryItem, SelectedItem, Vendor } from './types';
 import { useCart } from '@/contexts/CartContext'; 
-import { Settings, Trash2, AlertTriangleIcon } from 'lucide-react';
+import { Settings, Trash2, AlertTriangleIcon, Bookmark } from 'lucide-react';
 import { useCredits } from '@/contexts/CreditsContext'; 
 import CreditsDisplay from '../components/CreditsDisplay';
 import toast from 'react-hot-toast';
@@ -18,7 +18,8 @@ import { loadStripe } from "@stripe/stripe-js";
 import { API_URL } from '@/lib/config';
 import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
-
+import { usePlatformDetection } from "@/hooks/usePlatformDetection";
+import { useIAP } from '@/contexts/IAPContext';
 
 const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
 type Axis = typeof allAxes[number];
@@ -94,14 +95,17 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
   const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet', 'budget', 'allergies']);
-  const [appliedSwaps, setAppliedSwaps] = useState<Record<number, {}>>({});
+  const [appliedSwaps, setAppliedSwaps] = useState<Record<number, { replacement_db_id: number }>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
   const { handleSwap, adjustCurrentSessionSavings, priceAnalysis, dynamicProducts } = useCart(); // Get dynamicProducts
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
-  
+  const { isIAPReady, isUserIdentified } = useIAP();
+  const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
+  const isMobileApp = isIOS || isAndroid;
+
   useEffect(() => {
     if (isTrialUser && trialEndsAt) {
       const trialEndDate = moment(trialEndsAt);
@@ -111,41 +115,58 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     }
   }, [isTrialUser, trialEndsAt]);
 
-  const getItemData = useCallback((target_db_id: number): any => {
+const getItemData = useCallback((target_db_id: number): any => {
+    // 1. Check main grocery list
     const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
 
-    // --- FIX: Add check for dynamically added products ---
+    // 2. Check items added dynamically (like from a previous analysis)
     const foundInDynamic = dynamicProducts?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInDynamic) return foundInDynamic;
-    // --- END OF FIX ---
 
+    // 3. Fallback: Check the *current* analysis data
     if (analysis) {
         for (const rec of analysis.recommendations) {
+            // Check if it's one of the original items
             if (rec.original_item.db_id === target_db_id) {
                 return { ...rec.original_item, item_name: rec.original_item.name };
             }
+
+            // Check if it's one of the alternatives
             const altMatch = rec.alternatives?.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
             if (altMatch) {
-                return { ...altMatch, item_name: altMatch.name };
+                // --- THIS IS THE FIX ---
+                // Instead of returning the raw 'altMatch', we build the full
+                // object with the properties the "Send to..." buttons need.
+                return {
+                    ...altMatch,
+                    id: altMatch.db_id,
+                    item_name: altMatch.name,
+                    vendor: altMatch.store,
+                    woolworths_product_id: altMatch.store === 'woolworths' ? altMatch.product_id : undefined,
+                    coles_product_id: altMatch.store === 'coles' ? altMatch.product_id : undefined,
+                };
+                // --- END OF FIX ---
             }
         }
     }
     return undefined;
-  }, [groceryItems, analysis, dynamicProducts]); 
+  }, [groceryItems, analysis, dynamicProducts]);
+
 
   const cartEntries = useMemo(() => Object.entries(selectedItems).filter(([, { quantity }]) => quantity > 0).map(([idStr, data]) => ({ db_id: Number(idStr), ...data })), [selectedItems]);
   
   const vendorsInCart = useMemo(() => {
     const vendors = new Set<'woolworths' | 'coles'>();
     cartEntries.forEach(({ db_id }) => {
-      const item = getItemData(db_id) as GroceryItem;
-      if (item?.woolworths_product_id) vendors.add('woolworths');
-      if (item?.coles_product_id) vendors.add('coles');
+      const item = getItemData(db_id); // <-- Safely get the item
+      // Safely check for the properties
+      if (item && 'woolworths_product_id' in item && item.woolworths_product_id) vendors.add('woolworths');
+      if (item && 'coles_product_id' in item && item.coles_product_id) vendors.add('coles');
     });
     return Array.from(vendors);
   }, [cartEntries, getItemData]);
-
+  
   const vendorTabs: Vendor[] = useMemo(() => {
     const tabs: Vendor[] = [];
     if (vendorsInCart.includes('woolworths') && vendorsInCart.includes('coles')) tabs.push('all');
@@ -187,6 +208,9 @@ export default function MobileSideCart(props: MobileSideCartProps) {
     }) ?? [];
   }, [analysis, getItemData, vendorFilter]);
 
+  const canSendToWoolworths = vendorsInCart.includes('woolworths') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.woolworths_product_id);
+  const canSendToColes = vendorsInCart.includes('coles') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.coles_product_id);
+
   const cartTotal = useMemo(() => filteredCartEntries.reduce((sum, { price, quantity }) => sum + (price * quantity), 0), [filteredCartEntries]);
   const itemCount = useMemo(() => filteredCartEntries.reduce((sum, { quantity }) => sum + quantity, 0), [filteredCartEntries]);
 
@@ -212,52 +236,131 @@ const getStripe = async () => {
     return await loadStripe(STRIPE_PUBLISHABLE_KEY);
 };
 
-const handleUpgradeClick = async () => {
-    setIsShowingCheckoutLoader(true);
-    setShowUpgradePopup(false);
-    setIsRedirecting(true);
+const handleUpgradeNowClick = async () => {
+    setIsShowingCheckoutLoader(true);
+    setShowUpgradePopup(false);
+    setIsRedirecting(true);
 
-    try {
-        // --- NATIVE MOBILE APP FLOW ---
-        if (isMobileApp) {
-            // ✅ This is the corrected, simplified logic
-            const purchaseSuccess = await purchasePremium();
-            if (!purchaseSuccess) {
-                // This will be caught by the catch block below.
-                throw new Error("Purchase was cancelled or failed.");
-            }
-            // That's it! The iapService already showed the success toast.
+    // We'll tell Stripe to return to your app's homepage.
+    // The listeners below will catch this redirect.
+    const returnUrl = window.location.origin;
 
-        } else {
-            // --- WEB & ANDROID FLOW (Stripe Checkout) ---
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            
-            // ... (The rest of your existing Stripe logic is correct and remains here) ...
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-            if (sessionError || !session) throw new Error("User not authenticated.");
+    try {
+        if (isIOS) {
+            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
 
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: window.location.href }),
-            });
-            
-            const data = await response.json();
-            if (response.ok && data.url) {
-                window.location.href = data.url;
-            } else {
-                throw new Error(data.error || 'Failed to create a checkout session.');
-            }
-        }
-    } catch (error: any) {
-        if (!error.message.includes("cancelled")) {
-            toast.error(`Failed to start subscription: ${error.message}`);
-        }
-    } finally {
-        setIsShowingCheckoutLoader(false);
-        setIsRedirecting(false);
-    }
+            // --- ADD THIS LINE ---
+            localStorage.setItem('isCheckingPayment', 'true');
+            // --- END OF LINE ---
+
+            const purchaseSuccess = await purchasePremium();
+            if (!purchaseSuccess) {
+                throw new Error("Purchase was cancelled or failed.");
+            }
+            // If successful, the IAP listener will handle toasts/redirects.
+            setIsShowingCheckoutLoader(false);
+            setIsRedirecting(false);
+
+        } else if (isAndroid) {
+            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
+            
+            // We must set up listeners *before* opening the browser
+            // to catch the redirect and the manual close.
+            let pageLoadedListener: any = null;
+            let finishedListener: any = null;
+
+            const cleanupListeners = () => {
+              if (pageLoadedListener) pageLoadedListener.remove();
+              if (finishedListener) finishedListener.remove();
+            };
+            
+            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
+              // Check if the loaded URL is our returnUrl
+              if (info.url.startsWith(returnUrl)) {
+                // It's our return URL! This means Stripe is done.
+                Browser.close();
+                cleanupListeners();
+                
+                // Check if it was a success or cancel
+                const url = new URL(info.url);
+                if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
+                   toast.success('Purchase successful! Refreshing...');
+                   // Reload the window to refresh subscription status
+                   window.location.reload();
+                } else {
+                   toast.error('Purchase was cancelled.');
+                }
+              }
+            });
+
+            finishedListener = await Browser.addListener('browserFinished', () => {
+               // User closed the browser manually
+               cleanupListeners();
+               setIsShowingCheckoutLoader(false);
+               setIsRedirecting(false);
+            });
+
+            // Now, get the Stripe session
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                // --- ADD THIS LINE ---
+                localStorage.setItem('isCheckingPayment', 'true');
+                // --- END OF LINE ---
+
+                // Open the Stripe URL in the in-app browser
+                await Browser.open({ url: data.url });
+                // The listeners will handle closing the loader
+            } else {
+                // If this fails, clean up listeners and throw
+                cleanupListeners();
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        
+        } else {
+            // --- 3. WEB FLOW (Stripe Redirect) ---
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+             if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }),
+            });
+            
+             const data = await response.json();
+            if (response.ok && data.url) {
+                // --- ADD THIS LINE ---
+                localStorage.setItem('isCheckingPayment', 'true');
+                // --- END OF LINE ---
+
+                // Standard web redirect
+                window.location.href = data.url;
+           } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        }
+    } catch (error: any) {
+        console.error("handleUpgradeClick Error:", error.message);
+        if (!error.message.includes("cancelled")) {
+          toast.error(`Failed to start subscription: ${error.message}`);
+       }
+        // If an error happens, hide the loader and reset state
+        setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false);
+    }
 };
 
 
@@ -325,7 +428,8 @@ const handleUpgradeClick = async () => {
     if (!analysis?.analysisId) return;
 
     const originalDbId = originalItem.db_id;
-    const replacementDbId = replacementAlternative.db_id;
+    const replacementDbId = (replacementAlternative as any).db_id || (replacementAlternative as any).id;
+  
     if (!replacementDbId) return;
 
     const originalCartItem = selectedItems[originalDbId];
@@ -341,7 +445,7 @@ const handleUpgradeClick = async () => {
     const recommendation = analysis.recommendations?.find(rec => rec.original_item.db_id === originalItemDbId);
     if (!swapToUndo || !recommendation) return;
 
-    const { replacement_db_id } = swapToUndo as any;
+    const { replacement_db_id } = swapToUndo;
     const { original_item } = recommendation;
     const replacementCartItem = selectedItems[replacement_db_id];
     if (!replacementCartItem) return;
@@ -540,13 +644,17 @@ const handleUpgradeClick = async () => {
         selectedItems={selectedItems}
         isDark={isDark}
       />
-      <UpgradePopup
-        isOpen={showUpgradePopup}
-        onClose={() => setShowUpgradePopup(false)}
-        onUpgradeClick={handleUpgradeClick}
-        isTrialEnded={isTrialEnded}
-        isRedirecting={isRedirecting}
-      />
+    <UpgradePopup
+      isOpen={showUpgradePopup}
+      onClose={() => setShowUpgradePopup(false)}
+      onUpgradeClick={handleUpgradeNowClick}
+      isTrialEnded={isTrialEnded}
+      isRedirecting={isRedirecting}
+      isIOS={isIOS}
+      // These are now correctly defined in the parent scope
+      isIAPReady={isIAPReady} 
+      isUserIdentified={isUserIdentified}
+    />
       <AnimatePresence>
         {isOpen && (
           <>
@@ -566,6 +674,14 @@ const handleUpgradeClick = async () => {
                         >
                             <Trash2 size={16} />
                             Clear
+                        </button>
+                        <button 
+                            onClick={handleSaveList} 
+                            className="p-2 bg-white/10 hover:bg-white/20 rounded-full text-sm font-medium flex items-center gap-1.5 px-3"
+                            disabled={isSaving || filteredCartEntries.length === 0} 
+                        >
+                            <Bookmark size={16} />
+                            {isSaving ? 'Saving...' : 'Save List'}
                         </button>
                         <button onClick={onClose} className="p-2 bg-white/20 rounded-full text-2xl leading-none w-8 h-8 flex items-center justify-center">&times;</button>
                     </div>
@@ -646,32 +762,26 @@ const handleUpgradeClick = async () => {
                       </button>
                   </div>
                   <div className="flex flex-col gap-2">
-                      {vendorsInCart.includes('woolworths') && (
+                      {canSendToWoolworths && (
                           <button
                               onClick={() => handleSend('woolworths')}
                               className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-green-600 hover:bg-green-700 disabled:bg-gray-400"
-                              disabled={filteredCartEntries.length === 0}
+                              disabled={!canSendToWoolworths}
                           >
                               Send to Woolworths
                           </button>
                       )}
-                      {vendorsInCart.includes('coles') && (
+                      {canSendToColes && (
                           <button
                               onClick={() => handleSend('coles')}
                               className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-red-600 hover:bg-red-700 disabled:bg-gray-400"
-                              disabled={filteredCartEntries.length === 0}
+                              disabled={!canSendToColes}
                           >
                               Send to Coles
                           </button>
                       )}
                   </div>
-                  <button 
-                    onClick={handleSaveList} 
-                    disabled={isSaving || filteredCartEntries.length === 0} 
-                    className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400"
-                  >
-                    {isSaving ? 'Saving...' : `Save ${vendorFilter !== 'all' ? vendorFilter : ''} List`}
-                  </button>
+                  
                   {saveStatus && <p className={`text-sm text-center ${saveStatus.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{saveStatus.message}</p>}
               </footer>
             </motion.div>
