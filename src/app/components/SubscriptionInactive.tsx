@@ -1,11 +1,17 @@
 // components/SubscriptionInactive.tsx
 "use client";
 
-import React from 'react';
+// --- FIX: Import useMemo ---
+import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Zap, CreditCard } from 'lucide-react';
 import { useUserData } from '@/contexts/UserDataContext';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+// --- FIX START: Import the new platform detection hook ---
+// (Assuming this is the correct path from your components folder)
+import { usePlatformDetection } from '@/hooks/usePlatformDetection';
+// --- FIX END ---
 
 interface SubscriptionInactiveProps {
   handleSubscribe: () => void;
@@ -13,12 +19,30 @@ interface SubscriptionInactiveProps {
   theme: 'light' | 'dark';
 }
 
-// This is a minimal version based on your dashboard's buttons
 export default function SubscriptionInactive({ handleSubscribe, handleManageSubscription, theme }: SubscriptionInactiveProps) {
   const router = useRouter();
   const { subscriptionStatus } = useUserData();
+  // --- FIX START: Call the hook to get platform info ---
+  const { isIOS, isAndroid } = usePlatformDetection();
+  // --- FIX END ---
 
   const isCanceled = subscriptionStatus === 'canceled' || subscriptionStatus === 'past_due';
+
+  // --- FIX START: Use useMemo to set price based on platform ---
+  const subscriptionTitle = "Covered Premium";
+  const subscriptionPrice = useMemo(() => {
+    if (isIOS) {
+      return "$4.99/month (AUD)";
+    }
+    if (isAndroid) {
+      return "$3.99/month (AUD)";
+    }
+    // Fallback for web/desktop or while platform is being detected
+    // Setting Apple as default, you can change this
+    return "$3.99/month (AUD)"; 
+  }, [isIOS, isAndroid]);
+  const subscriptionLength = "Monthly";
+  // --- FIX END ---
 
   return (
     <motion.div
@@ -42,6 +66,21 @@ export default function SubscriptionInactive({ handleSubscribe, handleManageSubs
           Your access to premium features is currently paused. Please update your subscription to continue.
         </p>
         
+        {!isCanceled && (
+          <div className={`mb-6 p-4 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-100'}`}>
+            <h3 className={`font-semibold text-lg ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+              {subscriptionTitle}
+            </h3>
+            {/* --- FIX: This will now show the correct price --- */}
+            <p className={`text-xl font-bold my-1 ${theme === 'dark' ? 'text-emerald-400' : 'text-emerald-600'}`}>
+              {subscriptionPrice}
+            </p>
+            <p className={`text-sm ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+              Billed {subscriptionLength}. Cancel anytime.
+            </p>
+          </div>
+        )}
+        
         {isCanceled ? (
           <motion.button 
             onClick={handleManageSubscription} 
@@ -60,12 +99,28 @@ export default function SubscriptionInactive({ handleSubscribe, handleManageSubs
           </motion.button>
         )}
         
+        <div className={`mt-6 text-xs ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
+          {/* --- FIX: Updated text to be platform-neutral --- */}
+          <p className="mb-2">
+            Auto-renewable. Payment will be charged to your Apple or Google Play account. Your subscription will automatically renew unless canceled at least 24 hours before the end of the current period.
+          </p>
+          <div className="flex justify-center space-x-4">
+            <Link href="/privacy" legacyBehavior>
+              <a className="underline hover:text-white">Privacy Policy</a>
+            </Link>
+            <Link href="/terms-of-use" legacyBehavior>
+              <a className="underline hover:text-white">Terms of Use (EULA)</a>
+            </Link>
+          </div>
+        </div>
+        
         <button
           onClick={() => router.push('/dashboard')}
           className={`mt-4 text-sm font-medium ${
             theme === 'dark' ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-800'
           }`}
         >
+          {/* This button is still empty from your original file. */}
         </button>
       </div>
     </motion.div>
