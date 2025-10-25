@@ -383,7 +383,7 @@ export default function GroceryOnboardingPage() {
     document.documentElement.classList.toggle('dark', newTheme === 'dark');
   };
 
-  useEffect(() => {
+useEffect(() => {
     async function checkSession() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -405,8 +405,8 @@ export default function GroceryOnboardingPage() {
         setUserName(namePart.charAt(0).toUpperCase() + namePart.slice(1));
       }
     }
-    checkSession();
-  }, [router]);
+  checkSession();
+  }, []);
 
   const handleChange = useCallback((key: keyof FormData, value: any) => {
     setFormData(prev => ({ ...prev, [key]: value }));
@@ -582,11 +582,7 @@ export default function GroceryOnboardingPage() {
       
       await awardPoints(supabase, 100, "Completed onboarding profile");
 
-      if (isMobileApp) {
-        router.replace('/smart_groceries');
-      } else {
-        router.replace('/smart_groceries');
-      }
+      router.replace('/verifying-setup');
       
     } catch (error: any) {
       console.error('[ERROR] Onboarding submission failed:', error);

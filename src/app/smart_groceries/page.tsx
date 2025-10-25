@@ -33,7 +33,6 @@ import CustomLoader from '../components/CustomLoader';
 
   export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
 const SPECIALS_DEPARTMENT_ID = -1;
-// ... (Your other type definitions like VendorPrice, GroceryItem, etc. remain here) ...
 export type VendorPrice = { price: number; source: "woolworths" | "coles"; };
 export type GroceryItem = { id: number; db_id?: number; item_name: string; price: number; prices: { woolworths: VendorPrice[]; coles: VendorPrice[]; }; predicted_quantity?: number; estimated_next_purchase?: string; woolworths_product_id?: string; coles_product_id?: string; vendor?: "woolworths" | "coles"; category: string; image_url?: string; was_price?: number; save_amount?: number; size?: string; };
 export type GroceriesData = Record<string, GroceryItem[]>;
@@ -48,10 +47,10 @@ export default function SmartGroceries() {
   const router = useRouter();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
-  const [isMobile, setIsMobile] = useState(false); // --- FIX: State for mobile view
+  const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
 
-  // All non-sync-related state remains
+  // Get ALL onboarding and user state ONLY from the context
   const {
     isLoading: isUserDataLoading,
     onboardingComplete: onboardingCompleteFromContext,
@@ -61,6 +60,7 @@ export default function SmartGroceries() {
     subscriptionStatus,
     trialEndsAt,
   } = useUserData();
+
   const {
     selectedItems,
     setSelectedItems,
@@ -82,9 +82,6 @@ export default function SmartGroceries() {
 
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [invoiceStatusByStore, setInvoiceStatusByStore] = useState<Record<string, boolean>>({ woolworths: false, coles: false });
-  const [isVerifyingOnboarding, setIsVerifyingOnboarding] = useState(true);
-  const hasVerifiedOnMount = useRef(false);
-  const [verifiedOnboardingComplete, setVerifiedOnboardingComplete] = useState(false);
   const [showGroceriesTour, setShowGroceriesTour] = useState(false);
   const [hasSeenGroceriesTour, setHasSeenGroceriesTour] = useState(false);
   const [isLoadingGroceries, setIsLoadingGroceries] = useState(false);
@@ -264,51 +261,9 @@ export default function SmartGroceries() {
     };
   }, [userId, hasPendingInvoices]);
 
-useEffect(() => {
-    if (!userId || hasVerifiedOnMount.current || sessionLoading || isUserDataLoading) {
-       if (!userId && !sessionLoading && !isUserDataLoading) {
-         setIsVerifyingOnboarding(false);
-         setVerifiedOnboardingComplete(false);
-       }
-      return;
-    }
-
-    setIsVerifyingOnboarding(true);
-    hasVerifiedOnMount.current = true;
-
-    const verifyStatus = async () => {
-      try {
-        console.log("Smart Groceries: Verifying onboarding status directly from DB...");
-        const { data, error } = await supabase
-          .from('users')
-          .select('onboarding_complete')
-          .eq('user_id', userId)
-          .single();
-
-        if (error) {
-          console.error("Smart Groceries: Error fetching onboarding status:", error);
-          throw error;
-        }
-
-        const isOnboardingDone = data?.onboarding_complete || false;
-        console.log("Smart Groceries: DB onboarding status:", isOnboardingDone);
-        setVerifiedOnboardingComplete(isOnboardingDone);
-
-      } catch (err) {
-        console.error("Smart Groceries: Verification failed:", err);
-        setVerifiedOnboardingComplete(false);
-      } finally {
-        setIsVerifyingOnboarding(false);
-        console.log("Smart Groceries: Verification complete.");
-      }
-    };
-
-    verifyStatus();
-
-  }, [userId, sessionLoading, isUserDataLoading]);
-
    useEffect(() => {
-    if (verifiedOnboardingComplete && userId) {
+    // This now correctly uses the context
+    if (onboardingCompleteFromContext && userId) {
       const setIntroComplete = async () => {
         try {
           const { data, error: fetchError } = await supabase
@@ -329,10 +284,9 @@ useEffect(() => {
 
       setIntroComplete();
     }
-  }, [verifiedOnboardingComplete, userId]);
+  }, [onboardingCompleteFromContext, userId]);
 
   useEffect(() => {
-
     const isProcessing = localStorage.getItem('invoices_processing');
     if (isProcessing === 'true') {
       setHasPendingInvoices(true);
@@ -456,10 +410,11 @@ useEffect(() => {
 
 
   useEffect(() => {
-    if (verifiedOnboardingComplete && !hasSeenGroceriesTour && !isSetupLoading) {
+    // This now correctly uses the context
+    if (onboardingCompleteFromContext && !hasSeenGroceriesTour && !isSetupLoading) {
       setShowGroceriesTour(true);
     }
-  }, [verifiedOnboardingComplete, hasSeenGroceriesTour, isSetupLoading]);
+  }, [onboardingCompleteFromContext, hasSeenGroceriesTour, isSetupLoading]);
 
   const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
@@ -472,27 +427,23 @@ useEffect(() => {
     }
   }, [userId]);
 
-// src/app/smart_groceries/page.tsx (around line 324)
-
 const hasFetchedGroceries = useRef(false);
 
 useEffect(() => {
-  // If the component is in a state where it should not fetch (e.g., waiting for user/onboarding)
-  if (!userId || !verifiedOnboardingComplete) {
+  // This now correctly uses the context
+  if (!userId || !onboardingCompleteFromContext) {
       setIsLoadingGroceries(false); return;
   }
-  
-  // If we've already fetched the initial data and the user/onboarding state hasn't changed, exit.
+
   if (hasFetchedGroceries.current) return;
 
-  // Additional check to prevent fetch if not ready (as per your original logic)
   if (!isMobileApp && !extensionInstalled && totalInvoices === 0) {
       setIsLoadingGroceries(false);
       return;
   }
-  
+
   setIsLoadingGroceries(true);
-  setShowUploadPrompt(false); // Ensure it's false before fetching
+  setShowUploadPrompt(false);
 
     const fetchAllGroceries = async () => {
       try {
@@ -504,7 +455,7 @@ useEffect(() => {
         ]);
         setGroceries(predictedData?.predicted_groceries || {});
         setOrderedGroceries(orderedData?.ordered_groceries || {});
-        hasFetchedGroceries.current = true; // Set ref to true after a successful fetch
+        hasFetchedGroceries.current = true;
       } catch (e: any) {
         console.error("Failed to fetch groceries:", e.message);
       } finally {
@@ -512,8 +463,7 @@ useEffect(() => {
       }
     };
     fetchAllGroceries();
-  // We only want to re-run this effect when a core dependency changes, NOT when the state it sets changes.
-}, [userId, verifiedOnboardingComplete, isMobileApp, extensionInstalled, totalInvoices, session]);
+}, [userId, onboardingCompleteFromContext, isMobileApp, extensionInstalled, totalInvoices, session]);
 
 
   const handleNavigateToCompareView = () => {
@@ -539,31 +489,26 @@ useEffect(() => {
     };
     window.addEventListener("message", handleExtensionResponse);
 
-    // If we've already found it, just keep the listener and don't poll.
     if (extensionInstalled) {
-        // Cleanup function just removes the listener
         return () => {
             window.removeEventListener("message", handleExtensionResponse);
         };
     }
 
-    // 2. Polling mechanism (only if not yet installed)
+    // 2. Polling mechanism
     const pingInterval = setInterval(() => {
-        // We don't need to check state here, just ping.
-        // The listener will catch the reply and update state,
-        // which will cause this effect to re-run and stop the interval.
         console.log("Smart Groceries Page: Pinging extension...");
         window.postMessage({ action: "pingExtension" }, "*");
-    }, 3000); // Ping every 3 seconds
+    }, 3000);
 
     // 3. Cleanup
     return () => {
       window.removeEventListener("message", handleExtensionResponse);
-      clearInterval(pingInterval); // Stop polling when component unmounts or re-runs
+      clearInterval(pingInterval);
     };
-    
+
   }, [extensionInstalled]);
-  
+
   useEffect(() => {
     if (!session?.access_token) return;
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
@@ -1198,84 +1143,64 @@ const allAvailableCategories = useMemo(() => {
     }
     return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
   };
-useEffect(() => {
-    // Wait for ALL initial loading/verification to finish
-    if (sessionLoading || isUserDataLoading || isVerifyingOnboarding || !userId) {
-      console.log("Smart Groceries: Waiting for loading/verification before redirect check.");
-      return; // DO NOTHING until loading/verification is complete and we have a userId
+
+  useEffect(() => {
+    // This effect ensures the user has completed onboarding and has an active subscription.
+    // It runs when the component mounts and whenever the user's session/context data loads.
+    if (sessionLoading || isUserDataLoading || !userId) {
+      // Wait until all necessary data is loaded before running checks.
+      return;
     }
 
-    console.log("Smart Groceries: Checking redirect conditions. Verified Onboarding:", verifiedOnboardingComplete);
+    const verifyUserStatus = async () => {
+    try {
+      // Fetch the LATEST user status directly from the database to avoid stale context state.
+      const { data: userData, error } = await supabase
+        .from('users')
+        .select('onboarding_complete, subscription_status, trial_ends_at')
+        .eq('user_id', userId)
+        .single();
 
-    // If onboarding isn't done, redirect there first (this check should already be robust)
-    if (!verifiedOnboardingComplete) {
-      console.log("Smart Groceries: Redirecting to onboarding.");
-      router.replace('/grocery-onboarding');
-      return; // Stop further checks
-    }
+      if (error) throw error;
 
-    // --- NEW: Fetch CURRENT subscription status directly ---
-    const checkSubscriptionAndRedirect = async () => {
-      console.log("Smart Groceries: Onboarding complete. Now checking current subscription status directly...");
-      try {
-        const { data: userSubData, error: subError } = await supabase
-          .from('users')
-          .select('subscription_status, trial_ends_at')
-          .eq('user_id', userId)
-          .single();
-
-        if (subError) {
-          console.error("Smart Groceries: Error fetching subscription status:", subError);
-          throw subError; // Let the catch block handle it
-        }
-
-        const currentStatus = userSubData?.subscription_status;
-        const currentTrialEnd = userSubData?.trial_ends_at;
-        console.log("Smart Groceries: DB Subscription Status:", currentStatus, "Trial End:", currentTrialEnd);
-
-        // Calculate if subscription is active based on FRESH data
-        const trialStillActive = currentStatus === 'trialing' && currentTrialEnd && moment(currentTrialEnd).isAfter(moment());
-        const isCurrentlyActive = currentStatus === 'active' || trialStillActive;
-
-        // --- Make redirect decision based on FRESH data ---
-        if (!isCurrentlyActive) {
-          console.log("Smart Groceries: Redirecting to dashboard (inactive subscription based on DB check).");
-          toast.error("Your subscription is inactive.", { id: "sub-toast" });
-          router.replace('/dashboard');
-        } else {
-          console.log("Smart Groceries: User is onboarded and subscription active (based on DB check). Staying on page.");
-          // No redirect needed, stay here.
-        }
-
-      } catch (err) {
-        console.error("Smart Groceries: Failed to check subscription status, redirecting to dashboard as fallback:", err);
-        toast.error("Could not verify subscription. Please try again.", { id: "sub-toast" });
-        router.replace('/dashboard'); // Fallback redirect on error
+      // 1. Onboarding Check
+      if (!userData?.onboarding_complete) {
+        toast.error("Please complete onboarding first.", { id: "onboarding-toast" });
+        router.replace('/verifying-setup');
+        return;
       }
-    };
 
-    // Only run the subscription check if onboarding is verified complete
-    if (verifiedOnboardingComplete) {
-       checkSubscriptionAndRedirect();
+      // 2. Subscription Check
+      const trialStillActive = userData.subscription_status === 'trialing' && userData.trial_ends_at && moment(userData.trial_ends_at).isAfter(moment());
+      const isSubActive = userData.subscription_status === 'active' || trialStillActive;
+
+      if (!isSubActive) {
+        toast.error("Your subscription is inactive.", { id: "sub-toast" });
+        router.replace('/dashboard');
+      }
+    } catch (err) {
+      console.error("Error verifying user status:", err);
+      toast.error("Could not verify your account status.", { id: "status-toast" });
+      router.replace('/dashboard'); // Fallback redirect on error
     }
-    // --- End of NEW logic ---
+  };
 
-  }, [
-    verifiedOnboardingComplete,
-    sessionLoading,
-    isUserDataLoading,
-    isVerifyingOnboarding,
-    userId,
-    router,
-    supabase
-  ]);
+  // Run the subscription check.
+  verifyUserStatus();
 
-if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboarding) {
-    return (
-      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
-        <CustomLoader className="mr-3" size={48} speed="fast" />
-      </div>
-    );
+}, [
+  sessionLoading,
+  isUserDataLoading,
+  userId,
+  router
+]);
+
+if (sessionLoading || isSetupLoading || isUserDataLoading) {
+  return (
+    <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+      <CustomLoader className="mr-3" size={48} speed="fast" />
+    </div>
+  );
 }
 
   // --- Main component rendering happens from here ---
@@ -1291,14 +1216,14 @@ if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboardi
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-            onClick={() => setShowUploadPrompt(false)} // Close on backdrop click
+            onClick={() => setShowUploadPrompt(false)}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
               className="relative"
-              onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside the modal
+              onClick={(e) => e.stopPropagation()}
             >
               <InvoiceUploadPrompt
                 theme={theme}
@@ -1315,7 +1240,7 @@ if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboardi
                 }`}
                 aria-label="Close"
               >
-                <X size={20} /> {/* You may need to import X from lucide-react */}
+                <X size={20} />
               </button>
             </motion.div>
           </motion.div>
@@ -1334,14 +1259,14 @@ if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboardi
         currentQuote={currentQuote}
       />
 
-      {/* --- MODIFIED AREA: Conditional rendering based on verification --- */}
       <div className="flex h-[calc(100vh-4rem)] pt-16">
         <div className="hidden lg:block">
-          <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={verifiedOnboardingComplete} />
+          {/* This now correctly uses the context state */}
+          <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} />
         </div>
 
-        {/* --- Check if still verifying onboarding/subscription --- */}
-        {isVerifyingOnboarding ? (
+        {/* This now correctly uses the context loading state */}
+        {isUserDataLoading ? (
           <main className="flex-1 flex items-center justify-center">
              <CustomLoader className="mr-3" size={48} speed="fast" />
           </main>
@@ -1406,10 +1331,8 @@ if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboardi
             <div id="main-content-area">
               {viewMode === 'predicted' && renderPredictedView()}
               {viewMode === 'shop' && (
-                // Check if a search or category selection has happened yet
                 (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId)
                 ? (
-                  // If not, show this new inviting message
                   <div className={`text-center py-24 px-6 rounded-lg`}>
                       <ShoppingCart size={64} className={`mx-auto mb-6 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-400'}`} strokeWidth={1.5} />
                       <h2 className={`text-2xl font-bold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
@@ -1421,7 +1344,6 @@ if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboardi
                   </div>
                 )
                 : (
-                  // Otherwise, show the product section as normal
                   <ShopProductsSection
                     products={shopProducts}
                     isLoading={isShopLoading}
@@ -1449,4 +1371,3 @@ if (sessionLoading || isSetupLoading || isUserDataLoading || isVerifyingOnboardi
     </div>
   );
 }
-

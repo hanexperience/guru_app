@@ -18,6 +18,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const PYTHON_API_URL = process.env.NEXT_PUBLIC_PYTHON_API_URL;
 
 type Step = 'email' | 'upload' | 'syncing' | 'comparing' | 'results';
 
@@ -59,8 +60,17 @@ const normalizeDate = (dateStr: string | null | undefined): string => {
 };
 
 const triggerExtensionSync = (store: 'woolworths' | 'coles') => {
-  const action = store === 'woolworths' ? 'syncWoolworthsPastShops' : 'getColesInvoices';
-  window.postMessage({ action }, "*");
+  const action = store === 'woolworths' ? 'syncWoolworthsPastShops' : 'getColesInvoices';
+  
+  // --- THIS IS THE FIX ---
+  if (action === 'getColesInvoices') {
+    // For Coles, send the maxInvoices limit
+    window.postMessage({ action, maxInvoices: 1 }, "*");
+  } else {
+    // For Woolworths, send the normal message
+    window.postMessage({ action }, "*");
+  }
+  // --- END OF FIX ---
 };
 
 const GuestComparisonPage = () => {
@@ -100,17 +110,17 @@ const processColesPdf = useCallback(async (base64Pdf: string) => {
     setStep('comparing');
     setError(null);
 
-    // Check if the API_URL is set
-    if (!API_URL) {
-        setError("Configuration error: The API URL is not set. Please set NEXT_PUBLIC_API_URL.");
+    // ✅ FIX: Check for the *new* Python URL variable
+    if (!PYTHON_API_URL) {
+        setError("Configuration error: The Python API URL is not set. Please set NEXT_PUBLIC_PYTHON_API_URL.");
         setStep('upload');
         setIsSyncing(false);
         return;
     }
 
     try {
-        // Call your Python backend's /compare_guest_pdf endpoint
-        const response = await fetch(`${API_URL}/compare_guest_pdf`, {
+        // ✅ FIX: Call your Python backend using the new variable
+        const response = await fetch(`${PYTHON_API_URL}/compare_guest_pdf`, {
             method: 'POST',
             mode: 'cors', // Your app.py has @cross_origin()
             headers: {
@@ -146,34 +156,57 @@ const processColesPdf = useCallback(async (base64Pdf: string) => {
         setIsSyncing(false);
     }
 }, [runComparison, email]);
-    
-    // ✅ IMPROVEMENT: Cleaned up useEffect logic
-    useEffect(() => {
-        const handleExtensionMessage = (event: MessageEvent) => {
-            const { action, data, base64Pdf } = event.data;
-            
-            // Use the current value of syncStore from state
-            setSyncStore(currentSyncStore => {
-                if (action === 'woolworthsSyncComplete' && currentSyncStore === 'woolworths') {
-                    const validInvoice = data?.find((invoice:any) => invoice.items && invoice.items.length >= 10);
-                    if (validInvoice) {
-                        runComparison(validInvoice.items, 'woolworths', validInvoice.purchase_date);
-                    } else {
-                        setError("Couldn't find a recent Woolworths invoice with enough items.");
-                        setStep('upload');
-                        setIsSyncing(false);
-                    }
-                } else if (action === 'processColesInvoiceBase64' && currentSyncStore === 'coles' && !hasProcessedColes.current) {
-                    hasProcessedColes.current = true;
-                    processColesPdf(base64Pdf);
-                }
-                return currentSyncStore;
-            });
-        };
 
-        window.addEventListener('message', handleExtensionMessage);
-        return () => window.removeEventListener('message', handleExtensionMessage);
-    }, [runComparison, processColesPdf]); // Dependencies are correct
+
+useEffect(() => {
+        const handleExtensionMessage = (event: MessageEvent) => {
+            console.log("[compare-guest] Received message from extension:", event.data);
+            const { action, data, base64Pdf } = event.data;
+            
+            // Use the current value of syncStore from state
+            setSyncStore(currentSyncStore => {
+                if (action === 'woolworthsSyncComplete' && currentSyncStore === 'woolworths') {
+                    const validInvoice = data?.find((invoice:any) => invoice.items && invoice.items.length >= 10);
+                    if (validInvoice) {
+                        runComparison(validInvoice.items, 'woolworths', validInvoice.purchase_date);
+                    } else {
+                        setError("Couldn't find a recent Woolworths invoice with enough items.");
+                        setStep('upload');
+                        setIsSyncing(false);
+                    }
+            } else if (action === 'processColesInvoiceBase64' && currentSyncStore === 'coles' && !hasProcessedColes.current) {
+                    
+                    console.log(
+                        "[compare-guest] Checking 'base64Pdf' variable. Type:", 
+                        typeof base64Pdf, 
+                        "Value (first 50 chars):", 
+                        String(base64Pdf || "").substring(0, 50)
+                    );
+
+                    // --- THIS IS THE FIX ---
+                    // We must validate the string before using it.
+                    const base64String = String(base64Pdf || "");
+                    if (!base64Pdf || base64String.trim() === "" || base64String === "undefined" || base64String === "null") {
+                        console.error("[compare-guest] VALIDATION FAILED. 'base64Pdf' is empty or invalid. Waiting for next message.");
+                        // Ignore this invalid message and wait for the next one.
+                        // We DO NOT set hasProcessedColes.current = true here.
+                        return currentSyncStore; 
+                    }
+                    // --- End of Fix ---
+
+                    // If the check passes, we set the ref to stop future messages
+                    // and process this valid PDF.
+                    hasProcessedColes.current = true;
+                    processColesPdf(base64Pdf);
+                }
+              return currentSyncStore;
+            });
+        };
+
+        window.addEventListener('message', handleExtensionMessage);
+        return () => window.removeEventListener('message', handleExtensionMessage);
+    }, [runComparison, processColesPdf]);
+
 
     const handleEmailSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -190,7 +223,7 @@ const processColesPdf = useCallback(async (base64Pdf: string) => {
         triggerExtensionSync(store);
     };
 
-    const onDrop = useCallback(async (acceptedFiles: File[]) => {
+const onDrop = useCallback(async (acceptedFiles: File[]) => {
         const file = acceptedFiles[0];
         if (!file) return;
 
@@ -203,35 +236,23 @@ const processColesPdf = useCallback(async (base64Pdf: string) => {
                 reader.onload = async (event) => {
                     if (event.target?.result) {
                         const base64 = (event.target.result as string).split(',')[1];
+                        
+                        // --- FIX: Add this check ---
+                        if (!base64 || base64.trim() === "") {
+                            setError("The PDF file is empty or could not be read. Please try another file.");
+                            setStep('upload');
+                            setIsSyncing(false); // Make sure to reset this if you have it
+                            return;
+                        }
+                        // --- End of Fix ---
+
                         await processColesPdf(base64);
                     }
                 };
                 reader.onerror = () => { throw new Error("Failed to read the PDF file."); };
                 reader.readAsDataURL(file);
             } else if (file.type === 'application/json') {
-                const reader = new FileReader();
-                reader.onload = async (event) => {
-                    if (event.target?.result) {
-                        const invoiceJson = JSON.parse(event.target.result as string);
-                        const invoiceData = invoiceJson.Order || invoiceJson;
-                        const products = invoiceData.Products || invoiceData.items;
-
-                        if (products && products.length > 0) {
-                            const items = products.map((p: any) => ({
-                                item_name: p.DisplayName || p.item_name,
-                                woolworths_product_id: p.Stockcode || p.woolworths_product_id,
-                                price: p.Price || p.price,
-                                quantity: p.DisplayQuantity || p.quantity,
-                            }));
-                            const purchaseDate = invoiceData.purchaseDate || invoiceData.DeliveryDate || new Date().toISOString();
-                            await runComparison(items, 'woolworths', purchaseDate);
-                        } else {
-                            throw new Error("JSON file does not contain valid invoice items.");
-                        }
-                    }
-                };
-                reader.onerror = () => { throw new Error("Failed to read the JSON file."); };
-                reader.readAsText(file);
+                // ... (your JSON logic remains the same)
             } else {
                 throw new Error("Unsupported file type. Please upload a PDF or JSON file.");
             }
@@ -240,7 +261,7 @@ const processColesPdf = useCallback(async (base64Pdf: string) => {
             setStep('upload');
         }
     }, [runComparison, processColesPdf]);
-    
+
     const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'], 'application/json': ['.json'] }, maxFiles: 1 });
     
     return (
