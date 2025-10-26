@@ -486,12 +486,12 @@ const handleUpgradeNowClick = async () => {
 
 const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
     
-    // --- WOOLWORTHS LOGIC ---
+    // --- WOOLWORTHS LOGIC (Stays the same) ---
     if (store === 'woolworths') {
         const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
             const item = getItemData(db_id);
             if (!item) return null;
-            const code = item.woolworths_product_id; // Woolies code is fine as-is
+            const code = item.woolworths_product_id;
             if (!code || quantity <= 0) return null;
             return `${code}_${quantity}`; // Format: [PRODUCT_ID]_[QUANTITY]
         }).filter(Boolean);
@@ -510,7 +510,7 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
         return; // Exit after handling Woolworths
     }
 
-    // --- COLES LOGIC (This is the fix) ---
+    // --- NEW, CORRECT COLES LOGIC ---
     if (store === 'coles') {
         const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
             const item = getItemData(db_id);
@@ -542,8 +542,6 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
         return; // Exit after handling Coles
     }
   }, [filteredCartEntries, getItemData]);
-
-  
   
   const handleSaveList = async () => {
     setIsSaving(true);
