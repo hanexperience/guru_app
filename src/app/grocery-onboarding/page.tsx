@@ -18,6 +18,7 @@ import {
     Search,
     ArrowRight
 } from "lucide-react";
+
 import { supabase } from '@/lib/supabaseClient';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { awardPoints } from "@/lib/points";
@@ -66,7 +67,7 @@ interface MobileOnboardingScreenProps {
 const WelcomeScreen = ({ onStart, userName }: { onStart: () => void; userName: string }) => {
     return (
         <motion.div 
-            className="relative h-screen min-h-[800px] overflow-hidden flex flex-col items-center justify-center text-center px-4"
+            className="relative h-dvh overflow-hidden flex flex-col items-center justify-center text-center px-4"
             style={{ background: "linear-gradient(180deg, #ff332b 0%, #f1b341 100%)" }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -163,7 +164,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
 
     return (
         <div 
-        className="fixed inset-0 z-50 overflow-auto transition-colors duration-500 overscroll-none"
+        className="fixed inset-0 z-50 overflow-hidden transition-colors duration-500 overscroll-none"
             style={{ 
               background: theme === 'light'
                 ? 'linear-gradient(180deg, #ff332b 0%, #f1b341 100%)'
@@ -174,7 +175,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
             <div className={`absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse`}></div>
             <div className={`absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse delay-1000`}></div>
           </div>
-          <div className="relative z-10 flex flex-col min-h-screen">
+          <div className="relative z-10 flex flex-col h-full">
             <div className="flex-shrink-0 px-6 pt-12 pb-4">
               <div className="flex items-center justify-between mb-6">
                 {step > 1 && (
@@ -197,7 +198,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                 <div className="w-12 h-12"></div>
               </div>
             </div>
-            <div className="flex-1 flex flex-col justify-center px-6 pb-6">
+            <div className="flex-1 flex flex-col justify-center px-6 pb-6 overflow-y-auto">
               <div className="text-center mb-8">
                 <div className="relative inline-block mb-4">
                   <div className={`w-20 h-20 rounded-full bg-gradient-to-r ${currentStep.gradient} shadow-2xl flex items-center justify-center mb-4 animate-pulse`}>
