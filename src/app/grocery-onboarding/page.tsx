@@ -186,10 +186,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                 <div className="flex-1 mx-4">
                   <div className={`flex items-center justify-between mb-2`}>
                     <span className={`text-sm font-medium ${theme === 'light' ? 'text-white/90' : 'text-gray-300'}`}>Step {step} of {TOTAL_STEPS}</span>
-                    <div className={`flex items-center gap-2 px-3 py-1 rounded-full ${theme === 'light' ? 'bg-white/80' : 'bg-gray-800/80'} backdrop-blur-sm shadow-lg`}>
-                      <span className="text-lg">🌟</span>
-                      <span className={`font-bold text-sm ${theme === 'light' ? 'text-orange-600' : 'text-yellow-400'}`}>{pointsEarned}</span>
-                    </div>
+
                   </div>
                   <div className={`w-full h-2 rounded-full ${theme === 'light' ? 'bg-white/50' : 'bg-gray-700/50'} backdrop-blur-sm`}>
                     <div className={`h-2 rounded-full bg-gradient-to-r ${currentStep.gradient} transition-all duration-700 ease-out`} style={{ width: `${progress}%` }} />
@@ -612,11 +609,6 @@ useEffect(() => {
 
   return (
     <>
-      <div className="fixed top-4 right-4 z-[9999]">
-        <button onClick={toggleTheme} className="p-3 rounded-full bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg">
-          {theme === 'light' ? '🌙' : '☀️'}
-        </button>
-      </div>
 
       {step === 0 ? (
           <WelcomeScreen onStart={() => setStep(1)} userName={userName} />
