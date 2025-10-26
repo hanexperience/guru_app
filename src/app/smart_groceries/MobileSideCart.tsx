@@ -484,7 +484,7 @@ const handleUpgradeNowClick = async () => {
     setAppliedSwaps(newAppliedSwapsState);
   }
 
-  const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
+const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
     const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
         const item = getItemData(db_id);
         if (!item) return null;
@@ -498,9 +498,11 @@ const handleUpgradeNowClick = async () => {
         return;
     }
 
+    // --- THIS IS THE FIX ---
     const cartUrl = store === 'woolworths'
         ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsToSend.join(',')}`
-        : `https://www.coles.com.au/ext-cart?product_ids=${itemsToSend.join(',')}`;
+        : `https://www.coles.com.au/ext-cart?product_ids=${itemsToSend.join('&product_ids=')}`; // Changed from .join(',')
+    // --- END OF FIX ---
 
     try {
         await Browser.open({ url: cartUrl });
@@ -509,6 +511,7 @@ const handleUpgradeNowClick = async () => {
     }
   }, [filteredCartEntries, getItemData]);
 
+  
   const handleSaveList = async () => {
     setIsSaving(true);
     setSaveStatus(null);

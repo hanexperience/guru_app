@@ -255,24 +255,35 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
   }, [isTrialUser, trialEndsAt]);
 
 
-const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
-    // 1. Look in the main grocery list from props
+const getItemData = useCallback((target_db_id: number): any => {
+    // 1. Check main grocery list
     const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
 
-    // 2. Look in the dynamic products from context
+    // 2. Check items added dynamically (like from a previous analysis)
     const foundInDynamic = dynamicProducts?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInDynamic) return foundInDynamic;
 
-    // 3. Look in the 'smart recommendations' analysis results
+    // 3. Fallback: Check the *current* analysis data
     if (analysis) {
         for (const rec of analysis.recommendations) {
+            // Check if it's one of the original items
             if (rec.original_item.db_id === target_db_id) {
                 return { ...rec.original_item, item_name: rec.original_item.name };
             }
+
+            // Check if it's one of the alternatives
             const altMatch = rec.alternatives?.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
             if (altMatch) {
-                return { ...altMatch, item_name: altMatch.name };
+                // This correctly builds the full object so handleSend can find the product IDs
+                return {
+                    ...altMatch,
+                    id: altMatch.db_id,
+                    item_name: altMatch.name,
+                    vendor: altMatch.store,
+                    woolworths_product_id: altMatch.store === 'woolworths' ? altMatch.product_id : undefined,
+                    coles_product_id: altMatch.store === 'coles' ? altMatch.product_id : undefined,
+                };
             }
         }
     }
@@ -666,7 +677,7 @@ async function handleAnalyze() {
 const closeRecommendations = () => {
     setAnalysis(null);
   };
-  const handleSend = (store: Exclude<Vendor, "all">) => {
+const handleSend = (store: Exclude<Vendor, "all">) => {
     // On mobile web, we need to format items for the URL
     if (isMobileBrowser) {
         const itemsForUrl = filteredCartEntries.map(({ db_id, quantity }) => {
@@ -683,6 +694,17 @@ const closeRecommendations = () => {
             toast.error(`No items for ${store} to send.`);
             return;
         }
+
+        // --- THIS IS THE FIX ---
+        const cartUrl = store === 'woolworths'
+            ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsForUrl.join(',')}`
+            : `https://www.coles.com.au/ext-cart?product_ids=${itemsForUrl.join('&product_ids=')}`; // Changed from .join(',')
+        // --- END OF FIX ---
+        
+        toast.success(`Opening ${store} cart...`);
+        window.open(cartUrl, '_blank');
+        return;
+    }
 
         const cartUrl = store === 'woolworths'
             ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsForUrl.join(',')}`
