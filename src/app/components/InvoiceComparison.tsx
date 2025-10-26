@@ -42,7 +42,12 @@ export const InvoiceComparison: React.FC<InvoiceComparisonProps> = ({ data }) =>
   const competitorTotal = data?.competitorTotal || 0;
   
   const savings = originalTotal - competitorTotal;
-  const savingsPercentage = originalTotal > 0 ? (savings / originalTotal) * 100 : 0;    
+  const savingsPercentage = originalTotal > 0 ? (savings / originalTotal) * 100 : 0;    
+
+  // --- FIX START ---
+  // 1. Filter the results to get only the items that were successfully found and have a competitor price.
+  const foundItems = data.results.filter(item => item.status === 'FOUND' && item.competitor);
+  // --- FIX END ---
 
   return (
     <motion.div
@@ -52,15 +57,12 @@ export const InvoiceComparison: React.FC<InvoiceComparisonProps> = ({ data }) =>
       className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-200"
     >
       <div className="p-8 bg-gray-50">
-        <div className="flex justify-center mb-4">
-            <AnimatedLogo className="w-20 h-20" />
-        </div>
         <h2 className="text-3xl font-bold text-center text-gray-800">Your Shopping Showdown</h2>
         <p className="text-center text-gray-600 mt-2">
           Here's how your shop on {new Date(data.purchaseDate).toLocaleDateString()} compares.
         </p>
       </div>
-<div className="p-8">
+      <div className="p-8">
         {/* Totals Comparison */}
         <div className="grid grid-cols-2 gap-4 items-center text-center">
             <div>
@@ -99,28 +101,34 @@ export const InvoiceComparison: React.FC<InvoiceComparisonProps> = ({ data }) =>
         </p>
       </div>
       
-       {/* Item Breakdown (Optional - could be in a collapsible section) */}
-       <div className="border-t border-gray-200 p-6">
-            <h4 className="text-lg font-semibold mb-4 text-gray-700">Item Breakdown</h4>
-            <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
-                {data.results.map((item, index) => (
-                    <div key={index} className="flex items-center justify-between text-sm">
-                        <span className="flex-1 truncate pr-4">{item.original.item_name}</span>
-                        <div className="flex items-center gap-3">
-                            <span className="font-mono w-16 text-right">${item.original.price.toFixed(2)}</span>
-                            <ArrowDown size={14} className="text-gray-400" />
-                            {item.status === 'FOUND' && item.competitor ? (
-                                <span className={`font-mono w-16 text-right font-semibold ${item.competitor.price < item.original.price ? 'text-green-600' : 'text-red-600'}`}>
-                                    ${item.competitor.price.toFixed(2)}
-                                </span>
-                            ) : (
-                               <span className="font-mono w-16 text-right text-gray-400 italic">N/A</span>
-                            )}
-                        </div>
-                    </div>
-                ))}
+      {/* --- FIX START --- */}
+      {/* 2. Update the Item Breakdown section to use the filtered `foundItems` array. */}
+      <div className="border-t border-gray-200 p-6">
+        <h4 className="text-lg font-semibold mb-4 text-gray-700">Item Breakdown</h4>
+        <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
+          {foundItems.length > 0 ? (
+            foundItems.map((item, index) => (
+              <div key={index} className="flex items-center justify-between text-sm">
+                <span className="flex-1 truncate pr-4">{item.original.item_name}</span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono w-16 text-right">${item.original.price.toFixed(2)}</span>
+                  <ArrowDown size={14} className="text-gray-400" />
+                  {/* We can now safely assume item.competitor exists */}
+                  <span className={`font-mono w-16 text-right font-semibold ${item.competitor!.price < item.original.price ? 'text-green-600' : 'text-red-600'}`}>
+                    ${item.competitor!.price.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            ))
+          ) : (
+            // 3. Add a fallback message if no items had a price comparison.
+            <div className="text-center py-4">
+              <p className="text-sm text-gray-500">No directly comparable items were found for this invoice.</p>
             </div>
-       </div>
+          )}
+        </div>
+      </div>
+      {/* --- FIX END --- */}
 
     </motion.div>
   );
