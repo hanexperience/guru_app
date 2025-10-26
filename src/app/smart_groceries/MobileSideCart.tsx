@@ -485,32 +485,65 @@ const handleUpgradeNowClick = async () => {
   }
 
 const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
-    const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
-        const item = getItemData(db_id);
-        if (!item) return null;
-        const code = store === 'woolworths' ? item.woolworths_product_id : item.coles_product_id;
-        if (!code || quantity <= 0) return null;
-        return `${code}_${quantity}`;
-    }).filter(Boolean) as string[];
+    
+    // --- WOOLWORTHS LOGIC ---
+    if (store === 'woolworths') {
+        const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
+            const item = getItemData(db_id);
+            if (!item) return null;
+            const code = item.woolworths_product_id; // Woolies code is fine as-is
+            if (!code || quantity <= 0) return null;
+            return `${code}_${quantity}`; // Format: [PRODUCT_ID]_[QUANTITY]
+        }).filter(Boolean);
 
-    if (itemsToSend.length === 0) {
-        toast.error(`No items for ${store.charAt(0).toUpperCase() + store.slice(1)} to send.`);
-        return;
+        if (itemsToSend.length === 0) {
+            toast.error(`No items for Woolworths to send.`);
+            return;
+        }
+        
+        const cartUrl = `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsToSend.join(',')}`;
+        try {
+            await Browser.open({ url: cartUrl });
+        } catch (error) {
+            toast.error("Could not open browser. Please try again.");
+        }
+        return; // Exit after handling Woolworths
     }
 
-    // --- THIS IS THE FIX ---
-    const cartUrl = store === 'woolworths'
-        ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsToSend.join(',')}`
-        : `https://www.coles.com.au/ext-cart?product_ids=${itemsToSend.join('&product_ids=')}`; // Changed from .join(',')
-    // --- END OF FIX ---
+    // --- COLES LOGIC (This is the fix) ---
+    if (store === 'coles') {
+        const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
+            const item = getItemData(db_id);
+            if (!item) return null;
+            
+            const code = item.coles_product_id; // This might be "123456_0_1"
+            if (!code || quantity <= 0) return null;
 
-    try {
-        await Browser.open({ url: cartUrl });
-    } catch (error) {
-        toast.error("Could not open browser. Please try again.");
+            // 1. Get the base ID by splitting at the FIRST underscore
+            const baseId = code.split('_')[0]; 
+            
+            // 2. Create the correct format: [BASE_ID]_[QUANTITY]
+            return `${baseId}_${quantity}`;
+        }).filter(Boolean);
+
+        if (itemsToSend.length === 0) {
+            toast.error(`No items for Coles to send.`);
+            return;
+        }
+
+        // 3. Create the URL with a single "product_ids" param and comma-separated items
+        const cartUrl = `https://www.coles.com.au/ext-cart?product_ids=${itemsToSend.join(',')}`;
+
+        try {
+            await Browser.open({ url: cartUrl });
+        } catch (error) {
+            toast.error("Could not open browser. Please try again.");
+        }
+        return; // Exit after handling Coles
     }
   }, [filteredCartEntries, getItemData]);
 
+  
   
   const handleSaveList = async () => {
     setIsSaving(true);
