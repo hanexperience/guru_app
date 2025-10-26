@@ -706,15 +706,6 @@ const handleSend = (store: Exclude<Vendor, "all">) => {
         return;
     }
 
-        const cartUrl = store === 'woolworths'
-            ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsForUrl.join(',')}`
-            : `https://www.coles.com.au/ext-cart?product_ids=${itemsForUrl.join(',')}`;
-        
-        toast.success(`Opening ${store} cart...`);
-        window.open(cartUrl, '_blank');
-        return;
-    }
-
     // For the native app and desktop, we prepare items for the extension/native code
     const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
         const item = getItemData(db_id);
