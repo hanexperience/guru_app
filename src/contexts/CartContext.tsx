@@ -133,8 +133,7 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
     
     // --- THIS LOGIC IS NOW FIXED ---
     const uniqueMap = new Map<number, GroceryItem>();
-    const allSources = [...predicted, ...ordered, ...shopItemsAsGroceryItems, ...dynamicProducts];
-
+    const allSources = [...shopItemsAsGroceryItems, ...dynamicProducts, ...predicted, ...ordered];
     for (const item of allSources) {
         const canonicalId = item.db_id || item.id;
         if (canonicalId && typeof canonicalId === 'number') {

@@ -154,8 +154,13 @@ const getItemData = useCallback((target_db_id: number): any => {
   }, [groceryItems, analysis, dynamicProducts]);
 
 
-  const cartEntries = useMemo(() => Object.entries(selectedItems).filter(([, { quantity }]) => quantity > 0).map(([idStr, data]) => ({ db_id: Number(idStr), ...data })), [selectedItems]);
-  
+  const cartEntries = useMemo(() => Object.entries(selectedItems)
+    .filter(([, { quantity }]) => quantity > 0)
+    .map(([idStr, data]) => ({ db_id: Number(idStr), ...data }))
+    // Add this filter line
+    .filter(entry => !!getItemData(entry.db_id)), 
+  [selectedItems, getItemData]); // Now this is correct
+
   const vendorsInCart = useMemo(() => {
     const vendors = new Set<'woolworths' | 'coles'>();
     cartEntries.forEach(({ db_id }) => {

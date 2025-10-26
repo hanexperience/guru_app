@@ -106,7 +106,7 @@ const WelcomeScreen = ({ onStart, userName }: { onStart: () => void; userName: s
                     Let's get you set up in just a few quick steps!
                 </p>
                 <p className="text-base italic text-white/80">
-                    - Beets, Founder of Covered
+                    - Beets and Bren, Founders of Covered
                 </p>
             </motion.div>
             {/* END: Updated Founder Welcome Message */}
@@ -163,9 +163,9 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
 
     return (
         <div 
-            className="fixed inset-0 z-50 overflow-auto transition-colors duration-500"
+        className="fixed inset-0 z-50 overflow-auto transition-colors duration-500 overscroll-none"
             style={{ 
-              background: theme === 'light' 
+              background: theme === 'light'
                 ? 'linear-gradient(180deg, #ff332b 0%, #f1b341 100%)'
                 : 'linear-gradient(180deg, #2D0A0A 0%, #4A2E0C 100%)' 
             }}

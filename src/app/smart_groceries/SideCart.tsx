@@ -255,19 +255,12 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
   }, [isTrialUser, trialEndsAt]);
 
 
-  const cartEntries = useMemo(() =>
-    Object.entries(selectedItems)
-    .filter(([, { quantity }]) => quantity > 0)
-    .map(([idStr, data]) => ({ db_id: Number(idStr), ...data })),
-    [selectedItems]
-  );
-
 const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalItemFromAnalysis | AlternativeFromAnalysis) & { item_name?: string } | undefined => {
     // 1. Look in the main grocery list from props
     const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInGrocery) return foundInGrocery;
 
-    // FIX: Add the optional chaining operator (?.) here
+    // 2. Look in the dynamic products from context
     const foundInDynamic = dynamicProducts?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
     if (foundInDynamic) return foundInDynamic;
 
@@ -285,6 +278,15 @@ const getItemData = useCallback((target_db_id: number): (GroceryItem | OriginalI
     }
     return undefined;
 }, [groceryItems, analysis, dynamicProducts]);
+
+  const cartEntries = useMemo(() =>
+    Object.entries(selectedItems)
+    .filter(([, { quantity }]) => quantity > 0)
+    .map(([idStr, data]) => ({ db_id: Number(idStr), ...data }))
+    // Add this filter line
+    .filter(entry => !!getItemData(entry.db_id)), 
+    [selectedItems, getItemData] // Now this is correct
+  );
 
   const totalPotentialSavings = useMemo(() => {
     return Object.entries(selectedItems).reduce((total, [idStr, item]) => {
