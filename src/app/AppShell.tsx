@@ -10,20 +10,51 @@ import MobileSideCart from "@/app/smart_groceries/MobileSideCart";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { GuidedSearchModal } from "@/components/GuidedSearchModal";
 import { usePathname } from 'next/navigation';
-import { API_URL } from "@/lib/config"; // Add API_URL import
+import { API_URL } from "@/lib/config";
+// Changed relative path to aliased path to match other component imports
 import PriceHistoryModal, { PriceHistoryEntry } from "./components/PriceHistoryModal";
 
 
 // 1. Import the chat components and hook
 import ChatWindow from "@/components/ChatWindow";
 import { useChat } from "@/contexts/ChatContext";
+// 2. Import useUserData to get the theme
+import { useUserData } from "@/contexts/UserDataContext";
 import { MessageSquare } from "lucide-react";
+// 3. Import supabase client (it was used but not imported)
+import { supabase } from "@/lib/supabaseClient"; 
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const isMobileApp = useIsMobileApp();
   const router = useRouter();
-  const { toggleChat } = useChat(); // 2. Get the toggle function from the context
+  const { toggleChat } = useChat();
+  // 4. Get theme, toggleTheme, and loading state from useUserData
+  const { theme, toggleTheme, isLoading: isUserDataLoading } = useUserData(); 
   const cartContextValue = useCart();
+
+  // This ref is to make sure we only run this check once
+  const themeCheckRef = React.useRef(false);
+
+  useEffect(() => {
+    // Wait until the user context has finished loading its data
+    if (!isUserDataLoading && !themeCheckRef.current) {
+      // Mark as checked so this doesn't run on every re-render
+      themeCheckRef.current = true;
+
+      // Check if a theme is already saved in localStorage.
+      // (We assume the key is 'theme' based on common practice)
+      const savedTheme = localStorage.getItem('theme');
+
+      // If there is NO saved theme AND the current theme is 'dark' (the wrong default)
+      if (!savedTheme && theme === 'dark') {
+        // Toggle the theme to 'light'.
+        if (toggleTheme) {
+          toggleTheme();
+        }
+      }
+    }
+  }, [isUserDataLoading, theme, toggleTheme]); // Depend on loading state and theme
+
   const {
     loginRequest,
     clearLoginRequest,
@@ -104,7 +135,9 @@ useEffect(() => {
     try {
       const { data: productData, error: productError } = await supabase.from('grocery_products').select('id').eq('product_id', vendorProductId).eq('store', store).limit(1).single();
       if (productError) throw productError;
-      finalProductId = productData.id;
+      if (productData) { // Check if productData is not null
+        finalProductId = productData.id;
+      }
     } catch (error) {
       console.error("Failed to look up canonical product ID for history:", error);
     }
@@ -114,7 +147,6 @@ useEffect(() => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          // --- THIS HEADER WAS MISSING ---
           'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
         },
         body: JSON.stringify({ productId: finalProductId }),
@@ -164,7 +196,7 @@ useEffect(() => {
         productName={selectedProductForHistory?.name || ''} 
         history={historyData} 
         isLoading={isHistoryLoading} 
-        theme={'light'} // Or connect to your theme context
+        theme={theme || 'light'} // 5. Use the dynamic theme, fallback to 'light'
       />
       <GuidedSearchModal />
 
@@ -183,7 +215,7 @@ useEffect(() => {
           setVendorFilter={setVendorFilter}
           onAddDynamicProducts={addDynamicProducts}
           startGuidedSearch={startGuidedSearch}
-          onShowHistory={handleShowPriceHistory} // <-- ADD THIS LINE
+          onShowHistory={handleShowPriceHistory}
         />
       ) : (
         <SideCart

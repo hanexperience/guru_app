@@ -175,7 +175,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
             <div className={`absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse`}></div>
             <div className={`absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse delay-1000`}></div>
           </div>
-          <div className="relative z-10 flex flex-col h-full">
+          <div className="relative z-10 flex flex-col h-dvh">
             <div className="flex-shrink-0 px-6 pt-12 pb-4">
               <div className="flex items-center justify-between mb-6">
                 {step > 1 && (
