@@ -1,12 +1,8 @@
-// /app/layout.tsx
-
 import React from 'react';
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SupabaseProvider from './supabase-provider';
 import ClientLayout from './ClientLayout';
-
-// We have REMOVED the 'metadata' export from here
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,7 +20,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning={true}>
+    <html lang="en" suppressHydrationWarning={true} className="h-full">
       <head>
         <meta 
           name="viewport" 
@@ -32,12 +28,11 @@ export default function RootLayout({
         />
 
       </head>
-
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <SupabaseProvider>
-          <ClientLayout>{children}</ClientLayout>
-        </SupabaseProvider>
-      </body>
+  <body className={`... antialiased h-full m-0 p-0`}>
+      <SupabaseProvider>
+        <ClientLayout>{children}</ClientLayout>
+      </SupabaseProvider>
+  </body>
     </html>
   );
 }

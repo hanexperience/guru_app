@@ -77,8 +77,7 @@ const MarketingPageContent = () => {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50 text-gray-900 font-sans overflow-x-hidden relative">
-            <Header isVisible={showNav} platform={platform} />
-            <HeroSection platform={platform} />
+            <Header isVisible={showNav} platform={platform} /><HeroSection platform={platform} />
             <FeaturesSection />
             <PricingSection platform={platform} />
             <CTASection platform={platform} />
@@ -296,7 +295,7 @@ const FeaturesSection = () => {
         <section id="features" className="relative z-10 max-w-7xl mx-auto px-6 py-24">
             <div className="text-center mb-20">
                 <motion.h2 className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tighter mb-8 leading-tight text-center flex flex-col items-center" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
-                    <span className="text-[#2bff88]">Shopping&nbsp;</span><span className="text-gray-900">Made Simple</span>
+                    <span className="text-[#2bff88]">Shopping</span><span className="text-gray-900">Made Simple</span>
                 </motion.h2>
                 <motion.p className="text-xl md:text-2xl text-gray-700 max-w-3xl mx-auto leading-relaxed font-bold" initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
                     Discover how Covered transforms your grocery routine with powerful, easy-to-use tools.
@@ -324,7 +323,7 @@ const PricingSection = ({ platform }) => {
         <section id="pricing" className={`relative px-6 bg-gray-100 ${platform.isNativeApp ? 'py-16' : 'py-24'}`}>
             <div className="max-w-6xl mx-auto text-center">
                 <motion.h2 className="text-3xl md:text-5xl lg:text-6xl font-black tracking-tighter mb-6 leading-tight" initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} viewport={{ once: true }}>
-                    <span className="text-slate-700">Simple Pricing. Complete&nbsp;</span><span style={{color: "#2bff88"}}>Peace of Mind.</span>
+                    <span className="text-slate-700">Simple Pricing. Complete</span><span style={{color: "#2bff88"}}>Peace of Mind.</span>
                 </motion.h2>
                 <motion.div className="inline-block bg-white rounded-3xl p-8 md:p-12 border border-slate-200/50 shadow-2xl mt-8 w-full max-w-lg" initial={{ opacity: 0, y: 50, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.2 }} viewport={{ once: true }}>
                     <p className="text-lg md:text-xl font-semibold text-slate-800">Covered Premium</p>

@@ -190,7 +190,7 @@ if (isMobileApp) {
               </div>
               Continue with Facebook
             </button>
-            <button 
+           {/*  <button 
               type="button"
               onClick={() => handleSocialLogin('apple')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-800 bg-black text-white rounded-xl hover:bg-gray-800 transition text-base font-medium"
@@ -201,7 +201,7 @@ if (isMobileApp) {
                 </svg>
               </div>
               Continue with Apple
-            </button>
+            </button>*/}
           </div>
 
           {message && (
@@ -328,7 +328,7 @@ if (isMobileApp) {
           <div className="space-y-3">
             <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Google</button>
             <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Facebook</button>
-            <button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-800 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm">Sign up with Apple</button> 
+           {/*<button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-800 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm">Sign up with Apple</button> */}
           </div>
 
           <div className="mt-6 text-center text-sm">

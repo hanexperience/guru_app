@@ -1123,7 +1123,10 @@ const allAvailableCategories = useMemo(() => {
     }
 
         const vendor = predictedVendorFilter;
-    if (vendor !== 'all' && !invoiceStatusByStore[vendor]) {
+if (
+      (vendor !== 'all' && !invoiceStatusByStore[vendor]) ||
+      (vendor === 'all' && !invoiceStatusByStore.woolworths && !invoiceStatusByStore.coles)
+    ) {
         return (
             <InvoiceUploadPrompt
                 theme={theme}

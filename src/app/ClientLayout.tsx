@@ -10,7 +10,7 @@ import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider, useChat } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
-import { IAPProvider } from '@/contexts/IAPContext'; // ✅ ADD THIS IMPORT
+import { IAPProvider } from '@/contexts/IAPContext';
 import AppShell from "./AppShell";
 import dynamic from "next/dynamic";
 import CookingModal from "./components/CookingModal"; 
@@ -61,7 +61,6 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <CreditsProvider>
         <ChatProvider>
           <CartProvider>
-            {/* ✅ WRAP YOUR APP CONTENT WITH THE IAP PROVIDER */}
             <IAPProvider>
               <AppLayoutContent>{children}</AppLayoutContent>
             </IAPProvider>
@@ -90,19 +89,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [isMobileApp]);
 
-  return (
+return (
     <>
       {(isLoading && isMobileApp) ? (
         <SplashScreen />
       ) : (
-        
-          <PHProvider>
+        <PHProvider>
           <AppLayout>{children}</AppLayout>
-         </PHProvider>
-        
-      )}
-      <Toaster position="top-right" />
-      <div id="modal-root"></div>
+        </PHProvider>
+      )}<Toaster position="top-right" /><div id="modal-root"></div>
     </>
   );
 }
