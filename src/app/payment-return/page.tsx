@@ -45,7 +45,8 @@ export default function PaymentReturn() {
       </p>
       <p style={{ fontSize: '14px', color: '#666', marginTop: '40px' }}>
          If this window doesn't close automatically,
-        please return to the app.
+        please return to the app. 
+        If you're on mobile, close this window.
       </p>
     </div>
   );
