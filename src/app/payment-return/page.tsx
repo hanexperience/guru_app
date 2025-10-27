@@ -54,7 +54,7 @@ export default function PaymentReturn() {
       </div>
       <p style={{ fontSize: '16px', color: '#333' }}>
         Please wait, you are being redirected.
-      </img_assist_gen>
+     </p>
       <p style={{ fontSize: '14px', color: '#666', marginTop: '40px' }}>
         If this window doesn't close or redirect automatically,
         please return to the app.
