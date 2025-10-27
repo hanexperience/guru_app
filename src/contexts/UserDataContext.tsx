@@ -46,8 +46,8 @@ export const UserDataProvider = ({ children }: { children: React.ReactNode }) =>
     document.documentElement.classList.toggle("dark", savedTheme === "dark");
   }, []); // Runs once on mount
 
-  // Memoized data-loading function, expects userId when called
-  const loadUserData = useCallback(async (currentUserId: string) => {
+  // --- 1. CHANGE HERE: loadUserData now returns the status ---
+  const loadUserData = useCallback(async (currentUserId: string): Promise<string | null> => {
     // We expect setIsContextLoading(true) to be called before this function
     const { data, error } = await supabase
       .from('users')
@@ -55,12 +55,14 @@ export const UserDataProvider = ({ children }: { children: React.ReactNode }) =>
       .eq('user_id', currentUserId)
       .single();
 
-if (data) {
+    if (data) {
       console.log('UserDataContext: Fetched user data:', data);
       setUserNickname(data.user_nickname || session?.user?.email || 'User');
       setOnboardingComplete(data.onboarding_complete);
       setSubscriptionStatus(data.subscription_status);
       setTrialEndsAt(data.trial_ends_at);
+      setIsContextLoading(false); // Set loading false here
+      return data.subscription_status; // Return the status
     } else {
       // Handle error or no data found case
       if (error) {
@@ -68,11 +70,9 @@ if (data) {
       } else {
         console.warn("UserDataContext: No user data found for ID:", currentUserId);
       }
-      // Reset state if no data/error to reflect logged-out or undefined state?
-      // Keep state as is for now, but mark loading as finished.
+      setIsContextLoading(false); // Set loading false here
+      return null; // Return null on failure
     }
-    // Mark loading as finished *after* fetching (or failing)
-    setIsContextLoading(false); // Mark context as not loading
   }, [session]); // Depends on session only to get email as fallback
 
   // Main effect to orchestrate loading based on session
@@ -90,7 +90,7 @@ useEffect(() => {
     // 2. Session is loaded. Check for user ID.
     const currentUserId = session?.user?.id;
     if (!currentUserId) {
-      // ... (existing logged-out state logic from line 107 to 115)
+      // ... (existing logged-out state logic)
       if (isContextLoading) setIsContextLoading(false); 
       if (!hasInitialDataLoaded) setHasInitialDataLoaded(true); 
       setUserNickname('');
@@ -116,7 +116,8 @@ if (!hasInitialDataLoaded) {
     // --- Capacitor App Resume Listener ---
     let listener: any = null; // Define listener variable
     if (Capacitor.isNativePlatform()) {
-      listener = App.addListener('appStateChange', ({ isActive }) => {
+      // --- FIX 1: Add 'async' to this function ---
+      listener = App.addListener('appStateChange', async ({ isActive }) => {
         if (isActive) {
           console.log('App resumed.');
           // Stop any previous payment pollers
@@ -132,23 +133,42 @@ if (!hasInitialDataLoaded) {
             let pollCount = 0;
             const maxPolls = 10; // Poll for 60 seconds (10 * 6s)
 
+            // --- 2. CHANGE HERE: Poller now checks the status itself ---
             pollerRef.current = setInterval(async () => {
               console.log(`Polling for payment... Attempt ${pollCount + 1}`);
-              // Need user ID here too for loadUserData
-              const resumedUserId = supabase.auth.getSession()?.data.session?.user?.id;
+              
+              // --- START OF FIX ---
+              // We must 'await' getSession() as it is asynchronous
+              const sessionData = await supabase.auth.getSession();
+              const resumedUserId = sessionData?.data.session?.user?.id;
+              // --- END OF FIX ---
+
               if (resumedUserId) {
-                await loadUserData(resumedUserId); // Re-fetch user data
+                
+                const newStatus = await loadUserData(resumedUserId); // Re-fetch and get status
+
+                // Check the status right here
+                if (newStatus === 'active') {
+                  console.log('Poll successful: Subscription is active. Stopping poller.');
+                  if (pollerRef.current) clearInterval(pollerRef.current);
+                  pollerRef.current = null;
+                  toast.dismiss(); // Dismiss loading toast
+                  toast.success('Subscription is now active!');
+                  return; // Stop this interval's execution
+                }
+
               } else {
                  console.warn("App resumed payment check but user session lost.");
                  if (pollerRef.current) clearInterval(pollerRef.current);
                  toast.dismiss();
                  toast.error("Session expired, please log in again.");
-                 // Maybe redirect to login?
+                 return; // Stop this interval's execution
               }
 
               pollCount++;
               if (pollCount >= maxPolls) {
                 if (pollerRef.current) clearInterval(pollerRef.current);
+                pollerRef.current = null; // Clear ref
                 toast.dismiss();
                 toast.error('Having trouble verifying. Please check again in a moment.');
               }
@@ -156,10 +176,16 @@ if (!hasInitialDataLoaded) {
 
           } else {
              // Normal resume: Re-fetch data
-             const resumedUserId = supabase.auth.getSession()?.data.session?.user?.id;
+             // --- START OF FIX ---
+             // We must 'await' getSession() here as well
+             const sessionData = await supabase.auth.getSession();
+             const resumedUserId = sessionData?.data.session?.user?.id;
+             // --- END OF FIX ---
+             
              if (resumedUserId) {
                 console.log("App resumed, re-fetching user data.");
-                loadUserData(resumedUserId);
+                // --- FIX 2: Add 'await' here ---
+                await loadUserData(resumedUserId);
              } else {
                 console.warn("App resumed but user session lost.");
                 // Update context to logged-out state?
@@ -192,6 +218,8 @@ useEffect(() => {
     setHasInitialDataLoaded(false);
   }, [pathname]); 
 
+// --- 3. CHANGE HERE: This useEffect is no longer needed ---
+/*
 useEffect(() => {
     // Check specifically if the poller is active (checking payment)
     const isCheckingPayment = !!pollerRef.current;
@@ -203,6 +231,7 @@ useEffect(() => {
       toast.success('Subscription is now active!');
     }
   }, [subscriptionStatus]); // Only depends on subscriptionStatus
+*/
 
   // Function to toggle the theme
   const toggleTheme = useCallback(() => {
@@ -225,7 +254,7 @@ useEffect(() => {
     theme,
     toggleTheme,
 }), [isContextLoading, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt, theme, toggleTheme]);
-  return (
+return (
     <UserDataContext.Provider value={value}>
       {children}
     </UserDataContext.Provider>

@@ -154,7 +154,7 @@ export default function SmartGroceries() {
     {
       emoji: "🔮",
       title: "Next Shop Prediction",
-      description: "This is your AI-powered shopping list, based on the 5 invoices we just synced. The more you use Covered, the smarter this list will get!",
+      description: "Here we create your next predicted shopping list, based on the 5 invoices we just synced. The more you use Covered, the smarter this list will get!",
       targetId: "prediction-view-next-button", // ID added in step 2
     },
     {
