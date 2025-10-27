@@ -82,13 +82,24 @@ export default function SubscriptionInactive({ handleSubscribe, handleManageSubs
         )}
         
         {isCanceled ? (
-          <motion.button 
-            onClick={handleManageSubscription} 
-            className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white py-3 px-6 rounded-lg flex items-center justify-center w-full shadow-md hover:shadow-lg transition-all duration-300"
-          >
-            <CreditCard size={18} className="mr-2" />
-            <span>Manage Subscription</span>
-          </motion.button>
+          <div className="space-y-4">
+            <motion.button 
+              onClick={handleManageSubscription} 
+              className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white py-3 px-6 rounded-lg flex items-center justify-center w-full shadow-md hover:shadow-lg transition-all duration-300"
+            >
+              <CreditCard size={18} className="mr-2" />
+              <span>Manage Subscription</span>
+            </motion.button>
+            
+            {/* This is the new button you requested */}
+            <motion.button 
+              onClick={handleSubscribe} 
+              className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-3 px-6 rounded-lg flex items-center justify-center w-full shadow-md hover:shadow-lg transition-all duration-300"
+            >
+              <Zap size={18} className="mr-2" />
+              <span>Re-subscribe</span>
+            </motion.button>
+          </div>
         ) : (
           <motion.button 
             onClick={handleSubscribe} 

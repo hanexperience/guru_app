@@ -164,6 +164,21 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     }
   };
 
+useEffect(() => {
+    const handleOpenPopup = () => {
+      // This will work because setShowUpgradePopup *does* exist in this file
+      setShowUpgradePopup(true);
+    };
+    
+    // Add the listener
+    window.addEventListener('openUpgradePopup', handleOpenPopup);
+    
+    // Return a cleanup function
+    return () => {
+      window.removeEventListener('openUpgradePopup', handleOpenPopup);
+    };
+  }, []);
+  
   const handlePremiumClick = async () => {
       if (isSubscribed) {
         // ... (logic for managing existing subscription)

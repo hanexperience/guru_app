@@ -260,13 +260,20 @@ const handleManageSubscription = async () => {
     } else if (provider === 'stripe') {
         const toastId = toast.loading("Opening billing portal...");
         try {
+            // --- THIS IS THE FIX ---
+            // 1. Define the public returnUrl
+            const returnUrl = `https://enjoycovered.com/payment-return`;
+
+            // 2. Add the 'body' to your fetch request
             const response = await fetch(`${API_URL}/create-customer-portal-session`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${session?.access_token}`
                 },
+                body: JSON.stringify({ return_url: returnUrl }) // <-- ADD THIS LINE
             });
+
             const data = await response.json();
             if (data.url) {
                 toast.dismiss(toastId);

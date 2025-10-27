@@ -24,6 +24,7 @@ import { loadStripe } from "@stripe/stripe-js";
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
+import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 
 
 
@@ -240,9 +241,10 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
   const [isFailedItemsOverlayVisible, setIsFailedItemsOverlayVisible] = useState(false); // <-- ADD THIS
   const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
   const isMobileApp = useIsMobileApp();
- const [showUpgradePopup, setShowUpgradePopup] = useState(false); // FIX: State for popup visibility
+  const [showUpgradePopup, setShowUpgradePopup] = useState(false); // FIX: State for popup visibility
   const [isRedirecting, setIsRedirecting] = useState(false); // FIX: State for redirecting status
   const [isTrialEnded, setIsTrialEnded] = useState(false); // FIX: State for trial status
+  const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
 
   // FIX: Add useEffect to check trial status
   useEffect(() => {
@@ -551,54 +553,133 @@ const getStripe = async () => {
     }
     return await loadStripe(STRIPE_PUBLISHABLE_KEY);
   };
+
 const handleUpgradeClick = async () => {
-    setIsShowingCheckoutLoader(true);
-    setShowUpgradePopup(false);
-    setIsRedirecting(true);
+    setIsShowingCheckoutLoader(true);
+    setShowUpgradePopup(false);
+    setIsRedirecting(true);
 
-    try {
-        // --- NATIVE MOBILE APP FLOW ---
-        if (isMobileApp) {
-            // ✅ This is the corrected, simplified logic
-            const purchaseSuccess = await purchasePremium();
-            if (!purchaseSuccess) {
-                // This will be caught by the catch block below.
-                throw new Error("Purchase was cancelled or failed.");
-            }
-            // That's it! The iapService already showed the success toast.
+    const returnUrl = `https://enjoycovered.com/payment-return`;
 
-        } else {
-            // --- WEB & ANDROID FLOW (Stripe Checkout) ---
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            
-            // ... (The rest of your existing Stripe logic is correct and remains here) ...
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-            if (sessionError || !session) throw new Error("User not authenticated.");
+    try {
+        if (isIOS) {
+            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
 
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: window.location.href }),
-            });
-            
-            const data = await response.json();
-            if (response.ok && data.url) {
-                window.location.href = data.url;
-            } else {
-                throw new Error(data.error || 'Failed to create a checkout session.');
-            }
-        }
-    } catch (error: any) {
-        if (!error.message.includes("cancelled")) {
-            toast.error(`Failed to start subscription: ${error.message}`);
-        }
-    } finally {
-        setIsShowingCheckoutLoader(false);
-        setIsRedirecting(false);
-    }
+            // --- ADD THIS LINE ---
+            localStorage.setItem('isCheckingPayment', 'true');
+            // --- END OF LINE ---
+
+            const purchaseSuccess = await purchasePremium();
+            if (!purchaseSuccess) {
+                throw new Error("Purchase was cancelled or failed.");
+            }
+            // If successful, the IAP listener will handle toasts/redirects.
+            setIsShowingCheckoutLoader(false);
+            setIsRedirecting(false);
+
+        } else if (isAndroid) {
+            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
+            
+            // We must set up listeners *before* opening the browser
+            // to catch the redirect and the manual close.
+            let pageLoadedListener: any = null;
+            let finishedListener: any = null;
+
+            const cleanupListeners = () => {
+              if (pageLoadedListener) pageLoadedListener.remove();
+              if (finishedListener) finishedListener.remove();
+            };
+            
+            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
+              // Check if the loaded URL is our returnUrl
+            console.log('In-app browser loaded URL:', info.url);
+
+              if (info.url.startsWith(returnUrl)) {
+ 
+                cleanupListeners(); 
+             
+                const url = new URL(info.url);
+                if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
+                   toast.success('Purchase successful! Verifying...');
+
+                } else {
+                   toast.error('Purchase was cancelled.');
+                 }
+
+              Browser.close();
+              }
+            });
+
+            finishedListener = await Browser.addListener('browserFinished', () => {
+               // User closed the browser manually
+               cleanupListeners();
+               setIsShowingCheckoutLoader(false);
+               setIsRedirecting(false);
+            });
+
+            // Now, get the Stripe session
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                // --- ADD THIS LINE ---
+                localStorage.setItem('isCheckingPayment', 'true');
+                // --- END OF LINE ---
+
+                // Open the Stripe URL in the in-app browser
+                await Browser.open({ url: data.url });
+                // The listeners will handle closing the loader
+            } else {
+                // If this fails, clean up listeners and throw
+                cleanupListeners();
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        
+        } else {
+            // --- 3. WEB FLOW (Stripe Redirect) ---
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+             if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }),
+            });
+            
+             const data = await response.json();
+            if (response.ok && data.url) {
+                // --- ADD THIS LINE ---
+                localStorage.setItem('isCheckingPayment', 'true');
+                // --- END OF LINE ---
+
+                // Standard web redirect
+                window.location.href = data.url;
+           } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        }
+    } catch (error: any) {
+        console.error("handleUpgradeClick Error:", error.message);
+        if (!error.message.includes("cancelled")) {
+          toast.error(`Failed to start subscription: ${error.message}`);
+       }
+        // If an error happens, hide the loader and reset state
+        setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false);
+    }
 };
-  
+
 async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {
         toast.error("You are out of recommendation credits for today.");

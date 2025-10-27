@@ -5,25 +5,38 @@
 import React, { useEffect } from "react";
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
+import { useRouter } from 'next/navigation';
 
-// This is a simple interstitial page.
-// Its only job is to be the redirect target for Stripe.
-// The listener in Header.tsx should catch this page loading and close the browser instantly.
 
 export default function PaymentReturn() {
+  const router = useRouter(); // <-- 2. INITIALIZE THE ROUTER
 
-  // As a fallback, if the listener in Header.tsx fails for any reason,
-  // we can add a message for any users who get "stuck" here.
   useEffect(() => {
+    // Check if we are on a native app (iOS/Android)
     if (Capacitor.isNativePlatform()) {
-      // Give the main listener a moment to fire first
-      setTimeout(() => {
-        // This is a fallback, the primary close is in Header.tsx
+      // --- NATIVE MOBILE FLOW ---
+      // This is correct. The listener in Header.tsx will close
+      // this window. This timer is just a fallback.
+      const fallbackTimer = setTimeout(() => {
+        console.log("PaymentReturn: Fallback timer triggered, closing browser.");
         Browser.close().catch(e => console.error("Fallback close failed", e));
-      }, 1500); 
-    }
-  }, []);
+      }, 2500); // Give the main listener 2.5 seconds
 
+      return () => clearTimeout(fallbackTimer);
+      
+    } else {
+      // --- DESKTOP WEB FLOW ---
+      // We are in a regular web browser, not the app.
+      // Redirect the user back to the dashboard.
+      console.log("PaymentReturn: Desktop platform detected, redirecting to /dashboard.");
+      
+      // We use router.replace() so this page isn't in the browser history.
+      // You can also check for ?session_id if you want to show a success toast on the dashboard.
+      router.replace('/dashboard');
+    }
+  }, [router]); // <-- 3. ADD ROUTER TO DEPENDENCY ARRAY
+
+  // Show a generic message while the redirect/close is happening
   return (
     <div style={{
       display: 'flex',
@@ -36,15 +49,15 @@ export default function PaymentReturn() {
       padding: '20px',
       textAlign: 'center'
     }}>
-      {/* You can use your <CustomLoader /> here if you import it */}
       <div style={{ fontSize: '24px', fontWeight: 'bold', margin: '20px 0' }}>
-        Processing your payment...
+        Processing...
       </div>
       <p style={{ fontSize: '16px', color: '#333' }}>
-        This window will close automatically.
-      </p>
+        Please wait, you are being redirected.
+      </img_assist_gen>
       <p style={{ fontSize: '14px', color: '#666', marginTop: '40px' }}>
-        If this window doesn't close, please manually close it and return to the app.
+        If this window doesn't close or redirect automatically,
+        please return to the app.
       </p>
     </div>
   );

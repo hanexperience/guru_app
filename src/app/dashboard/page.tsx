@@ -10,8 +10,6 @@ import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import NavBar from "../components/Header";
 import PriceAlerts, { type PriceAlert } from "../components/PriceAlerts";
 import { useCart } from "@/contexts/CartContext";
-import { FeaturesGrid } from "../components/dashboard/FeaturesGrid";
-import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import StatsSection from "../components/dashboard/StatsSection";
 import type { GroceryItem } from "@/components/types";
 import SocialPromo from "../components/SocialPromo";
@@ -20,7 +18,6 @@ import { supabase } from "@/lib/supabaseClient";
 import WrapUpCard from "../components/WrapUpCard";
 import moment from "moment";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
-import RewardsTabs, { RewardExperience } from "../components/rewards/RewardsTabs";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
 import MyCookbookCard from "../components/MyCookbookCard";
 import { toast } from "react-hot-toast";
@@ -32,6 +29,8 @@ import { purchasePremium } from "@/services/iapService";
 import { useIAP } from "@/contexts/IAPContext";
 import { Browser } from '@capacitor/browser';
 import SubscriptionInactive from "../components/SubscriptionInactive";
+
+
 const dashboardTourSteps: TourStep[] = [
    { emoji: "👋", title: "Welcome to Your Dashboard!", description: "This is a place where we summarise everything, give us a follow on socials!" },
 ];
@@ -75,7 +74,7 @@ export default function Dashboard() {
   const router = useRouter();
   const isMobileApp = useIsMobileApp();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
-
+  const { isIAPReady, isUserIdentified } = useIAP();
   const {
     isLoading: isUserDataLoading,
     userNickname,
@@ -83,8 +82,7 @@ export default function Dashboard() {
     subscriptionStatus,
     trialEndsAt,
     theme,
-    toggleTheme,
-    subscription_provider
+    toggleTheme
   } = useUserData();
 
 useEffect(() => {
@@ -153,7 +151,6 @@ useEffect(() => {
       setIsSetupLoading(false);
     }
   }, [userId]);
-
 
 
   const handleSetupSkipped = async () => {
@@ -272,47 +269,11 @@ const getStripe = async () => {
     return await loadStripe(STRIPE_PUBLISHABLE_KEY);
   };
 
-const handleSubscribe = async () => {
-    setIsRedirectingToCheckout(true);
+const handleSubscribe = () => {
+    window.dispatchEvent(new Event('openUpgradePopup'));
+  };
 
-    try {
-        // --- NATIVE MOBILE APP FLOW ---
-        if (isMobileApp) {
-            // ✅ This is the corrected, simplified logic
-            const purchaseSuccess = await purchasePremium();
-            if (!purchaseSuccess) {
-                throw new Error("Purchase was cancelled or failed.");
-            }
-        } else {
-            // --- WEB & ANDROID FLOW (Stripe Checkout) ---
-            // ... (your existing Stripe logic is correct and remains here) ...
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-            if (sessionError || !session) throw new Error("User not authenticated.");
-
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: window.location.href }),
-            });
-
-            const data = await response.json();
-            if (response.ok && data.url) {
-                window.location.href = data.url;
-            } else {
-                throw new Error(data.error || 'Failed to create a checkout session.');
-            }
-        }
-    } catch (error: any) {
-        if (!error.message.includes("cancelled")) {
-            toast.error(`Failed to start subscription: ${error.message}`);
-        }
-    } finally {
-        setIsRedirectingToCheckout(false); 
-    }
-};
+ 
 const handleManageSubscription = async () => {
     // Check the user's subscription provider from your database.
     // const provider = subscription_provider; // <-- OLD (uses stale context)
@@ -344,19 +305,24 @@ const handleManageSubscription = async () => {
       toast.success("Opening App Store subscription settings...", { id: toastId });
       await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
       
-    } else if (provider === 'stripe') {
+      } else if (provider === 'stripe') {
       // --- STRIPE SUBSCRIBER ---
       toast.loading("Opening billing portal...", { id: toastId });
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error("User not authenticated.");
 
+        // --- THIS IS THE FIX ---
+        // Use the public URL for the return_url
+        const returnUrl = `https://enjoycovered.com/payment-return`;
+        // --- END OF FIX ---
+
         const response = await fetch(`${API_URL}/create-customer-portal-session`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-          body: JSON.stringify({ return_url: window.location.href }),
+          // Pass the fixed return_url
+          body: JSON.stringify({ return_url: returnUrl }),
         });
-
         const data = await response.json();
         if (response.ok && data.url) {
           toast.dismiss(toastId);

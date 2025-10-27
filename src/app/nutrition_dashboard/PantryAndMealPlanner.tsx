@@ -690,14 +690,13 @@ const getStripe = async () => {
   };
 
 
+
 const handleUpgradeNowClick = async () => {
     setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
     setIsRedirecting(true);
 
-    // We'll tell Stripe to return to your app's homepage.
-    // The listeners below will catch this redirect.
-    const returnUrl = window.location.origin;
+    const returnUrl = `https://enjoycovered.com/payment-return`;
 
     try {
         if (isIOS) {
@@ -730,20 +729,21 @@ const handleUpgradeNowClick = async () => {
             
             pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
               // Check if the loaded URL is our returnUrl
+            console.log('In-app browser loaded URL:', info.url);
+
               if (info.url.startsWith(returnUrl)) {
-                // It's our return URL! This means Stripe is done.
-                Browser.close();
-                cleanupListeners();
-                
-                // Check if it was a success or cancel
+ 
+                cleanupListeners(); 
+             
                 const url = new URL(info.url);
                 if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
-                   toast.success('Purchase successful! Refreshing...');
-                   // Reload the window to refresh subscription status
-                   window.location.reload();
+                   toast.success('Purchase successful! Verifying...');
+
                 } else {
                    toast.error('Purchase was cancelled.');
-                }
+                 }
+
+              Browser.close();
               }
             });
 
@@ -816,6 +816,7 @@ const handleUpgradeNowClick = async () => {
         setIsRedirecting(false);
     }
 };
+
 
   useEffect(() => {
     setIsClient(true);
