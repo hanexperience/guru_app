@@ -33,11 +33,7 @@ import { useIAP } from "@/contexts/IAPContext";
 import { Browser } from '@capacitor/browser';
 import SubscriptionInactive from "../components/SubscriptionInactive";
 const dashboardTourSteps: TourStep[] = [
-   { emoji: "👋", title: "Welcome to Your Dashboard!", description: "Let's take a quick look at the key features to get you started." },
-    { emoji: "💡", title: "Feature Hub", description: "This is your command center. Access smart groceries, meal planning, and more from here.", targetId: "features-grid" },
-    { emoji: "📈", title: "Your Stats", description: "Track your uploaded invoices and grocery items at a glance.", targetId: "stats-section" },
-    { emoji: "🏆", title: "Reward Experiences", description: "Earn points by using the app and redeem them for cool rewards!", targetId: "rewards-section" },
-    { emoji: "🎉", title: "You're All Set!", description: "Enjoy exploring your new dashboard. Happy saving!" },
+   { emoji: "👋", title: "Welcome to Your Dashboard!", description: "This is a place where we summarise everything, give us a follow on socials!" },
 ];
 
 const features = [

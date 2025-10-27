@@ -468,7 +468,25 @@ export default function EnhancedControls({
                                       </span>
                                   </button>
                               </div>
-                          </div>                          
+                          </div>
+                          <div className="space-y-3">
+                            <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Store Filter</h4>
+                            <div className="grid grid-cols-3 gap-3">
+                              {(["all", "woolworths", "coles"] as const).map(vendor => (
+                                <button
+                                  key={vendor}
+                                  onClick={() => setPredictedVendorFilter(vendor)}
+                                  className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 transition-all ${
+                                    predictedVendorFilter === vendor
+                                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 shadow-md'
+                                      : `border-gray-200 dark:border-gray-600 ${isDark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'}`
+                                  }`}
+                                >
+                                  <span className={`font-medium capitalize ${predictedVendorFilter === vendor ? 'text-blue-600 dark:text-blue-400' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>{vendor}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                           <div className="space-y-3">
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Filter Category</h4>
                             <select 
