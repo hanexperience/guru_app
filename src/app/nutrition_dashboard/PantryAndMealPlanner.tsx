@@ -700,59 +700,51 @@ const handleUpgradeNowClick = async () => {
 
     try {
         if (isIOS) {
-            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
-
-            // --- ADD THIS LINE ---
-            localStorage.setItem('isCheckingPayment', 'true');
-            // --- END OF LINE ---
-
             const purchaseSuccess = await purchasePremium();
             if (!purchaseSuccess) {
+                localStorage.removeItem('isCheckingPayment');
                 throw new Error("Purchase was cancelled or failed.");
             }
-            // If successful, the IAP listener will handle toasts/redirects.
             setIsShowingCheckoutLoader(false);
             setIsRedirecting(false);
 
-        } else if (isAndroid) {
-            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
-            
-            // We must set up listeners *before* opening the browser
-            // to catch the redirect and the manual close.
-            let pageLoadedListener: any = null;
-            let finishedListener: any = null;
+          } else if (isAndroid) {
+                      // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
+                      
+                      let pageLoadedListener: any = null;
+                      let finishedListener: any = null;
 
-            const cleanupListeners = () => {
-              if (pageLoadedListener) pageLoadedListener.remove();
-              if (finishedListener) finishedListener.remove();
-            };
-            
-            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
-              // Check if the loaded URL is our returnUrl
-            console.log('In-app browser loaded URL:', info.url);
+                      const cleanupListeners = () => {
+                        if (pageLoadedListener) pageLoadedListener.remove();
+                        if (finishedListener) finishedListener.remove();
+                      };
+                      
+                      pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
 
-              if (info.url.startsWith(returnUrl)) {
- 
-                cleanupListeners(); 
-             
-                const url = new URL(info.url);
-                if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
-                   toast.success('Purchase successful! Verifying...');
+                        if (info.url.startsWith(returnUrl)) {
+                          cleanupListeners(); 
+                      
+                          const url = new URL(info.url);
+                          if (url.searchParams.get('session_id')) {
+                             toast.success('Purchase successful! Verifying...');
+                             localStorage.setItem('isCheckingPayment', 'true');
+                          } else {
+                             toast.error('Purchase was cancelled.');
+                             localStorage.removeItem('isCheckingPayment');
+                           }
+                        Browser.close();
+                        }
+                      });
 
-                } else {
-                   toast.error('Purchase was cancelled.');
-                 }
+                      finishedListener = await Browser.addListener('browserFinished', () => {
+                         // User closed the browser manually
+                         cleanupListeners();
+                         // --- 4. ADD THIS LINE (on manual close) ---
+                         localStorage.removeItem('isCheckingPayment');
+                         setIsShowingCheckoutLoader(false);
+                         setIsRedirecting(false);
+                      });
 
-              Browser.close();
-              }
-            });
-
-            finishedListener = await Browser.addListener('browserFinished', () => {
-               // User closed the browser manually
-               cleanupListeners();
-               setIsShowingCheckoutLoader(false);
-               setIsRedirecting(false);
-            });
 
             // Now, get the Stripe session
             const stripe = await getStripe();
@@ -768,11 +760,7 @@ const handleUpgradeNowClick = async () => {
             
             const data = await response.json();
             if (response.ok && data.url) {
-                // --- ADD THIS LINE ---
-                localStorage.setItem('isCheckingPayment', 'true');
-                // --- END OF LINE ---
 
-                // Open the Stripe URL in the in-app browser
                 await Browser.open({ url: data.url });
                 // The listeners will handle closing the loader
             } else {
@@ -796,17 +784,15 @@ const handleUpgradeNowClick = async () => {
             
              const data = await response.json();
             if (response.ok && data.url) {
-                // --- ADD THIS LINE ---
-                localStorage.setItem('isCheckingPayment', 'true');
-                // --- END OF LINE ---
 
-                // Standard web redirect
                 window.location.href = data.url;
            } else {
                 throw new Error(data.error || 'Failed to create a checkout session.');
             }
         }
     } catch (error: any) {
+  
+        localStorage.removeItem('isCheckingPayment');
         console.error("handleUpgradeClick Error:", error.message);
         if (!error.message.includes("cancelled")) {
           toast.error(`Failed to start subscription: ${error.message}`);
