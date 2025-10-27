@@ -36,31 +36,6 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
     onConfirm: () => void;
   } | null>(null);
 
-
-  const handleWoolworthsClick = () => {
-    setPromptConfig({
-      title: 'Sync Woolworths History',
-      message: "Please ensure you are logged into Woolworths in another browser tab before continuing.",
-      gradientClass: 'bg-gradient-to-br from-green-400 to-emerald-600',
-      onConfirm: () => {
-        setPromptConfig(null);
-        onStartWoolworthsSync();
-      },
-    });
-  };
-
-  const handleColesClick = () => {
-    setPromptConfig({
-      title: 'Sync Coles History',
-      message: "This will open the extension to sync your Coles purchase history. Please ensure you are logged in.",
-      gradientClass: 'bg-gradient-to-br from-red-400 to-pink-600',
-      onConfirm: () => {
-        setPromptConfig(null);
-        onStartColesSync();
-      },
-    });
-  };
-
   if (!extensionInstalled) {
     if (isMobileApp) {
       return (
@@ -176,7 +151,7 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
           <motion.button
-              onClick={handleWoolworthsClick}
+              onClick={onStartWoolworthsSync}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-lg shadow-md hover:shadow-lg transition-colors transform"
@@ -185,7 +160,7 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
               <span>Sync Woolworths</span>
           </motion.button>
           <motion.button
-              onClick={handleColesClick}
+              onClick={onStartColesSync}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-lg shadow-md hover:shadow-lg transition-colors transform"
@@ -198,4 +173,3 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
     </>
   );
 };
-

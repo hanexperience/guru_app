@@ -55,8 +55,7 @@ interface CartContextType {
   sendToBoth: (items: { vendor_product_code: string; quantity: number }[]) => void;
   shopProductsByVendor: { woolworths: ShopProduct[]; coles: ShopProduct[] };
   handleShopProductsUpdate: (items: ShopProduct[], vendor: Vendor) => void;
-  handleQuantityChange: (id: number, change: number, price: number, wasPrice?: number) => void; 
-  handleSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void; 
+  handleQuantityChange: (id: number, change: number, price: number, wasPrice?: number, itemName?: string) => void; // <-- Add itemName  handleSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void; 
   clearAll: () => void;
   setPredictedItemsInContext: (items: GroceryItem[]) => void;
   setOrderedItemsInContext: (items: GroceryItem[]) => void;
@@ -109,14 +108,18 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [unavailableProductIds, setUnavailableProductIds] = useState<Set<string>>(new Set());
   const [priceAnalysis, setPriceAnalysis] = useState<Record<number, PriceAnalysis>>({});
 
+// In CartContext.tsx
+
 const allProductsForCart: GroceryItem[] = useMemo(() => {
+    // 1. Map ShopProducts to GroceryItem format, adding fallbacks
     const shopItemsAsGroceryItems: GroceryItem[] = Object.values(shopProductsByVendor).flat().map((p: ShopProduct): GroceryItem | null => {
         if (typeof p.db_id !== 'number') return null;
         const price = typeof p.price === 'number' ? p.price : 0;
         return {
             id: p.db_id,
             db_id: p.db_id,
-            item_name: p.product_name ?? 'Unknown',
+            // --- FIX: Add fallback name during mapping ---
+            item_name: p.product_name || 'Unnamed Shop Product',
             price,
             category: p.category_path ?? 'Shop',
             image_url: p.image_url ?? undefined,
@@ -127,34 +130,60 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
                 woolworths: p.vendor === 'woolworths' ? [{ price, source: 'woolworths' as const }] : [],
                 coles: p.vendor === 'coles' ? [{ price, source: 'coles' as const }] : []
             },
-            was_price: p.was_price ?? undefined
+            was_price: p.was_price ?? undefined,
+            // Ensure size and other potential fields are mapped if needed
+            size: p.size ?? undefined,
         };
     }).filter((item): item is GroceryItem => item !== null);
-    
-    // --- THIS LOGIC IS NOW FIXED ---
+
+    // 2. Combine all product sources
+    const allSources = [
+        ...shopItemsAsGroceryItems,
+        ...dynamicProducts,
+        ...predicted,
+        ...ordered
+    ];
+
+    // 3. Deduplicate, prioritizing items with names
     const uniqueMap = new Map<number, GroceryItem>();
-    const allSources = [...shopItemsAsGroceryItems, ...dynamicProducts, ...predicted, ...ordered];
+
     for (const item of allSources) {
-        const canonicalId = item.db_id || item.id;
+        // Use db_id if present, otherwise fall back to id
+        const canonicalId = item.db_id ?? item.id;
+
+        // Ensure we have a valid numeric ID
         if (canonicalId && typeof canonicalId === 'number') {
-            // Only add the item if its ID isn't already in the map
-            if (!uniqueMap.has(canonicalId)) {
+            const existingItem = uniqueMap.get(canonicalId);
+
+            if (!existingItem) {
+                // If no item with this ID exists yet, add the current item
                 uniqueMap.set(canonicalId, item);
             } else {
-                 // Add the same warning here for consistency
-                 const existingItem = uniqueMap.get(canonicalId);
-                 if (existingItem?.item_name !== item.item_name) { // Only log if names are different
-                    console.warn(
-                        `[DEBUG] ID Collision Detected in CartContext for ID: ${canonicalId}.`,
-                        `\n  - Existing Item: "${existingItem?.item_name}"`,
-                        `\n  - Conflicting Item: "${item.item_name}"`
-                    );
+                // If an item with this ID already exists, check if we should replace it
+                const existingHasName = existingItem.item_name && existingItem.item_name !== 'Unnamed Shop Product' && existingItem.item_name !== 'Unnamed Special';
+                const currentHasName = item.item_name && item.item_name !== 'Unnamed Shop Product' && item.item_name !== 'Unnamed Special';
+
+                if (!existingHasName && currentHasName) {
+                    uniqueMap.set(canonicalId, item);
+                }
+                // --- Optional: Add logging for conflicting names ---
+                 else if (existingHasName && currentHasName && existingItem.item_name !== item.item_name) {
+                     console.warn(
+                         `[DEBUG] ID Collision Detected in CartContext for ID: ${canonicalId}. Keeping existing item.`,
+                         `\n  - Existing Item: "${existingItem.item_name}"`,
+                         `\n  - Conflicting Item: "${item.item_name}"`
+                     );
                  }
             }
+        } else {
+             console.warn("[DEBUG] Item skipped in CartContext deduplication due to missing/invalid ID:", item);
         }
     }
+
+    // 4. Return the unique items as an array
     return Array.from(uniqueMap.values());
-}, [predicted, ordered, shopProductsByVendor, dynamicProducts]);
+
+}, [predicted, ordered, shopProductsByVendor, dynamicProducts]); // Dependencies
 
   // --- (All useEffects remain the same) ---
   useEffect(() => {
@@ -355,17 +384,39 @@ const sendToStore = useCallback(
     }); 
   }, []);
 
-  const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => { 
-    // DEBUG 2: Check what the context function receives
-    console.log('[CartContext] addDynamicProducts function received:', newProducts);
+const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => {
+    console.log('[CartContext > addDynamicProducts] Received new products:', newProducts); // Log 1: Received
 
-    if (!newProducts || newProducts.length === 0) return; 
-    setDynamicProducts(current => { 
-        const productMap = new Map(current.map(p => [p.id, p])); 
-        newProducts.forEach(p => productMap.set(p.id, p)); 
-        return Array.from(productMap.values()); 
-    }); 
-  }, []);
+    if (!newProducts || newProducts.length === 0) {
+        console.log('[CartContext > addDynamicProducts] No products received or empty array, skipping update.'); // Log 2: Skipped
+        return;
+    }
+
+    setDynamicProducts(current => {
+        console.log('[CartContext > addDynamicProducts > setState] Current dynamicProducts BEFORE update:', current); // Log 3: Before Update
+
+        // Use db_id first, fallback to id for the map key
+        const productMap = new Map(current.map(p => [(p.db_id ?? p.id), p]));
+
+        newProducts.forEach(p => {
+            // Use db_id first, fallback to id when setting
+            const id = p.db_id ?? p.id;
+            if (id && typeof id === 'number') { // Ensure ID is valid
+                productMap.set(id, p);
+            } else {
+                 console.warn("[CartContext > addDynamicProducts > setState] Skipping product due to missing/invalid ID:", p);
+            }
+        });
+
+        // --- CORRECTED PLACEMENT ---
+        // This variable only exists inside this function scope
+        const updatedProducts = Array.from(productMap.values());
+        console.log('[CartContext > addDynamicProducts > setState] New dynamicProducts state calculated AFTER update:', updatedProducts); // Log 4: After Update (Inside setState)
+        // --- END CORRECTION ---
+
+        return updatedProducts; // Return the new state
+    });
+}, []);
   
     const addUnavailableProductId = useCallback((productId: string) => {
         if (!productId) return;
@@ -387,7 +438,7 @@ const sendToStore = useCallback(
     }
   }, [priceAnalysis]);
 
-  const handleQuantityChange = useCallback((canonicalId: number, change: number, price: number, wasPrice?: number) => {
+  const handleQuantityChange = useCallback((canonicalId: number, change: number, price: number, wasPrice?: number, itemName?: string) => {
     if (typeof canonicalId !== 'number' || isNaN(canonicalId)) return;
     
     setSelectedItems(prevItems => {
@@ -409,7 +460,9 @@ const sendToStore = useCallback(
             });
             return rest;
         }
-
+       if (!currentItem && newQuantity > 0 && !itemName) {
+           console.warn(`[CartContext] Adding item ID ${canonicalId} without itemName provided directly to handleQuantityChange.`);
+       }
         return { ...prevItems, [canonicalId]: { quantity: newQuantity, price: price } };
     });
 

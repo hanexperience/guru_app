@@ -599,8 +599,7 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
 
     if (!item) return null;
     const imageUrl = (item as GroceryItem).image_url || '/api/placeholder/200/200';
-    const displayName = (item as GroceryItem).item_name || 'Unnamed Product';
-    
+    const displayName = item?.product_name || item?.item_name || 'Unnamed Product';    
     return (
       <motion.div layout className={`p-4 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
         <div className="flex items-start space-x-4">

@@ -17,8 +17,7 @@ export interface ShopProductCardProps {
   save_amount?: number | string;
   category: string;
   selectedQuantity: number;
-  onQuantityChange: (id: number, delta: number, price?: number, wasPrice?: number) => void;
-  onShowHistory: (id: number, name: string) => void;
+  onQuantityChange: (id: number, delta: number, price: number, wasPrice?: number, itemName?: string) => void; // <-- Add itemName  onShowHistory: (id: number, name: string) => void;
   theme: 'light' | 'dark';
   woolworths?: boolean;
   coles?: boolean;
@@ -196,8 +195,7 @@ function ShopProductCard({
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
-          onClick={() => onQuantityChange(id, -1, price, parsedWasPrice)}
-          disabled={selectedQuantity <= 0}
+          onClick={() => onQuantityChange(id, -1, price, parsedWasPrice, product_name)} // <-- Add product_name          disabled={selectedQuantity <= 0}
           className={`p-2 rounded-md transition-all duration-200 ${
             selectedQuantity <= 0
               ? 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-600 dark:text-gray-500'
@@ -219,7 +217,7 @@ function ShopProductCard({
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
-          onClick={() => onQuantityChange(id, 1, price, parsedWasPrice)}
+          onClick={() => onQuantityChange(id, 1, price, parsedWasPrice, product_name)}
           className={`p-2 rounded-md transition-all duration-200 shadow-sm ${
             isDark
               ? 'bg-emerald-600 text-white hover:bg-emerald-500'

@@ -213,7 +213,12 @@ export function useInvoiceSync({ onSuccess }: { onSuccess?: () => void; }) {
 
     setPromptConfig({
       title: `Sync ${store === 'woolworths' ? 'Woolworths' : 'Coles'} History`,
-      message: `Please ensure you are logged into ${store === 'woolworths' ? 'Woolworths' : 'Coles'} in another browser tab before continuing.`,
+      message: (
+        <>
+          <p>Please ensure you are logged into {store === 'woolworths' ? 'Woolworths' : 'Coles'} in another browser tab before continuing.</p>
+          <p className="mt-2 flex items-center gap-2 text-white/80 text-sm">⚠️ Make sure you are logged in first on another tab.</p>
+        </>
+      ),
       onConfirm: () => startSync(store),
       gradientClass: gradientClass, // Apply the new class here
     });

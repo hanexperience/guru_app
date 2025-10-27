@@ -256,16 +256,27 @@ export default function SideCart(props: SideCartProps) { // <-- Use the correct 
 
 
 const getItemData = useCallback((target_db_id: number): any => {
+    // --- START LOGS ---
+    const componentName = isMobileBrowser ? 'SideCart' : 'MobileSideCart'; // Or determine based on props/state
+    console.log(`[${componentName} > getItemData] Looking for ID: ${target_db_id}`);
+    // console.log(`[${componentName} > getItemData] Searching groceryItems:`, groceryItems); // Uncomment if needed, but can be verbose
+    // console.log(`[${componentName} > getItemData] Searching dynamicProducts:`, dynamicProducts); // Uncomment if needed
+    // --- END LOGS ---
+
     // 1. Check main grocery list
-    const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
-    if (foundInGrocery) return foundInGrocery;
+    const foundInGrocery = groceryItems?.find(item => item && typeof (item.db_id ?? item.id) === 'number' && (item.db_id ?? item.id) === target_db_id);
+    if (foundInGrocery) {
+        console.log(`[${componentName} > getItemData] Found ID ${target_db_id} in groceryItems:`, foundInGrocery); // <-- LOG WHERE FOUND
+        return foundInGrocery;
+    }
 
-    // 2. Check items added dynamically (like from a previous analysis)
-    const foundInDynamic = dynamicProducts?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
-    if (foundInDynamic) return foundInDynamic;
-
-    // 3. Fallback: Check the *current* analysis data
-    if (analysis) {
+    // 2. Check items added dynamically
+    const foundInDynamic = dynamicProducts?.find(item => item && typeof (item.db_id ?? item.id) === 'number' && (item.db_id ?? item.id) === target_db_id);
+    if (foundInDynamic) {
+        console.log(`[${componentName} > getItemData] Found ID ${target_db_id} in dynamicProducts:`, foundInDynamic); // <-- LOG WHERE FOUND
+        return foundInDynamic;
+    }
+        if (analysis) {
         for (const rec of analysis.recommendations) {
             // Check if it's one of the original items
             if (rec.original_item.db_id === target_db_id) {
@@ -287,6 +298,7 @@ const getItemData = useCallback((target_db_id: number): any => {
             }
         }
     }
+    console.warn(`[${componentName} > getItemData] Item NOT FOUND for ID: ${target_db_id}`);
     return undefined;
 }, [groceryItems, analysis, dynamicProducts]);
 
@@ -913,8 +925,7 @@ async function onApplyAll() {
     }
 
     const imageUrl = item.image_url || (item.woolworths_product_id ? `https://cdn0.woolworths.media/content/wowproductimages/large/${item.woolworths_product_id}.jpg` : '/api/placeholder/400/400');
-    const displayName = item.item_name || 'Unnamed Product';
-    
+    const displayName = item?.product_name || item?.item_name || 'Unnamed Product';    
     return (
       
       <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className={`p-4 rounded-xl border shadow-sm hover:shadow-md transition-all duration-200 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>

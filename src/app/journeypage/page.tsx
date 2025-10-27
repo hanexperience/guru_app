@@ -584,7 +584,7 @@ const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(t
         title={pageTitle} 
       />
 
-      <div className="flex h-screen pt-16">
+      <div className="flex h-screen pt-8">
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userName} />
         </div>

@@ -220,23 +220,37 @@ const AppStoreButtons = () => (
                                         <GradientText className="text-base font-bold">Sign Up</GradientText>
                                     </motion.button>
                                 </Link>
+                                
                             </div>
                         ) : platform.isMobileBrowser ? (
                             <AppStoreButtons />
                         ) : (
-                            <a href="https://enjoycovered.com/auth/signup">
-                                <motion.button 
-                                    className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-white bg-gradient-to-r from-[#2bff88] to-[#10b981] rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70"
-                                    whileHover={{ scale: 1.05 }} 
-                                    whileTap={{ scale: 0.95 }}
-                                >
-                                    <span className="relative flex items-center gap-3">
-                                        <Zap className="w-5 h-5" />
-                                        Sign Up for Early Access
-                                        <ArrowRight className="w-5 h-5" />
-                                    </span>
-                                </motion.button>
-                            </a>
+                            <div className="flex flex-col items-center gap-4">
+                                <a href="https://enjoycovered.com/auth/signup">
+                                    <motion.button 
+                                        className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-white bg-gradient-to-r from-[#2bff88] to-[#10b981] rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70"
+                                        whileHover={{ scale: 1.05 }} 
+                                        whileTap={{ scale: 0.95 }}
+                                    >
+                                        <span className="relative flex items-center gap-3">
+                                            <Zap className="w-5 h-5" />
+                                            Sign Up for Early Access
+                                            <ArrowRight className="w-5 h-5" />
+                                        </span>
+                                    </motion.button>
+                                </a>
+                                <a href="https://enjoycovered.com/auth/login">
+                                    <motion.button
+                                        className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-white bg-gradient-to-r from-[#2bff88] to-[#10b981] rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70"
+                                        whileHover={{ scale: 1.05 }}
+                                        whileTap={{ scale: 0.95 }}
+                                    >
+                                        <span className="relative flex items-center gap-3">
+                                            Log In
+                                        </span>
+                                    </motion.button>
+                                </a>
+                            </div>
                         )}
                     </motion.div>
                 </div>

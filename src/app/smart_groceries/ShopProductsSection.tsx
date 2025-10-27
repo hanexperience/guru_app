@@ -30,8 +30,7 @@ export interface ShopProductsSectionProps {
   isLoading: boolean;
   theme: "light" | "dark";
   selectedItems: Record<number, { quantity: number; price: number }>;
-  onQuantityChange: (db_id: number, delta: number, price: number, wasPrice?: number) => void;
-  onShowHistory: (id: number, name: string) => void;
+  onQuantityChange: (db_id: number, delta: number, price: number, wasPrice?: number, itemName?: string) => void; // <-- Add itemName  onShowHistory: (id: number, name: string) => void;
   title?: string; 
   currentPage: number;
   totalPages: number;
@@ -92,8 +91,7 @@ export default function ShopProductsSection({
             price={p.price ?? 0}
             category={p.category_path ?? "Uncategorized"}
             selectedQuantity={selectedItems[p.db_id]?.quantity || 0}
-            onQuantityChange={onQuantityChange}
-            onShowHistory={onShowHistory}
+            onQuantityChange={(db_id, delta, price, wasPrice) => onQuantityChange(db_id, delta, price, wasPrice, p.product_name)}            onShowHistory={onShowHistory}
             theme={theme}
             woolworths={p.vendor === 'woolworths'}
             coles={p.vendor === 'coles'}

@@ -151,7 +151,6 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
     onUpdateCart: (originalItemId: number, currentlySelectedId: number, newItem: ComparisonVariant, originalPriceOfItemInCart: number, newItemPrice: number) => void;
     theme: "light" | "dark";
     selectedItems: Record<number, any>;
-    isLoading: boolean;
 }) => {
     const [showAllAlternatives, setShowAllAlternatives] = useState(false);
     const isDarkMode = theme === 'dark';
@@ -298,7 +297,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
         );
     };
 
-    if (variants.length === 0 && !isLoading) {
+    if (variants.length === 0) {
         return (
             <motion.div
                 layout
@@ -315,7 +314,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                             {originalItem.item_name}
                         </h3>
                         <p className={`text-sm mt-1 rounded-full inline-block px-3 py-1 ${theme === 'dark' ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>
-                            No price alternatives found for this item.
+                            ...
                         </p>
                     </div>
                      <div className="text-right">
@@ -559,16 +558,17 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
 
             <div className="px-6 py-8 space-y-8">
                 {originalItems.map((cartItem, index) => {
-                    // --- FIX: An item is loading if its index is past the last revealed item ---
                     const hasBeenRevealed = index <= lastRevealedIndex;
-                    const variants = comparisonVariants[cartItem.id] || [];
-
-                    return (
+                    const variants = comparisonVariants[cartItem.id] || []; 
+                    if (!hasBeenRevealed) {
+                        return <LoadingCardPlaceholder key={`${cartItem.id}-loading`} theme={theme} />;
+                    }
+return (
                         <motion.div
                             key={cartItem.id}
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.1 }}
+                            transition={{ delay: 0 }} // No delay
                         >
                             <EnhancedComparisonCard
                                 originalItem={cartItem}
@@ -576,7 +576,6 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = ({
                                 onUpdateCart={onUpdateCart}
                                 theme={theme}
                                 selectedItems={selectedItems}
-                                isLoading={!hasBeenRevealed} // <-- The updated loading logic
                             />
                         </motion.div>
                     );

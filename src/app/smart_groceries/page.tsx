@@ -13,14 +13,12 @@ import GuidedTour, { type TourStep } from "../components/GuidedTour";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import NavBar from "../components/Header";
 import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
-import SmartSetupSteps from "../components/dashboard/SmartSetupSteps";
 import EnhancedControls from "../components/EnhancedControls";
 import ShopProductsSection, { Vendor, ApiCategory, ShopProduct } from './ShopProductsSection';
 import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView";
 import { API_URL } from '@/lib/config';
 import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt';
 import { SpecialsFilterType } from "../components/EnhancedControls";
-import RelatedSpecials from '../components/RelatedSpecials';
 import { useUserData } from "@/contexts/UserDataContext";
 import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
 import WoolLogo from "@/public/woolworths.svg";
@@ -88,7 +86,7 @@ export default function SmartGroceries() {
   const [groceries, setGroceries] = useState<GroceriesData>({});
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
   const [predictedVendorFilter, setPredictedVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
-  const [filteredCategory, setFilteredCategory] = useState("Next Shop Prediction");
+  const [filteredCategory, setFilteredCategory] = useState("All");
   const [isShopLoading, setIsShopLoading] = useState(true);
   const [shopProducts, setShopProducts] = useState<ShopProduct[]>([]);
   const [shopVendor, setShopVendor] = useState<Vendor>('woolworths');
@@ -112,8 +110,6 @@ export default function SmartGroceries() {
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
   const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('half_price');
-  const [relatedSpecials, setRelatedSpecials] = useState<ShopProduct[]>([]);
-  const [lastViewedProductId, setLastViewedProductId] = useState<number | null>(null);
   const [itemsForComparison, setItemsForComparison] = useState<GroceryItem[]>([]);
   const [comparisonVariants, setComparisonVariants] = useState<Record<number, CatalogEntry[]>>({});
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
@@ -133,8 +129,11 @@ export default function SmartGroceries() {
   const [historyData, setHistoryData] = useState<PriceHistoryEntry[]>([]);
   const [selectedProductForHistory, setSelectedProductForHistory] = useState<{ id: number; name: string } | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [showPostSyncTour, setShowPostSyncTour] = useState(false);
   const [hasPendingInvoices, setHasPendingInvoices] = useState(false);
   const pollerRef = useRef<NodeJS.Timeout | null>(null);
+  const [predictionView, setPredictionView] = useState<'next' | 'past'>('next');
+  
   const isFirstCheck = useRef(true);
   const [pageTitle, setPageTitle] = useState('Dashboard');
   const pathname = usePathname();
@@ -144,6 +143,34 @@ export default function SmartGroceries() {
     toast.success("Sync started! This may take a few minutes in the background.");
   }, []);
 
+
+  const postSyncTourSteps = useMemo((): TourStep[] => [
+    {
+      emoji: "🎉",
+      title: "Sync Complete!",
+      description: "We've imported your purchase history. Let's quickly show you how to use it.",
+      targetId: "enhanced-controls-section", // Target the whole controls block
+    },
+    {
+      emoji: "🔮",
+      title: "Next Shop Prediction",
+      description: "This is your AI-powered shopping list, based on the 5 invoices we just synced. The more you use Covered, the smarter this list will get!",
+      targetId: "prediction-view-next-button", // ID added in step 2
+    },
+    {
+      emoji: "📚",
+      title: "All Past Orders",
+      description: "This button lets you see ALL items you've bought from the last 5 invoices, organized by category. It's a great way to find items you purchase less frequently.",
+      targetId: "prediction-view-past-button", // ID added in step 2
+    },
+    {
+      emoji: "✅",
+      title: "You're All Set!",
+      description: "Your predicted items are now loading below. Add them to your cart and see how much you can save!",
+      targetId: "main-content-area",
+    },
+  ], []);
+  
   const {
     startWoolworthsSync,
     startColesSync,
@@ -208,7 +235,7 @@ export default function SmartGroceries() {
       {
         emoji: "✅",
         title: "You're Ready!",
-        description: "The items for your selected view will appear here. You can add them to your cart with a single click.",
+        description: "Take your time to explore, our aim is to provide you with all the necessary tools to streamline and improve your experience",
         targetId: "main-content-area",
       },
     ];
@@ -307,16 +334,43 @@ export default function SmartGroceries() {
           return;
         }
 
-        const isCurrentlyProcessing = (count ?? 0) > 0;
+const isCurrentlyProcessing = (count ?? 0) > 0;
 
         if (hasPendingInvoices && !isCurrentlyProcessing) {
           toast.success("Sync complete! Your groceries are updated.");
 
           localStorage.removeItem('invoices_processing');
+          
+          // --- NEW LOGIC TO TRIGGER TOUR ---
+          const checkAndShowPostSyncTour = async () => {
+            try {
+              const { data: userData, error } = await supabase
+                .from('users')
+                .select('has_seen_post_sync_tour') // <-- NEW DB COLUMN
+                .eq('user_id', userId)
+                .single();
 
-          setTimeout(() => {
-            window.location.reload();
-          }, 1500);
+              if (error) throw error;
+              
+              if (!userData?.has_seen_post_sync_tour) {
+                setShowPostSyncTour(true); // <-- Show the new tour
+                await supabase
+                  .from('users')
+                  .update({ has_seen_post_sync_tour: true }) // <-- Mark as seen
+                  .eq('user_id', userId);
+              } else {
+                // If they've seen the tour, just reload
+                setTimeout(() => window.location.reload(), 1500);
+              }
+            } catch (err) {
+              console.error("Error checking post-sync tour:", err);
+              // Fallback to reload if error
+              setTimeout(() => window.location.reload(), 1500);
+            }
+          };
+          checkAndShowPostSyncTour();
+          // --- END NEW LOGIC ---
+
            if (pollerRef.current) clearInterval(pollerRef.current);
         }
 
@@ -453,8 +507,14 @@ useEffect(() => {
           fetch(`${API_URL}/get_predicted_groceries`, { headers }).then(res => res.json()),
           fetch(`${API_URL}/get_ordered_groceries`, { headers }).then(res => res.json())
         ]);
-        setGroceries(predictedData?.predicted_groceries || {});
+const predicted = predictedData?.predicted_groceries || {};
+        setGroceries(predicted);
         setOrderedGroceries(orderedData?.ordered_groceries || {});
+        const hasPredictedItems = Object.keys(predicted).length > 0 && Object.values(predicted).some(arr => arr.length > 0);
+        if (!hasPredictedItems) {
+            setPredictionView('past'); 
+            setFilteredCategory("All"); 
+        }
         hasFetchedGroceries.current = true;
       } catch (e: any) {
         console.error("Failed to fetch groceries:", e.message);
@@ -585,13 +645,14 @@ useEffect(() => {
           save_amount: p.save_amount,
           size: p.size,
           category_path: p.canonical_department || p.category || 'Specials',
-          item_name: p.product_name,
+          item_name: p.product_name || 'Unnamed Special',
           category: p.canonical_department || p.category || 'Specials',
           woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
           coles_product_id: p.store === 'coles' ? p.product_id : undefined,
         }));
         setSpecialsProducts(standardizedData as any);
         setSpecialsTotalPages(Math.ceil(totalCount / limit));
+        console.log("[page.tsx > fetchSpecials] Standardized Data being sent to context:", standardizedData); // <-- ADD LOG
         if (standardizedData.length > 0) addDynamicProducts(standardizedData);
       } catch (err: any) {
         setError(err.message);
@@ -786,25 +847,19 @@ useEffect(() => {
   }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
 
 
-  const handleQuantityChange = useCallback((db_id: number, delta: number, price: number, wasPrice?: number) => {
-    cartContextHandleQuantityChange(db_id, delta, price, wasPrice);
-    if (viewMode === 'specials' && delta > 0 && db_id !== lastViewedProductId) {
-      setLastViewedProductId(db_id);
-      const fetchRelated = async () => {
-        try {
-          const { data, error } = await supabase.rpc('get_related_specials', { product_id_input: db_id, store_vendor_input: specialsStore });
-          if (error) throw error;
-          const relatedProductsData = data || [];
-          setRelatedSpecials(relatedProductsData);
-          if (relatedProductsData.length > 0) addDynamicProducts(relatedProductsData);
-        } catch (error: any) {
-          console.error("Error fetching related specials:", error);
-          setRelatedSpecials([]);
-        }
-      };
-      fetchRelated();
-    }
-  }, [cartContextHandleQuantityChange, viewMode, lastViewedProductId, specialsStore, addDynamicProducts, supabase]);
+const handleQuantityChange = useCallback((
+      productId: number, // <-- Renamed from db_id
+      delta: number,
+      price: number,
+      wasPrice?: number,
+      itemName?: string 
+  ) => {
+      console.log(`[page.tsx > handleQuantityChange] Called with: ID=${productId}, Delta=${delta}, Price=${price}, WasPrice=${wasPrice}, ItemName=${itemName}`);
+      cartContextHandleQuantityChange(productId, delta, price, wasPrice, itemName); // <-- Pass productId
+
+  }, [ 
+      cartContextHandleQuantityChange
+  ]);
 
   const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
     setIsSpecialsLoading(true);
@@ -894,7 +949,8 @@ const useFlattenAndDedupeById = (sourceData: GroceriesData) => useMemo(() => {
     const uniqueMap = new Map<number, GroceryItem>();
 
     for (const item of allItems) {
-        const canonicalId = item.db_id || item.id;
+        // --- CHANGE IS HERE ---
+        const canonicalId = item.id; // <-- Reverted to item.id
 
         if (canonicalId && typeof canonicalId === 'number' && (item.price ?? 0) > 0) {
             if (!uniqueMap.has(canonicalId)) {
@@ -948,12 +1004,22 @@ const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
     setOrderedItemsInContext(orderedItemsFlat);
   }, [predictedItemsFlat, setPredictedItemsInContext, orderedItemsFlat, setOrderedItemsInContext]);
 
-  const isPastOrdersView = viewMode === 'predicted' && filteredCategory === 'All Past Orders';
+  const isPastOrdersView = viewMode === 'predicted' && predictionView === 'past';
 
-  const filteredPredictedItems = useMemo(() => {
+const filteredPredictedItems = useMemo(() => {
     if (viewMode !== 'predicted') return [];
-    const currentData = isPastOrdersView ? orderedGroceries : groceries;
-    let sourceItems = (filteredCategory === 'Next Shop Prediction' || isPastOrdersView) ? Object.values(currentData).flat().filter(Boolean) : currentData[filteredCategory] || [];
+    
+    const currentData = isPastOrdersView ? orderedGroceries : groceries; 
+
+    let sourceItems: GroceryItem[] = [];
+    
+    // --- CHANGE: Logic for category filtering ---
+if (filteredCategory === "All") {
+        const itemsToUse = isPastOrdersView ? orderedGroceries : groceries;
+        sourceItems = Object.values(itemsToUse).flat().filter(Boolean);
+    } else {
+        sourceItems = currentData[filteredCategory] || [];
+    }
 
     if (isPastOrdersView) {
       const seenNames = new Set<string>();
@@ -966,13 +1032,23 @@ const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
       });
     }
 
-    let itemsToDisplay = sourceItems;
+let itemsToDisplay = sourceItems;
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }
-    return itemsToDisplay.filter(i => (i.price ?? 0) > 0);
-  }, [viewMode, filteredCategory, predictedVendorFilter, groceries, orderedGroceries, isPastOrdersView]);
 
+return itemsToDisplay.filter(i => typeof i.id === 'number' && (i.price ?? 0) > 0);
+  }, [
+      viewMode,
+      filteredCategory, 
+      predictedVendorFilter, 
+      groceries, 
+      orderedGroceries, 
+      isPastOrdersView, 
+      predictionView 
+  ]);
+  
+  
   const handleSelectAll = useCallback(() => {
     const itemsToSelect = filteredPredictedItems;
     const newSelectedItems = itemsToSelect.reduce((acc, item) => {
@@ -982,19 +1058,28 @@ const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
     setSelectedItems(newSelectedItems);
   }, [filteredPredictedItems, setSelectedItems]);
 
+const handlePredictionViewChange = useCallback((view: 'next' | 'past') => {
+    setPredictionView(view);
+    setFilteredCategory("All"); // Reset filter on view change
+  }, []);
 
 const allAvailableCategories = useMemo(() => {
-    const allCats = new Set<string>(["Next Shop Prediction", "All Past Orders"]);
-    Object.keys(groceries).forEach(cat => allCats.add(cat));
+      const currentData = predictionView === 'next' ? groceries : orderedGroceries;
+      const allCats = new Set<string>(["All"]);
+      Object.keys(currentData).forEach(cat => allCats.add(cat));
 
-    const otherCategories = Array.from(allCats).filter(
-        cat => cat && cat !== "Next Shop Prediction" && cat !== "All Past Orders"
-    );
+      allCats.delete("Next Shop Prediction");
+      allCats.delete("All Past Orders");
 
-    otherCategories.sort();
+      const otherCategories = Array.from(allCats).filter(
+          cat => cat && cat !== "All"
+      );
 
-    return ["Next Shop Prediction", "All Past Orders", ...otherCategories];
-}, [groceries]);
+      otherCategories.sort();
+
+      return ["All", ...otherCategories];
+  }, [groceries, orderedGroceries, predictionView]);
+
 
   const groupedPredictedItems = useMemo(() => {
       const map = new Map<string, GroceryItem[]>();
@@ -1019,14 +1104,19 @@ const allAvailableCategories = useMemo(() => {
           key="syncing-view"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50' : 'bg-gray-100/50'}`}
+          className={`flex flex-col items-center justify-center text-center space-y-4 py-16 px-6 rounded-lg mx-auto max-w-xl ${
+            theme === 'dark' ? 'bg-gray-800/50' : 'bg-gray-100/50'
+          }`}
         >
           <CustomLoader className="mr-3" size={48} speed="fast" />
           <h3 className={`text-2xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>
-            Processing your new invoices...
+            Syncing your past 5 invoices...
           </h3>
           <p className={`mt-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
             This may take a minute. The page will automatically refresh when it's all done.
+          </p>
+          <p className={`mt-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
+            We will send you a wrap up email with insights of your invoices when it's done (check that spam)
           </p>
         </motion.div>
       );
@@ -1057,7 +1147,7 @@ const allAvailableCategories = useMemo(() => {
             </div>
         );
     }
-    return (
+return (
         <div className="space-y-6">
           {groupedPredictedItems.map(([cat, items], idx) => (
               <div key={`${cat}-${idx}`} className="mb-8">
@@ -1065,14 +1155,14 @@ const allAvailableCategories = useMemo(() => {
                     <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
                       {items.map((item) => (
                       <ShopProductCard
-                          key={item.db_id || item.id}
+                          key={`${cat}-${item.id}`} // <-- THIS IS THE FIX
                           {...item}
-                          id={item.db_id || item.id}
+                          id={item.id}
                           price={item.price || 0}
                           product_name={item.item_name}
                           onQuantityChange={handleQuantityChange}
                           onShowHistory={handleShowPriceHistory}
-                          selectedQuantity={selectedItems[item.db_id || item.id]?.quantity || 0}
+                          selectedQuantity={selectedItems[item.id]?.quantity || 0} 
                           theme={theme}
                           woolworths={!!item.woolworths_product_id}
                           coles={!!item.coles_product_id}
@@ -1088,8 +1178,15 @@ const allAvailableCategories = useMemo(() => {
     );
   };
 
+
   const renderSpecialsView = () => {
-    if (specialsFilter === 'for_you' && !isSpecialsLoading && specialsProducts.length === 0) {
+const shouldShowPrompt = 
+      specialsFilter === 'for_you' && 
+      !isSpecialsLoading && 
+      specialsProducts.length === 0 &&
+      totalInvoices === 0; // <-- Check if *any* invoices exist
+
+    if (shouldShowPrompt) {
       return (
         <InvoiceUploadPrompt
           theme={theme}
@@ -1099,6 +1196,17 @@ const allAvailableCategories = useMemo(() => {
         />
       );
     }
+
+    if (specialsFilter === 'for_you' && !isSpecialsLoading && specialsProducts.length === 0 && totalInvoices > 0) {
+      return (
+        <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+            <Inbox size={52} className="mx-auto mb-4 text-gray-400" />
+            <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>No Personalised Specials (Yet!)</h3>
+            <p className="mt-2 text-sm">We're still learning your shopping habits. Keep using the app, and we'll find deals just for you.</p>
+        </div>
+      );
+    }
+
     return (
       <ShopProductsSection
           products={specialsProducts}
@@ -1207,6 +1315,18 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
       <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} />
+      <GuidedTour 
+        steps={postSyncTourSteps} 
+        isOpen={showPostSyncTour} 
+        onClose={() => {
+          setShowPostSyncTour(false);
+          window.location.reload(); // Reload after they close the tour
+        }} 
+        onComplete={() => {
+          setShowPostSyncTour(false);
+          window.location.reload(); // Reload after they complete the tour
+        }} 
+      />
       <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
       <PriceHistoryModal isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productName={selectedProductForHistory?.name || ''} history={historyData} isLoading={isHistoryLoading} theme={theme} />
       <AnimatePresence>
@@ -1259,7 +1379,7 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
         currentQuote={currentQuote}
       />
 
-      <div className="flex h-[calc(100vh-4rem)] pt-16">
+      <div className="flex h-screen pt-8">
         <div className="hidden lg:block">
           {/* This now correctly uses the context state */}
           <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} />
@@ -1285,7 +1405,8 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                 handleSelectNone={() => setSelectedItems({})}
                 predictedVendorFilter={predictedVendorFilter}
                 setPredictedVendorFilter={setPredictedVendorFilter}
-                isPastOrdersView={isPastOrdersView}
+                predictionView={predictionView}
+                setPredictionView={handlePredictionViewChange}
                 shopVendor={shopVendor}
                 setShopVendor={setShopVendor}
                 departments={departments}
@@ -1359,9 +1480,7 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
               )}
               {viewMode === 'specials' && renderSpecialsView()}
               {viewMode === 'compare' && renderPriceComparisonView()}
-              {viewMode === 'specials' && (
-                <RelatedSpecials products={relatedSpecials} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} theme={theme} />
-              )}
+
             </div>
             {error && <div className="text-red-500 text-center">Error: {error}</div>}
           </div>
