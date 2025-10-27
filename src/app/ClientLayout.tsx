@@ -1,24 +1,25 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Toaster } from 'react-hot-toast';
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
-import { Toaster } from 'react-hot-toast';
+
+// --- ADD THESE IMPORTS BACK ---
 import { PHProvider } from './providers';
-// Contexts and other client components
+import AppShell from "./AppShell"; // AppLayout needs AppShell
 import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider, useChat } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
 import { IAPProvider } from '@/contexts/IAPContext';
-import AppShell from "./AppShell";
 import dynamic from "next/dynamic";
 import CookingModal from "./components/CookingModal"; 
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
+// --- END OF IMPORTS ---
 
-
-
+// --- ADD AppLayoutContent and AppLayout BACK ---
 const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
   const { isCookingModalOpen, cookingModalMeal, closeCookingModal } = useChat();
   const session = useSession();
@@ -70,8 +71,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
     </UserDataProvider>
   );
 };
-
-// --- Logic moved from layout.tsx ends here ---
+// --- END OF AppLayout ---
 
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
@@ -89,15 +89,20 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [isMobileApp]);
 
-return (
+  return (
     <>
       {(isLoading && isMobileApp) ? (
         <SplashScreen />
       ) : (
+        // --- THIS IS THE CRITICAL CHANGE ---
+        // We are replacing <>{children}</> with this:
         <PHProvider>
           <AppLayout>{children}</AppLayout>
         </PHProvider>
-      )}<Toaster position="top-right" /><div id="modal-root"></div>
+      )}
+
+      <Toaster position="top-right" />
+      <div id="modal-root"></div>
     </>
   );
 }

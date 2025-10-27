@@ -807,7 +807,30 @@ return (
               />
               <div className={`p-6 border-t ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
                   <div className="flex items-center justify-between gap-4">
-                    {/* Left side: Category Filter */}
+                    {/* Left side: View Toggle */}
+                    <div className="flex items-center gap-3">
+                        <label className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+                            View:
+                        </label>
+                        <div className={`flex p-1 rounded-lg border ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-100 border-gray-300'}`}>
+                            <button
+                                id="prediction-view-next-button"
+                                onClick={() => setPredictionView('next')}
+                                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${predictionView === 'next' ? (isDark ? 'bg-blue-600 text-white shadow' : 'bg-blue-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-600' : 'text-gray-600 hover:bg-gray-200')}`}
+                            >
+                                Next Shop
+                            </button>
+                            <button
+                                id="prediction-view-past-button"
+                                onClick={() => setPredictionView('past')}
+                                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${predictionView === 'past' ? (isDark ? 'bg-blue-600 text-white shadow' : 'bg-blue-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-600' : 'text-gray-600 hover:bg-gray-200')}`}
+                            >
+                                Past Orders
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Right side: Category Filter */}
                     <div className="flex items-center gap-4 flex-grow max-w-md">
                       <label htmlFor="predicted-category-filter" className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
                         Filter category:
@@ -822,29 +845,6 @@ return (
                           <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
                         ))}
                       </select>
-                    </div>
-
-                    {/* Right side: View Toggle */}
-                    <div className="flex items-center gap-3">
-                        <label className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-                            View:
-                        </label>
-                        <div className={`flex p-1 rounded-lg border ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-100 border-gray-300'}`}>
-                            <button
-                                id="prediction-view-next-button"
-                                onClick={() => setPredictionView('next')}
-                                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${predictionView === 'next' ? (isDark ? 'bg-blue-600 text-white shadow' : 'bg-blue-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-600' : 'text-gray-600 hover:bg-gray-200')}`}
-                            >
-                                Next Shop Prediction
-                            </button>
-                            <button
-                                id="prediction-view-past-button"
-                                onClick={() => setPredictionView('past')}
-                                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${predictionView === 'past' ? (isDark ? 'bg-blue-600 text-white shadow' : 'bg-blue-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-600' : 'text-gray-600 hover:bg-gray-200')}`}
-                            >
-                                Past Orders
-                            </button>
-                        </div>
                     </div>
                   </div>
               </div>

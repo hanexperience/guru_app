@@ -435,7 +435,7 @@ export default function GroceryWrapUp() {
         return (
           <div className="text-center space-y-8 max-w-2xl mx-auto">
             <GlassCard className="p-8" gradient="bg-gradient-to-br from-indigo-500/20 to-purple-500/20">
-              <h2 className="text-3xl font-bold text-gray-800 mb-6">Your AI Summary</h2>
+              <h2 className="text-3xl font-bold text-gray-800 mb-6">Your Insights</h2>
               <p className="text-lg text-gray-700 leading-relaxed whitespace-pre-line">{summary}</p>
             </GlassCard>
           </div>
