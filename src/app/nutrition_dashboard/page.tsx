@@ -205,22 +205,35 @@ function HealthNutritionDashboard() {
   }, [pathname, isCreator]);
 
 
-  useEffect(() => {
-    // ... (This effect for main onboarding/subscription check is unchanged)
-    if (sessionLoading || isUserDataLoading) {
-      return; // Wait for data
-    }
+useEffect(() => {
+  if (sessionLoading || isUserDataLoading) {
+    return; // Wait for data
+  }
 
-    if (!onboardingComplete) {
-      router.replace('/grocery-onboarding'); // or '/dashboard'
-      return;
-    }
+  // --- ADD THIS BLOCK ---
+  if (!userId) {
+    router.replace('/auth/login');
+    return;
+  }
+  // --- END FIX ---
 
-    if (onboardingComplete && !isSubscriptionActive) {
-      toast.error("Your subscription is inactive.", { id: "sub-toast" });
-      router.replace('/dashboard');
-    }
-  }, [onboardingComplete, isSubscriptionActive, sessionLoading, isUserDataLoading, router]);
+  if (!onboardingComplete) {
+    router.replace('/grocery-onboarding'); 
+    return;
+  }
+
+  if (onboardingComplete && !isSubscriptionActive) {
+    toast.error("Your subscription is inactive.", { id: "sub-toast" });
+    router.replace('/dashboard');
+  }
+}, [
+  sessionLoading, 
+  isUserDataLoading, 
+  userId, // Add userId
+  onboardingComplete, 
+  isSubscriptionActive, 
+  router
+]);
 
   // ✅ --- UPDATE LOADER ---
   // Added !hasSeenTour to the loading condition to wait for the tour check

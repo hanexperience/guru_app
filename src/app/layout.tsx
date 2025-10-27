@@ -2,7 +2,7 @@ import React from 'react';
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SupabaseProvider from './supabase-provider';
-import SimpleClientLayout from './SimpleClientLayout';
+import ClientLayout from './ClientLayout';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,7 +30,7 @@ export default function RootLayout({
       </head>
   <body className={`... antialiased h-full m-0 p-0`}>
       <SupabaseProvider>
-        <SimpleClientLayout>{children}</SimpleClientLayout>
+        <ClientLayout>{children}</ClientLayout>
       </SupabaseProvider>
   </body>
     </html>

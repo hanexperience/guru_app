@@ -46,8 +46,11 @@ export const UserDataProvider = ({ children }: { children: React.ReactNode }) =>
     document.documentElement.classList.toggle("dark", savedTheme === "dark");
   }, []); // Runs once on mount
 
-  // --- 1. CHANGE HERE: loadUserData now returns the status ---
-  const loadUserData = useCallback(async (currentUserId: string): Promise<string | null> => {
+  // --- 1. MODIFIED: loadUserData now accepts a fallback email and has no dependencies ---
+  const loadUserData = useCallback(async (
+    currentUserId: string, 
+    fallbackEmail?: string | null // <-- Accept fallback email
+  ): Promise<string | null> => {
     // We expect setIsContextLoading(true) to be called before this function
     const { data, error } = await supabase
       .from('users')
@@ -57,7 +60,7 @@ export const UserDataProvider = ({ children }: { children: React.ReactNode }) =>
 
     if (data) {
       console.log('UserDataContext: Fetched user data:', data);
-      setUserNickname(data.user_nickname || session?.user?.email || 'User');
+      setUserNickname(data.user_nickname || fallbackEmail || 'User'); // <-- Use fallback email
       setOnboardingComplete(data.onboarding_complete);
       setSubscriptionStatus(data.subscription_status);
       setTrialEndsAt(data.trial_ends_at);
@@ -73,7 +76,7 @@ export const UserDataProvider = ({ children }: { children: React.ReactNode }) =>
       setIsContextLoading(false); // Set loading false here
       return null; // Return null on failure
     }
-  }, [session]); // Depends on session only to get email as fallback
+  }, []); // <-- MODIFIED: Removed [session] dependency
 
   // Main effect to orchestrate loading based on session
 useEffect(() => {
@@ -104,8 +107,8 @@ if (!hasInitialDataLoaded) {
       console.log("UserDataContext: Session loaded. Loading user data for the first time or after navigation.");
       if (!isContextLoading) setIsContextLoading(true); 
       
-      // Call loadUserData, and *when it's done*, set the flag
-      loadUserData(currentUserId).finally(() => {
+      // --- 2. MODIFIED: Pass the fallback email ---
+      loadUserData(currentUserId, session?.user?.email).finally(() => {
         setHasInitialDataLoaded(true);
       });
     } else {
@@ -116,7 +119,6 @@ if (!hasInitialDataLoaded) {
     // --- Capacitor App Resume Listener ---
     let listener: any = null; // Define listener variable
     if (Capacitor.isNativePlatform()) {
-      // --- FIX 1: Add 'async' to this function ---
       listener = App.addListener('appStateChange', async ({ isActive }) => {
         if (isActive) {
           console.log('App resumed.');
@@ -133,19 +135,18 @@ if (!hasInitialDataLoaded) {
             let pollCount = 0;
             const maxPolls = 10; // Poll for 60 seconds (10 * 6s)
 
-            // --- 2. CHANGE HERE: Poller now checks the status itself ---
             pollerRef.current = setInterval(async () => {
               console.log(`Polling for payment... Attempt ${pollCount + 1}`);
               
-              // --- START OF FIX ---
-              // We must 'await' getSession() as it is asynchronous
               const sessionData = await supabase.auth.getSession();
               const resumedUserId = sessionData?.data.session?.user?.id;
-              // --- END OF FIX ---
+              // --- 3. MODIFIED: Get fresh email ---
+              const resumedUserEmail = sessionData?.data.session?.user?.email;
 
               if (resumedUserId) {
                 
-                const newStatus = await loadUserData(resumedUserId); // Re-fetch and get status
+                // --- 4. MODIFIED: Pass fresh email ---
+                const newStatus = await loadUserData(resumedUserId, resumedUserEmail); // Re-fetch and get status
 
                 // Check the status right here
                 if (newStatus === 'active') {
@@ -176,16 +177,15 @@ if (!hasInitialDataLoaded) {
 
           } else {
              // Normal resume: Re-fetch data
-             // --- START OF FIX ---
-             // We must 'await' getSession() here as well
              const sessionData = await supabase.auth.getSession();
              const resumedUserId = sessionData?.data.session?.user?.id;
-             // --- END OF FIX ---
+             // --- 5. MODIFIED: Get fresh email ---
+             const resumedUserEmail = sessionData?.data.session?.user?.email;
              
              if (resumedUserId) {
                 console.log("App resumed, re-fetching user data.");
-                // --- FIX 2: Add 'await' here ---
-                await loadUserData(resumedUserId);
+                // --- 6. MODIFIED: Pass fresh email ---
+                await loadUserData(resumedUserId, resumedUserEmail);
              } else {
                 console.warn("App resumed but user session lost.");
                 // Update context to logged-out state?
@@ -218,7 +218,6 @@ useEffect(() => {
     setHasInitialDataLoaded(false);
   }, [pathname]); 
 
-// --- 3. CHANGE HERE: This useEffect is no longer needed ---
 /*
 useEffect(() => {
     // Check specifically if the poller is active (checking payment)
@@ -244,7 +243,7 @@ useEffect(() => {
   }, []);
 
   // Memoize the context value to provide
-  const value = useMemo(() => ({
+const value = useMemo(() => ({
     // Provide the internal loading state as `isLoading`
     isLoading: isContextLoading,
     userNickname,
@@ -254,11 +253,13 @@ useEffect(() => {
     theme,
     toggleTheme,
 }), [isContextLoading, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt, theme, toggleTheme]);
-return (
-    <UserDataContext.Provider value={value}>
-      {children}
-    </UserDataContext.Provider>
-  );
+
+  // --- FIX: Re-indented with NORMAL spaces ---
+  return (
+    <UserDataContext.Provider value={value}>
+      {children}
+    </UserDataContext.Provider>
+  );
 };
 
 // Custom hook to use the context

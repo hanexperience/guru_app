@@ -1,25 +1,24 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Toaster } from 'react-hot-toast';
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
-
-// --- ADD THESE IMPORTS BACK ---
-import { PHProvider } from './providers';
-import AppShell from "./AppShell"; // AppLayout needs AppShell
+import { Toaster } from 'react-hot-toast';
+import { PHProvider } from './providers'; // Keep this import
+// Contexts and other client components
 import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider, useChat } from "@/contexts/ChatContext";
 import { UserDataProvider } from '@/contexts/UserDataContext';
 import { IAPProvider } from '@/contexts/IAPContext';
+import AppShell from "./AppShell";
 import dynamic from "next/dynamic";
 import CookingModal from "./components/CookingModal"; 
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
-// --- END OF IMPORTS ---
 
-// --- ADD AppLayoutContent and AppLayout BACK ---
+
+
 const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
   const { isCookingModalOpen, cookingModalMeal, closeCookingModal } = useChat();
   const session = useSession();
@@ -42,6 +41,10 @@ const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
           <AppShell>{children}</AppShell>
         </AppInitializer>
       ) : (
+        /* *
+         * FIX: Changed </AppScreen> to </AppShell>
+         *
+         */
         <AppShell>{children}</AppShell>
       )}
 
@@ -63,7 +66,15 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
         <ChatProvider>
           <CartProvider>
             <IAPProvider>
-              <AppLayoutContent>{children}</AppLayoutContent>
+              {/*
+               *
+               * FIX: Move PHProvider here, so it's INSIDE
+               * UserDataProvider and CartProvider
+               *
+               */}
+              <PHProvider>
+                <AppLayoutContent>{children}</AppLayoutContent>
+              </PHProvider>
             </IAPProvider>
           </CartProvider>
         </ChatProvider>
@@ -71,7 +82,8 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
     </UserDataProvider>
   );
 };
-// --- END OF AppLayout ---
+
+// --- Logic moved from layout.tsx ends here ---
 
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
@@ -94,13 +106,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       {(isLoading && isMobileApp) ? (
         <SplashScreen />
       ) : (
-        // --- THIS IS THE CRITICAL CHANGE ---
-        // We are replacing <>{children}</> with this:
-        <PHProvider>
-          <AppLayout>{children}</AppLayout>
-        </PHProvider>
+        /*
+         *
+         * FIX: Remove PHProvider from here
+         *
+         */
+        <AppLayout>{children}</AppLayout>
       )}
-
       <Toaster position="top-right" />
       <div id="modal-root"></div>
     </>

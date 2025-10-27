@@ -2,12 +2,14 @@
 
 "use client";
 
-import React from 'react';
+
+import React, { useState, useEffect, useCallback } from 'react';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import { useUserData } from "@/contexts/UserDataContext";
 import Sidebar from '@/app/components/Sidebar';
 import NavBar from '@/app/components/Header';
 import CustomLoader from '../components/CustomLoader';
+import { useRouter } from "next/navigation";
 
 // This component will wrap all pages inside the /cookbook directory
 export default function CookbookLayout({
@@ -15,10 +17,31 @@ export default function CookbookLayout({
 }: {
   children: React.ReactNode
 }) {
-  const { loading: sessionLoading } = useSupabaseSession('/auth/login');
-  const { theme, toggleTheme, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt } = useUserData();
 
-  if (sessionLoading) {
+  const { userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
+  const { theme, toggleTheme, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt } = useUserData();
+  const router = useRouter();
+    const {
+      isLoading: isUserDataLoading,
+    } = useUserData();
+
+
+  useEffect(() => {
+  if (sessionLoading || isUserDataLoading) {
+    return;
+  }
+
+  if (!userId) {
+    router.replace('/auth/login');
+    return;
+  }
+  
+  // Add onboarding/sub checks if this page needs them
+  // ...
+
+}, [sessionLoading, isUserDataLoading, userId, router]);
+
+  if (sessionLoading || isUserDataLoading) {
     return <div className="flex items-center justify-center h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
   }
 

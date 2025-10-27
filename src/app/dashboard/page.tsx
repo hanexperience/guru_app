@@ -85,22 +85,30 @@ export default function Dashboard() {
     toggleTheme
   } = useUserData();
 
-useEffect(() => {
+// page.tsx
 
+  useEffect(() => {
+    // Wait for both session and user data to stop loading
     if (sessionLoading || isUserDataLoading) {
       return; 
     }
 
+    // --- ADD THIS BLOCK ---
+    // After loading, if there's no user ID, redirect to login.
+    if (!userId) {
+      console.log("Dashboard: No session. Redirecting to /auth/login.");
+      router.replace('/auth/login');
+      return; // Stop execution
+    }
+    // --- END OF FIX ---
 
+    // If we're here, we have a userId. Now check for onboarding.
     if (userId && !initialOnboardingComplete) {
       console.log("Dashboard: User not onboarded. Redirecting to /grocery-onboarding.");
       router.replace('/grocery-onboarding');
     }
     
-
-    
   }, [sessionLoading, isUserDataLoading, userId, initialOnboardingComplete, router]);
-
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);

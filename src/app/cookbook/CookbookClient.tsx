@@ -82,6 +82,9 @@ export default function CookbookPage() {
   // ✅ --- CALCULATE SUBSCRIPTION STATUS ---
   const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
   const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
+    const {
+      isLoading: isUserDataLoading,
+    } = useUserData();
 
   const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
@@ -154,18 +157,35 @@ export default function CookbookPage() {
   }, [userId, fetchAllCookbookData]);
 
 useEffect(() => {
-    if (sessionLoading) return; // Wait for data
+  // Assume you have `isUserDataLoading` and `userId` from your hooks
+  if (sessionLoading || isUserDataLoading) { // Also check isUserDataLoading
+    return; // Wait for data
+  }
 
-    if (!onboardingComplete) {
-      router.replace('/grocery-onboarding'); // or '/dashboard'
-      return;
-    }
-    
-    if (onboardingComplete && !isSubscriptionActive) {
-      toast.error("Your subscription is inactive.", { id: "sub-toast" });
-      router.replace('/dashboard');
-    }
-  }, [onboardingComplete, isSubscriptionActive, sessionLoading, router]);
+  // --- ADD THIS BLOCK ---
+  if (!userId) {
+    router.replace('/auth/login');
+    return;
+  }
+  // --- END FIX ---
+
+  if (!onboardingComplete) {
+    router.replace('/grocery-onboarding'); 
+    return;
+  }
+  
+  if (onboardingComplete && !isSubscriptionActive) {
+    toast.error("Your subscription is inactive.", { id: "sub-toast" });
+    router.replace('/dashboard');
+  }
+}, [
+  sessionLoading, 
+  isUserDataLoading, // Add this
+  userId, // Add this
+  onboardingComplete, 
+  isSubscriptionActive, 
+  router
+]);
 
   useEffect(() => {
     const searchTimeout = setTimeout(async () => {

@@ -427,17 +427,48 @@ const isCurrentlyProcessing = (count ?? 0) > 0;
   }, [pathname, isCreator]);
 
 
-  useEffect(() => {
+useEffect(() => {
     if (!userId) return;
     setIsSetupLoading(true);
     Promise.all([
       supabase.from('users').select('usual_shops, has_seen_groceries_tour').eq('user_id', userId).maybeSingle(),
       supabase.from('invoices').select('source').eq('user_id', userId),
     ]).then(([prefsData, invData]) => {
+      
+      // 1. Process invoice data FIRST
+      const invoices = invData.data || [];
+      const statusByStore = { woolworths: false, coles: false };
+      invoices.forEach(inv => {
+        if (inv.source === 'woolworths') statusByStore.woolworths = true;
+        if (inv.source === 'coles') statusByStore.coles = true;
+      });
+      
+      setInvoiceStatusByStore(statusByStore);
+      setTotalInvoices(invoices.length);
+
+      // 2. Process user preferences
       const userData = prefsData.data;
       if (userData) {
         setHasSeenGroceriesTour(!!userData.has_seen_groceries_tour);
-        if (userData.usual_shops && Array.isArray(userData.usual_shops)) {
+      }
+
+      // 3. NEW LOGIC: Set default vendors based on sync status first
+      const onlyWoolworthsSynced = statusByStore.woolworths && !statusByStore.coles;
+      const onlyColesSynced = statusByStore.coles && !statusByStore.woolworths;
+
+      if (onlyWoolworthsSynced) {
+        // If they've only synced Woolworths, default everything to Woolworths
+        setShopVendor('woolworths');
+        setSpecialsStore('woolworths');
+        setPredictedVendorFilter('woolworths');
+      } else if (onlyColesSynced) {
+        // If they've only synced Coles, default everything to Coles
+        setShopVendor('coles');
+        setSpecialsStore('coles');
+        setPredictedVendorFilter('coles');
+      } else {
+        // 4. FALLBACK: If both or neither are synced, use their preferences
+        if (userData && userData.usual_shops && Array.isArray(userData.usual_shops)) {
           const preferredShop = userData.usual_shops[0]?.toLowerCase();
           if (userData.usual_shops.length === 1 && (preferredShop === 'coles' || preferredShop === 'woolworths')) {
             setShopVendor(preferredShop as Vendor);
@@ -447,20 +478,9 @@ const isCurrentlyProcessing = (count ?? 0) > 0;
         }
       }
 
-      const invoices = invData.data || [];
-      const statusByStore = { woolworths: false, coles: false };
-
-      invoices.forEach(inv => {
-        if (inv.source === 'woolworths') statusByStore.woolworths = true;
-        if (inv.source === 'coles') statusByStore.coles = true;
-      });
-
-      setInvoiceStatusByStore(statusByStore);
-      setTotalInvoices(invoices.length);
     }).catch(err => console.error("Error checking setup:", err))
       .finally(() => setIsSetupLoading(false));
   }, [userId]);
-
 
 
   useEffect(() => {
@@ -1255,17 +1275,22 @@ const shouldShowPrompt =
     return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
   };
 
-  useEffect(() => {
-    // This effect ensures the user has completed onboarding and has an active subscription.
-    // It runs when the component mounts and whenever the user's session/context data loads.
-    if (sessionLoading || isUserDataLoading || !userId) {
-      // Wait until all necessary data is loaded before running checks.
-      return;
-    }
+useEffect(() => {
+  // 1. Wait until all loading is done.
+  if (sessionLoading || isUserDataLoading) {
+    return;
+  }
 
-    const verifyUserStatus = async () => {
+  // 2. AFTER loading, check for a user.
+  if (!userId) {
+    router.replace('/auth/login');
+    return;
+  }
+
+  // 3. Now that we have a user, verify their status.
+  const verifyUserStatus = async () => {
     try {
-      // Fetch the LATEST user status directly from the database to avoid stale context state.
+      // Fetching fresh data here is great, keep doing this.
       const { data: userData, error } = await supabase
         .from('users')
         .select('onboarding_complete, subscription_status, trial_ends_at')
@@ -1274,14 +1299,14 @@ const shouldShowPrompt =
 
       if (error) throw error;
 
-      // 1. Onboarding Check
+      // Check 3a: Onboarding
       if (!userData?.onboarding_complete) {
         toast.error("Please complete onboarding first.", { id: "onboarding-toast" });
         router.replace('/verifying-setup');
         return;
       }
 
-      // 2. Subscription Check
+      // Check 3b: Subscription
       const trialStillActive = userData.subscription_status === 'trialing' && userData.trial_ends_at && moment(userData.trial_ends_at).isAfter(moment());
       const isSubActive = userData.subscription_status === 'active' || trialStillActive;
 
@@ -1292,11 +1317,10 @@ const shouldShowPrompt =
     } catch (err) {
       console.error("Error verifying user status:", err);
       toast.error("Could not verify your account status.", { id: "status-toast" });
-      router.replace('/dashboard'); // Fallback redirect on error
+      router.replace('/dashboard'); 
     }
   };
 
-  // Run the subscription check.
   verifyUserStatus();
 
 }, [

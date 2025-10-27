@@ -31,6 +31,7 @@ import { API_URL } from '@/lib/config';
 import CustomLoader from '../components/CustomLoader';
 import moment from "moment";
 import toast from 'react-hot-toast'; 
+import { useUserData } from "@/contexts/UserDataContext";
 
 // --- Data Interfaces ---
 interface InvoiceItem {
@@ -426,7 +427,7 @@ const WrapUpDetailModal = ({ isOpen, onClose, data }: { isOpen: boolean; onClose
 
 // --- Main Component ---
 export default function JourneyPage() {
-  const { userId, session, loading: sessionLoading } = useSupabaseSession();
+  const { userId, session, loading: sessionLoading, } = useSupabaseSession();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const pathname = usePathname(); 
   const [pastWrapUps, setPastWrapUps] = useState<PastWrapUp[]>([]);
@@ -443,6 +444,10 @@ export default function JourneyPage() {
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const router = useRouter(); // Already imported
   const [pageTitle, setPageTitle] = useState('Dashboard');
+    const {
+      isLoading: isUserDataLoading,
+    } = useUserData();
+
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
     setTheme(savedTheme);
@@ -566,7 +571,22 @@ const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(t
     );
   };
   
-  if (sessionLoading) {
+  useEffect(() => {
+  if (sessionLoading || isUserDataLoading) {
+    return;
+  }
+
+  if (!userId) {
+    router.replace('/auth/login');
+    return;
+  }
+  
+  // Add onboarding/sub checks if this page needs them
+  // ...
+
+}, [sessionLoading, isUserDataLoading, userId, router]);
+
+ if (sessionLoading || isUserDataLoading) {
       return (
         <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
           <CustomLoader className="mr-3" size={48} speed="fast" />
