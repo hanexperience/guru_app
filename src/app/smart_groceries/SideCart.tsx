@@ -559,55 +559,59 @@ const handleUpgradeClick = async () => {
     setShowUpgradePopup(false);
     setIsRedirecting(true);
 
-    const returnUrl = `https://enjoycovered.com/payment-return`;
+    // --- NOTE: returnUrl is now defined *inside* each platform's logic ---
 
     try {
         if (isIOS) {
+            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
             const purchaseSuccess = await purchasePremium();
             if (!purchaseSuccess) {
-                localStorage.removeItem('isCheckingPayment');
+                localStorage.removeItem('isCheckingPayment');
                 throw new Error("Purchase was cancelled or failed.");
             }
+            // If successful, the IAP listener will handle toasts/redirects.
             setIsShowingCheckoutLoader(false);
             setIsRedirecting(false);
 
-          } else if (isAndroid) {
-                      // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
-                      
-                      let pageLoadedListener: any = null;
-                      let finishedListener: any = null;
+        } else if (isAndroid) {
+            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
+            
+            // ✅ Set Android-specific returnUrl
+            const returnUrl = `https://enjoycovered.com/payment-return`;
 
-                      const cleanupListeners = () => {
-                        if (pageLoadedListener) pageLoadedListener.remove();
-                        if (finishedListener) finishedListener.remove();
-                      };
-                      
-                      pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
+            let pageLoadedListener: any = null;
+            let finishedListener: any = null;
 
-                        if (info.url.startsWith(returnUrl)) {
-                          cleanupListeners(); 
-                      
-                          const url = new URL(info.url);
-                          if (url.searchParams.get('session_id')) {
-                             toast.success('Purchase successful! Verifying...');
-                             localStorage.setItem('isCheckingPayment', 'true');
-                          } else {
-                             toast.error('Purchase was cancelled.');
-                             localStorage.removeItem('isCheckingPayment');
-                           }
-                        Browser.close();
-                        }
-                      });
+            const cleanupListeners = () => {
+                if (pageLoadedListener) pageLoadedListener.remove();
+                if (finishedListener) finishedListener.remove();
+            };
+            
+            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
+                console.log('In-app browser loaded URL:', info.url);
 
-                      finishedListener = await Browser.addListener('browserFinished', () => {
-                         // User closed the browser manually
-                         cleanupListeners();
-                         // --- 4. ADD THIS LINE (on manual close) ---
-                         localStorage.removeItem('isCheckingPayment');
-                         setIsShowingCheckoutLoader(false);
-                         setIsRedirecting(false);
-                      });
+                if (info.url.startsWith(returnUrl)) {
+                    cleanupListeners(); 
+                
+                    const url = new URL(info.url);
+                    if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
+                        toast.success('Purchase successful! Verifying...');
+                        localStorage.setItem('isCheckingPayment', 'true');
+                    } else {
+                        toast.error('Purchase was cancelled.');
+                        localStorage.removeItem('isCheckingPayment');
+                    }
+                    Browser.close();
+                }
+            });
 
+            finishedListener = await Browser.addListener('browserFinished', () => {
+                // User closed the browser manually
+                cleanupListeners();
+                localStorage.removeItem('isCheckingPayment');
+               setIsShowingCheckoutLoader(false);
+                setIsRedirecting(false);
+            });
 
             // Now, get the Stripe session
             const stripe = await getStripe();
@@ -618,48 +622,51 @@ const handleUpgradeClick = async () => {
             const response = await fetch(`${API_URL}/create-checkout-session`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }),
+                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /payment-return URL
             });
             
             const data = await response.json();
             if (response.ok && data.url) {
-
                 await Browser.open({ url: data.url });
                 // The listeners will handle closing the loader
             } else {
                 // If this fails, clean up listeners and throw
-                cleanupListeners();
+               cleanupListeners();
                 throw new Error(data.error || 'Failed to create a checkout session.');
             }
         
         } else {
             // --- 3. WEB FLOW (Stripe Redirect) ---
+
+           // ✅ Set Web-specific returnUrl
+            const returnUrl = `https://enjoycovered.com/dashboard`;
+
             const stripe = await getStripe();
             if (!stripe) throw new Error("Payment service failed to load.");
             const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-             if (sessionError || !session) throw new Error("User not authenticated.");
+             if (sessionError || !session) throw new Error("User not authenticated.");
 
             const response = await fetch(`${API_URL}/create-checkout-session`, {
-                method: 'POST',
+               method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }),
+                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /dashboard URL
             });
             
-             const data = await response.json();
-            if (response.ok && data.url) {
-
+             const data = await response.json();
+           if (response.ok && data.url) {
+                // Web redirect will trigger UserDataContext to reload on the dashboard
                 window.location.href = data.url;
-           } else {
+           } else {
                 throw new Error(data.error || 'Failed to create a checkout session.');
-            }
+         }
         }
     } catch (error: any) {
-  
-        localStorage.removeItem('isCheckingPayment');
+        // This is the safety net for all flows
+        localStorage.removeItem('isCheckingPayment');
         console.error("handleUpgradeClick Error:", error.message);
         if (!error.message.includes("cancelled")) {
           toast.error(`Failed to start subscription: ${error.message}`);
-       }
+       }
         // If an error happens, hide the loader and reset state
         setIsShowingCheckoutLoader(false);
         setIsRedirecting(false);
