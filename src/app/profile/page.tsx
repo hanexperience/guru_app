@@ -138,7 +138,7 @@ const DetailedProfileForm = ({ formData, setFormData, handleMultiSelectToggle })
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { session, userId } = useSupabaseSession();
+  const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
   
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -164,6 +164,7 @@ export default function ProfilePage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [subscriptionProvider, setSubscriptionProvider] = useState<string | null>(null);
 
+  
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
     setTheme(savedTheme);
@@ -174,43 +175,59 @@ export default function ProfilePage() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
-  useEffect(() => {
-    if (userId) {
-      const fetchProfile = async () => {
-        setLoading(true);
-        const { data, error } = await supabase
-          .from("users")
-          .select("user_nickname, avatar_url, location, bio, specials_importance, usual_shops, food_waste_frequency, dietary_needs, subscription_status, trial_ends_at, subscription_provider")
-          .eq("user_id", userId)
-          .single();
-
-        if (data) {
-          setFormData({
-            user_nickname: data.user_nickname || "",
-            avatar_url: data.avatar_url || "",
-            bio:data.bio || "",
-            location: data.location || "",
-            specials_importance: data.specials_importance || "",
-            usual_shops: data.usual_shops || [],
-            food_waste_frequency: data.food_waste_frequency || "",
-            dietary_needs: data.dietary_needs || [] 
-          });
-          setSubscriptionStatus(data.subscription_status);
-          setTrialEndsAt(data.trial_ends_at);
-          setSubscriptionProvider(data.subscription_provider);
-        }
-        
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user?.app_metadata?.provider === 'google' || user?.app_metadata?.provider === 'facebook') {
-            setIsSocialLogin(true);
-        }
-
-        setLoading(false);
-      };
-      fetchProfile();
+useEffect(() => {
+    // 1. Wait for the session to finish loading
+    if (sessionLoading) {
+      return; 
     }
-  }, [userId]);
 
+    // 2. AFTER loading, check if a user exists
+    if (!userId) {
+      // 2a. No user, redirect to login
+      router.replace('/auth/login');
+      return;
+    }
+
+    // 2b. User exists, fetch their profile
+    const fetchProfile = async () => {
+      // setLoading(true) is already the default, but this
+      // ensures it's set if we ever re-trigger this effect.
+      setLoading(true); 
+      
+      const { data, error } = await supabase
+        .from("users")
+        .select("user_nickname, avatar_url, location, bio, specials_importance, usual_shops, food_waste_frequency, dietary_needs, subscription_status, trial_ends_at, subscription_provider")
+        .eq("user_id", userId)
+        .single();
+
+      if (data) {
+        setFormData({
+          user_nickname: data.user_nickname || "",
+          avatar_url: data.avatar_url || "",
+          bio:data.bio || "",
+          location: data.location || "",
+          specials_importance: data.specials_importance || "",
+          usual_shops: data.usual_shops || [],
+          food_waste_frequency: data.food_waste_frequency || "",
+          dietary_needs: data.dietary_needs || [] 
+        });
+        setSubscriptionStatus(data.subscription_status);
+        setTrialEndsAt(data.trial_ends_at);
+        setSubscriptionProvider(data.subscription_provider);
+      }
+      
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.app_metadata?.provider === 'google' || user?.app_metadata?.provider === 'facebook') {
+          setIsSocialLogin(true);
+      }
+
+      setLoading(false); // Profile is loaded, hide the loader
+    };
+
+    fetchProfile();
+
+  }, [userId, sessionLoading, router]);
+  
   const handleChange = (key, value) => {
     setFormData(prev => ({ ...prev, [key]: value }));
   };
