@@ -2,7 +2,8 @@
 
 'use client'
 
-import { useState, useEffect, FormEvent } from 'react';
+// 🎨 MODIFIED: Import React
+import React, { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient'; 
 import AnimatedLogo from '@/components/AnimatedLogo';
@@ -24,9 +25,9 @@ export default function SignUpPage() {
     setLoading(true);
     setMessage(null);
 
-const redirectUrl = isMobileApp
-    ? 'com.covered.app://auth/callback' 
-    : `${window.location.origin}/auth/callback`;
+    const redirectUrl = isMobileApp
+        ? 'com.covered.app://auth/callback' 
+        : `${window.location.origin}/auth/callback`;
     await supabase.auth.signInWithOAuth({
       provider,
       options: {
@@ -36,14 +37,13 @@ const redirectUrl = isMobileApp
   };
 
   const handleSignUp = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); // Prevent page reload on form submission
-
+    event.preventDefault();
     setMessage(null);
     setLoading(true);
 
-const redirectUrl = isMobileApp
-    ? 'com.covered.app://auth/callback' 
-    : `${window.location.origin}/auth/callback`;
+    const redirectUrl = isMobileApp
+        ? 'com.covered.app://auth/callback' 
+        : `${window.location.origin}/auth/callback`;
 
     const { error } = await supabase.auth.signUp({
       email,
@@ -61,28 +61,28 @@ const redirectUrl = isMobileApp
     }
   };
 
-  // Mobile-first layout
-if (isMobileApp) {
+  // 🎨 MODIFIED: Removed the 'if (isMobileApp)' check and
+  // now return both layouts wrapped in a React.Fragment
   return (
-    <div 
-        // 🎨 UPDATED: Gradient background colors 
-                className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col"
-    >
-      {/* Top section with logo and branding */}
-      <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
-         <div className="w-40 h-40 mb-4">
-          <AnimatedLogo />
+    <React.Fragment>
+      {/* --- MOBILE LAYOUT --- */}
+      {/* 🎨 ADDED: 'md:hidden' to show this only on mobile devices */}
+      <div 
+        className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col md:hidden"
+      >
+        {/* Top section with logo and branding */}
+        <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
+          <div className="w-40 h-40 mb-4">
+            <AnimatedLogo />
+          </div>
+          <h1 className="text-3xl font-bold text-white mb-2">
+            Get 
+            <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
+          </h1>
+          <p className="text-[#e6f8f2] text-center text-lg">
+            Save money to enrich your life.
+          </p>
         </div>
-        <h1 className="text-3xl font-bold text-white mb-2">
-          Get 
-          {/* 🎨 UPDATED: Text accent color */}
-          <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
-        </h1>
-        {/* 🎨 UPDATED: Text accent color */}
-        <p className="text-[#e6f8f2] text-center text-lg">
-          Save money to enrich your life.
-        </p>
-      </div>
 
         {/* Bottom form section */}
         <div className="bg-white rounded-t-3xl px-6 py-8 min-h-[65vh]">
@@ -90,16 +90,15 @@ if (isMobileApp) {
             Start Your Journey
           </h2>
 
-<form onSubmit={handleSignUp} className="space-y-4">
+          <form onSubmit={handleSignUp} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="email-mobile" className="block text-sm font-medium text-gray-700 mb-2">
                 Email Address
               </label>
               <input 
-                id="email" 
+                id="email-mobile" 
                 type="email" 
                 placeholder="Enter your email" 
-                // 🎨 UPDATED: Focus ring color
                 className="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#10b981] focus:border-transparent text-base"
                 value={email} 
                 onChange={e => setEmail(e.target.value)} 
@@ -107,14 +106,13 @@ if (isMobileApp) {
             </div>
             
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="password-mobile" className="block text-sm font-medium text-gray-700 mb-2">
                 Password
               </label>
               <input 
-                id="password" 
+                id="password-mobile" 
                 type="password" 
                 placeholder="Create a secure password" 
-                // 🎨 UPDATED: Focus ring color
                 className="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#10b981] focus:border-transparent text-base"
                 value={password} 
                 onChange={e => setPassword(e.target.value)} 
@@ -127,13 +125,11 @@ if (isMobileApp) {
             <button 
               type="submit"
               disabled={loading} 
-              // 🎨 UPDATED: Button colors and hover color
               className="w-full py-4 bg-[#10b981] text-white rounded-xl hover:bg-[#0e9c6f] transition shadow-lg font-semibold text-base mt-6 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Creating Account...' : 'Create Account'}
             </button>
 
-            {/* --- NEW PLACEMENT AND STYLING --- */}
             {message && (
               <div className={`
                 mt-4 p-4 rounded-xl text-center font-medium
@@ -149,7 +145,6 @@ if (isMobileApp) {
                 )}
               </div>
             )}
-            {/* --- END NEW BLOCK --- */}
           </form>
 
           <div className="relative my-6">
@@ -161,9 +156,8 @@ if (isMobileApp) {
             </div>
           </div>
           
-          {/* Social login buttons remain grayscale/social color for brand consistency */}
-          <div className="space-y-3">
-            {/* <button 
+         {/* <div className="space-y-3">
+            <button 
               type="button"
               onClick={() => handleSocialLogin('google')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium"
@@ -177,8 +171,8 @@ if (isMobileApp) {
                 </svg>
               </div>
               Continue with Google
-            </button> */}
-            {/* <button 
+            </button>
+            <button 
               type="button"
               onClick={() => handleSocialLogin('facebook')} 
               className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium"
@@ -189,38 +183,14 @@ if (isMobileApp) {
                 </svg>
               </div>
               Continue with Facebook
-            </button> */}
-           {/*  <button 
-              type="button"
-              onClick={() => handleSocialLogin('apple')} 
-              className="w-full flex items-center justify-center gap-3 py-4 border border-gray-800 bg-black text-white rounded-xl hover:bg-gray-800 transition text-base font-medium"
-            >
-              <div className="w-5 h-5">
-                <svg viewBox="0 0 24 24" className="w-full h-full fill-white">
-                  <path d="M19.35,14.35c-1.3,0-2.43,0.8-3.23,1.9c-0.43,0.59-0.8,1.29-1.04,2.05c-0.1,0.31-0.19,0.63-0.26,0.96 c-0.28,1.23-0.07,2.53,0.6,3.65c0.88,1.45,2.3,2.55,4.13,2.55c0.2,0,0.39-0.02,0.58-0.05c1.7-0.23,3.12-1.3,3.88-2.6 c-1.48-0.9-2.4-2.58-2.4-4.45C21.58,15.86,20.59,14.35,19.35,14.35z M12.63,0.18C10.13,0.04,7.23,1.54,5.6,3.83 C3.8,6.38,3.54,9.87,5.2,12.3c1.53,2.24,4.1,3.7,6.5,3.78c0.2,0.01,0.4-0.01,0.59-0.02c2.2-0.15,4.39-1.63,5.85-3.5 c-0.04-0.02-0.08-0.04-0.12-0.07c-1.8-1.2-2.93-3.2-2.93-5.45C15.19,4.01,13.89,0.32,12.63,0.18z" />
-                </svg>
-              </div>
-              Continue with Apple
-            </button>*/}
-          </div>
-
-          {message && (
-            <div className={`mt-6 p-4 rounded-xl text-sm text-center font-medium ${
-              message.includes('Check') 
-                // 🎨 UPDATED: Success message background/text/border color
-                ? 'bg-[#e6f8f2] text-[#0e9c6f] border border-[#2fd29c]'
-                : 'bg-red-50 text-red-800 border border-red-200'
-            }`}>
-              {message}
-            </div>
-          )}
+            </button>
+          </div>*/}
 
           <div className="mt-8 text-center">
             <p className="text-gray-600 text-base">
               Already have an account?{' '}
               <Link 
                 href="/auth/login" 
-                // 🎨 UPDATED: Link color and hover color
                 className="text-[#10b981] font-semibold hover:text-[#0e9c6f]"
               >
                 Log in
@@ -232,12 +202,10 @@ if (isMobileApp) {
           <div className="mt-6 text-center">
             <p className="text-xs text-gray-500 leading-relaxed">
               By creating an account, you agree to our{' '}
-              {/* 🎨 UPDATED: Link color */}
               <Link href="/terms" className="text-[#10b981] hover:underline">
                 Terms of Service
               </Link>{' '}
               and{' '}
-              {/* 🎨 UPDATED: Link color */}
               <Link href="/privacy" className="text-[#10b981] hover:underline">
                 Privacy Policy
               </Link>
@@ -245,106 +213,95 @@ if (isMobileApp) {
           </div>
         </div>
       </div>
-    );
-  }
 
-  // Desktop layout
-  return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-4xl flex rounded-2xl shadow-2xl overflow-hidden bg-white">
-        
-        {/* LEFT (BRANDING) PANEL */}
-        <div 
-            // 🎨 UPDATED: Gradient background colors 
-          className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white p-12"
-        >
-          <div className="w-48 h-48 mb-2"> 
-            <AnimatedLogo />
-          </div>
-          <h1 className="text-4xl font-bold">
-            Get
-            {/* 🎨 UPDATED: Text accent color */}
-            <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
-          </h1>
-          {/* 🎨 UPDATED: Text accent color */}
-          <p className="mt-2 text-[#e6f8f2] text-center">
-            Save money to enrich your life.
-          </p>
-        </div>
-
-        {/* RIGHT (FORM) PANEL */}
-        <div className="w-full md:w-1/2 p-6 sm:p-8">
-          <div className="md:hidden flex justify-center mb-4">
-            <div className="w-24 h-24"><AnimatedLogo /></div>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-center text-gray-800 mb-6">
-            Start Your Journey
-          </h2>
-
-<form onSubmit={handleSignUp} className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              {/* 🎨 UPDATED: Focus ring color */}
-              <input id="email" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={email} onChange={e => setEmail(e.target.value)} />
+      {/* --- DESKTOP LAYOUT --- */}
+      {/* 🎨 ADDED: 'hidden md:flex' to show this only on desktop */}
+      <div className="min-h-screen bg-gray-50 hidden md:flex items-center justify-center p-4">
+        <div className="w-full max-w-4xl flex rounded-2xl shadow-2xl overflow-hidden bg-white">
+          
+          {/* LEFT (BRANDING) PANEL */}
+          <div 
+            className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white p-12"
+          >
+            <div className="w-48 h-48 mb-2"> 
+              <AnimatedLogo />
             </div>
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              {/* 🎨 UPDATED: Focus ring color */}
-              <input id="password" type="password" placeholder="Create a password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={password} onChange={e => setPassword(e.target.value)} />
-            </div>
-            <button 
-                type="submit" 
-                disabled={loading} 
-                // 🎨 UPDATED: Button colors and hover color
-                className="w-full py-3 bg-[#24de75] text-white rounded-lg hover:bg-[#169e52] transition shadow-md font-medium mt-2 disabled:opacity-50"
-            >
-              {loading ? 'Signing up…' : 'Create Account'}
-            </button>
-
-            {/* --- NEW PLACEMENT AND STYLING --- */}
-            {message && (
-              <div className={`
-                mt-4 p-4 rounded-lg text-center font-medium
-                ${
-                  message.includes('Check') 
-                    ? 'bg-[#e6f8f2] text-[#0e9c6f] border border-[#2fd29c] text-base'
-                    : 'bg-red-100 text-red-800 text-base'
-                }
-              `}>
-                <p>{message}</p>
-                {message.includes('Check') && (
-                  <p className="text-sm font-normal mt-1">Check spam, just in case!</p>
-                )}
-              </div>
-            )}
-            {/* --- END NEW BLOCK --- */}
-          </form>
-
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-300" /></div>
-            <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-gray-500">Or</span></div>
-          </div>
-          {/* Social login buttons remain grayscale/social color for brand consistency */}
-          <div className="space-y-3">
-            {/* <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Google</button> */}
-            {/* <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Facebook</button> */}
-           {/*<button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-800 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm">Sign up with Apple</button> */}
-          </div>
-
-          <div className="mt-6 text-center text-sm">
-            <p className="text-gray-600">
-              Already have an account?{' '}
-              <Link 
-                href="/auth/login" 
-                // 🎨 UPDATED: Link color and hover color
-                className="text-[#10b981] font-medium hover:text-[#0e9c6f]"
-              >
-                Log in
-              </Link>
+            <h1 className="text-4xl font-bold">
+              Get
+              <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
+            </h1>
+            <p className="mt-2 text-[#e6f8f2] text-center">
+              Save money to enrich your life.
             </p>
+          </div>
+
+          {/* RIGHT (FORM) PANEL */}
+          <div className="w-full md:w-1/2 p-6 sm:p-8">
+            <div className="md:hidden flex justify-center mb-4">
+              <div className="w-24 h-24"><AnimatedLogo /></div>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-center text-gray-800 mb-6">
+              Start Your Journey
+            </h2>
+
+            <form onSubmit={handleSignUp} className="space-y-4">
+              <div>
+                <label htmlFor="email-desktop" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <input id="email-desktop" type="email" placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={email} onChange={e => setEmail(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="password-desktop" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                <input id="password-desktop" type="password" placeholder="Create a password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={password} onChange={e => setPassword(e.targe.value)} />
+              </div>
+              <button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="w-full py-3 bg-[#24de75] text-white rounded-lg hover:bg-[#169e52] transition shadow-md font-medium mt-2 disabled:opacity-50"
+              >
+                {loading ? 'Signing up…' : 'Create Account'}
+              </button>
+
+              {message && (
+                <div className={`
+                  mt-4 p-4 rounded-lg text-center font-medium
+                  ${
+                    message.includes('Check') 
+                      ? 'bg-[#e6f8f2] text-[#0e9c6f] border border-[#2fd29c] text-base'
+                      : 'bg-red-100 text-red-800 text-base'
+                  }
+                `}>
+                  <p>{message}</p>
+                  {message.includes('Check') && (
+                    <p className="text-sm font-normal mt-1">Check spam, just in case!</p>
+                  )}
+                </div>
+              )}
+            </form>
+
+            <div className="relative my-4">
+              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-300" /></div>
+              <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-gray-500">Or</span></div>
+            </div>
+            
+            <div className="space-y-3">
+              <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Google</button>
+              <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Sign up with Facebook</button>
+            </div>
+
+            <div className="mt-6 text-center text-sm">
+              <p className="text-gray-600">
+                Already have an account?{' '}
+                <Link 
+                  href="/auth/login" 
+                  className="text-[#10b981] font-medium hover:text-[#0e9c6f]"
+                >
+                  Log in
+                </Link>
+              </p>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </React.Fragment>
   );
 }

@@ -3,7 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SupabaseProvider from './supabase-provider';
 import ClientLayout from './ClientLayout';
-import HandleAuthError from './HandleAuthError'; // 👈 1. ADD THIS IMPORT
+import HandleAuthError from './HandleAuthError';
+import { Suspense } from 'react'; // 👈 1. IMPORT Suspense
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,10 +30,11 @@ export default function RootLayout({
         />
       </head>
       <body className={`... antialiased h-full m-0 p-0`}>
-        {/* This component will now check every page load for the error 
-          and redirect to /login if it finds it.
-        */}
-        <HandleAuthError /> {/* 👈 2. ADD THIS COMPONENT HERE */}
+        
+        {/* 👇 2. WRAP your component in <Suspense> */}
+        <Suspense fallback={null}>
+          <HandleAuthError />
+        </Suspense>
         
         <SupabaseProvider>
           <ClientLayout>{children}</ClientLayout>
