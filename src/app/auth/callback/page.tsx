@@ -126,7 +126,7 @@ export default function CallbackPage() {
   // --- 🎨 RENDER LOGIC (UPDATED) 🎨 ---
 
   // Render PKCE error (if it exists)
-  if (pkceError) {
+if (pkceError) {
     // This layout mimics your signup/login pages for a seamless brand experience
     return (
       <div 
@@ -150,12 +150,19 @@ export default function CallbackPage() {
         {/* Bottom error section */}
         <div className="bg-white rounded-t-3xl px-6 py-8 min-h-[60vh] flex flex-col justify-center text-center">
           <h2 className="text-2xl font-bold text-gray-800 mb-4">
-            Verification Error
+            Almost There!
           </h2>
           
-          {/* Branded error message box */}
-          <div className="bg-red-50 text-red-800 border border-red-200 text-base p-4 rounded-xl mb-6">
-            <p>{pkceError}</p>
+          {/* --- 🎨 NEW FRIENDLIER MESSAGE 🎨 ---
+            This message is less scary and gives a clear, simple action.
+          */}
+          <div className="bg-blue-50 text-blue-800 border border-blue-200 text-base p-4 rounded-xl mb-6">
+            <p>
+              This link doesn't work in in-app browsers.
+            </p>
+            <p className="font-medium mt-2">
+              The easiest way to continue is to simply log in with the email and password you just created.
+            </p>
           </div>
 
           <a
@@ -167,14 +174,12 @@ export default function CallbackPage() {
           >
             Go to Login Page
           </a>
-          <p className="mt-4 text-sm text-gray-600">
-            You may need to log in manually.
-          </p>
         </div>
       </div>
     );
   }
 
+  
   // Render Mobile App loader (no change)
   if (isMobileApp === true) {
     return (

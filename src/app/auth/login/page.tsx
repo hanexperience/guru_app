@@ -4,7 +4,7 @@
 export const dynamic = 'force-static';
 
 import { useState, useEffect, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import AnimatedLogo from '@/components/AnimatedLogo';
 import Link from 'next/link';
@@ -22,6 +22,14 @@ export default function LoginPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loginMethod, setLoginMethod] = useState('password');
+  const searchParams = useSearchParams();
+  
+  useEffect(() => {
+    const error = searchParams.get('error');
+    if (error === 'invalid_link') {
+      setMessage("That verification link has expired. Please log in with your email and password.");
+    }
+  }, [searchParams]);
 
   const handleSocialLogin = async (provider: Provider) => {
     setLoading(true);

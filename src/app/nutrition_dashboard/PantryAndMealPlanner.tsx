@@ -907,8 +907,7 @@ const handleUpgradeNowClick = async () => {
 
   const MobileLayout = () => (
       <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
-          <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm">
-              <div className="flex justify-around rounded-lg bg-gray-200/50 p-1">
+        <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm mt-4">              <div className="flex justify-around rounded-lg bg-gray-200/50 p-1">
                   {mobileTabs.map(tab => {
                       const Icon = tab.icon;
                       const isActive = activeTab === tab.id;
