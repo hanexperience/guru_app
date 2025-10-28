@@ -15,11 +15,10 @@
     "cap:sync:android": "npx cap sync android && node scripts/exclude-revenuecat.js"
   },
   "dependencies": {
-    "@awesome-cordova-plugins/core": "^8.1.0",
-    "@awesome-cordova-plugins/in-app-browser": "^8.1.0",
     "@capacitor/android": "^7.4.3",
     "@capacitor/app": "^7.0.0",
-    "@capacitor/browser": "^7.0.0",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/browser": "^7.0.2",
     "@capacitor/cli": "^7.4.3",
     "@capacitor/core": "^7.4.3",
     "@capacitor/ios": "^7.0.0",
@@ -38,7 +37,6 @@
     "@uidotdev/usehooks": "^2.4.1",
     "autoprefixer": "^10.4.20",
     "axios": "^1.7.9",
-    "cordova-plugin-inappbrowser": "^6.0.0",
     "date-fns": "^4.1.0",
     "ESlint": "npm:eslint@^9.27.0",
     "framer-motion": "^12.4.7",
@@ -52,6 +50,7 @@
     "next-themes": "^0.4.4",
     "papaparse": "^5.5.3",
     "puppeteer": "^24.10.2",
+    "radix-ui": "^1.4.3",
     "react": "^19.0.0",
     "react-calendar": "^5.1.0",
     "react-confetti": "^6.4.0",
@@ -80,6 +79,7 @@
     "globals": "^16.2.0",
     "node-fetch": "^3.3.2",
     "postcss": "^8.5.1",
+    "supabase": "^2.53.6",
     "tailwindcss": "^3.4.17",
     "ts-node": "^10.9.2",
     "typescript": "^5"
