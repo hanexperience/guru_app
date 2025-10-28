@@ -5,12 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 // We still need useSupabase to get the session state updated by the provider
 import { useSupabase } from '@/app/supabase-provider';
-import CustomLoader from '@/components/CustomLoader';
+import CustomLoader from '../../components/CustomLoader';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
 // Import branding components for the error page
 import AnimatedLogo from '@/components/AnimatedLogo';
-import GradientText from '@/components/GradientText';
+import GradientText from '../../components/GradientText';
 
 // Helper function to detect problematic iOS in-app browsers
 function isIOSInAppBrowser(): boolean {
