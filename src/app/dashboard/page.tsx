@@ -423,7 +423,7 @@ const isTrialActive = () => {
         trialEndsAt={trialEndsAt}
         title={pageTitle} 
       />
-      <div className="flex h-screen pt-8">
+      <div className="flex h-screen pt-12">
         <div className="hidden lg:block">
           <Sidebar
             theme={theme}

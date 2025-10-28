@@ -374,7 +374,8 @@ export default function EnhancedControls({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: index * 0.1 }}
-                        className={`group relative overflow-hidden w-full p-4 transition-all duration-300 transform active:scale-95 bg-gradient-to-br ${card.gradient} rounded-2xl shadow-lg hover:shadow-2xl border border-white/20`}
+                        // --- FIX 2: Added h-full ---
+                        className={`group relative overflow-hidden w-full p-4 h-full transition-all duration-300 transform active:scale-95 bg-gradient-to-br ${card.gradient} rounded-2xl shadow-lg hover:shadow-2xl border border-white/20`}
                       >
                         <div className="absolute inset-0 opacity-10">
                           <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/30 via-transparent to-transparent"></div>
@@ -420,7 +421,7 @@ export default function EnhancedControls({
               <div className={`relative overflow-hidden bg-gradient-to-br ${activeCardData.gradient}`}>
                 <button
                   onClick={() => { setActiveView(null); setViewMode(null); }}
-                  className="relative w-full p-4 text-left flex items-center gap-4 text-white transition-all duration-200 hover:bg-white/10 active:bg-white/20"
+                      className="relative w-full px-4 pb-4 pt-6 text-left flex items-center gap-4 text-white transition-all duration-200 hover:bg-white/10 active:bg-white/20"
                 >
                   <div className="p-2 rounded-xl bg-white/20 backdrop-blur-sm">
                     <ChevronRight size={20} className="transform rotate-180 text-white drop-shadow-lg" />
@@ -550,11 +551,13 @@ export default function EnhancedControls({
                             <h4 className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>Browse Categories</h4>
                             <div className="space-y-2">
                               <select 
+                                // --- FIX 1B: Set value to "" if null ---
                                 value={selectedDepartmentId ?? ""} 
                                 onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                                className={`p-3 border-2 rounded-xl text-sm ...`}
+                                className={`w-full p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
                               >
-                                <option value="" disabled>Choose Category...</option>
+                                {/* --- FIX 1B: Changed text --- */}
+                                <option value="">All Categories</option>
                                 {departments.map(dept => (
                                   <option key={dept.id} value={dept.id}>{dept.name}</option>
                                 ))}
@@ -731,7 +734,8 @@ return (
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
-                  className={`group relative overflow-hidden rounded-xl transition-all duration-300 transform focus:outline-none focus:ring-1 focus:ring-offset-1 ${
+                  // --- FIX 2: Added h-full ---
+                  className={`group relative overflow-hidden rounded-xl h-full transition-all duration-300 transform focus:outline-none focus:ring-1 focus:ring-offset-1 ${
                     isActive
                       ? `scale-105 shadow-lg ${card.glowColor} bg-gradient-to-br ${card.gradient} focus:ring-white/50`
                       : `hover:scale-102 shadow-md hover:shadow-lg ${isDark ? 'bg-gradient-to-br from-gray-750 to-gray-700 hover:from-gray-700 hover:to-gray-650 focus:ring-gray-500/50' : 'bg-gradient-to-br from-gray-50 to-gray-100 hover:from-gray-100 hover:to-gray-150 focus:ring-gray-300/50'}`
@@ -871,11 +875,13 @@ return (
               />
               <div className={`p-6 border-t flex flex-col lg:flex-row flex-wrap items-start lg:items-center gap-4 ${isDark ? 'border-gray-700 bg-gray-800/50' : 'bg-gray-50/50 border-gray-200'}`}>
                     <select 
+                      // --- FIX 1B: Set value to "" if null ---
                       value={selectedDepartmentId ?? ""} 
                       onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                      className={`p-3 border-2 rounded-xl text-sm ...`}
+                      className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-emerald-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                     >
-                      <option value="" disabled>Choose Category...</option>
+                      {/* --- FIX 1B: Changed text --- */}
+                      <option value="">All Categories</option>
                       {departments.map(dept => (
                         <option key={dept.id} value={dept.id}>{dept.name}</option>
                       ))}
@@ -1040,3 +1046,4 @@ return (
     </div>
   );
 }
+

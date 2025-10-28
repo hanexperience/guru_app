@@ -257,7 +257,7 @@ useEffect(() => {
     
       <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
       {/* ... (rest of the file is unchanged) ... */}
-      <div className="flex h-screen pt-8">
+      <div className="flex h-screen pt-12">
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userNickname} onboardingComplete={onboardingComplete} stats={{}} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
         </div>

@@ -3,7 +3,7 @@ import moment from "moment";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
-import { Inbox, Scale, RefreshCw, X, ShoppingCart  } from "lucide-react";
+import { Inbox, Scale, RefreshCw, X, ShoppingCart, ChevronRight  } from "lucide-react"; // Added ChevronRight
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext";
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -27,7 +27,9 @@ import { useInvoiceSync } from "@/hooks/useInvoiceSync";
 import InvoiceSyncManager from "@/app/components/invoices/InvoiceSyncManager";
 import ShopProductCard from '../components/ShopProductCard';
 import CustomLoader from '../components/CustomLoader';
-
+import { Baby, ShoppingBag, Droplets, Apple, Coffee, Snowflake, 
+         Heart, Home, Globe, Box, Pizza, Beef, Archive, PawPrint, 
+         ChefHat, Cookie } from 'lucide-react';
 
   export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
 const SPECIALS_DEPARTMENT_ID = -1;
@@ -35,6 +37,84 @@ export type VendorPrice = { price: number; source: "woolworths" | "coles"; };
 export type GroceryItem = { id: number; db_id?: number; item_name: string; price: number; prices: { woolworths: VendorPrice[]; coles: VendorPrice[]; }; predicted_quantity?: number; estimated_next_purchase?: string; woolworths_product_id?: string; coles_product_id?: string; vendor?: "woolworths" | "coles"; category: string; image_url?: string; was_price?: number; save_amount?: number; size?: string; };
 export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
+
+const categoryImages = {
+  "Fruit & Veg": "/categories/fruit-veg.jpg", // Corrected key from user
+  "Baby": "/categories/baby.jpg",
+  "Bakery": "/categories/bakery.jpg",
+  "Cleaning & Maintenance": "/categories/cleaning-maintenance.jpg",
+  "Dairy/Eggs/Fridge": "/categories/dairy-eggs-fridge.jpg", 
+  "Deli & Chilled Meats": "/categories/deli-chilled-meats.jpg",
+  "Drinks": "/categories/drinks.jpg",
+  "Frozen": "/categories/frozen.jpg",
+  "Fruit/Veg": "/categories/fruit-veg.jpg",
+  "Health/Beauty": "/categories/health-beauty.jpg", 
+  "Home & Lifestyle": "/categories/home-lifestyle.jpg",
+  "International / Dietary": "/categories/international-dietary.jpg",
+  "Lunch Box": "/categories/lunchbox.jpg",
+  "Meal Occasions": "/categories/meal-occasions.jpg",
+  "Meat/Seafood/Poultry": "/categories/meat-seafood-poultry.jpg",
+  "Pantry": "/categories/pantry.jpg",
+  "Pet": "/categories/pet.jpg",
+  "Ready to Cook": "/categories/ready-to-cook.jpg",
+  "Snacks & Confectionery": "/categories/snacks-confectionery.jpg",
+};
+
+const CategoryCard = ({ category, onSelect, theme }: { category: ApiCategory, onSelect: (id: number) => void, theme: string }) => {
+  const imageUrl = categoryImages[category.name] || null; 
+  const isDark = theme === 'dark';
+
+  return (
+    <motion.button
+      onClick={() => onSelect(category.id)}
+      className={`relative w-full aspect-[4/3] rounded-xl overflow-hidden shadow-md transition-all duration-300 hover:shadow-lg hover:scale-[1.03] focus:outline-none focus:ring-2 ${isDark ? 'focus:ring-emerald-500' : 'focus:ring-emerald-400'}`}
+      whileTap={{ scale: 0.98 }}
+    >
+      {imageUrl ? (
+        <Image 
+          src={imageUrl} 
+          alt={category.name} 
+          layout="fill" 
+          objectFit="cover"
+          className="blur-[1px]"
+        />
+      ) : (
+        // Default gradient if no image
+        <div className={`w-full h-full bg-gradient-to-br ${isDark ? 'from-gray-700 to-gray-800' : 'from-gray-100 to-gray-200'}`} />
+      )}
+      
+      {/* Gradient overlay to make text readable */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent" />
+      
+      <div className="absolute inset-0 flex items-center justify-center p-4">
+        <h3 className="text-white text-xl font-black text-center drop-shadow-xl">{category.name}</h3>
+      </div>
+    </motion.button>
+  );
+};
+
+
+// Renders the grid of category cards
+const CategoryBrowseGrid = ({ departments, onCategorySelect, theme }: { departments: ApiCategory[], onCategorySelect: (id: number) => void, theme: string }) => {
+  return (
+    <div className="py-8">
+      <h2 className={`text-2xl font-bold mb-6 ${theme === 'dark' ? 'text-gray-100' : 'text-gray-800'}`}>
+        Browse by Category
+      </h2>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+        {departments.map(dept => (
+          <CategoryCard 
+            key={dept.id} 
+            category={dept} 
+            onSelect={onCategorySelect} 
+            theme={theme} 
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
+
 
 const normalizeName = (name: string | null | undefined): string => {
   if (!name) return "";
@@ -1418,8 +1498,9 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
              <CustomLoader className="mr-3" size={48} speed="fast" />
           </main>
         ) : (
-          <main className="flex-1 overflow-y-auto px-4 pt-6 pb-24 safe-area-padding">
-            <div className="max-w-7xl mx-auto">
+          // --- FIX 2: Changed pb-24 to pb-32 ---
+              <main className="flex-1 overflow-y-auto px-4 pt-6 safe-area-padding">
+              <div className="max-w-7xl mx-auto">
               <div id="enhanced-controls-section" className="relative z-20">
               <EnhancedControls
                 viewMode={viewMode}
@@ -1476,20 +1557,18 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                 onShowInstallPrompt={() => setShowUploadPrompt(true)}
               />
             </div>
-            <div id="main-content-area">
+            <div id="main-content-area" className="pb-32">
               {viewMode === 'predicted' && renderPredictedView()}
               {viewMode === 'shop' && (
                 (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId)
                 ? (
-                  <div className={`text-center py-24 px-6 rounded-lg`}>
-                      <ShoppingCart size={64} className={`mx-auto mb-6 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-400'}`} strokeWidth={1.5} />
-                      <h2 className={`text-2xl font-bold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
-                          Start Your Search
-                      </h2>
-                      <p className={`mt-2 max-w-md mx-auto ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
-                          Select a category from the dropdown above or use the search bar to find products at your chosen store.
-                      </p>
-                  </div>
+                  // --- THIS IS THE UPDATED SECTION ---
+                  <CategoryBrowseGrid 
+                    departments={departments} 
+                    onCategorySelect={(categoryId) => handleShopCategoryChange(0, categoryId)} 
+                    theme={theme} 
+                  />
+                  // --- END OF UPDATE ---
                 )
                 : (
                   <ShopProductsSection
