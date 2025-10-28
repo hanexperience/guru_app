@@ -13,7 +13,6 @@ import toast from 'react-hot-toast';
 import { ShopProduct } from '../smart_groceries/ShopProductsSection';
 import { useCart } from '@/contexts/CartContext';
 import ShopProductCard from '../components/ShopProductCard';
-import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import Image from 'next/image';
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
@@ -657,7 +656,6 @@ function GeneratePlanModal({ isOpen, onClose, onGenerate }) {
 // =================================================================
 export default function PantryAndMealPlanner(props: Props) {  
   const [activeTab, setActiveTab] = useState('Meal Plan');
-  const isMobileApp = useIsMobileApp();
   const [isClient, setIsClient] = useState(false);
   const [shoppingList, setShoppingList] = useState<ShopProduct[]>([]);
   const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
@@ -671,8 +669,7 @@ export default function PantryAndMealPlanner(props: Props) {
   const [isTrialEnded, setIsTrialEnded] = useState(false);
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
-  const { isIOS, isAndroid } = usePlatformDetection();
-
+  const { isIOS, isAndroid, isDesktop } = usePlatformDetection(); 
   useEffect(() => {
     if (isTrialUser && trialEndsAt) {
       const trialEndDate = new Date(trialEndsAt);
@@ -1091,7 +1088,7 @@ const handleUpgradeNowClick = async () => {
         </motion.div>
       )}
     </AnimatePresence>
-      {isMobileApp ? <MobileLayout /> : <DesktopLayout />}
+        {!isDesktop ? <MobileLayout /> : <DesktopLayout />}
         <UpgradePopup
             isOpen={showUpgradePopup}
             onClose={() => setShowUpgradePopup(false)}

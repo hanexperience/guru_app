@@ -15,6 +15,7 @@ import {
   X,
   RefreshCcw
 } from 'lucide-react';
+import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 
 // The function name, as deployed in Supabase
 const PANTRY_FUNCTION_NAME = 'pantry-manager';
@@ -25,15 +26,6 @@ const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
-// Self-contained hook to check for Capacitor (mobile app) environment
-const useIsMobileApp = () => {
-    const [isMobile, setIsMobile] = useState(false);
-    useEffect(() => {
-        const isCapacitor = !!(window as any).Capacitor?.isNativePlatform();
-        setIsMobile(isCapacitor);
-    }, []);
-    return isMobile;
-};
 
 type PantryItem = {
   item_name: string;
@@ -68,8 +60,8 @@ export default function PantryManager({ isActive }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [activeView, setActiveView] = useState<'expiring' | 'all' | 'expired'>('expiring');
   const [error, setError] = useState("");
-  const isMobileApp = useIsMobileApp();
-  
+  const { isDesktop } = usePlatformDetection();
+
   const initialFetchAttempted = useRef(false);
 
   useEffect(() => {
@@ -204,7 +196,7 @@ const removeItem = (itemName: string) => {
       return <div className="text-center py-12 text-gray-500 bg-gray-50 rounded-lg">{message}</div>;
     }
 
-    if (isMobileApp) {
+    if (!isDesktop) {
       return (<div className="space-y-3">{dataSet.map((item) => (<PantryItemCard key={item.item_name} {...item} editing={editing === item.item_name} onEditClick={() => { setEditing(item.item_name); setNewDate(item.expiration_date || ""); }} onRemoveClick={() => removeItem(item.item_name)} onSaveClick={updateItemExpiration} onCancelClick={() => setEditing(null)} onResetClick={() => resetItemToEstimate(item.item_name)} newDate={newDate} setNewDate={setNewDate} badge={getExpirationBadge(item.expiration_date)}/>))}</div>);
     }
     
