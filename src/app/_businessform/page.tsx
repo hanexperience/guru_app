@@ -287,7 +287,7 @@ function BusinessSignUpPage() {
             Get <span className="text-emerald-200">Covered</span>
           </h1>
           <p className="mt-2 text-emerald-100">
-            Save money to enrich your life.
+            Eat Well, Spend Less, Enjoy More
           </p>
         </div>
         <div className="w-full lg:w-1/2 bg-white p-6 md:p-8 overflow-y-auto">
