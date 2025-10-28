@@ -4,11 +4,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
-import CustomLoader from '@/components/CustomLoader';
+import CustomLoader from '../../components/CustomLoader';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
 import AnimatedLogo from '@/components/AnimatedLogo';
-import GradientText from '@/components/GradientText'; // Ensure path is correct
+import GradientText from '../../components/GradientText'; // Ensure path is correct
 
 // Helper function to detect problematic iOS in-app browsers
 function isIOSInAppBrowser(): boolean {
