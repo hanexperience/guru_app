@@ -1,4 +1,28 @@
 "use client";
+
+const getLevenshteinDistance = (a: string, b: string): number => {
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  
+  const matrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(null));
+
+  for (let i = 0; i <= a.length; i++) { matrix[0][i] = i; }
+  for (let j = 0; j <= b.length; j++) { matrix[j][0] = j; }
+
+  for (let j = 1; j <= b.length; j++) {
+    for (let i = 1; i <= a.length; i++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      matrix[j][i] = Math.min(
+        matrix[j - 1][i] + 1,      // deletion
+        matrix[j][i - 1] + 1,      // insertion
+        matrix[j - 1][i - 1] + cost // substitution
+      );
+    }
+  }
+  return matrix[b.length][a.length];
+};
+
+
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -152,7 +176,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
         2: { icon: Users, gradient: 'from-orange-500 via-amber-500 to-yellow-500', title: "How many people live in your home?", subtitle: "We'll tailor recommendations for your household", emoji: "👨‍👩‍👧‍👦" },
         3: { icon: Users, gradient: 'from-blue-500 via-indigo-500 to-purple-500', title: "Tell us about your household", subtitle: "Ages help us suggest appropriate products", emoji: "🎂" },
         4: { icon: ShoppingBag, gradient: 'from-cyan-500 via-blue-500 to-indigo-500', title: "Where do you usually shop?", subtitle: "We'll focus on your favorite stores", emoji: "🛒" },
-        5: { icon: MapPin, gradient: 'from-emerald-500 via-teal-500 to-blue-500', title: "Where's your go-to store?", subtitle: "Enter the suburb your primary grocery store is in.", emoji: "📍" },
+        5: { icon: MapPin, gradient: 'from-emerald-500 via-teal-500 to-blue-500', title: "Where's your go-to store?", subtitle: "Enter the suburbs name of your primary grocery store.", emoji: "📍" },
         6: { icon: Store, gradient: 'from-lime-500 via-green-500 to-emerald-500', title: "Select your primary store", subtitle: "This helps us check stock and specials accurately", emoji: "🏪" },
         7: { icon: Heart, gradient: 'from-rose-500 via-pink-500 to-fuchsia-500', title: "Any dietary requirements?", subtitle: "Select requirements for each household member", emoji: "🥗" },
         8: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', title: "How important are specials?", subtitle: "Help us prioritize deals for you", emoji: "⭐" },
@@ -339,26 +363,70 @@ export default function GroceryOnboardingPage() {
     .catch(err => console.error("Failed to load store JSON files", err));
   }, []);
 
-  useEffect(() => {
-    if (formData.location.trim().length > 2 && allStores.length > 0) {
-      const searchTerm = formData.location.toLowerCase();
-      const userShops = formData.usual_shops;
-      const filtered = allStores.filter(store => {
-        const isWoolies = store.store_id === 6;
-        const isColes = store.store_id === 7;
-        let retailerMatch = false;
-        if (userShops.includes("Both")) retailerMatch = isWoolies || isColes;
-        else if (userShops.includes("Woolworths")) retailerMatch = isWoolies;
-        else if (userShops.includes("Coles")) retailerMatch = isColes;
-        if (!retailerMatch) return false;
-        return store.name.toLowerCase().includes(searchTerm) || store.address.toLowerCase().includes(searchTerm) || store.region.toLowerCase().includes(searchTerm);
-      });
-      setNearbyStores(filtered);
-    } else {
+useEffect(() => {
+    // We'll search from 3 characters onwards
+    if (formData.location.trim().length < 3 || allStores.length === 0) {
       setNearbyStores([]);
+      return;
     }
+
+    const searchTerm = formData.location.toLowerCase().trim();
+    const userShops = formData.usual_shops;
+    
+    // Max distance for fuzzy matches (e.g., "Richmnod" vs "Richmond")
+    const maxFuzzyDistance = 2; 
+
+    const scoredStores = allStores.map(store => {
+      // 1. Filter by selected retailer (same as before)
+      const isWoolies = store.store_id === 6;
+      const isColes = store.store_id === 7;
+      let retailerMatch = false;
+      if (userShops.includes("Both")) retailerMatch = isWoolies || isColes;
+      else if (userShops.includes("Woolworths")) retailerMatch = isWoolies;
+      else if (userShops.includes("Coles")) retailerMatch = isColes;
+      
+      if (!retailerMatch) return { store, score: 0 };
+
+      // 2. Score the match (Postcode logic removed)
+      const storeName = store.name.toLowerCase();
+      const storeAddress = store.address.toLowerCase();
+      const storeRegion = store.region.toLowerCase();
+      let score = 0;
+
+      // Highest score for exact suburb (region) match
+      if (storeRegion.includes(searchTerm)) {
+        score = 10;
+      }
+      // High score for exact store name match
+      else if (storeName.includes(searchTerm)) {
+        score = 8;
+      }
+      // Medium score for address line match (still helpful for general city names)
+      else if (storeAddress.includes(searchTerm)) {
+        score = 5;
+      }
+
+      // Low score for fuzzy matches (typos)
+      // Check fuzzy match against the suburb/region
+      if (score === 0 && getLevenshteinDistance(searchTerm, storeRegion) <= maxFuzzyDistance) {
+        score = 2;
+      }
+      // Check fuzzy match against store name
+      if (score === 0 && getLevenshteinDistance(searchTerm, storeName) <= maxFuzzyDistance) {
+        score = 1;
+      }
+      
+      return { store, score };
+    })
+    .filter(item => item.score > 0) // Remove all non-matches
+    .sort((a, b) => b.score - a.score) // Sort by best score
+    .map(item => item.store); // Return just the store objects
+
+    setNearbyStores(scoredStores);
+
   }, [formData.location, formData.usual_shops, allStores]);
 
+  
   useEffect(() => {
     // Progress calculation is now based on 8 steps (1 through 8)
     if (step > 0) {
