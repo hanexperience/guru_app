@@ -1406,7 +1406,7 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
         currentQuote={currentQuote}
       />
 
-      <div className="flex h-screen pt-8">
+      <div className="flex h-screen pt-12">
         <div className="hidden lg:block">
           {/* This now correctly uses the context state */}
           <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} />
