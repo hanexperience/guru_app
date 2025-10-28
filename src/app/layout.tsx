@@ -6,6 +6,9 @@ import ClientLayout from './ClientLayout';
 import HandleAuthError from './HandleAuthError';
 import { Suspense } from 'react';
 
+// --- 1. Import PostHog Provider ---
+import { PHProvider } from '@/components/PHProvider'; // Adjust path if needed
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -46,14 +49,17 @@ export default function RootLayout({
       </head>
       <body className={`... antialiased h-full m-0 p-0`}>
         
-        {/* 👇 2. WRAP your component in <Suspense> */}
-        <Suspense fallback={null}>
-          <HandleAuthError />
-        </Suspense>
-        
-        <SupabaseProvider>
-          <ClientLayout>{children}</ClientLayout>
-        </SupabaseProvider>
+        {/* --- 2. Wrap all body content with PHProvider --- */}
+        <PHProvider>
+          <Suspense fallback={null}>
+            <HandleAuthError />
+          </Suspense>
+          
+          <SupabaseProvider>
+            <ClientLayout>{children}</ClientLayout>
+          </SupabaseProvider>
+        </PHProvider>
+
       </body>
     </html>
   );
