@@ -1,10 +1,9 @@
 // app/auth/login/page.tsx
 import React, { Suspense } from 'react';
 import LoginClientComponent from './LoginClientComponent';
-import CustomLoader from '../../components/CustomLoader'; // Assuming this path
+import CustomLoader from '../../components/CustomLoader';
 
-// This will be the new Page component.
-// It wraps our client component in Suspense.
+
 export default function LoginPage() {
   return (
     <Suspense fallback={
