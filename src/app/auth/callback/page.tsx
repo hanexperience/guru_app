@@ -14,72 +14,72 @@ import GradientText from '../../components/GradientText'; // Ensure path is corr
 function isIOSInAppBrowser(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent;
-
-  // Known In-App Browser identifiers for iOS
-  const inAppIdentifiers = ['GSA/', 'FBAN/', 'FBAV/', 'Instagram', 'Twitter']; // Add more as needed (e.g., Outlook)
-
-  // Check if UA contains any known in-app identifiers
-  if (inAppIdentifiers.some(id => ua.includes(id))) {
-    console.log("Detected known in-app identifier.");
-    return true;
-  }
-
-  // Check for generic iOS WebViews (looks like Safari but lacks the Safari/ token,
-  // OR might identify as Chrome on iOS 'CriOS' which is also often a webview wrapper, especially if GSA is present)
+  const inAppIdentifiers = ['GSA/', 'FBAN/', 'FBAV/', 'Instagram', 'Twitter'];
+  if (inAppIdentifiers.some(id => ua.includes(id))) return true;
   const isIOS = /iPhone|iPad|iPod/.test(ua);
   const isSafari = /Safari\//.test(ua);
-  const isCriOS = /CriOS\//.test(ua); // Chrome on iOS
-
-  // If it's iOS AND (it's NOT Safari OR it IS CriOS), it's likely a webview
-  if (isIOS && (!isSafari || isCriOS)) {
-     // Exception: Treat regular Chrome on iOS (CriOS without GSA) as a normal browser for PKCE
-     if (isCriOS && !ua.includes('GSA/')) {
-        console.log("Detected CriOS but not GSA, treating as regular browser.");
-       return false;
-     }
-    console.log("Detected generic iOS webview pattern.");
-    return true;
+  const isCriOS = /CriOS\//.test(ua);
+  if (isIOS && (!isSafari || (isCriOS && ua.includes('GSA/')))) { // Refined CriOS check specifically for GSA overlap
+      return true;
   }
-
-  console.log("Did not detect iOS in-app browser pattern.");
   return false;
 }
 
-
 export default function CallbackPage() {
   const router = useRouter();
-  const { session } = useSupabase();
+  const { supabase, session } = useSupabase(); // Get supabase instance AND session
   const hasRedirected = useRef(false);
   const isMobileApp = useIsMobileApp();
   const [pkceError, setPkceError] = useState<string | null>(null);
+  const hasAttemptedInAppExchange = useRef(false); // Flag to prevent multiple attempts
 
-  // --- Preemptive In-App Browser Check ---
+  // --- Conditional Manual Exchange for In-App Browsers ONLY ---
   useEffect(() => {
-    // Log the UA for debugging purposes (optional, remove after testing)
-    console.log("User Agent:", window.navigator.userAgent);
+    // Only run if we have supabase, it's NOT the native app, we detect an in-app browser,
+    // and we haven't tried this already.
+    if (supabase && isMobileApp === false && !hasAttemptedInAppExchange.current && isIOSInAppBrowser()) {
+      hasAttemptedInAppExchange.current = true; // Mark as attempted
+      console.log("Detected iOS In-App Browser - Attempting manual PKCE exchange (expected to fail)...");
 
-    if (isIOSInAppBrowser()) {
-      setPkceError(
-        'It looks like you opened this in an in-app browser. Please copy the link from your email and paste it into your main browser (like Safari or Chrome) to complete your sign-in, or simply log in using your email and password.'
-      );
+      const attemptExchange = async () => {
+        try {
+          // Manually try to exchange - we EXPECT this to fail in the in-app browser
+          const { error } = await supabase.auth.exchangeCodeForSession(window.location.href);
+
+          // If it somehow *doesn't* error (unlikely), still treat it as needing manual login
+          // because the session might be transient in the webview.
+          if (error) throw error; // Re-throw to be caught below
+          console.warn("Manual PKCE exchange in webview succeeded unexpectedly. Setting error state anyway.");
+          setPkceError(
+            'Verification seems complete, but please log in manually using your email and password to ensure you are properly signed in to your main browser.'
+          );
+
+        } catch (error: any) {
+          console.error('Manual PKCE Exchange Error (Expected in In-App Browser):', error.message);
+          // Set the user-friendly error message
+          setPkceError(
+            'It looks like you opened this in an in-app browser. Please copy the link from your email and paste it into your main browser (like Safari or Chrome), or simply log in using your email and password.'
+          );
+        }
+      };
+      attemptExchange();
     }
-  }, []); // Run only once on mount
+  }, [supabase, isMobileApp]); // Dependencies: only run when supabase/isMobileApp are ready
 
   // --- Deep Link Handler (for native mobile app) ---
   useDeepLinkHandler();
 
-  // --- Session-Based Redirect Logic ---
+  // --- Session-Based Redirect Logic (For Non-In-App Browsers / Native App) ---
   useEffect(() => {
-    // Wait until platform check is done AND error state is clear
+    // Wait until platform check is done AND no PKCE error has been set
     if (isMobileApp === null || pkceError) return;
 
-    // --- DESKTOP/WEB BROWSER FLOW ---
-    // This runs ONLY if it wasn't detected as an in-app browser AND session becomes available
+    // --- DESKTOP/NORMAL MOBILE BROWSER FLOW ---
+    // This runs if it's NOT an in-app browser AND the SupabaseProvider successfully sets the session
     if (isMobileApp === false && session && !hasRedirected.current) {
       hasRedirected.current = true;
-      console.log("Callback: Session found on web, redirecting...");
-      // Redirect to onboarding (login page should handle onboarding checks after this)
-      router.replace('/grocery-onboarding');
+      console.log("Callback: Session found via Provider on web, redirecting...");
+      router.replace('/grocery-onboarding'); // Or your desired destination
     }
 
     // --- NATIVE MOBILE APP FLOW ---
@@ -94,11 +94,11 @@ export default function CallbackPage() {
             return () => clearTimeout(timeout);
       }
     }
-  }, [session, router, isMobileApp, pkceError]);
+  }, [session, router, isMobileApp, pkceError]); // Add pkceError dependency
 
   // --- RENDER LOGIC ---
 
-  // Render PKCE error page if the in-app browser was detected
+  // Render PKCE error page if detected (or if manual exchange failed)
   if (pkceError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col">
