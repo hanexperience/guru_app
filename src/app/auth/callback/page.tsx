@@ -5,12 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
 import CustomLoader from '../../components/CustomLoader';
-import { useIsMobileApp } from '@/hooks/useIsMobileApp';
+import { usePlatformDetection } from '@/hooks/usePlatformDetection'; // Adjust path if needed
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
 import AnimatedLogo from '@/components/AnimatedLogo';
 import GradientText from '../../components/GradientText'; // Ensure path is correct
 
-// Helper function to detect problematic iOS in-app browsers
+// Helper function to detect problematic iOS in-app browsers (Keep this)
 function isIOSInAppBrowser(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent;
@@ -19,7 +19,8 @@ function isIOSInAppBrowser(): boolean {
   const isIOS = /iPhone|iPad|iPod/.test(ua);
   const isSafari = /Safari\//.test(ua);
   const isCriOS = /CriOS\//.test(ua);
-  if (isIOS && (!isSafari || (isCriOS && ua.includes('GSA/')))) { // Refined CriOS check specifically for GSA overlap
+  // Refined check: Treat as in-app if iOS AND (Not Safari OR (Chrome on iOS AND Google Search App))
+  if (isIOS && (!isSafari || (isCriOS && ua.includes('GSA/')))) {
       return true;
   }
   return false;
@@ -27,81 +28,100 @@ function isIOSInAppBrowser(): boolean {
 
 export default function CallbackPage() {
   const router = useRouter();
-  const { supabase, session } = useSupabase(); // Get supabase instance AND session
+  const { supabase, session } = useSupabase();
+  // 👈 2. USE your new hook
+  const platformInfo = usePlatformDetection();
   const hasRedirected = useRef(false);
-  const isMobileApp = useIsMobileApp();
   const [pkceError, setPkceError] = useState<string | null>(null);
-  const hasAttemptedInAppExchange = useRef(false); // Flag to prevent multiple attempts
+  const hasAttemptedExchange = useRef(false);
 
-  // --- Conditional Manual Exchange for In-App Browsers ONLY ---
+  // --- Conditional Manual Exchange for PROBLEMATIC Mobile Browsers ONLY ---
   useEffect(() => {
-    // Only run if we have supabase, it's NOT the native app, we detect an in-app browser,
-    // and we haven't tried this already.
-    if (supabase && isMobileApp === false && !hasAttemptedInAppExchange.current && isIOSInAppBrowser()) {
-      hasAttemptedInAppExchange.current = true; // Mark as attempted
-      console.log("Detected iOS In-App Browser - Attempting manual PKCE exchange (expected to fail)...");
+    // Conditions:
+    // - supabase client ready?
+    // - Is it specifically a mobile browser (not native, not desktop)?
+    // - Have we NOT already tried the exchange?
+    // - Is it detected as a problematic in-app browser?
+    if (
+      supabase &&
+      platformInfo.isMobileBrowser && // Check if it's a mobile browser
+      !hasAttemptedExchange.current &&
+      !pkceError &&
+      isIOSInAppBrowser() // Check if it's a *problematic* one
+    ) {
+      hasAttemptedExchange.current = true;
+      console.log("CallbackPage: Detected problematic Mobile Browser - Attempting manual PKCE exchange (expected to fail)...");
 
       const attemptExchange = async () => {
         try {
-          // Manually try to exchange - we EXPECT this to fail in the in-app browser
           const { error } = await supabase.auth.exchangeCodeForSession(window.location.href);
+          if (error) throw error; // Re-throw normal errors
 
-          // If it somehow *doesn't* error (unlikely), still treat it as needing manual login
-          // because the session might be transient in the webview.
-          if (error) throw error; // Re-throw to be caught below
+          // Handle unlikely success in webview
           console.warn("Manual PKCE exchange in webview succeeded unexpectedly. Setting error state anyway.");
           setPkceError(
-            'Verification seems complete, but please log in manually using your email and password to ensure you are properly signed in to your main browser.'
+            'Verification seems complete, but please log in manually using your email and password to ensure you are properly signed in.'
           );
 
         } catch (error: any) {
           console.error('Manual PKCE Exchange Error (Expected in In-App Browser):', error.message);
-          // Set the user-friendly error message
           setPkceError(
-            'It looks like you opened this in an in-app browser. Please copy the link from your email and paste it into your main browser (like Safari or Chrome), or simply log in using your email and password.'
+            'It looks like you opened this in an in-app browser. Please copy the link into your main browser (like Safari or Chrome), or simply log in using your email and password.'
           );
         }
       };
       attemptExchange();
+    } else if (!hasAttemptedExchange.current && platformInfo.isMobileBrowser) {
+        // Log if it's a mobile browser but NOT detected as in-app (for debugging)
+        console.log("CallbackPage: Detected Mobile Browser, but NOT flagged as problematic in-app. Letting SupabaseProvider handle PKCE.");
+    } else if (!hasAttemptedExchange.current && platformInfo.isDesktop) {
+        // Log for desktop (for debugging)
+        console.log("CallbackPage: Detected Desktop Browser. Letting SupabaseProvider handle PKCE.");
     }
-  }, [supabase, isMobileApp]); // Dependencies: only run when supabase/isMobileApp are ready
+
+  }, [supabase, platformInfo.isMobileBrowser, platformInfo.isDesktop, pkceError]); // Add platformInfo states
 
   // --- Deep Link Handler (for native mobile app) ---
-  useDeepLinkHandler();
+  useDeepLinkHandler(); // Keep this unchanged
 
-  // --- Session-Based Redirect Logic (For Non-In-App Browsers / Native App) ---
+  // --- Session-Based Redirect Logic ---
   useEffect(() => {
-    // Wait until platform check is done AND no PKCE error has been set
-    if (isMobileApp === null || pkceError) return;
-
-    // --- DESKTOP/NORMAL MOBILE BROWSER FLOW ---
-    // This runs if it's NOT an in-app browser AND the SupabaseProvider successfully sets the session
-    if (isMobileApp === false && session && !hasRedirected.current) {
-      hasRedirected.current = true;
-      console.log("Callback: Session found via Provider on web, redirecting...");
-      router.replace('/grocery-onboarding'); // Or your desired destination
-    }
+    // Wait until platform detection is potentially updated client-side and no PKCE error
+    // (platformInfo might initially be default server values)
+    if (pkceError) return;
 
     // --- NATIVE MOBILE APP FLOW ---
-    if (isMobileApp === true && session && !hasRedirected.current) {
+    // 👈 3. Use platformInfo.isNativeApp
+    if (platformInfo.isNativeApp && session && !hasRedirected.current) {
       hasRedirected.current = true;
-      console.log("Callback: Session found on mobile app, should have been handled by deep link.");
+      console.log("CallbackPage: Session found on Native app (Deep Link Handler should manage redirect).");
+      // Fallback redirect
       if (window.location.hash || window.location.search) {
            const timeout = setTimeout(() => {
-                console.log("Callback: Fallback redirecting mobile app to dashboard.");
-                router.replace('/dashboard');
+                console.log("CallbackPage: Fallback redirecting native app.");
+                router.replace('/dashboard'); // Adjust as needed
             }, 150);
             return () => clearTimeout(timeout);
       }
     }
-  }, [session, router, isMobileApp, pkceError]); // Add pkceError dependency
+    // --- WEB BROWSER FLOW (Desktop OR Mobile where PKCE expected to work via Provider) ---
+    // 👈 4. Use !platformInfo.isNativeApp
+    else if (!platformInfo.isNativeApp && session && !hasRedirected.current) {
+      hasRedirected.current = true;
+      console.log("CallbackPage: Session detected via Provider on Web (Mobile/Desktop), redirecting...");
+      router.replace('/grocery-onboarding'); // Or your desired destination
+    }
 
-  // --- RENDER LOGIC ---
+  }, [session, router, platformInfo.isNativeApp, pkceError]); // Update dependencies
 
-  // Render PKCE error page if detected (or if manual exchange failed)
+
+  // --- RENDER LOGIC (Remains the same) ---
+
+  // Render PKCE error page if the exchange failed
   if (pkceError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col">
+        {/* ... (Error page structure) ... */}
         <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
            <div className="w-40 h-40 mb-4"><AnimatedLogo /></div>
            <h1 className="text-3xl font-bold text-white mb-2">Get <span className="text-[#10b981]"><GradientText> Covered</GradientText></span></h1>
@@ -113,7 +133,7 @@ export default function CallbackPage() {
             <p>{pkceError}</p>
           </div>
           <a
-            href="/auth/login" // Use relative path
+            href="/auth/login"
             className="w-full py-4 bg-[#10b981] text-white rounded-xl hover:bg-[#0e9c6f] transition shadow-lg font-semibold text-base mt-2"
           >
             Go to Login Page
@@ -123,7 +143,7 @@ export default function CallbackPage() {
     );
   }
 
-  // Default loading indicator (shown if not an error and no session yet)
+  // Default loading indicator (shown while waiting for exchange/session)
   return (
     <div className="min-h-screen flex flex-col items-center justify-center">
       <CustomLoader size={48} />
