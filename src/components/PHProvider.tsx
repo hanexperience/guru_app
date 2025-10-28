@@ -2,7 +2,7 @@
 'use client'
 
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, Suspense } from 'react' // 1. Import Suspense
 import posthog from 'posthog-js'
 import { PostHogProvider } from 'posthog-js/react'
 
@@ -10,15 +10,12 @@ import { PostHogProvider } from 'posthog-js/react'
 if (typeof window !== 'undefined') {
   posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
     api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST!,
-    // Disable automatic pageview capture, as we'll handle it manually
     capture_pageview: false 
   })
 }
 
 /**
  * This component captures pageviews and sends them to PostHog.
- * It's necessary because Next.js App Router doesn't trigger a full
- * page reload on navigation, so we need to track it manually.
  */
 function PostHogPageview(): null {
   const pathname = usePathname()
@@ -32,7 +29,6 @@ function PostHogPageview(): null {
         url += `?${searchParams.toString()}`
       }
       
-      // Capture pageview event
       posthog.capture(
         '$pageview',
         {
@@ -40,7 +36,7 @@ function PostHogPageview(): null {
         }
       )
     }
-  }, [pathname, searchParams]) // Re-run effect when path or search params change
+  }, [pathname, searchParams])
 
   return null
 }
@@ -52,8 +48,10 @@ function PostHogPageview(): null {
 export function PHProvider({ children }: { children: React.ReactNode }) {
   return (
     <PostHogProvider client={posthog}>
-      {/* PostHogPageview must be a child of PostHogProvider */}
-      <PostHogPageview />
+      {/* 2. Wrap PostHogPageview in Suspense */}
+      <Suspense>
+        <PostHogPageview />
+      </Suspense>
       {children}
     </PostHogProvider>
   )
