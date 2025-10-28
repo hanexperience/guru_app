@@ -4,7 +4,7 @@ import "./globals.css";
 import SupabaseProvider from './supabase-provider';
 import ClientLayout from './ClientLayout';
 import HandleAuthError from './HandleAuthError';
-import { Suspense } from 'react'; // 👈 1. IMPORT Suspense
+import { Suspense } from 'react';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,6 +27,21 @@ export default function RootLayout({
         <meta 
           name="viewport" 
           content="width=device-width, initial-scale=1, viewport-fit=cover" 
+        />
+        {/* Google Tag (gtag.js) for Analytics */}
+        <script 
+          async 
+          src="https://www.googletagmanager.com/gtag/js?id=G-R3H6Q5F6Z7"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', 'G-R3H6Q5F6Z7');
+            `,
+          }}
         />
       </head>
       <body className={`... antialiased h-full m-0 p-0`}>
