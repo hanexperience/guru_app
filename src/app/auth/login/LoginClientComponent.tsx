@@ -211,7 +211,7 @@ if (isMobileApp === true) {
             <div className="relative flex justify-center text-sm"><span className="px-4 bg-white text-gray-500 font-medium">Or continue with</span></div>
           </div>
           {/* Social Buttons */}
-          <div className="space-y-3">
+         {/*} <div className="space-y-3">
              <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium">
                <div className="w-5 h-5">
                  <svg viewBox="0 0 24 24" className="w-full h-full">
@@ -231,7 +231,7 @@ if (isMobileApp === true) {
                </div>
                Continue with Facebook
              </button>
-          </div>
+          </div>*/}
           {/* Signup Link */}
           <div className="mt-8 text-center">
             <p className="text-gray-600 text-base">Don't have an account?{' '}
@@ -330,7 +330,7 @@ if (isMobileApp === true) {
                <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-gray-500">Or</span></div>
              </div>
              {/* Social Buttons */}
-             <div className="space-y-3">
+             {/*}<div className="space-y-3">
                <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">
                    <div className="w-5 h-5">
                        <svg viewBox="0 0 24 24" className="w-full h-full">
@@ -350,7 +350,7 @@ if (isMobileApp === true) {
                    </div>
                    Log in with Facebook
                </button>
-             </div>
+             </div>*/}
              {/* Signup Link */}
              <div className="mt-6 text-center text-sm">
                <p className="text-gray-600">Need an account?{' '}
