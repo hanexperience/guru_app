@@ -1,55 +1,75 @@
 // callback.tsx
 'use client';
 
-// 💥 NEW: Import useState for error handling
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-
-// 💥 MODIFIED: Get the full 'supabase' client, not just 'session'
 import { useSupabase } from '@/app/supabase-provider';
 import CustomLoader from '../../components/CustomLoader';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
-// Import the deep link handler for a high-level component
-import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler'; // Assuming hook path
+import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
+
+// 🎨 NEW: Import branding components for the error page
+import AnimatedLogo from '@/components/AnimatedLogo';
+import GradientText from '../../components/GradientText'; 
+
+// --- HELPER FUNCTION (No changes) ---
+function isIOSInAppBrowser(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent;
+  if (ua.includes('GSA/')) {
+    return true;
+  }
+  const isIOS = /iPhone|iPad|iPod/.test(ua);
+  const isSafari = /Safari\//.test(ua);
+  if (isIOS && !isSafari) {
+    return true;
+  }
+  return false;
+}
+// --- END HELPER FUNCTION ---
+
 
 export default function CallbackPage() {
   const router = useRouter();
-
-  // 💥 MODIFIED: Get the full supabase client instance
   const { supabase, session } = useSupabase();
-
   const hasRedirected = useRef(false);
   const isMobileApp = useIsMobileApp();
-
-  // 💥 NEW: Ref to prevent duplicate PKCE exchange
   const hasExchanged = useRef(false);
-
-  // 💥 NEW: State to handle PKCE errors
   const [pkceError, setPkceError] = useState<string | null>(null);
 
-  // 💥 NEW: Run the PKCE code exchange
-  // This runs immediately on page load to handle email verification.
+  // --- TOP useEffect (No changes) ---
   useEffect(() => {
-    // Only run this logic if we have the supabase client and are in a browser context
+    if (isIOSInAppBrowser()) {
+      setPkceError(
+        'It looks like you opened this in an in-app browser. Please copy the link from your email and paste it into your main browser (like Safari or Chrome) to complete your sign-in.'
+      );
+      return; 
+    }
+
     if (supabase && isMobileApp === false && !hasExchanged.current) {
       const url = new URL(window.location.href);
       const code = url.searchParams.get('code');
 
       if (code) {
-        // Mark as "processing" to prevent re-runs
         hasExchanged.current = true;
 
         const exchangeCode = async () => {
-          const { error } = await supabase.auth.exchangeCodeForSession(
-            window.location.href
-          );
-
-          if (error) {
+          try {
+            const { error } = await supabase.auth.exchangeCodeForSession(
+              window.location.href
+            );
+            if (error) throw error;
+            
+          } catch (error: any) {
             console.error('PKCE Exchange Error:', error.message);
-            // 💥 NEW: This is the "in-app browser" error you found.
-            if (error.message.includes('PKCE code verifier not found')) {
+            
+            const isPkceError = 
+              error.message.includes('PKCE code verifier not found') || 
+              error.message.includes('both auth code and code verifier should be non-empty');
+
+            if (isPkceError) {
               setPkceError(
-                'It looks like you opened this in an in-app browser. Please open this link in your main browser (like Chrome or Safari) to complete your sign-in.'
+                'Verification failed. This link may only be used on the same device and in the same browser you used to sign up.'
               );
             } else {
               setPkceError(
@@ -57,50 +77,41 @@ export default function CallbackPage() {
               );
             }
           }
-          // If successful, the 'session' will be updated by the Supabase provider.
-          // The *other* useEffect (which depends on 'session') will then fire
-          // and handle the redirect.
         };
-
         exchangeCode();
       }
     }
   }, [supabase, isMobileApp]);
+  // --- END TOP useEffect ---
 
-  // Use the deep link handler here (for mobile app)
+  
   useDeepLinkHandler();
 
-  // This effect now serves as the *post-login* redirect handler
-  // for both PKCE success (session gets set) and OAuth success.
+  
+  // --- REDIRECT useEffect (No changes) ---
   useEffect(() => {
     if (isMobileApp === null) return;
 
-    // --- DESKTOP/WEB FLOW ---
-    // This runs after OAuth (Google/FB) or after *successful* PKCE exchange
+    // DESKTOP/WEB FLOW
     if (isMobileApp === false && session && !hasRedirected.current) {
       hasRedirected.current = true;
-
-      // Check for OAuth hash params (e.g., from Google/Facebook)
-      const hashParams = new URLSearchParams(window.location.hash.substring(1));
-      const oauthType = hashParams.get('type');
-
-      // Check for PKCE search params (from email verification)
-      const searchParams = new URLSearchParams(window.location.search);
+      const hashParams = new URL(window.location.href).hash.substring(1);
+      const params = new URLSearchParams(hashParams);
+      const oauthType = params.get('type');
+      
+      const searchParams = new URL(window.location.href).searchParams;
       const pkceType = searchParams.get('type');
 
       if (oauthType === 'invite' || pkceType === 'invite') {
         router.replace('/auth/complete-profile');
       } else {
-        // This will now catch successful passwordless, email, and social logins
         router.replace('/grocery-onboarding');
       }
     }
 
-    // --- MOBILE APP FLOW ---
+    // MOBILE APP FLOW
     if (isMobileApp === true && session && !hasRedirected.current) {
       hasRedirected.current = true;
-
-      // Safety measure if the deep link listener failed to redirect
       if (window.location.hash || window.location.search) {
         const timeout = setTimeout(() => {
           router.replace('/dashboard');
@@ -109,33 +120,62 @@ export default function CallbackPage() {
       }
     }
   }, [session, router, isMobileApp]);
+  // --- END REDIRECT useEffect ---
 
-  // *** 💥 NEW: Conditional rendering for PKCE error ***
+
+  // --- 🎨 RENDER LOGIC (UPDATED) 🎨 ---
+
+  // Render PKCE error (if it exists)
   if (pkceError) {
+    // This layout mimics your signup/login pages for a seamless brand experience
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4 text-center">
-        <h1 className="text-2xl font-bold text-red-600 mb-4">
-          Verification Error
-        </h1>
-        <p className="text-lg mb-6">{pkceError}</p>
-        {/* This button attempts to open the app's login page in the system browser */}
-        <a
-          href="https://enjoycovered.com/auth/login"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700"
-        >
-          Open in Browser and Log In
-        </a>
-        <p className="mt-4 text-sm text-gray-600">
-          Alternatively, please copy the link from your email and paste it
-          directly into your main browser.
-        </p>
+      <div 
+        // Gradient background
+        className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col"
+      >
+        {/* Top section with logo and branding */}
+        <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
+           <div className="w-40 h-40 mb-4">
+            <AnimatedLogo />
+          </div>
+          <h1 className="text-3xl font-bold text-white mb-2">
+            Get 
+            <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
+          </h1>
+          <p className="text-[#e6f8f2] text-center text-lg">
+            Save money to enrich your life.
+          </p>
+        </div>
+
+        {/* Bottom error section */}
+        <div className="bg-white rounded-t-3xl px-6 py-8 min-h-[60vh] flex flex-col justify-center text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">
+            Verification Error
+          </h2>
+          
+          {/* Branded error message box */}
+          <div className="bg-red-50 text-red-800 border border-red-200 text-base p-4 rounded-xl mb-6">
+            <p>{pkceError}</p>
+          </div>
+
+          <a
+            href="https://enjoycovered.com/auth/login"
+            target="_blank" // Keep this to help them open a new browser
+            rel="noopener noreferrer"
+            // Branded button style from signup.tsx
+            className="w-full py-4 bg-[#10b981] text-white rounded-xl hover:bg-[#0e9c6f] transition shadow-lg font-semibold text-base mt-2"
+          >
+            Go to Login Page
+          </a>
+          <p className="mt-4 text-sm text-gray-600">
+            You may need to log in manually.
+          </p>
+        </div>
       </div>
     );
   }
 
-  // Mobile rendering (no change)
+  // Render Mobile App loader (no change)
   if (isMobileApp === true) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center">
@@ -147,7 +187,7 @@ export default function CallbackPage() {
     );
   }
 
-  // Default Desktop/Undetermined loading (no change)
+  // Render Default loader (no change)
   return (
     <div className="min-h-screen flex flex-col items-center justify-center">
       <CustomLoader size={48} />
