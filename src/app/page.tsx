@@ -140,7 +140,7 @@ const HeroSection = ({ platform }) => {
 
 const AppStoreButtons = () => (
     <div className="w-full flex flex-col items-center justify-center gap-4 mt-4">
-        {platform.isAndroid && (
+        {platform.isAndroidPlatform && (
             <a href="https://play.google.com/store/apps/details?id=com.covered.app&hl=en">
                 <motion.button 
                     className="px-6 py-3 text-base font-bold bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30 flex items-center gap-3"
@@ -154,8 +154,8 @@ const AppStoreButtons = () => (
                 </motion.button>
             </a>
         )}
-        {/* {platform.isIOS && (
-             <a href="https://apps.apple.com/au/app/covered-grocery-shopping-app/id65034870 Covered - Grocery Shopping App">
+       {/*} {platform.isIOSPlatform && (
+             <a href="https://apps.apple.com/au/app/covered-grocery-shopping-app/id65034870">
                 <motion.button 
                     className="px-6 py-3 text-base font-bold bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30 flex items-center gap-3"
                     whileHover={{ scale: 1.05 }} 
@@ -167,7 +167,7 @@ const AppStoreButtons = () => (
                     <span className="text-base font-bold text-gray-800">Download on the App Store</span>
                 </motion.button>
             </a>
-        )} */}
+        ) } */}
         <div className="flex items-center gap-4">
             <Link href="/auth/login">
                 <motion.button 
