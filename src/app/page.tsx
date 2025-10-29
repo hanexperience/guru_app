@@ -239,15 +239,22 @@ const HeroSection = ({ platform }) => {
                         className="w-full flex flex-col items-center gap-4"
                     >
                         {/* --- UNIFIED BUTTON LOGIC --- */}
-                    {platform.isNativeApp ? (
-                        <div className="w-full flex flex-col items-center justify-center gap-4 mt-4 max-w-sm">
-                            <GreenButton href="https://enjoycovered.com/auth/login">
-                                Log In
-                            </GreenButton>
-                            <GreenButton href="https://enjoycovered.com/auth/signup">
-                                Sign Up
-                            </GreenButton>
-                        </div>
+                        {platform.isNativeApp ? (
+                            <div className="w-full flex flex-col items-center justify-center gap-4 mt-4 max-w-sm">
+                                
+                                {/* FIX: Use the 'Link' component from next/link to force internal routing */}
+                                <Link href="/auth/login" className="w-full max-w-sm sm:w-auto">
+                                    <GreenButton>
+                                        Log In
+                                    </GreenButton>
+                                </Link>
+                                
+                                <Link href="/auth/signup" className="w-full max-w-sm sm:w-auto">
+                                    <GreenButton>
+                                        Sign Up
+                                    </GreenButton>
+                                </Link>
+                            </div>
                         ) : platform.isMobileBrowser ? (
                             <AppStoreButtons platform={platform} />
                         ) : (
