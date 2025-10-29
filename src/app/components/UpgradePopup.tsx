@@ -1,7 +1,12 @@
 // components/UpgradePopup.tsx
 "use client";
 
-import React from 'react';
+// --- APPLE GUIDELINE 3.1.2 START ---
+// Add imports for useMemo (for pricing) and Link (for policies)
+import React, { useMemo } from 'react';
+import Link from 'next/link';
+// --- APPLE GUIDELINE 3.1.2 END ---
+
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 
@@ -31,6 +36,22 @@ export default function UpgradePopup({
   isUserIdentified,
   // --- CHANGE END ---
 }: UpgradePopupProps) {
+  // --- APPLE GUIDELINE 3.1.2 START ---
+  // Define the subscription details, using the logic from your SubscriptionInactive file
+  const subscriptionTitle = "Covered Premium";
+  const subscriptionLength = "Monthly";
+
+  // Set price based on the isIOS prop
+  const subscriptionPrice = useMemo(() => {
+    if (isIOS) {
+      // This is the iOS price from your other file
+      return "$4.99/month (AUD)"; 
+    }
+    // Fallback for web (using the non-iOS price from your other file)
+    return "$3.99/month (AUD)";
+  }, [isIOS]);
+  // --- APPLE GUIDELINE 3.1.2 END ---
+
   if (!isOpen) return null;
 
   return (
@@ -86,6 +107,22 @@ export default function UpgradePopup({
               </div>
             </div>
 
+            {/* --- APPLE GUIDELINE 3.1.2 START --- */}
+            {/* Added this block to display Title, Price, and Length */}
+            <div className="mb-6 p-4 rounded-lg bg-gray-100 dark:bg-gray-700/50">
+              <h3 className="font-semibold text-lg text-gray-900 dark:text-white text-center">
+                {subscriptionTitle}
+              </h3>
+              <p className="text-xl font-bold my-1 text-emerald-600 dark:text-emerald-400 text-center">
+                {subscriptionPrice}
+              </p>
+              <p className="text-sm text-gray-600 dark:text-gray-300 text-center">
+                Billed {subscriptionLength}.
+              </p>
+            </div>
+            {/* --- APPLE GUIDELINE 3.1.2 END --- */}
+
+
             {/* --- CHANGE START --- */}
             {/* The button's disabled and text logic now specifically checks for iOS */}
             <button
@@ -109,9 +146,23 @@ export default function UpgradePopup({
             </button>
             {/* --- CHANGE END --- */}
 
-            <p className="text-center text-gray-500 dark:text-gray-400 text-sm mt-4">
-              Cancel anytime. No commitments.
-            </p>
+            {/* --- APPLE GUIDELINE 3.1.2 START --- */}
+            {/* Replaced the old "Cancel anytime" text with the full disclaimer and links */}
+            <div className="mt-6 text-center text-xs text-gray-500 dark:text-gray-400">
+              <p className="mb-2">
+                Auto-renewable. Payment will be charged to your {isIOS ? 'Apple' : 'Stripe'} account. Your subscription will automatically renew unless canceled at least 24 hours before the end of the current period.
+              </p>
+<div className="flex justify-center space-x-4">
+                <Link href="/privacy" legacyBehavior>
+                  <a className="underline hover:text-gray-900 dark:hover:text-white">Privacy Policy</a>
+                </Link>
+                <Link href="/terms-of-use" legacyBehavior>
+                  <a className="underline hover:text-gray-900 dark:hover:text-white">Terms of Use (EULA)</a>
+                </Link> 
+                {/* --- FIX IS HERE --- */}
+              </div>
+            </div>
+            {/* --- APPLE GUIDELINE 3.1.2 END --- */}
           </motion.div>
         </motion.div>
       )}

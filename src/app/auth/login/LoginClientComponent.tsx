@@ -261,7 +261,7 @@ if (isMobileApp === true) {
               </div>
               {/* Social Buttons */}
              <div className="space-y-3">
-                {/*<button 
+                <button 
                   type="button"
                   onClick={() => handleSocialLogin('apple')} 
                   className="w-full flex items-center justify-center gap-3 py-4 border border-gray-900 bg-black text-white rounded-xl hover:bg-gray-800 transition text-base font-medium"
@@ -272,7 +272,7 @@ if (isMobileApp === true) {
                     </svg>
                   </div>
                   Continue with Apple
-                </button>*/}
+                </button>
                 {/* Add Google/Facebook back here if you want them */}
               </div>
               {/* Signup Link */}
@@ -386,7 +386,7 @@ if (isMobileApp === true) {
                       <label htmlFor="password-desktop" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
                       <input id="password-desktop" type="password" required placeholder="Your password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#24de75]" value={password} onChange={(e) => setPassword(e.target.value)} />
                        {/* --- ADDED: Forgot password link --- */}
-                       <div className="text-right mt-2">
+                       {/*<div className="text-right mt-2">
                            <button
                              type="button"
                              onClick={() => {setIsResetMode(true); setMessage(null);}}
@@ -394,7 +394,7 @@ if (isMobileApp === true) {
                            >
                              Forgot password?
                            </button>
-                       </div>
+                       </div>*/}
                     </div>
                   )}
                   <button type="submit" disabled={loading} className="w-full py-3 bg-[#24de75] text-white rounded-lg hover:bg-[#169e52] transition shadow-md font-medium mt-2 disabled:opacity-50">
@@ -409,14 +409,14 @@ if (isMobileApp === true) {
                 {/* Social Buttons */}
                 <div className="space-y-3">
                   {/*<button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
-                  <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>
+                  <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>*/}
                  <button 
                     type="button" 
                     onClick={() => handleSocialLogin('apple')} 
                     className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-900 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm font-medium"
                   >
                     Log in with Apple
-                  </button>*/}
+                  </button>
                 </div>
                 {/* Signup Link */}
                 <div className="mt-6 text-center text-sm">
