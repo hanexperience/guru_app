@@ -146,7 +146,7 @@ export default function SignupClientComponent() {
                     </svg>
                 </div>
               Continue with Facebook
-            </button>*/}
+            </button>
             <button 
               type="button"
               onClick={() => handleSocialLogin('apple')} 
@@ -158,7 +158,7 @@ export default function SignupClientComponent() {
                 </svg>
               </div>
               Continue with Apple
-            </button>
+            </button>*/}
           </div>
                     {/* Login Link */}
           <div className="mt-8 text-center">
@@ -265,10 +265,10 @@ export default function SignupClientComponent() {
                       </svg>
                   </div>
                   Sign up with Facebook
-              </button>*/}
+              </button>
               <button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-800 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm">
                 Sign up with Apple
-              </button>
+              </button>*/}
             </div>  
             {/* Login Link */}
             <div className="mt-6 text-center text-sm">
