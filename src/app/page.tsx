@@ -139,8 +139,7 @@ const HeroSection = ({ platform }) => {
     const parallaxStyle = !platform.isNativeApp ? { y: textY } : {};
 
 const AppStoreButtons = () => (
-    <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-4 mt-4">
-        {/* Replace '#' with your actual Google Play Store link */}
+    <div className="w-full flex flex-col items-center justify-center gap-4 mt-4">
         <a href="https://play.google.com/store/apps/details?id=com.covered.app&hl=en">
             <motion.button 
                 className="px-6 py-3 text-base font-bold bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30 flex items-center gap-3"
@@ -150,10 +149,29 @@ const AppStoreButtons = () => (
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M3 2v20l18-10L3 2z"/>
                 </svg>
-                {/* CHANGE: Replaced GradientText with a simple span */}
                 <span className="text-base font-bold text-gray-800">Get it on Google Play</span>
             </motion.button>
         </a>
+        <div className="flex items-center gap-4">
+            <Link href="/auth/login">
+                <motion.button 
+                    className="px-6 py-3 text-base font-bold bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30"
+                    whileHover={{ scale: 1.05 }} 
+                    whileTap={{ scale: 0.95 }}
+                >
+                    <span className="text-base font-bold text-gray-800">Log In</span>
+                </motion.button>
+            </Link>
+            <Link href="/auth/signup">
+                <motion.button 
+                    className="px-6 py-3 text-base font-bold bg-white/20 rounded-xl backdrop-blur-sm hover:bg-white/30"
+                    whileHover={{ scale: 1.05 }} 
+                    whileTap={{ scale: 0.95 }}
+                >
+                    <span className="text-base font-bold text-gray-800">Sign Up</span>
+                </motion.button>
+            </Link>
+        </div>
     </div>
 );
 
