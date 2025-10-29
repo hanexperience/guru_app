@@ -230,7 +230,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                 <div className="w-12 h-12"></div>
               </div>
             </div>
-            <div className="flex-1 flex flex-col justify-center px-6 pb-6 overflow-y-auto">
+            <div className="flex-1 flex flex-col px-6 pb-6 overflow-y-auto">
               <div className="text-center mb-8">
                 <div className="relative inline-block mb-4">
                   <div className={`w-20 h-20 rounded-full bg-gradient-to-r ${currentStep.gradient} shadow-2xl flex items-center justify-center mb-4 animate-pulse`}>
@@ -238,9 +238,14 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                   </div>
                 </div>
                 <h1 className={`text-2xl font-bold mb-3 text-white drop-shadow-md`}>{currentStep.title}</h1>
-                <p className={`text-base text-white/90 drop-shadow-sm`}>{currentStep.subtitle}</p>
+                <p 
+                    className={`text-base text-white/90 drop-shadow-sm`}
+                    style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.4)' }}
+                >
+                    {currentStep.subtitle}
+                </p>
               </div>
-              <div className={`flex-1 flex justify-center ${step !== 5 && step !== 6 ? 'items-center' : ''}`}>
+              <div className={`flex w-full justify-center ${step !== 5 && step !== 6 ? 'items-center' : ''}`}>
                  {step === 1 && ( <div className="w-full max-w-sm"><input type="text" placeholder="Enter your preferred name" value={formData.user_nickname} onChange={(e) => onChange("user_nickname", e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`} autoFocus/></div>)}
                  {step === 2 && ( <div className="grid grid-cols-4 gap-4 w-full max-w-xs">{[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (<button key={count} onClick={() => onHouseholdSelection(count)} className={`aspect-square rounded-2xl text-2xl font-bold transition-all duration-300 transform hover:scale-110 shadow-xl ${formData.household_ages.count === count ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-110` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{count}</button>))}</div>)}
                  {step === 3 && ( <div className="w-full max-w-sm space-y-4">{formData.household_ages.ages.map((_, index: number) => (<div key={index} className="relative"><input type="number" placeholder={`Person ${index + 1} Age`} value={formData.household_ages.ages[index]} onChange={(e) => onHouseholdAgeUpdate(index, e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}/><div className={`absolute -top-2 -right-2 w-6 h-6 bg-gradient-to-r ${currentStep.gradient} text-white text-sm font-bold rounded-full flex items-center justify-center shadow-lg`}>{index+1}</div></div>))}</div>)}
@@ -274,31 +279,34 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                   )}
 
                  {/* --- STEP 5: NEW STORE SELECTOR --- */}
+{/* --- STEP 5: NEW STORE SELECTOR --- */}
                  {step === 5 && (
-                    <div className="w-full max-w-md h-full max-h-[450px] flex flex-col">
+                    <div className="w-full max-w-md flex flex-col">
                         {nearbyStores.length > 0 ? (
-                            <div className="flex-1 overflow-y-auto space-y-3 pr-2">
-                                {nearbyStores.map((store: StoreLocation) => {
-                                    // Check if this store object is in the selected list
-                                    const isSelected = selectedStoreObjects.some(s => s.id === store.id);
-                                    return (
-                                        <button 
-                                            key={store.id} 
-                                            onClick={() => onStoreToggle(store)} 
-                                            className={`w-full p-4 text-left rounded-2xl transition-all duration-300 transform hover:scale-100 shadow-xl ${isSelected ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-95` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}
-                                        >
-                                            <p className="font-bold">{store.name}</p>
-                                            <p className="text-sm opacity-80">{store.address}</p>
-                                        </button>
-                                    );
-                                })}
+                            <>
+                                <div className="space-y-3 pr-2">
+                                    {nearbyStores.map((store: StoreLocation) => {
+                                        // Check if this store object is in the selected list
+                                        const isSelected = selectedStoreObjects.some(s => s.id === store.id);
+                                        return (
+                                            <button 
+                                                key={store.id} 
+                                                onClick={() => onStoreToggle(store)} 
+                                                className={`w-full p-4 text-left rounded-2xl transition-all duration-300 transform hover:scale-100 shadow-xl ${isSelected ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-95` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}
+                                            >
+                                                <p className="font-bold">{store.name}</p>
+                                                <p className="text-sm opacity-80">{store.address}</p>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                                 <button 
                                     onClick={() => onStoreToggle('None of these shops')}
-                                    className={`w-full p-4 text-center rounded-2xl transition-all duration-300 transform hover:scale-100 shadow-xl ${formData.usual_shops.includes('Other') ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-95` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}
+                                    className={`w-full p-4 text-center rounded-2xl transition-all duration-300 transform hover:scale-100 shadow-xl mt-3 ${formData.usual_shops.includes('Other') ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-95` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}
                                 >
                                     <p className="font-bold">None of these shops</p>
                                 </button>
-                            </div>
+                            </>
                         ) : (
                             <div className="text-center p-8 rounded-2xl bg-white/50 dark:bg-gray-800/50 flex flex-col items-center">
                                 <Loader2 className="w-12 h-12 mx-auto text-white/80 mb-4 animate-spin" />
@@ -311,6 +319,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                     </div>
                  )}
 
+                 
                {/* --- STEP 6: DIETARY --- */}
                {step === 6 && (
                   <div className="w-full max-w-lg space-y-6 self-start pt-4">
