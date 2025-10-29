@@ -408,8 +408,8 @@ if (isMobileApp === true) {
                 </div>
                 {/* Social Buttons */}
                 <div className="space-y-3">
-                  {/*<button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
-                  <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>
+                  <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
+                  {/*<button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>
                  <button 
                     type="button" 
                     onClick={() => handleSocialLogin('apple')} 
