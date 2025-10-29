@@ -85,7 +85,7 @@ export default function SignupClientComponent() {
             <AnimatedLogo />
           </div>
           <h1 className="text-3xl font-bold text-white mb-2">Get <span className="text-[#10b981]"><GradientText> Covered</GradientText></span></h1>
-          <p className="text-[#e6f8f2] text-center text-lg">Save money to enrich your life.</p>
+          <p className="text-[#e6f8f2] text-center text-lg">SAVE • COOK • SHARE</p>
         </div>
         {/* Bottom form section */}
         <div className="bg-white rounded-t-3xl px-6 py-8 flex-1 shadow-2xl">
@@ -127,9 +127,8 @@ export default function SignupClientComponent() {
             <div className="relative flex justify-center text-sm"><span className="px-4 bg-white text-gray-500 font-medium">Or continue with</span></div>
           </div>
           {/* Social Buttons */}
-          {/* <div className="space-y-3">
-            <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium">
-                
+            <div className="space-y-3">
+            {/*<button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium">
                 <div className="w-5 h-5">
                     <svg viewBox="0 0 24 24" className="w-full h-full">
                         <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -141,16 +140,27 @@ export default function SignupClientComponent() {
               Continue with Google
             </button>
             <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-4 border border-gray-300 rounded-xl hover:bg-gray-50 transition text-base font-medium">
-           
                 <div className="w-5 h-5 bg-[#1877f2] rounded-full flex items-center justify-center">
                     <svg viewBox="0 0 24 24" className="w-3 h-3 fill-white">
                         <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
                     </svg>
                 </div>
               Continue with Facebook
+            </button>*/}
+            <button 
+              type="button"
+              onClick={() => handleSocialLogin('apple')} 
+              className="w-full flex items-center justify-center gap-3 py-4 border border-gray-800 bg-black text-white rounded-xl hover:bg-gray-800 transition text-base font-medium"
+            >
+              <div className="w-5 h-5">
+                <svg viewBox="0 0 24 24" className="w-full h-full fill-current">
+                  <path d="M19.35,14.35c-1.3,0-2.43,0.8-3.23,1.9c-0.43,0.59-0.8,1.29-1.04,2.05c-0.1,0.31-0.19,0.63-0.26,0.96 c-0.28,1.23-0.07,2.53,0.6,3.65c0.88,1.45,2.3,2.55,4.13,2.55c0.2,0,0.39-0.02,0.58-0.05c1.7-0.23,3.12-1.3,3.88-2.6 c-1.48-0.9-2.4-2.58-2.4-4.45C21.58,15.86,20.59,14.35,19.35,14.35z M12.63,0.18C10.13,0.04,7.23,1.54,5.6,3.83 C3.8,6.38,3.54,9.87,5.2,12.3c1.53,2.24,4.1,3.7,6.5,3.78c0.2,0.01,0.4-0.01,0.59-0.02c2.2-0.15,4.39-1.63,5.85-3.5 c-0.04-0.02-0.08-0.04-0.12-0.07c-1.8-1.2-2.93-3.2-2.93-5.45C15.19,4.01,13.89,0.32,12.63,0.18z" />
+                </svg>
+              </div>
+              Continue with Apple
             </button>
-          </div>*/}
-          {/* Login Link */}
+          </div>
+                    {/* Login Link */}
           <div className="mt-8 text-center">
             <p className="text-gray-600 text-base">Already have an account?{' '}
               <Link href="/auth/login" className="text-[#10b981] font-semibold hover:text-[#0e9c6f]">Log in</Link>
@@ -182,7 +192,7 @@ export default function SignupClientComponent() {
               <AnimatedLogo /> {/* Desktop Logo */}
             </div>
             <h1 className="text-4xl font-bold">Get <span className="text-[#10b981]"><GradientText> Covered</GradientText></span></h1>
-            <p className="mt-2 text-[#e6f8f2] text-center">Save money to enrich your life.</p>
+            <p className="mt-2 text-[#e6f8f2] text-center">SAVE • COOK • SHARE</p>
           </div>
 
           {/* RIGHT (FORM) PANEL */}
@@ -195,7 +205,7 @@ export default function SignupClientComponent() {
                 <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
               </h1>
               <p className="text-gray-600 text-center text-lg">
-                Save money to enrich your life.
+                SAVE • COOK • SHARE
               </p>
             </div>
 
@@ -236,8 +246,8 @@ export default function SignupClientComponent() {
               <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-gray-500">Or</span></div>
             </div>
             {/* Social Buttons */}
-           {/* <div className="space-y-3">
-              <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">
+        <div className="space-y-3">
+              {/*<button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">
                   <div className="w-5 h-5">
                       <svg viewBox="0 0 24 24" className="w-full h-full">
                           <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -255,8 +265,11 @@ export default function SignupClientComponent() {
                       </svg>
                   </div>
                   Sign up with Facebook
+              </button>*/}
+              <button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-800 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm">
+                Sign up with Apple
               </button>
-            </div>*/}
+            </div>  
             {/* Login Link */}
             <div className="mt-6 text-center text-sm">
               <p className="text-gray-600">Already have an account?{' '}

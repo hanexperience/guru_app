@@ -125,7 +125,8 @@ export default function CallbackPage() {
         <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
            <div className="w-40 h-40 mb-4"><AnimatedLogo /></div>
            <h1 className="text-3xl font-bold text-white mb-2">Get <span className="text-[#10b981]"><GradientText> Covered</GradientText></span></h1>
-           <p className="text-[#e6f8f2] text-center text-lg">Save money to enrich your life.</p>
+           <p className="text-[#e6f8f2] text-center text-lg">SAVE • COOK • SHARE
+</p>
         </div>
         <div className="bg-white rounded-t-3xl px-6 py-8 flex-1 flex flex-col justify-center text-center">
           <h2 className="text-2xl font-bold text-gray-800 mb-4">Action Needed</h2>

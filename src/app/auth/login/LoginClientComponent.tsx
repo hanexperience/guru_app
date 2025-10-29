@@ -149,7 +149,7 @@ if (isMobileApp === true) {
         <div className="flex flex-col items-center justify-center px-6 pt-10 pb-6">
           <div className="w-40 h-40 mb-4"><AnimatedLogo /></div>
           <h1 className="text-3xl font-bold text-white mb-2">Get <span className="text-[#10b981]"><GradientText> Covered</GradientText></span></h1>
-          <p className="text-[#e6f8f2] text-center text-lg">Save money to enrich your life.</p>
+          <p className="text-[#e6f8f2] text-center text-lg">SAVE • COOK • SHARE</p>
         </div>
         {/* Bottom form section */}
         <div className="bg-white rounded-t-3xl px-6 py-8 flex-1">
@@ -260,7 +260,21 @@ if (isMobileApp === true) {
                 <div className="relative flex justify-center text-sm"><span className="px-4 bg-white text-gray-500 font-medium">Or continue with</span></div>
               </div>
               {/* Social Buttons */}
-             {/*} <div className="space-y-3"> ... </div> */}
+             <div className="space-y-3">
+                <button 
+                  type="button"
+                  onClick={() => handleSocialLogin('apple')} 
+                  className="w-full flex items-center justify-center gap-3 py-4 border border-gray-900 bg-black text-white rounded-xl hover:bg-gray-800 transition text-base font-medium"
+                >
+                  <div className="w-5 h-5">
+                    <svg viewBox="0 0 24 24" className="w-full h-full fill-white">
+                      <path d="M12.01 18.23c-.76 0-1.5-.2-2.19-.61-.68-.42-1.22-.98-1.59-1.66-.37-.69-.56-1.46-.56-2.31 0-.84.2-1.6.59-2.28.39-.68.93-1.22 1.6-1.61.69-.39 1.45-.59 2.28-.59.2 0 .4.01.6.04.18.02.36.05.52.1.17.05.32.11.47.19.14.08.28.17.42.28.12.1.24.21.36.33-.14.11-.28.23-.42.36-.14.13-.28.27-.42.42-.14.15-.28.3-.42.45-.14.15-.27.3-.4.43-.15.15-.28.29-.4.42-.13.13-.24.26-.35.39-.11.13-.2.26-.29.39-.09.13-.17.26-.23.38-.07.13-.12.26-.16.39-.04.13-.07.26-.09.39-.02.13-.03.26-.03.39 0 .15.02.3.05.45.03.15.08.3.14.45.06.15.14.3.23.44.09.14.2.28.32.41.12.13.26.25.42.36.16.11.33.21.52.29.19.08.39.15.61.19.22.04.45.07.69.07.76 0 1.5-.2 2.19-.61.68-.42 1.22-.98 1.59-1.66.37-.69.56-1.46.56-2.31 0-.04 0-.09-.01-.13-.01-.04-.01-.09-.02-.13-.01-.04-.02-.09-.04-.13-.02-.04-.04-.09-.06-.13-.18-1.2-.56-2.22-1.14-3.08-.58-.86-1.32-1.52-2.2-1.99-.44-.23-.9-.4-1.38-.51-.48-.11-.98-.16-1.48-.16-.92 0-1.78.16-2.58.48-.8.32-1.49.79-2.07 1.41-.58.62-1.03 1.36-1.33 2.21-.3.85-.45 1.77-.45 2.76 0 1.13.25 2.16.74 3.08.49.92 1.16 1.7 2 2.33.84.63 1.8 1.1 2.86 1.4.29.08.58.15.88.19.3.04.6.06.9.06.26 0 .52-.02.78-.05.26-.03.51-.08.75-.14.24-.06.48-.14.7-.22.23-.08.44-.18.65-.29.21-.11.4-.24.58-.38.18-.14.35-.29-.5-.45-.15-.16-.28-.33-.4-.51.12-.18.22-.37.31-.57.09-.2.16-.4.21-.61.05-.21-.08-.42-.08-.63 0-.3-.04-.59-.11-.87-.07-.28-.18-.54-.31-.79-.13-.25-.29-.48-.48-.69-.19-.21-.4-.4-.64-.56-.24-.16-.49-.3-.76-.41-.27-.11-.55-.19-.84-.24-.29-.05-.58-.08-.88-.08-.26 0-.52.02-.78.05-.26.03-.51-.08-.75-.14-.24-.06-.48-.14-.7.22-.23-.08-.44.18-.65.29-.21-.11-.4-.24.58-.38-.18-.14.35-.29-.5-.45-.15-.16-.28-.33-.4-.51-.12-.18-.22-.37-.31-.57-.09-.2-.16-.4-.21-.61-.05-.21-.08-.42-.08-.63 0-.32.05-.62.14-.91.09-.29.23-.56.4-.81.17-.25.38-.47.61-.67.23-.2.48-.38.75-.52.27-.14.56-.25.86-.33.3-.08.6-.14.92-.17.32-.03.63-.05.95-.05.78 0 1.5.19 2.16.56.66.37 1.2.9 1.62 1.57.42.67.63 1.45.63 2.34 0 .8-.19 1.54-.56 2.22-.37.68-.9 1.23-1.58 1.64-.68.41-1.44.61-2.28.61zM14.9 4.31c.02.09.04.18.04.28 0 .46-.16.88-.47 1.25-.31.37-.7.56-1.15.56-.09 0-.18-.01-.28-.04-.42-.11-.77-.32-1.05-.64-.28-.32-.42-.7-.42-1.15 0-.44.16-.84.48-1.21.32-.37.7-.56 1.15-.56.09 0 .18.01.28.04.1.02.19.05.28.09.1.04.18.08.26.14.08.06.15.12.21.19.06.07.11.14.16.22z"/>
+                    </svg>
+                  </div>
+                  Continue with Apple
+                </button>
+                {/* Add Google/Facebook back here if you want them */}
+              </div>
               {/* Signup Link */}
               <div className="mt-8 text-center">
                 <p className="text-gray-600 text-base">Don't have an account?{' '}
@@ -305,7 +319,7 @@ if (isMobileApp === true) {
               <AnimatedLogo />
             </div>
             <h1 className="text-4xl font-bold">Get <span className="text-[#10b981]"><GradientText> Covered</GradientText></span></h1>
-            <p className="mt-2 text-[#e6f8f2] text-center">Save money to enrich your life.</p>
+            <p className="mt-2 text-[#e6f8f2] text-center">SAVE • COOK • SHARE</p>
           </div>
 
           {/* RIGHT (FORM) PANEL */}
@@ -318,7 +332,7 @@ if (isMobileApp === true) {
                     <span className="text-[#10b981]"> <GradientText> Covered</GradientText></span>
                  </h1>
                  <p className="text-gray-600 text-center text-lg">
-                    Save money to enrich your life.
+                    SAVE • COOK • SHARE
                  </p>
             </div>
 
@@ -393,7 +407,17 @@ if (isMobileApp === true) {
                   <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-gray-500">Or</span></div>
                 </div>
                 {/* Social Buttons */}
-                {/*}<div className="space-y-3"> ... </div>*/}
+                <div className="space-y-3">
+                  {/*<button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Google</button>
+                  <button type="button" onClick={() => handleSocialLogin('facebook')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">Log in with Facebook</button>*/}
+                 <button 
+                    type="button" 
+                    onClick={() => handleSocialLogin('apple')} 
+                    className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-900 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm font-medium"
+                  >
+                    Log in with Apple
+                  </button>
+                </div>
                 {/* Signup Link */}
                 <div className="mt-6 text-center text-sm">
                   <p className="text-gray-600">Need an account?{' '}
