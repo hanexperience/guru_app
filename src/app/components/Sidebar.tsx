@@ -16,6 +16,7 @@ import {
   Salad,
   ChevronRight,
   ChevronLeft,
+  BookOpenText,
   Crown,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
@@ -50,10 +51,10 @@ export const creatorNavItem = {
   description: 'Manage recipes & earnings'
 };
 export const navItems = [
-  { icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
-  { icon: <ShoppingCart size={24} />, label: 'My Grocery Hub', href: '/smart_groceries', description: 'Smart shopping lists' },
-  { icon: <Calendar size={24} />, label: 'Prep & Plate', href: '/nutrition_dashboard', description: 'Meal planning & nutrition' },
-  { icon: <Salad size={24} />, label: 'My Cookbook', href: '/cookbook', description: 'A social cooking experience' },
+  { icon: <ShoppingCart size={24} />, label: 'Save', href: '/smart_groceries', description: 'Smart shopping lists' },
+  { icon: <Salad size={24} />, label: 'Cook', href: '/nutrition_dashboard', description: 'Meal planning & nutrition' },
+  { icon: <BookOpenText size={24} />, label: 'Share', href: '/cookbook', description: 'A social cooking experience' },
+    { icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
   { icon: <Receipt size={24} />, label: 'Insights', href: '/journeypage', description: 'Track your journey' }
 ];
 

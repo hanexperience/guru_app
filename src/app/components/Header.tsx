@@ -303,9 +303,9 @@ const handleUpgradeNowClick = async () => {
 
   const mobileNavItems = [
     { href: "/dashboard", label: "Dashboard", icon: Home },
-    { href: "/smart_groceries", label: "Groceries", icon: ShoppingBasket },
-    { href: "/nutrition_dashboard", label: "Prep & Plate", icon: Salad },
-    { href: "/cookbook", label: "Cookbook", icon: BookOpenText }
+    { href: "/smart_groceries", label: "Save", icon: ShoppingBasket },
+    { href: "/nutrition_dashboard", label: "Cook", icon: Salad },
+    { href: "/cookbook", label: "Share", icon: BookOpenText }
     
   ];
 
