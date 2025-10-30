@@ -72,6 +72,7 @@ interface FormData {
     household_dietary_needs: { needs: string[] }[];
     specials_importance: string;
     food_waste_frequency: string; 
+    pillar_choice: string;
 }
 
 interface MobileOnboardingScreenProps {
@@ -182,9 +183,9 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
         setOpenAccordion(openAccordion === index ? null : index);
     };
 
-    const TOTAL_STEPS = 7; 
+    const TOTAL_STEPS = 8; 
     
-    const stepConfig: { [key: number]: any } = {
+const stepConfig: { [key: number]: any } = {
         1: { icon: Sparkles, gradient: 'from-purple-500 via-pink-500 to-red-500', title: "What should we call you?", subtitle: "Let's personalize your experience", emoji: "👋" },
         2: { icon: Users, gradient: 'from-orange-500 via-amber-500 to-yellow-500', title: "How many people live in your home?", subtitle: "We'll tailor recommendations for your household", emoji: "👨‍👩‍👧‍👦" },
         3: { icon: Users, gradient: 'from-blue-500 via-indigo-500 to-purple-500', title: "Tell us about your household", subtitle: "Ages help us suggest appropriate products", emoji: "🎂" },
@@ -192,12 +193,12 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
         5: { icon: ShoppingBag, gradient: 'from-cyan-500 via-blue-500 to-indigo-500', title: "Where do you usually shop?", subtitle: "Select your go-to stores from the closest options.", emoji: "🛒" },
         6: { icon: Heart, gradient: 'from-rose-500 via-pink-500 to-fuchsia-500', title: "Any dietary requirements?", subtitle: "Select requirements for each household member", emoji: "🥗" },
         7: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', title: "How important are specials?", subtitle: "Help us prioritize deals for you", emoji: "⭐" },
-    };
+        8: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', title: "Covered's 3 Pillars", subtitle: "Choose what interests you the most?", emoji: "🎯" },
+      };
     const currentStep = stepConfig[step];
 
     const dietaryOptions = ["None", "Vegetarian", "Vegan", "FODMAP", "Gluten-Free", "Dairy-Free"];
-
-    return (
+return (
         <div 
         className="fixed inset-0 z-50 overflow-hidden transition-colors duration-500 overscroll-none"
             style={{ 
@@ -210,7 +211,11 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
             <div className={`absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse`}></div>
             <div className={`absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br ${currentStep.gradient} rounded-full opacity-20 animate-pulse delay-1000`}></div>
           </div>
+          
+          {/* This is the main container that holds the header, content, and footer button */}
           <div className="relative z-10 flex flex-col h-dvh">
+            
+            {/* 1. HEADER (Progress Bar) */}
             <div className="flex-shrink-0 px-6 pt-12 pb-4">
               <div className="flex items-center justify-between mb-6">
                 {step > 1 && (
@@ -221,7 +226,6 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                 <div className="flex-1 mx-4">
                   <div className={`flex items-center justify-between mb-2`}>
                     <span className={`text-sm font-medium ${theme === 'light' ? 'text-white/90' : 'text-gray-300'}`}>Step {step} of {TOTAL_STEPS}</span>
-
                   </div>
                   <div className={`w-full h-2 rounded-full ${theme === 'light' ? 'bg-white/50' : 'bg-gray-700/50'} backdrop-blur-sm`}>
                     <div className={`h-2 rounded-full bg-gradient-to-r ${currentStep.gradient} transition-all duration-700 ease-out`} style={{ width: `${progress}%` }} />
@@ -230,6 +234,8 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                 <div className="w-12 h-12"></div>
               </div>
             </div>
+            
+            {/* 2. MAIN CONTENT (Scrollable area for steps) */}
             <div className="flex-1 flex flex-col px-6 pb-6 overflow-y-auto">
               <div className="text-center mb-8">
                 <div className="relative inline-block mb-4">
@@ -245,6 +251,8 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                     {currentStep.subtitle}
                 </p>
               </div>
+              
+              {/* Wrapper for all the step content */}
               <div className={`flex w-full justify-center ${step !== 5 && step !== 6 ? 'items-center' : ''}`}>
                  {step === 1 && ( <div className="w-full max-w-sm"><input type="text" placeholder="Enter your preferred name" value={formData.user_nickname} onChange={(e) => onChange("user_nickname", e.target.value)} className={`w-full p-4 rounded-2xl border-0 text-lg font-medium text-center transition-all duration-300 focus:scale-105 shadow-xl ${theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`} autoFocus/></div>)}
                  {step === 2 && ( <div className="grid grid-cols-4 gap-4 w-full max-w-xs">{[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (<button key={count} onClick={() => onHouseholdSelection(count)} className={`aspect-square rounded-2xl text-2xl font-bold transition-all duration-300 transform hover:scale-110 shadow-xl ${formData.household_ages.count === count ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-110` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{count}</button>))}</div>)}
@@ -279,14 +287,12 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                   )}
 
                  {/* --- STEP 5: NEW STORE SELECTOR --- */}
-{/* --- STEP 5: NEW STORE SELECTOR --- */}
                  {step === 5 && (
                     <div className="w-full max-w-md flex flex-col">
                         {nearbyStores.length > 0 ? (
                             <>
                                 <div className="space-y-3 pr-2">
                                     {nearbyStores.map((store: StoreLocation) => {
-                                        // Check if this store object is in the selected list
                                         const isSelected = selectedStoreObjects.some(s => s.id === store.id);
                                         return (
                                             <button 
@@ -319,8 +325,8 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                     </div>
                  )}
 
-                 
-               {/* --- STEP 6: DIETARY --- */}
+
+               {/* --- STEP 6: DIETARY (SYNTAX FIXED) --- */}
                {step === 6 && (
                   <div className="w-full max-w-lg space-y-6 self-start pt-4">
                       <div className={`p-4 rounded-2xl ${theme === 'light' ? 'bg-white/80' : 'bg-gray-800/80'} shadow-lg`}>
@@ -340,7 +346,7 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                               })}
                           </div>
                       </div>
-
+                      {/* The extra closing brace was removed from here */}
                       <div className="space-y-2">
                           <h3 className={`font-semibold text-center text-sm text-white/90`}>Customize for individuals (optional)</h3>
                           {formData.household_dietary_needs.map((member, memberIndex: number) => (
@@ -372,8 +378,34 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
 
                {/* --- STEP 7: SPECIALS --- */}
                {step === 7 && ( <div className="w-full max-w-sm space-y-4">{["Very", "Somewhat", "Not Important"].map((level) => (<button key={level} onClick={() => onChange("specials_importance", level)} className={`w-full p-4 rounded-2xl text-lg font-medium transition-all duration-300 transform hover:scale-105 shadow-xl ${formData.specials_importance === level ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'}`}>{level}</button>))}</div>)}
-              </div>
-            </div>
+               
+               {/* --- STEP 8: PILLAR CHOICE --- */}
+               {step === 8 && ( 
+                    <div className="w-full max-w-sm space-y-4">
+                        {[
+                            { key: "Save", title: "Save", subtitle: "Grocery shopping tools to help you save" },
+                            { key: "Cook", title: "Cook", subtitle: "Create meals based on your preferences" },
+                            { key: "Share", title: "Share", subtitle: "Create cookbooks and join our growing community" },
+                        ].map((pillar) => (
+                            <button 
+                                key={pillar.key} 
+                                onClick={() => onChange("pillar_choice", pillar.key)} 
+                                className={`w-full p-4 rounded-2xl text-left transition-all duration-300 transform hover:scale-105 shadow-xl ${
+                                    formData.pillar_choice === pillar.key 
+                                        ? `bg-gradient-to-r ${currentStep.gradient} text-white shadow-2xl scale-105` 
+                                        : theme === 'light' ? 'bg-white/90' : 'bg-gray-800/90'
+                                }`}
+                            >
+                                <p className="font-bold text-lg">{pillar.title}</p>
+                                <p className="text-sm opacity-80">{pillar.subtitle}</p>
+                            </button>
+                        ))}
+                    </div>
+               )}
+              </div> {/* Closes the steps wrapper */}
+            </div> {/* Closes the main content scrollable area */}
+
+            {/* 3. FOOTER (Continue Button) - MOVED TO CORRECT POSITION */}
             <div className="flex-shrink-0 px-6 pb-8 pt-4">
               <button onClick={step === TOTAL_STEPS ? onSubmit : onNext} disabled={!isStepComplete(step) || isLoading} className={`w-full p-4 rounded-2xl text-lg font-bold transition-all duration-300 transform hover:scale-105 shadow-2xl flex items-center justify-center gap-3 ${(isStepComplete(step) && !isLoading) ? `bg-gradient-to-r ${currentStep.gradient} hover:shadow-3xl text-white` : 'bg-white/50 text-gray-800/60 cursor-not-allowed'}`}>
                 {isLoading && step === TOTAL_STEPS ? (
@@ -385,9 +417,10 @@ const MobileOnboardingScreen: React.FC<MobileOnboardingScreenProps> = ({
                 )}
               </button>
             </div>
-          </div>
-        </div>
-      );
+            
+          </div> {/* Closes the main h-dvh container */}
+        </div> // Closes the root fixed inset-0 wrapper
+    );
 };
 
 export default function GroceryOnboardingPage() {
@@ -438,6 +471,7 @@ export default function GroceryOnboardingPage() {
     household_dietary_needs: [],
     specials_importance: '',
     food_waste_frequency: '',
+    pillar_choice: '',
   });
 
   // --- REMOVED: useEffect for loading allStores (woolworths.json/coles.json) ---
@@ -597,7 +631,7 @@ export default function GroceryOnboardingPage() {
 
 
   // --- UPDATED: isStepComplete for 7-step flow ---
-  const isStepComplete = useCallback((stepNum: number): boolean => {
+const isStepComplete = useCallback((stepNum: number): boolean => {
     switch (stepNum) {
       case 1: return formData.user_nickname.trim() !== '';
       case 2: return formData.household_ages.count > 0;
@@ -605,13 +639,17 @@ export default function GroceryOnboardingPage() {
       case 4: return formData.location.trim().length > 2 && selectedSuburb !== null; // Step 4 is suburb
       case 5: return formData.usual_shops.length > 0 || selectedStoreObjects.length > 0; // Step 5 is stores
       case 6: return true; // Step 6 is dietary
+      
+      // --- THIS LOGIC WAS SWAPPED ---
       case 7: return formData.specials_importance !== ''; // Step 7 is specials
+      case 8: return formData.pillar_choice !== ''; // Step 8 is pillar
+      
       default: return false;
     }
-  }, [formData, selectedSuburb, selectedStoreObjects]); // <-- Added state dependencies
+  }, [formData, selectedSuburb, selectedStoreObjects]);
 
   const nextStep = useCallback(() => {
-    setStep(prev => Math.min(prev + 1, 7));
+    setStep(prev => Math.min(prev + 1, 8));
   }, []);
 
   const prevStep = useCallback(() => {
@@ -720,6 +758,7 @@ export default function GroceryOnboardingPage() {
         household_dietary_needs: formData.household_dietary_needs,
         dietary_needs: combinedDietaryNeeds,
         specials_importance: formData.specials_importance,
+        pillar_choice: formData.pillar_choice,
         trial_ends_at: trialEndDate.toISOString(),
         subscription_status: 'trialing',
       };
@@ -763,10 +802,10 @@ export default function GroceryOnboardingPage() {
     }
   }, [isLoading, formData, router, supabase, selectedSuburb, selectedStoreObjects]); // Added new dependencies
 
-  useEffect(() => {
+useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
       if (step > 0 && event.key === 'Enter' && isStepComplete(step) && !isLoading) {
-        if (step === 7) {
+        if (step === 8) { // <-- Change 7 to 8
           handleSubmit();
         } else {
           nextStep();

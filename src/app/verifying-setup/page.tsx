@@ -12,7 +12,7 @@ export default function VerifyingSetup() {
   const { session, loading: sessionLoading } = useSupabaseSession();
   const pollerRef = useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => {
+useEffect(() => {
     // 1. Wait for the session to load
     if (sessionLoading) {
       return; // Do nothing until we know who the user is
@@ -37,7 +37,7 @@ export default function VerifyingSetup() {
 
       const { data, error } = await supabase
         .from('users')
-        .select('onboarding_complete')
+        .select('onboarding_complete, pillar_choice') // <-- MODIFIED
         .eq('user_id', userId)
         .single();
 
@@ -45,7 +45,17 @@ export default function VerifyingSetup() {
       if (data && data.onboarding_complete === true) {
         console.log("Verification success. Redirecting...");
         if (pollerRef.current) clearInterval(pollerRef.current);
-        router.replace('/smart_groceries'); // All done, go to the app
+        
+          // --- NEW REDIRECT LOGIC ---
+          let redirectPath = '/smart_groceries'; // Default to "Save"
+          if (data.pillar_choice === 'Cook') {
+            redirectPath = '/nutrition_dashboard';
+          } else if (data.pillar_choice === 'Share') {
+            redirectPath = '/cookbook';
+          }
+          // --- END NEW LOGIC ---
+
+        router.replace(redirectPath); // <-- MODIFIED
         return;
       }
 
@@ -76,6 +86,7 @@ export default function VerifyingSetup() {
     };
 
   }, [session, sessionLoading, router]);
+
 
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900">

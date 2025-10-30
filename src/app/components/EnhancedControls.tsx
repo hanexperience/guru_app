@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, FC, useRef, useEffect } from "react";
 import Image from 'next/image';
-import { Sparkles, CheckSquare, XSquare, ShoppingCart, TrendingUp, BarChart3, ChevronRight, RefreshCw } from "lucide-react";
+import { Sparkles, PlayCircle, CheckSquare, XSquare, ShoppingCart, TrendingUp, BarChart3, ChevronRight, RefreshCw } from "lucide-react";
 import GrocerySearch, { SearchSuggestion } from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "../smart_groceries/ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
@@ -140,6 +140,7 @@ interface EnhancedControlsProps {
   onSpecialsSearchQueryChange: (query: string) => void;
   extensionInstalled: boolean;
   onShowInstallPrompt: () => void;
+  onShowTutorial: (view: AppViewMode) => void;
 }
 
 const DesktopContextHeader = ({
@@ -300,6 +301,7 @@ export default function EnhancedControls({
   onCategorySelect,
   extensionInstalled,
   onShowInstallPrompt,
+  onShowTutorial,
 }: EnhancedControlsProps) {
 
   const isMobileApp = useIsMobileApp();
@@ -332,6 +334,20 @@ export default function EnhancedControls({
     if (cardId === "compare") onNavigateToCompare();
   };
   
+const TutorialButton = ({ onClick, isDark }: { onClick: () => void, isDark: boolean }) => (
+    <button
+      onClick={onClick}
+      className={`flex items-center justify-center gap-2 w-full lg:w-auto px-4 py-2 text-sm font-medium rounded-xl border transition-all duration-200 hover:scale-103 focus:ring-1 focus:ring-offset-1 ${
+        isDark
+          ? "bg-gray-700 border-gray-600 hover:bg-gray-600 text-white focus:ring-blue-500"
+          : "bg-gray-100 border-gray-200 hover:bg-gray-200 text-gray-700 focus:ring-blue-500"
+      }`}
+    >
+      <PlayCircle size={16} />
+      <span>Check out the tutorial</span>
+    </button>
+  );
+
   // --- FIX: Swapped `isMobileApp` for `isMobile` ---
   if (isMobile) {
     const activeCardData = mobileCards.find(c => c.id === activeView);
@@ -524,6 +540,7 @@ export default function EnhancedControls({
                               </div>
                             </div>
                           )}
+                          <TutorialButton onClick={() => onShowTutorial('predicted')} isDark={isDark} />
                         </div>
                       );
                     case "shop": 
@@ -606,6 +623,7 @@ export default function EnhancedControls({
                               />                          
                               </div>
                           </div>
+                          <TutorialButton onClick={() => onShowTutorial('shop')} isDark={isDark} />
                         </div>
                       );
                     case "specials": 
@@ -675,6 +693,7 @@ export default function EnhancedControls({
                               /> 
                             </div>
                           </div>
+                          <TutorialButton onClick={() => onShowTutorial('specials')} isDark={isDark} />
                         </div>
                       );
                     case "compare": 
@@ -700,6 +719,7 @@ export default function EnhancedControls({
                               ))}
                             </div>
                           </div>
+                          <TutorialButton onClick={() => onShowTutorial('compare')} isDark={isDark} />
                         </div>
                       );
                     default: 
@@ -851,6 +871,9 @@ return (
                       </select>
                     </div>
                   </div>
+                  <div className="mt-4 flex justify-end">
+                    <TutorialButton onClick={() => onShowTutorial('predicted')} isDark={isDark} />
+                  </div>
               </div>
             </>
           )}
@@ -951,6 +974,9 @@ return (
                       /> 
                     </div>
                   </div>
+                  <div className="mt-4 flex justify-end">
+                    <TutorialButton onClick={() => onShowTutorial('predicted')} isDark={isDark} />
+                  </div>
               </div>
             </>
           )}
@@ -1019,31 +1045,39 @@ return (
                       />
                     </div>
                   </div>
+                  <div className="mt-4 flex justify-end">
+                    <TutorialButton onClick={() => onShowTutorial('predicted')} isDark={isDark} />
+                  </div>
               </div>
             </>
           )}
           
           {viewMode === 'compare' && activeDesktopCard && (
-            <DesktopContextHeader 
-              currentViewMode={viewMode} 
-              isDarkTheme={isDark} 
-              predictedVendorFilter={predictedVendorFilter} 
-              setPredictedVendorFilter={setPredictedVendorFilter} 
-              shopVendor={shopVendor} 
-              setShopVendor={setShopVendor} 
-              comparisonStoreFilter={comparisonStoreFilter} 
-              setComparisonStoreFilter={setComparisonStoreFilter} 
-              handleSelectAll={handleSelectAll} 
-              handleSelectNone={handleSelectNone} 
-              onStartColesSync={onStartColesSync} 
-              onStartWoolworthsSync={onStartWoolworthsSync}
-              extensionInstalled={extensionInstalled}
-              onShowInstallPrompt={onShowInstallPrompt}
-            />
+            <>
+              <DesktopContextHeader 
+                currentViewMode={viewMode} 
+                isDarkTheme={isDark} 
+                predictedVendorFilter={predictedVendorFilter} 
+                setPredictedVendorFilter={setPredictedVendorFilter} 
+                shopVendor={shopVendor} 
+                setShopVendor={setShopVendor} 
+                comparisonStoreFilter={comparisonStoreFilter} 
+                setComparisonStoreFilter={setComparisonStoreFilter} 
+                handleSelectAll={handleSelectAll} 
+                handleSelectNone={handleSelectNone} 
+                onStartColesSync={onStartColesSync} 
+                onStartWoolworthsSync={onStartWoolworthsSync}
+                extensionInstalled={extensionInstalled}
+                onShowInstallPrompt={onShowInstallPrompt}
+              />
+              <div className={`p-6 border-t ${isDark ? 'border-gray-700 bg-gray-800/50' : 'bg-gray-50/50 border-gray-200'} flex justify-end`}>
+                <TutorialButton onClick={() => onShowTutorial('compare')} isDark={isDark} />
+              </div>
+            </>
           )}
+          
         </div>
       )}
     </div>
   );
 }
-

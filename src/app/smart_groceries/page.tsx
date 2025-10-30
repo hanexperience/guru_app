@@ -3,7 +3,7 @@ import moment from "moment";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
-import { Inbox, Scale, RefreshCw, X, ShoppingCart, ChevronRight  } from "lucide-react"; // Added ChevronRight
+import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight  } from "lucide-react"; // Added ChevronRight
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext";
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -37,6 +37,7 @@ export type VendorPrice = { price: number; source: "woolworths" | "coles"; };
 export type GroceryItem = { id: number; db_id?: number; item_name: string; price: number; prices: { woolworths: VendorPrice[]; coles: VendorPrice[]; }; predicted_quantity?: number; estimated_next_purchase?: string; woolworths_product_id?: string; coles_product_id?: string; vendor?: "woolworths" | "coles"; category: string; image_url?: string; was_price?: number; save_amount?: number; size?: string; };
 export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
+import VideoTutorialModal from '../components/VideoTutorialModal'; // Add this import
 
 const categoryImages = {
   "Fruit & Veg": "/categories/fruit-veg.jpg", // Corrected key from user
@@ -213,7 +214,7 @@ export default function SmartGroceries() {
   const [hasPendingInvoices, setHasPendingInvoices] = useState(false);
   const pollerRef = useRef<NodeJS.Timeout | null>(null);
   const [predictionView, setPredictionView] = useState<'next' | 'past'>('next');
-  
+  const [tutorialVideo, setTutorialVideo] = useState<{ isOpen: boolean, src: string, title: string }>({ isOpen: false, src: '', title: '' });
   const isFirstCheck = useRef(true);
   const [pageTitle, setPageTitle] = useState('Dashboard');
   const pathname = usePathname();
@@ -222,6 +223,13 @@ export default function SmartGroceries() {
     localStorage.setItem('invoices_processing', 'true');
     toast.success("Sync started! This may take a few minutes in the background.");
   }, []);
+
+const tutorialVideoLinks = {
+    predicted: { src: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'How "My Predictions" Works' },
+    shop: { src: 'https://www.youtube.com/embed/o-YBDTqX_ZU', title: 'How to "Browse Store"' },
+    specials: { src: 'https://www.youtube.com/embed/y6120QOlsfU', title: 'How to Find "Specials"' },
+    compare: { src: 'https://www.youtube.com/embed/ILVfzx5Pe-A', title: 'How to "Compare Prices"' },
+  };
 
 
   const postSyncTourSteps = useMemo((): TourStep[] => [
@@ -279,8 +287,8 @@ export default function SmartGroceries() {
     const allSteps: TourStep[] = [
       {
         emoji: "🛒",
-        title: "Welcome to Smart Groceries!",
-        description: "This is your hub for shopping smarter. Let's explore the main features.",
+        title: "Save",
+        description: "In this section we provide the tools to shop smarter. Let's explore the main features.",
       },
       {
         emoji: "🔮",
@@ -562,6 +570,16 @@ useEffect(() => {
       .finally(() => setIsSetupLoading(false));
   }, [userId]);
 
+const handleShowTutorial = useCallback((view: AppViewMode) => {
+    const video = tutorialVideoLinks[view];
+    if (video) {
+      setTutorialVideo({ isOpen: true, ...video });
+    }
+  }, []); // This dependency array is empty because tutorialVideoLinks is a stable constant
+
+  const closeTutorial = useCallback(() => {
+    setTutorialVideo({ isOpen: false, src: '', title: '' });
+  }, []);
 
   useEffect(() => {
     // This now correctly uses the context
@@ -570,18 +588,20 @@ useEffect(() => {
     }
   }, [onboardingCompleteFromContext, hasSeenGroceriesTour, isSetupLoading]);
 
-  const handleTourComplete = useCallback(async () => {
+const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
     setHasSeenGroceriesTour(true);
+    // handleShowTutorial('predicted'); // <-- Temporarily commented out
     if (!userId) return;
     try {
       await supabase.from('users').update({ has_seen_groceries_tour: true }).eq('user_id', userId);
     } catch (error) {
       console.error('Error saving tour completion status:', error);
     }
-  }, [userId]);
+  }, [userId, handleShowTutorial]);
 
 const hasFetchedGroceries = useRef(false);
+
 
 useEffect(() => {
   // This now correctly uses the context
@@ -1435,6 +1455,13 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
         }} 
       />
       <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
+      <VideoTutorialModal
+        isOpen={tutorialVideo.isOpen}
+        onClose={closeTutorial}
+        title={tutorialVideo.title}
+        videoSrc={tutorialVideo.src}
+        theme={theme}
+      />
       <PriceHistoryModal isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productName={selectedProductForHistory?.name || ''} history={historyData} isLoading={isHistoryLoading} theme={theme} />
       <AnimatePresence>
         {showUploadPrompt && (
@@ -1555,6 +1582,7 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                 onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
                 extensionInstalled={extensionInstalled}
                 onShowInstallPrompt={() => setShowUploadPrompt(true)}
+                onShowTutorial={handleShowTutorial}
               />
             </div>
             <div id="main-content-area" className="pb-32">

@@ -302,7 +302,6 @@ const handleUpgradeNowClick = async () => {
 };
 
   const mobileNavItems = [
-    { href: "/dashboard", label: "Dashboard", icon: Home },
     { href: "/smart_groceries", label: "Save", icon: ShoppingBasket },
     { href: "/nutrition_dashboard", label: "Cook", icon: Salad },
     { href: "/cookbook", label: "Share", icon: BookOpenText }
@@ -327,10 +326,12 @@ const handleUpgradeNowClick = async () => {
       )}
     </AnimatePresence>
     
-      <nav className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding" style={{
-        backgroundColor: theme === "dark" ? "rgba(17,24,39,0.75)" : "rgba(255,255,255,0.75)",
-        borderBottom: `1px solid ${theme === 'dark' ? 'rgba(55, 65, 81, 0.5)' : 'rgba(229, 231, 235, 0.75)'}`
-      }}>
+      <nav 
+        className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding" 
+        style={{
+          background: 'linear-gradient(to right, rgba(251, 146, 60, 0.6), rgba(239, 68, 68, 0.6))', // Soft orange to red gradient
+          borderBottom: `1px solid rgba(255, 255, 255, 0.1)`
+        }}>
         <div className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3">
           <motion.div
             initial={{ opacity: 0, x: -20 }}
@@ -372,27 +373,29 @@ const handleUpgradeNowClick = async () => {
                   {getPremiumTooltip()}
                 </div>
               </motion.button>
+                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/dashboard")} title="Dashboard">
+                          <Home size={20} className="text-white drop-shadow-sm" />
+                      </motion.button>
             <motion.button 
               whileHover={{ scale: 1.05 }} 
-              className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" 
+              className="p-2 rounded-full hover:bg-white/20" 
               onClick={() => setShowFeedbackPopup(true)} 
               title="Submit Feedback"
             >
-              <Megaphone size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+              <Megaphone size={20} className="text-white drop-shadow-sm" />
             </motion.button>
 
 
 
               {!isMobileApp && (
                   <>
-                      <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" title="Toggle theme">
-                          {theme === "dark" ? <Sun size={20} className="text-yellow-400" /> : <Moon size={20} className="text-gray-700" />}
+
+                      <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-white/20" title="Toggle theme">
+                          {theme === "dark" ? <Sun size={20} className="text-yellow-300 drop-shadow-sm" /> : <Moon size={20} className="text-white drop-shadow-sm" />}
                       </button>
-                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/dashboard")} title="Dashboard">
-                          <Home size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
-                      </motion.button>
-                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onClick={() => router.push("/profile")} title="Profile">
-                          <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+
+                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/profile")} title="Profile">
+                          <User size={20} className="text-white drop-shadow-sm" />
                       </motion.button>
                   </>
               )}
@@ -400,40 +403,40 @@ const handleUpgradeNowClick = async () => {
             {isMobileApp && (
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="p-2 rounded-full hover:bg-white/20"
                 onClick={() => router.push("/profile")}
               >
-                <User size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                <User size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
             {isMobileApp && (
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="p-2 rounded-full hover:bg-white/20"
                 onClick={() => router.push("/journeypage")}
               >
-                <Backpack size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                <Backpack size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
 
             {isMobileApp && isCreator && (
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="p-2 rounded-full hover:bg-white/20"
                 onClick={() => router.push("/creator")}
                 title="Creator Hub"
               >
-                <Crown size={20} className={theme === "dark" ? "text-amber-300" : "text-amber-500"} />
+                <Crown size={20} className="text-yellow-300 drop-shadow-sm" />
               </motion.button>
             )}
 
                         {isMobileApp && (
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="p-2 rounded-full hover:bg-white/20"
                 onClick={() => router.push("/shopping-lists")}
               >
-                <ListChecks size={20} className={theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+                <ListChecks size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
 
@@ -443,10 +446,10 @@ const handleUpgradeNowClick = async () => {
               animate={cartBounce ? { y: -2 } : { y: 0 }}
               transition={{ type: "spring", stiffness: 500, damping: 15 }}
               className={`relative p-2 rounded-full transition-colors ${
-                cartCount > 0 ? "bg-green-500 hover:bg-green-600 text-white" : "hover:bg-gray-200 dark:hover:bg-gray-700"
+                cartCount > 0 ? "bg-green-500 hover:bg-green-600 text-white" : "hover:bg-white/20"
               }`}
             >
-              <ShoppingCart size={20} className={cartCount > 0 ? "text-white" : theme === "dark" ? "text-gray-300" : "text-gray-700"} />
+              <ShoppingCart size={20} className="text-white drop-shadow-sm" />
               {cartCount > 0 && (
                 <motion.span 
                   key={cartCount} 
@@ -469,8 +472,8 @@ const handleUpgradeNowClick = async () => {
               )}
             </motion.button>
 
-            <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-700" onClick={handleSignOut} title="Sign Out">
-              <LogOut size={20} className={theme === "dark" ? "text-red-400" : "text-red-600"} />
+            <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={handleSignOut} title="Sign Out">
+              <LogOut size={20} className="text-white drop-shadow-sm" />
             </motion.button>
           </div>
         </div>

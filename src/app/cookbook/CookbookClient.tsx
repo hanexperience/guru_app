@@ -16,7 +16,7 @@ import GuidedTour, { type TourStep } from "../components/GuidedTour";
 
 // ✅ DEFINE YOUR TOUR STEPS
 const cookbookTourSteps: TourStep[] = [
-  { emoji: "👋", title: "Welcome to Your Cookbook!", description: "This is your central hub for all recipes, personal and social." },
+  { emoji: "👋", title: "Share!", description: "This is your central hub for all recipes, personal and social." },
   { emoji: "📖", title: "My Cookbook", description: "This is your personal space. All your saved recipes and custom cookbooks live here.", targetId: "tour-target-personal" },
   { emoji: "🌍", title: "Community", description: "Explore cookbooks published by other creators and users in the community.", targetId: "tour-target-community" },
   { emoji: "❤️", title: "Following (Foodies)", description: "Follow friends, family, and creators to see their recipes and share your own.", targetId: "tour-target-following" },

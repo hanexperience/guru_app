@@ -19,7 +19,7 @@ import GuidedTour, { type TourStep } from "../components/GuidedTour"; // ✅ ADD
 
 // ✅ DEFINE YOUR TOUR STEPS
 const nutritionTourSteps: TourStep[] = [
-  { emoji: "👋", title: "Welcome to Prep & Plate!", description: "Let's walk through your new nutrition dashboard." },
+  { emoji: "👋", title: "Cook", description: "In this section you can generate meals, and manage your pantry" },
   { emoji: "📅", title: "Your Meal Plan", description: "This is the main 'Meal Plan' tab. You can generate meals here for the week.", targetId: "tour-target-meal-plan" },
   { emoji: "🛒", title: "Meal Ingredients", description: "For every meal plan you generate we will recommend the ingredients needed.", targetId: "tour-target-shopping" },
   { emoji: "🧑‍🍳", title: "Pantry Manager", description: "Manage your pantry items here. The meal planner uses this to create recipes from ingredients you already have!", targetId: "tour-target-pantry" },
