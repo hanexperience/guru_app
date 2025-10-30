@@ -323,7 +323,7 @@ export default function EnhancedControls({
 
   const mobileCards = [
     { id: "shop" as AppViewMode, title: "Browse Store", description: "Browse products online", icon: ShoppingCart, gradient: "from-emerald-500 via-green-500 to-teal-400", glowColor: "shadow-emerald-500/25" },
-    { id: "predicted" as AppViewMode, title: "My Predictions", description: "AI-powered suggestions", icon: TrendingUp, gradient: "from-sky-500 via-blue-500 to-cyan-400", glowColor: "shadow-blue-500/25" },
+    { id: "predicted" as AppViewMode, title: "My Predictions", description: "Smart suggestions", icon: TrendingUp, gradient: "from-sky-500 via-blue-500 to-cyan-400", glowColor: "shadow-blue-500/25" },
     { id: "specials" as AppViewMode, title: "Specials", description: "Find the best deals", icon: Sparkles, gradient: "from-orange-500 via-red-500 to-pink-500", glowColor: "shadow-orange-500/25" },
     { id: "compare" as AppViewMode, title: "Price Comparison", description: "Compare across stores", icon: BarChart3, gradient: "from-purple-500 via-violet-500 to-pink-500", glowColor: "shadow-purple-500/25" }
   ];
