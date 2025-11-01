@@ -236,8 +236,6 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
 
 
     useEffect(() => {
-    // DEBUG 4: This will run ONLY if the dynamicProducts state actually changes.
-    console.log('[CartContext] The dynamicProducts state has been updated to:', dynamicProducts);
   }, [dynamicProducts]);
 
 
@@ -474,14 +472,29 @@ const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => {
   }, [analyzePrice, setCurrentSessionSavings]); // <-- Add analyzePrice dependency
 
   // FIX: Replace the existing handleSwap with this more robust version
-  const handleSwap = useCallback((originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
+const handleSwap = useCallback((originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
+    console.log(
+      `%c[CartContext] handleSwap`,
+      "color: blue; font-weight: bold;",
+      {
+        originalId,
+        replacementId,
+        replacementPrice,
+        quantity,
+      }
+    );
+
     setSelectedItems(prevItems => {
+        console.log(`[CartContext] handleSwap > update (before):`, { ...prevItems });
+        
         // Create a mutable copy of the previous items
         const newItems = { ...prevItems };
 
         // Remove the original item if it exists
         if (newItems[originalId]) {
             delete newItems[originalId];
+        } else {
+            console.warn(`[CartContext] handleSwap: Original ID ${originalId} was not in the cart to begin with.`);
         }
 
         // Add the new item with the correct quantity and price
@@ -490,6 +503,7 @@ const addDynamicProducts = useCallback((newProducts: GroceryItem[]) => {
             price: replacementPrice
         };
         
+        console.log(`[CartContext] handleSwap > update (after):`, { ...newItems });
         return newItems;
     });
   }, [setSelectedItems]);

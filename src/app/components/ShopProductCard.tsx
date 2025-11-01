@@ -2,7 +2,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
-import { Minus, Plus, Zap, BarChart2 } from 'lucide-react';
+import { Minus, Plus, Zap, BarChart2, Search } from 'lucide-react'; // <-- ADDED Search ICON
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 
@@ -17,18 +17,19 @@ export interface ShopProductCardProps {
   save_amount?: number | string;
   category: string;
   selectedQuantity: number;
-  onQuantityChange: (id: number, delta: number, price: number, wasPrice?: number, itemName?: string) => void; // <-- Add itemName  onShowHistory: (id: number, name: string) => void;
+  onQuantityChange: (id: number, delta: number, price: number, wasPrice?: number, itemName?: string) => void;
+  onShowHistory: (id: number, name: string) => void;
   theme: 'light' | 'dark';
   woolworths?: boolean;
   coles?: boolean;
   estimated_next_purchase?: string;
   predicted_quantity?: number;
   special_tier?: 'half_price' | 'big_discount' | 'none';
-  size?: string; // <-- ADD THIS PROP
+  size?: string;
+  onImageClick: (imageUrl: string, itemName: string) => void;
 }
 
 const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = ({ store, className }) => {
-  // ... (This component remains unchanged)
   const src = store === "woolworths" ? WoolLogo : ColesLogo;
   return (
     <motion.div
@@ -44,7 +45,6 @@ const Badge: React.FC<{ store: 'woolworths' | 'coles'; className?: string }> = (
 };
 
 const StorePrice: React.FC<{ store: 'woolworths' | 'coles'; price?: number }> = ({ store, price }) => {
-  // ... (This component remains unchanged)
   if (price === undefined) return null;
   return (
     <div className="flex items-center gap-1">
@@ -74,7 +74,8 @@ function ShopProductCard({
   estimated_next_purchase,
   predicted_quantity,
   special_tier,
-  size, // <-- DESTRUCTURE THE PROP
+  size,
+  onImageClick, // <-- DESTRUCTURE NEW PROP
 }: ShopProductCardProps) {
 
   const isDark = theme === 'dark';
@@ -86,7 +87,6 @@ function ShopProductCard({
   const isRecommended = predicted_quantity && predicted_quantity > 0;
 
   const renderSpecialBadge = () => {
-    // ... (This function remains unchanged)
     if (special_tier === 'half_price') {
       return (
         <div className="absolute top-2 left-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 z-10">
@@ -134,18 +134,32 @@ function ShopProductCard({
           </div>
       ) : null}
       
-      {/* Product Image */}
-      <div className="relative mb-2 flex items-center justify-center h-24 w-full">
+      {/* Product Image - NOW CLICKABLE WITH OVERLAY */}
+      <div className="relative mb-2 flex items-center justify-center h-24 w-full group"> 
         {image_url ? (
-          <Image
-            src={image_url}
-            alt={product_name}
-            fill
-            sizes="20vw"
-            style={{ objectFit: 'contain' }}
-            className="transition-all duration-300 drop-shadow-sm"
-            onError={(e) => e.currentTarget.src = 'images/placeholder.png'}
-          />
+          <button 
+            onClick={() => onImageClick(image_url, product_name)} // <-- NEW CLICK HANDLER
+            className="w-full h-full relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-md"
+            aria-label={`Enlarge image of ${product_name}`}
+          >
+            <Image
+              src={image_url}
+              alt={product_name}
+              fill
+              sizes="20vw"
+              style={{ objectFit: 'contain' }}
+              className="transition-all duration-300 drop-shadow-sm"
+              onError={(e) => e.currentTarget.src = 'images/placeholder.png'}
+            />
+            
+            {/* Magnifying Icon Overlay */}
+            <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-md">
+                <Search // <-- The Magnifying Icon
+                  size={24} 
+                  className="text-white drop-shadow-lg"
+                />
+            </div>
+          </button>
         ) : (
           <div className={`w-full h-full ${isDark ? 'bg-gray-700' : 'bg-gray-100'} rounded-md flex items-center justify-center`}>
             <span className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>No Image</span>
@@ -195,7 +209,8 @@ function ShopProductCard({
         <motion.button
           whileTap={{ scale: 0.9 }}
           whileHover={{ scale: 1.05 }}
-          onClick={() => onQuantityChange(id, -1, price, parsedWasPrice, product_name)} // <-- Add product_name          disabled={selectedQuantity <= 0}
+          onClick={() => onQuantityChange(id, -1, price, parsedWasPrice, product_name)}
+          disabled={selectedQuantity <= 0}
           className={`p-2 rounded-md transition-all duration-200 ${
             selectedQuantity <= 0
               ? 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-600 dark:text-gray-500'

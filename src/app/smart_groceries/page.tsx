@@ -1,24 +1,31 @@
+// page.tsx
 "use client";
 import moment from "moment";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
-import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight  } from "lucide-react"; // Added ChevronRight
+import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext";
 import useSupabaseSession from '@/lib/useSupabaseSession';
 import { supabase } from '@/lib/supabaseClient';
 import Image from 'next/image';
-import GuidedTour, { type TourStep } from "../components/GuidedTour";
+import dynamic from 'next/dynamic';
+import type { TourStep } from "../components/GuidedTour"; 
+const GuidedTour = dynamic(() => import('../components/GuidedTour'), {
+  ssr: false,
+});
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import NavBar from "../components/Header";
 import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
-import EnhancedControls from "../components/EnhancedControls";
-import ShopProductsSection, { Vendor, ApiCategory, ShopProduct } from './ShopProductsSection';
-import GlobalPriceComparisonView, { CatalogEntry } from "./GlobalPriceComparisonView";
+import EnhancedControls from "./EnhancedControls"; // This will be our updated component
+import ShopProductsSection, { Vendor, ApiCategory, ShopProduct } from '../smart_groceries/ShopProductsSection';
+// --- FIX: Corrected import name ---
+import GlobalPriceComparisonView from "./GlobalPriceComparison";
 import { API_URL } from '@/lib/config';
 import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt';
-import { SpecialsFilterType } from "../components/EnhancedControls";
+// --- FIX: Corrected import name ---
+import { SpecialsFilterType } from "./EnhancedControls";
 import { useUserData } from "@/contexts/UserDataContext";
 import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
 import WoolLogo from "@/public/woolworths.svg";
@@ -27,18 +34,31 @@ import { useInvoiceSync } from "@/hooks/useInvoiceSync";
 import InvoiceSyncManager from "@/app/components/invoices/InvoiceSyncManager";
 import ShopProductCard from '../components/ShopProductCard';
 import CustomLoader from '../components/CustomLoader';
-import { Baby, ShoppingBag, Droplets, Apple, Coffee, Snowflake, 
-         Heart, Home, Globe, Box, Pizza, Beef, Archive, PawPrint, 
+import { Baby, ShoppingBag, Droplets, Apple, Coffee, Snowflake,
+         Heart, Home, Globe, Box, Pizza, Beef, Archive, PawPrint,
          ChefHat, Cookie } from 'lucide-react';
+import { useCredits } from '@/contexts/CreditsContext';
+import UpgradePopup from '../components/UpgradePopup'; // For the "Go Premium" button
+import { loadStripe } from "@stripe/stripe-js";
+import { purchasePremium } from "@/services/iapService";
+import { usePlatformDetection } from "@/hooks/usePlatformDetection";
+import type { RecommendationFromAnalysis, AnalyzeResponse, OriginalItemFromAnalysis, AlternativeFromAnalysis, Axis } from './types'; // Import your types
+import VideoTutorialModal from '../components/VideoTutorialModal';
 
-  export type AppViewMode = "predicted" | "shop" | "compare" | "specials";
+export const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
+
+// --- NEW VIEW STATES ---
+export type MainView = "shop" | "compare";
+export type ShopView = "predicted" | "browse" | "specials";
+
+
 const SPECIALS_DEPARTMENT_ID = -1;
 export type VendorPrice = { price: number; source: "woolworths" | "coles"; };
 export type GroceryItem = { id: number; db_id?: number; item_name: string; price: number; prices: { woolworths: VendorPrice[]; coles: VendorPrice[]; }; predicted_quantity?: number; estimated_next_purchase?: string; woolworths_product_id?: string; coles_product_id?: string; vendor?: "woolworths" | "coles"; category: string; image_url?: string; was_price?: number; save_amount?: number; size?: string; };
 export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
-import VideoTutorialModal from '../components/VideoTutorialModal'; // Add this import
 
+// ... (CategoryCard, CategoryBrowseGrid, and normalizeName remain unchanged) ...
 const categoryImages = {
   "Fruit & Veg": "/categories/fruit-veg.jpg", // Corrected key from user
   "Baby": "/categories/baby.jpg",
@@ -57,6 +77,7 @@ const categoryImages = {
   "Meat/Seafood/Poultry": "/categories/meat-seafood-poultry.jpg",
   "Pantry": "/categories/pantry.jpg",
   "Pet": "/categories/pet.jpg",
+  "Pets": "/categories/pet.jpg",
   "Ready to Cook": "/categories/ready-to-cook.jpg",
   "Snacks & Confectionery": "/categories/snacks-confectionery.jpg",
 };
@@ -77,7 +98,7 @@ const CategoryCard = ({ category, onSelect, theme }: { category: ApiCategory, on
           alt={category.name} 
           layout="fill" 
           objectFit="cover"
-          className="blur-[1px]"
+          className="blur-[0px]"
         />
       ) : (
         // Default gradient if no image
@@ -122,6 +143,7 @@ const normalizeName = (name: string | null | undefined): string => {
   return name.toLowerCase().replace(/['"’.,&-/]/g, "").replace(/\s\s+/g, ' ').trim();
 };
 
+
 export default function SmartGroceries() {
   const router = useRouter();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
@@ -129,7 +151,7 @@ export default function SmartGroceries() {
   const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
 
-  // Get ALL onboarding and user state ONLY from the context
+  // ... (useUserData hook) ...
   const {
     isLoading: isUserDataLoading,
     onboardingComplete: onboardingCompleteFromContext,
@@ -137,9 +159,9 @@ export default function SmartGroceries() {
     toggleTheme,
     userNickname,
     subscriptionStatus,
-    trialEndsAt,
   } = useUserData();
 
+ 
   const {
     selectedItems,
     setSelectedItems,
@@ -150,15 +172,21 @@ export default function SmartGroceries() {
     handleShopProductsUpdate,
     currentSessionSavings,
     totalLifetimeSavings,
+    handleSwap: contextHandleSwap,
     handleQuantityChange: cartContextHandleQuantityChange,
     adjustCurrentSessionSavings
   } = useCart();
 
-  const [viewMode, setViewMode] = useState<AppViewMode | null>(null);
+
+  // --- NEW SIMPLIFIED VIEW STATE ---
+  const [mainView, setMainView] = useState<MainView>('shop');
+  const [shopView, setShopView] = useState<ShopView>('predicted');
+
   const [error, setError] = useState<string | null>(null);
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [extensionInstalled, setExtensionInstalled] = useState(false);
 
+  // ... (All other state variables remain the same) ...
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [invoiceStatusByStore, setInvoiceStatusByStore] = useState<Record<string, boolean>>({ woolworths: false, coles: false });
   const [showGroceriesTour, setShowGroceriesTour] = useState(false);
@@ -166,8 +194,7 @@ export default function SmartGroceries() {
   const [isLoadingGroceries, setIsLoadingGroceries] = useState(false);
   const [groceries, setGroceries] = useState<GroceriesData>({});
   const [orderedGroceries, setOrderedGroceries] = useState<GroceriesData>({});
-  const [predictedVendorFilter, setPredictedVendorFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
-  const [filteredCategory, setFilteredCategory] = useState("All");
+  const [predictedVendorFilter, setPredictedVendorFilter] = useState<"all" | "woolworths" | "coles" | null>(null);  const [filteredCategory, setFilteredCategory] = useState("All");
   const [isShopLoading, setIsShopLoading] = useState(true);
   const [shopProducts, setShopProducts] = useState<ShopProduct[]>([]);
   const [shopVendor, setShopVendor] = useState<Vendor>('woolworths');
@@ -191,7 +218,10 @@ export default function SmartGroceries() {
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
   const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('half_price');
-  const [itemsForComparison, setItemsForComparison] = useState<GroceryItem[]>([]);
+  
+  const [itemsToDisplayInComparison, setItemsToDisplayInComparison] = useState<GroceryItem[]>([]);
+  const [originalItemsForComparison, setOriginalItemsForComparison] = useState<GroceryItem[]>([]);
+  const [productImageModal, setProductImageModal] = useState<{ isOpen: boolean, url: string, name: string }>({ isOpen: false, url: '', name: '' });
   const [comparisonVariants, setComparisonVariants] = useState<Record<number, CatalogEntry[]>>({});
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
@@ -219,10 +249,34 @@ export default function SmartGroceries() {
   const [pageTitle, setPageTitle] = useState('Dashboard');
   const pathname = usePathname();
   const [isCreator, setIsCreator] = useState(false);
+  const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [appliedSwaps, setAppliedSwaps] = useState<Record<number, { replacement_db_id: number }>>({});
+  const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet', 'budget', 'allergies']);
+  const [compareView, setCompareView] = useState<'price' | 'recommendations'>('price');
+  
+  const [showUpgradePopup, setShowUpgradePopup] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [isTrialEnded, setIsTrialEnded] = useState(false);
+
+  const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
+  const [showCompareTour, setShowCompareTour] = useState(false);
+
+  const [hasSeenCompareTour, setHasSeenCompareTour] = useState(true); // Default true
+  const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
+  const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
+  
   const handleSyncSuccess = useCallback(() => {
     localStorage.setItem('invoices_processing', 'true');
     toast.success("Sync started! This may take a few minutes in the background.");
   }, []);
+
+  const handleProductImageClick = useCallback((url: string, name: string) => {
+    setProductImageModal({ isOpen: true, url, name });
+    // In a real app, you'd show your modal here.
+    console.log(`Image clicked for: ${name}. URL: ${url}`);
+}, []);
 
 const tutorialVideoLinks = {
     predicted: { src: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'How "My Predictions" Works' },
@@ -273,17 +327,7 @@ const tutorialVideoLinks = {
     currentQuote,
   } = useInvoiceSync({ onSuccess: handleSyncSuccess });
 
-    console.log(
-    `%c--- RENDER ---`,
-    'color: green; font-weight: bold;',
-    {
-      viewMode,
-      isShopLoading,
-      shopProductsCount: shopProducts.length
-    }
-  );
-
-  const smartGroceriesTourSteps = useMemo(() => {
+const smartGroceriesTourSteps = useMemo(() => {
     const allSteps: TourStep[] = [
       {
         emoji: "🛒",
@@ -291,16 +335,22 @@ const tutorialVideoLinks = {
         description: "In this section we provide the tools to shop smarter. Let's explore the main features.",
       },
       {
+        emoji: "🛍️",
+        title: "Shop",
+        description: "This is your main shopping section, where you can get predictions, browse both Coles and Woolworths and see all Specials",
+        targetId: "tour-tab-shop",
+      },
+      {
         emoji: "🔮",
-        title: "My Predictions",
-        description: "Based on your past purchases, we predict what you'll need for your next shop.",
+        title: "For You",
+        description: "This is the special sauce. Our aim is to help you get the best deals and shop according to your needs. You'll need to sync your invoices (it's easy!) to use this section.",
         targetId: "tour-tab-predicted",
       },
       {
         emoji: "🛍️",
         title: "Browse Store",
-        description: "Want to browse for something specific? Use this tab to search and explore products from different stores.",
-        targetId: "tour-tab-shop",
+        description: "Want to browse for something specific? Use this tab to search and explore products from different stores. You can also check a products price history here too!",
+        targetId: "tour-tab-browse",
       },
       {
         emoji: "✨",
@@ -311,7 +361,7 @@ const tutorialVideoLinks = {
       {
         emoji: "💸",
         title: "Compare Prices",
-        description: "After adding items to your cart, come here to see a side-by-side price comparison and find the cheapest options.",
+        description: "After adding items to your cart, come here to see a side-by-side price comparison and  get smart recommendations. Over time this is going to save you lots!.",
         targetId: "tour-tab-compare",
       },
       {
@@ -327,6 +377,7 @@ const tutorialVideoLinks = {
         targetId: "main-content-area",
       },
     ];
+
 
     if (isMobileApp) {
       return allSteps.filter(step => step.title !== "Download our Free Extension");
@@ -488,13 +539,6 @@ const isCurrentlyProcessing = (count ?? 0) > 0;
   }, [isMobileApp]);
 
   useEffect(() => {
-    if (sessionLoading) return;
-    if (!isMobile && viewMode === null) {
-      setViewMode("predicted");
-    }
-  }, [isMobile, viewMode, sessionLoading]);
-
-  useEffect(() => {
     const checkCreatorStatus = async () => {
       if (userId) {
         const { data } = await supabase
@@ -519,7 +563,7 @@ useEffect(() => {
     if (!userId) return;
     setIsSetupLoading(true);
     Promise.all([
-      supabase.from('users').select('usual_shops, has_seen_groceries_tour').eq('user_id', userId).maybeSingle(),
+      supabase.from('users').select('usual_shops, has_seen_groceries_tour, has_seen_compare_tour').eq('user_id', userId).maybeSingle(),
       supabase.from('invoices').select('source').eq('user_id', userId),
     ]).then(([prefsData, invData]) => {
       
@@ -538,6 +582,7 @@ useEffect(() => {
       const userData = prefsData.data;
       if (userData) {
         setHasSeenGroceriesTour(!!userData.has_seen_groceries_tour);
+        setHasSeenCompareTour(!!userData.has_seen_compare_tour);
       }
 
       // 3. NEW LOGIC: Set default vendors based on sync status first
@@ -570,16 +615,27 @@ useEffect(() => {
       .finally(() => setIsSetupLoading(false));
   }, [userId]);
 
-const handleShowTutorial = useCallback((view: AppViewMode) => {
-    const video = tutorialVideoLinks[view];
+  const handleShowTutorial = useCallback((view: ShopView | MainView) => {
+    // RE-MAPPED to new views
+    const videoMap = {
+      predicted: tutorialVideoLinks.predicted,
+      browse: tutorialVideoLinks.shop, // 'browse' sub-view maps to 'shop' tutorial
+      specials: tutorialVideoLinks.specials,
+      shop: tutorialVideoLinks.shop, // 'shop' main view maps to 'shop' tutorial
+      compare: tutorialVideoLinks.compare,
+    };
+
+    let video;
+    if (view === 'shop') {
+       video = videoMap[shopView] || videoMap.browse; // Default to browse tutorial if in shop view
+    } else {
+       video = videoMap[view];
+    }
+    
     if (video) {
       setTutorialVideo({ isOpen: true, ...video });
     }
-  }, []); // This dependency array is empty because tutorialVideoLinks is a stable constant
-
-  const closeTutorial = useCallback(() => {
-    setTutorialVideo({ isOpen: false, src: '', title: '' });
-  }, []);
+  }, [shopView]); // Now depends on shopView
 
   useEffect(() => {
     // This now correctly uses the context
@@ -587,6 +643,11 @@ const handleShowTutorial = useCallback((view: AppViewMode) => {
       setShowGroceriesTour(true);
     }
   }, [onboardingCompleteFromContext, hasSeenGroceriesTour, isSetupLoading]);
+
+    const closeTutorial = useCallback(() => {
+      setTutorialVideo({ isOpen: false, src: '', title: '' });
+    }, []);
+
 
 const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
@@ -599,6 +660,48 @@ const handleTourComplete = useCallback(async () => {
       console.error('Error saving tour completion status:', error);
     }
   }, [userId, handleShowTutorial]);
+
+  const compareTourSteps = useMemo((): TourStep[] => [
+    {
+      emoji: "⚖️",
+      title: "Welcome to Compare!",
+      description: "This is where you save money. Let's quickly see how.",
+    },
+    {
+      emoji: "🛒",
+      title: "Filter Your View",
+      description: "By default, we compare prices across both stores. You can use these filters to see prices for only Woolworths or only Coles.",
+      targetId: "tour-compare-filters",
+    },
+    {
+      emoji: "🔄",
+      title: "Swap & Save",
+      description: "We show your original item and the best alternatives. Just click an alternative to swap it into your cart instantly.",
+      targetId: "tour-first-compare-card",
+    },
+    {
+      emoji: "✨",
+      title: "Smart Recommendations",
+      description: "Our Smart Recommendations analyze your whole cart to find healthier swaps, budget-friendly alternatives, and more. The more you use it, the more insights we can offer!",
+      targetId: "tour-smart-recs-button",
+    },
+    {
+      emoji: "🎉",
+      title: "You're in Control",
+      description: "You now have the power to compare, swap, and analyze. Enjoy the savings!",
+    }
+  ], []);
+
+  const handleCompareTourComplete = useCallback(async () => {
+    setShowCompareTour(false);
+    setHasSeenCompareTour(true);
+    if (!userId) return;
+    try {
+      await supabase.from('users').update({ has_seen_compare_tour: true }).eq('user_id', userId);
+    } catch (error) {
+      console.error('Error saving compare tour completion status:', error);
+    }
+  }, [userId]);
 
 const hasFetchedGroceries = useRef(false);
 
@@ -655,8 +758,8 @@ const predicted = predictedData?.predicted_groceries || {};
         return item;
       })
       .filter((item): item is GroceryItem => !!item);
-    setItemsForComparison(itemsInCartRightNow);
-    setViewMode('compare');
+    setItemsToDisplayInComparison(itemsInCartRightNow);
+    setMainView('compare'); // <-- UPDATED
   };
 
 useEffect(() => {
@@ -689,50 +792,53 @@ useEffect(() => {
 
   }, [extensionInstalled]);
 
-  useEffect(() => {
-    if (!session?.access_token) return;
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
-    fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers })
+    useEffect(() => {
+      if (!session?.access_token) return;
+      const headers = { 'Authorization': `Bearer ${session.access_token}` };
+      fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers })
+          .then(res => res.ok ? res.json() : Promise.reject(res))
+          .then(data => {
+              if (Array.isArray(data)) {
+                setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }, ...data]);
+              }
+          })
+          .catch(err => console.error("Error fetching specials departments:", err));
+    }, [specialsStore, session]);
+  
+    useEffect(() => {
+      if (!selectedSpecialsDepartmentId || !session?.access_token) {
+        setSpecialsCategories([]); return;
+      }
+      const headers = { 'Authorization': `Bearer ${session.access_token}` };
+      fetch(`${API_URL}/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers })
         .then(res => res.ok ? res.json() : Promise.reject(res))
-        .then(data => {
-            if (Array.isArray(data)) {
-              setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }, ...data]);
-            }
-        })
-        .catch(err => console.error("Error fetching specials departments:", err));
-  }, [specialsStore, session]);
+        .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
+        .catch(err => console.error("Error fetching specials categories:", err));
+    }, [selectedSpecialsDepartmentId, specialsStore, session]);
+  
+    useEffect(() => {
+      if (!selectedSpecialsCategoryId || !session?.access_token) {
+        setSpecialsSubCategories([]); return;
+      }
+      const headers = { 'Authorization': `Bearer ${session.access_token}` };
+      fetch(`${API_URL}/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`, { headers })
+        .then(res => res.ok ? res.json() : Promise.reject(res))
+        .then(data => setSpecialsSubCategories(Array.isArray(data) ? data : []))
+        .catch(err => console.error("Error fetching specials sub-categories:", err));
+    }, [selectedSpecialsCategoryId, specialsStore, session]);
+  
+    useEffect(() => {
+      setActiveSpecialsCategoryId(selectedSpecialsSubCategoryId ?? selectedSpecialsCategoryId ?? selectedSpecialsDepartmentId);
+    }, [selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId]);
 
+  // --- UPDATED useEffect for fetchSpecials ---
   useEffect(() => {
-    if (!selectedSpecialsDepartmentId || !session?.access_token) {
-      setSpecialsCategories([]); return;
-    }
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
-    fetch(`${API_URL}/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers })
-      .then(res => res.ok ? res.json() : Promise.reject(res))
-      .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
-      .catch(err => console.error("Error fetching specials categories:", err));
-  }, [selectedSpecialsDepartmentId, specialsStore, session]);
-
-  useEffect(() => {
-    if (!selectedSpecialsCategoryId || !session?.access_token) {
-      setSpecialsSubCategories([]); return;
-    }
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
-    fetch(`${API_URL}/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`, { headers })
-      .then(res => res.ok ? res.json() : Promise.reject(res))
-      .then(data => setSpecialsSubCategories(Array.isArray(data) ? data : []))
-      .catch(err => console.error("Error fetching specials sub-categories:", err));
-  }, [selectedSpecialsCategoryId, specialsStore, session]);
-
-  useEffect(() => {
-    setActiveSpecialsCategoryId(selectedSpecialsSubCategoryId ?? selectedSpecialsCategoryId ?? selectedSpecialsDepartmentId);
-  }, [selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId]);
-
-  useEffect(() => {
-    if (viewMode !== 'specials') return;
+    // UPDATED: Check mainView and shopView
+    if (mainView !== 'shop' || shopView !== 'specials') return;
     if (specialsFilter === 'past_orders' && loadingPastOrders) return;
 
     const fetchSpecials = async () => {
+      // ... (rest of the fetchSpecials function is unchanged) ...
       setIsSpecialsLoading(true);
       setError(null);
       try {
@@ -782,13 +888,14 @@ useEffect(() => {
       }
     };
     fetchSpecials();
-  }, [viewMode, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, specialsSearchQuery, specialsCurrentPage]);
+  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, specialsSearchQuery, specialsCurrentPage]); // <-- UPDATED dependencies
 
   useEffect(() => {
-    if (viewMode === 'specials') {
+    // UPDATED: Check mainView and shopView
+    if (mainView === 'shop' && shopView === 'specials') {
       setSpecialsCurrentPage(1);
     }
-  }, [specialsStore, specialsFilter, activeSpecialsCategoryId, specialsSearchQuery]);
+  }, [mainView, shopView, specialsStore, specialsFilter, activeSpecialsCategoryId, specialsSearchQuery]); // <-- UPDATED dependencies
 
   useEffect(() => {
     if (!session?.access_token) return;
@@ -858,8 +965,10 @@ useEffect(() => {
   }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
 
 
+  // --- UPDATED useEffect for fetchProducts ---
   useEffect(() => {
-    if (viewMode !== 'shop') return;
+    // UPDATED: Check mainView and shopView
+    if (mainView !== 'shop' || shopView !== 'browse') return;
 
     if (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId) {
         setShopProducts([]);
@@ -872,6 +981,7 @@ useEffect(() => {
     const signal = controller.signal;
 
     const fetchProducts = async () => {
+      // ... (rest of the fetchProducts function is unchanged) ...
       setIsShopLoading(true);
       const limit = 20;
       let url = `${API_URL}/search_groceries?store=${shopVendor}&page=${shopCurrentPage}&limit=${limit}`;
@@ -911,18 +1021,26 @@ useEffect(() => {
     fetchProducts();
     return () => controller.abort();
 
-  }, [viewMode, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]);
+  }, [mainView, shopView, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]); // <-- UPDATED dependencies
 
-
-
+  
+  // --- UPDATED useEffect for fetchAlternativesForItem ---
   useEffect(() => {
-    if (viewMode === 'compare' && itemsForComparison.length > 0) {
-      setLoadingAlternatives(true);
+    // UPDATED: Check mainView
+    if (mainView !== 'compare' || itemsToDisplayInComparison.length === 0) {
+      setLoadingAlternatives(false);
       setComparisonError(null);
       setComparisonVariants({});
+      return;
+    }
+    
+    setLoadingAlternatives(true);
+    setComparisonError(null);
+    setComparisonVariants({});
 
-      const fetchAlternativesForItem = async (item: GroceryItem) => {
-        try {
+    const fetchAlternativesForItem = async (item: GroceryItem) => {
+      // ... (rest of the fetchAlternativesForItem function is unchanged) ...
+       try {
           const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
           const itemForApi = { id: item.id, item_name: item.item_name, woolworths_product_id: item.woolworths_product_id, coles_product_id: item.coles_product_id, size: item.size };
 
@@ -958,14 +1076,12 @@ useEffect(() => {
           console.error(`Failed to fetch alternatives for item ${item.id}:`, e.message);
           setComparisonVariants(prev => ({ ...prev, [item.id]: [] }));
         }
-      };
+    };
 
-      Promise.allSettled(itemsForComparison.map(fetchAlternativesForItem)).finally(() => {
-        setLoadingAlternatives(false);
-      });
-    }
-  }, [viewMode, itemsForComparison, addDynamicProducts, comparisonStoreFilter]);
-
+    Promise.allSettled(itemsToDisplayInComparison.map(fetchAlternativesForItem)).finally(() => {
+      setLoadingAlternatives(false);
+    });
+  }, [mainView, itemsToDisplayInComparison, addDynamicProducts, comparisonStoreFilter]); // <-- UPDATED dependencies
 
 const handleQuantityChange = useCallback((
       productId: number, // <-- Renamed from db_id
@@ -1017,9 +1133,7 @@ const handleQuantityChange = useCallback((
     setSpecialsCurrentPage(1);
   }, []);
 
-const handleChangeViewMode = (newMode: AppViewMode) => {
-  setViewMode(newMode);
-};
+
 
   const handleCategorySelect = useCallback((suggestion: any) => {
     console.log('Category suggestion clicked. Setting searchByCategoryId to:', suggestion.id);
@@ -1092,14 +1206,18 @@ const useFlattenAndDedupeById = (sourceData: GroceriesData) => useMemo(() => {
 const predictedItemsFlat = useFlattenAndDedupeById(groceries);
 const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
 
+
   const handleShowPriceHistory = useCallback(async (productId: number, productName: string) => {
     setIsHistoryModalOpen(true);
     setIsHistoryLoading(true);
     setHistoryData([]);
     setSelectedProductForHistory({ id: productId, name: productName });
     let finalProductId = productId;
-    if (viewMode === 'predicted') {
+    
+    // UPDATED: Check shopView
+    if (shopView === 'predicted') {
       const item = [...predictedItemsFlat, ...orderedItemsFlat].find(p => p.id === productId);
+      // ... (rest of the logic is unchanged) ...
       if (!item) { setIsHistoryLoading(false); return; }
       const vendorProductId = item.woolworths_product_id || item.coles_product_id;
       const store = item.woolworths_product_id ? 'woolworths' : 'coles';
@@ -1117,30 +1235,28 @@ const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
       const data = await response.json();
       setHistoryData(data.history || []);
     } catch (error) { setHistoryData([]); } finally { setIsHistoryLoading(false); }
-  }, [viewMode, session, predictedItemsFlat, orderedItemsFlat, supabase]);
+  }, [shopView, session, predictedItemsFlat, orderedItemsFlat, supabase]); // <-- UPDATED dependencies
 
   useEffect(() => {
     setPredictedItemsInContext(predictedItemsFlat);
     setOrderedItemsInContext(orderedItemsFlat);
   }, [predictedItemsFlat, setPredictedItemsInContext, orderedItemsFlat, setOrderedItemsInContext]);
 
-  const isPastOrdersView = viewMode === 'predicted' && predictionView === 'past';
+  const isPastOrdersView = shopView === 'predicted' && predictionView === 'past'; // <-- UPDATED
 
-const filteredPredictedItems = useMemo(() => {
-    if (viewMode !== 'predicted') return [];
+  const filteredPredictedItems = useMemo(() => {
+    // UPDATED: Check mainView and shopView
+    if (mainView !== 'shop' || shopView !== 'predicted') return [];
     
+    // ... (rest of the logic is unchanged) ...
     const currentData = isPastOrdersView ? orderedGroceries : groceries; 
-
     let sourceItems: GroceryItem[] = [];
-    
-    // --- CHANGE: Logic for category filtering ---
-if (filteredCategory === "All") {
+    if (filteredCategory === "All") {
         const itemsToUse = isPastOrdersView ? orderedGroceries : groceries;
         sourceItems = Object.values(itemsToUse).flat().filter(Boolean);
     } else {
         sourceItems = currentData[filteredCategory] || [];
     }
-
     if (isPastOrdersView) {
       const seenNames = new Set<string>();
       sourceItems = sourceItems.filter(item => {
@@ -1151,15 +1267,14 @@ if (filteredCategory === "All") {
         return true;
       });
     }
-
-let itemsToDisplay = sourceItems;
+    let itemsToDisplay = sourceItems;
     if (predictedVendorFilter !== 'all') {
       itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
     }
-
-return itemsToDisplay.filter(i => typeof i.id === 'number' && (i.price ?? 0) > 0);
+    return itemsToDisplay.filter(i => typeof i.id === 'number' && (i.price ?? 0) > 0);
   }, [
-      viewMode,
+      mainView, // <-- NEW dependency
+      shopView, // <-- NEW dependency
       filteredCategory, 
       predictedVendorFilter, 
       groceries, 
@@ -1167,7 +1282,6 @@ return itemsToDisplay.filter(i => typeof i.id === 'number' && (i.price ?? 0) > 0
       isPastOrdersView, 
       predictionView 
   ]);
-  
   
   const handleSelectAll = useCallback(() => {
     const itemsToSelect = filteredPredictedItems;
@@ -1217,7 +1331,516 @@ const allAvailableCategories = useMemo(() => {
     return { totalItems, totalPrice, predictedSavings: 0, currentSessionSavings, totalLifetimeSavings };
   }, [selectedItems, currentSessionSavings, totalLifetimeSavings]);
 
-  const renderPredictedView = () => {
+const getItemData = useCallback((target_db_id: number): any => {
+    // 1. Check the allProductsForCart from the context
+    const foundItem = allProductsForCart.find(item => item && (item.id === target_db_id || item.db_id === target_db_id));
+    if (foundItem) return foundItem;
+  
+    // 2. Fallback: Check the *current* analysis data for alternatives
+    if (analysis) {
+      for (const rec of analysis.recommendations) {
+        if (rec.original_item.db_id === target_db_id) {
+          return { ...rec.original_item, item_name: rec.original_item.name };
+        }
+        const altMatch = rec.alternatives?.find(a => a.db_id === target_db_id);
+        if (altMatch) {
+          return {
+            ...altMatch, id: altMatch.db_id, item_name: altMatch.name, vendor: altMatch.store,
+            woolworths_product_id: altMatch.store === 'woolworths' ? alt.product_id : undefined,
+            coles_product_id: altMatch.store === 'coles' ? alt.product_id : undefined,
+          };
+        }
+      }
+    }
+    return undefined;
+  }, [allProductsForCart, analysis]); // <-- Depends on context and local state
+
+const toggleAxis = (axis: Axis) => setSelectedAxes(prev => prev.includes(axis) ? prev.filter(a => a !== axis) : [...prev, axis]);
+  
+  // --- 1. ⭐️ FIX: handleAnalyze ---
+  // This function now analyzes `originalItemsForComparison` instead of `cartEntries`
+  // and correctly filters based on `comparisonStoreFilter`.
+  const handleAnalyze = async () => {
+    if (isTrialUser && recommendationCredits < 1) {
+        toast.error("You're out of recommendation credits for today.");
+        return;
+    }
+
+    setAnalysisLoading(true);
+    setAnalysisError(null);
+    setAnalysis(null);
+    setAppliedSwaps({});
+
+    try {
+        if (!session) throw new Error('You must be logged in to analyze your cart');
+        
+        // --- 💡 CHANGED: We iterate over originalItemsForComparison ---
+        const itemsForAnalysis = originalItemsForComparison.map((item) => {
+            if (!item) return null;
+            
+            let vendorForAnalysis: 'woolworths' | 'coles' | undefined;
+            let skuForAnalysis: string | undefined;
+
+            // --- 💡 THIS IS THE CORRECTED LOGIC ---
+            if (comparisonStoreFilter === 'woolworths') {
+                if (item.woolworths_product_id) {
+                    vendorForAnalysis = 'woolworths';
+                    skuForAnalysis = item.woolworths_product_id;
+                } else {
+                    return null; // 👈 Skip non-Woolworths items
+                }
+            } else if (comparisonStoreFilter === 'coles') {
+                if (item.coles_product_id) {
+                    vendorForAnalysis = 'coles';
+                    skuForAnalysis = item.coles_product_id;
+                } else {
+                    return null; // 👈 Skip non-Coles items
+                }
+            } else { // comparisonStoreFilter === 'all'
+                // Use the first available vendor
+                if (item.woolworths_product_id) {
+                    vendorForAnalysis = 'woolworths';
+                    skuForAnalysis = item.woolworths_product_id;
+                } else if (item.coles_product_id) {
+                    vendorForAnalysis = 'coles';
+                    skuForAnalysis = item.coles_product_id;
+                } else {
+                    return null; // Skip items with no vendor ID
+                }
+            }
+            // --- 💡 END OF CORRECTION ---
+            
+            if (!vendorForAnalysis || !skuForAnalysis) return null;
+
+            // Get quantity from the *live* cart state
+            const quantity = selectedItems[item.id]?.quantity || 1;
+
+            return { db_id: item.id, product_id: skuForAnalysis, vendor: vendorForAnalysis, name: item.item_name, quantity, price: item.price, image_url: item.image_url, category_path: item.category };
+        }).filter(Boolean);
+
+        if (!itemsForAnalysis.length) {
+            // This is not an error, just means no items matched the filter
+            setAnalysis({ overall_alignment: 0, alignment_breakdown: {}, recommendations: [] }); // Set empty results
+            setAnalysisLoading(false);
+            return;
+        }
+        
+        const res = await fetch(`${API_URL}/analyze-cart`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+            body: JSON.stringify({ items: itemsForAnalysis, axes: selectedAxes })
+        });
+
+        const resultData = await res.json();
+        if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
+
+        setAnalysis(resultData);
+        if (isTrialUser) await decrementRecommendationCredits(1);
+        
+        // Add new alternatives to the cart context
+        if (resultData.recommendations) {
+            const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
+            
+            // --- FIX START ---
+            addDynamicProducts(allAlternatives.map((alt: AlternativeFromAnalysis) => {
+                // Use the robust check from your other components
+                const canonicalId = (alt as any).db_id || (alt as any).id;
+                
+                return {
+                    id: canonicalId, // <-- Use the found ID
+                    db_id: canonicalId, // <-- Use the found ID
+                    item_name: alt.name,
+                    price: alt.price,
+                    vendor: alt.store,
+                    image_url: alt.image_url,
+                    woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
+                    coles_product_id: alt.store === 'coles' ? alt.product_id : undefined,
+                    prices: { woolworths: [], coles: [] },
+                    category: alt.canonical_department || 'Alternatives',
+                    size: (alt as any).size,
+                    was_price: (alt as any).was_price, // Include was_price
+                };
+            }));
+        }
+    } catch (e: any) {
+        setAnalysisError(e.message || "Failed to analyze cart.");
+        setAnalysis(null);
+    } finally {
+        setAnalysisLoading(false);
+    }
+  };
+
+const onAcceptSwap = async (originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis, index: number) => {
+    console.log(
+      `%c[page.tsx] onAcceptSwap (index: ${index})`,
+      "color: green; font-weight: bold;",
+      {
+        originalItem,
+        replacementAlternative,
+        "selectedItems (before)": { ...selectedItems },
+        "appliedSwaps (before)": { ...appliedSwaps },
+      }
+    );
+
+    const originalDbId = originalItem.db_id;
+    
+    // --- FIX: Use replacementAlternative, not bestAlternative ---
+    const replacementDbId = (replacementAlternative as any).db_id || (replacementAlternative as any).id;
+
+    if (!replacementDbId) {
+        console.error(`[page.tsx] onAcceptSwap SKIPPED: Replacement item has no 'id' or 'db_id'!`, replacementAlternative);
+        return; // Skips this iteration
+    }
+
+    const originalCartItem = selectedItems[originalDbId];
+    if (!originalCartItem) {
+      console.error(
+        `[page.tsx] onAcceptSwap ABORTED: Original item (ID: ${originalDbId}) not found in selectedItems.`
+      );
+      return;
+    }
+
+    // 1. Update the cart context
+    contextHandleSwap(originalDbId, replacementDbId, replacementAlternative.price, originalCartItem.quantity);
+    
+    // 2. Update applied swaps
+    setAppliedSwaps(prev => ({ ...prev, [originalDbId]: { replacement_db_id: replacementDbId } }));
+
+    // 3. Build the new item object
+    // --- FIX: Use replacementAlternative for all properties ---
+    const newItemForUI: GroceryItem = {
+        id: replacementDbId,
+        db_id: replacementDbId,
+        item_name: replacementAlternative.name,
+        price: replacementAlternative.price,
+        vendor: replacementAlternative.store,
+        image_url: replacementAlternative.image_url,
+        woolworths_product_id: replacementAlternative.store === 'woolworths' ? replacementAlternative.product_id : undefined,
+        coles_product_id: replacementAlternative.store === 'coles' ? replacementAlternative.product_id : undefined,
+        prices: { woolworths: [], coles: [] }, // Not needed for this view
+        category: replacementAlternative.canonical_department || 'Alternatives',
+        size: (replacementAlternative as any).size,
+        was_price: (replacementAlternative as any).was_price,
+    };
+    
+    // --- THIS IS THE CRITICAL FIX 💡 ---
+    // Add the new item to the context so SideCart can find it
+    addDynamicProducts([newItemForUI]);
+
+    // 4. Update the local UI state
+    setItemsToDisplayInComparison(prevItems => {
+        const newItemsList = [...prevItems];
+        if (index < 0 || index >= newItemsList.length) {
+            console.error("Failed to swap item: Invalid index.", index);
+            return prevItems;
+        }
+        
+        newItemsList[index] = newItemForUI; // <-- Replaces at the correct, stable index
+        return newItemsList;
+    });
+  };
+  // --- 2. ⭐️ FIX: handleSwapBack ---
+  // (Your existing handleSwapBack logic from the last fix is correct, no changes needed here)
+const handleSwapBack = async (originalItemDbId: number, index: number) => {
+    console.log(
+      `%c[page.tsx] handleSwapBack (index: ${index})`,
+      "color: red; font-weight: bold;",
+      {
+        originalItemDbId,
+        "selectedItems (at call)": { ...selectedItems },
+        "appliedSwaps (at call)": { ...appliedSwaps },
+      }
+    );
+
+    const swapToUndo = appliedSwaps[originalItemDbId];
+    if (!analysis || !swapToUndo) {
+      console.error(
+        `[page.tsx] handleSwapBack ABORTED: No swap data found for ID: ${originalItemDbId}.`,
+        { analysis: !!analysis, swapToUndo }
+      );
+      return;
+    }
+    
+    const originalItemFromList = originalItemsForComparison.find(item => item.id === originalItemDbId);
+    if (!originalItemFromList) {
+        console.error("[page.tsx] handleSwapBack ABORTED: Can't swap back: original item not found in stable list.");
+        return;
+    }
+
+    const { replacement_db_id } = swapToUndo;
+    const replacementCartItem = selectedItems[replacement_db_id]; // <-- This is the key check
+    
+    if (!replacementCartItem) {
+        console.error(
+          `[page.tsx] handleSwapBack FAILED: "replacement item not in cart".`,
+          {
+            lookingFor_replacement_db_id: replacement_db_id,
+            "selectedItems (available keys)": Object.keys(selectedItems),
+          }
+        );
+        return; 
+    }
+    const quantityToSwap = replacementCartItem.quantity; 
+
+    // 1. Call context swap
+    contextHandleSwap(replacement_db_id, originalItemDbId, originalItemFromList.price, quantityToSwap);
+    
+    if (replacementCartItem && replacementCartItem.price < originalItemFromList.price) {
+        const lostSavingAmount = (originalItemFromList.price - replacementCartItem.price) * quantityToSwap;
+        adjustCurrentSessionSavings(-lostSavingAmount);
+    }
+
+    // 2. Update applied swaps
+    const newAppliedSwaps = { ...appliedSwaps };
+    delete newAppliedSwaps[originalItemDbId];
+    setAppliedSwaps(newAppliedSwaps);
+
+    // 3. Update the local itemsForComparison list
+    setItemsToDisplayInComparison(prevItems => {
+        const newItemsList = [...prevItems];
+        if (index < 0 || index >= newItemsList.length) {
+             console.error("Failed to swap back item: Invalid index.", index);
+            return prevItems;
+        }
+
+        // Optional safety check
+        if (prevItems[index].id !== replacement_db_id) {
+            console.warn(`Swap back index mismatch. Expected item ${replacement_db_id} at index ${index}, but found ${prevItems[index].id}. Swapping anyway.`);
+        }
+
+        newItemsList[index] = originalItemFromList; // <-- Replaces at the correct, stable index
+        return newItemsList;
+    });
+  };
+
+const onApplyAll = async () => {
+    if (!analysis?.recommendations) return;
+    
+    const newAppliedSwapsState: typeof appliedSwaps = {};
+    let newItemsForComparison = [...itemsToDisplayInComparison]; // Start with a copy
+
+    // --- 💡 THIS IS THE FIX 💡 ---
+    const newProductsForContext: GroceryItem[] = []; // List to collect new items
+
+    // Get all quantities *before* swapping
+    const quantitiesToSwap: Record<number, number> = {};
+    for (const rec of analysis.recommendations) {
+        const originalDbId = rec.original_item.db_id;
+        const originalCartItem = selectedItems[originalDbId];
+        if (originalCartItem?.quantity > 0) {
+            quantitiesToSwap[originalDbId] = originalCartItem.quantity;
+        }
+    }
+
+    analysis.recommendations.forEach((rec, index) => { // Use .forEach
+        const originalDbId = rec.original_item.db_id;
+        const quantityToSwap = quantitiesToSwap[originalDbId];
+
+        if (quantityToSwap > 0 && rec.alternatives.length > 0) {
+            const bestAlternative = rec.alternatives[0];
+            
+            // 1. Use contextHandleSwap
+            contextHandleSwap(originalDbId, bestAlternative.db_id, bestAlternative.price, quantityToSwap);
+            
+            // 2. Update applied swaps state
+            newAppliedSwapsState[originalDbId] = { replacement_db_id: bestAlternative.db_id };
+
+            // 3. Build the new item object
+            const newItemForUI: GroceryItem = {
+                id: bestAlternative.db_id,
+                db_id: bestAlternative.db_id,
+                item_name: bestAlternative.name,
+                price: bestAlternative.price,
+                vendor: bestAlternative.store,
+                image_url: bestAlternative.image_url,
+                woolworths_product_id: bestAlternative.store === 'woolworths' ? bestAlternative.product_id : undefined,
+                coles_product_id: bestAlternative.store === 'coles' ? bestAlternative.product_id : undefined,
+                prices: { woolworths: [], coles: [] },
+                category: bestAlternative.canonical_department || 'Alternatives',
+                size: (bestAlternative as any).size,
+                was_price: (bestAlternative as any).was_price,
+            };
+
+            // --- 💡 THIS IS THE FIX 💡 ---
+            newProductsForContext.push(newItemForUI); // Add to our collection
+            
+            // 4. Update the local itemsForComparison list
+            if (index >= 0 && index < newItemsForComparison.length) {
+                newItemsForComparison[index] = newItemForUI;
+            } else {
+                console.error(`Apply All: Index ${index} out of bounds.`);
+            }
+        }
+    });
+    
+    // --- 💡 THIS IS THE FIX 💡 ---
+    if (newProductsForContext.length > 0) {
+        addDynamicProducts(newProductsForContext); // Call context ONCE
+    }
+    
+    setAppliedSwaps(newAppliedSwapsState);
+    setItemsToDisplayInComparison(newItemsForComparison); // Set the final updated list
+  };
+  
+const handleChangeMainView = (newView: MainView) => {
+    if (newView === 'compare') {
+      const itemsInCartRightNow = Object.keys(selectedItems)
+        .filter(idStr => selectedItems[Number(idStr)]?.quantity > 0)
+        .map(idStr => {
+          const itemId = Number(idStr);
+          const item = allProductsForCart.find(p => p.id === itemId);
+          return item;
+        })
+        .filter((item): item is GroceryItem => !!item);
+      
+      // Set the dynamic list for the UI
+      setItemsToDisplayInComparison(itemsInCartRightNow);
+      // Set the stable list for analysis
+      setOriginalItemsForComparison(itemsInCartRightNow); 
+      
+      // Reset state for the new view
+      setAnalysis(null);
+      setAppliedSwaps({});
+      setCompareView('price'); // Default to price view
+    }
+    setMainView(newView);
+  };
+
+useEffect(() => {
+    // When the mainView changes to 'compare'
+    if (mainView === 'compare') {
+      // AND we have confirmed the user has NOT seen the tour
+      if (!hasSeenCompareTour) {
+        // Show the tour
+        setShowCompareTour(true);
+      }
+    }
+  }, [mainView, hasSeenCompareTour]);
+  
+const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+};
+
+// --- FIX: Corrected syntax errors in this function ---
+const handleUpgradeNowClick = async () => {
+    setIsShowingCheckoutLoader(true);
+    setShowUpgradePopup(false);
+    setIsRedirecting(true);
+
+    try {
+        if (isIOS) {
+            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
+            const purchaseSuccess = await purchasePremium();
+            if (!purchaseSuccess) {
+                localStorage.removeItem('isCheckingPayment');
+                throw new Error("Purchase was cancelled or failed.");
+            }
+            setIsShowingCheckoutLoader(false);
+            setIsRedirecting(false);
+
+        } else if (isAndroid) {
+            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
+            const returnUrl = `https://enjoycovered.com/payment-return`;
+
+            let pageLoadedListener: any = null;
+            let finishedListener: any = null;
+
+            const cleanupListeners = () => {
+                if (pageLoadedListener) pageLoadedListener.remove();
+                if (finishedListener) finishedListener.remove();
+            };
+            
+            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
+                console.log('In-app browser loaded URL:', info.url);
+
+                if (info.url.startsWith(returnUrl)) {
+                    cleanupListeners(); 
+                
+                    const url = new URL(info.url);
+                    if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
+                        toast.success('Purchase successful! Verifying...');
+                        localStorage.setItem('isCheckingPayment', 'true');
+                    } else {
+                        toast.error('Purchase was cancelled.');
+                        localStorage.removeItem('isCheckingPayment');
+                    }
+                    Browser.close();
+                }
+            });
+
+            finishedListener = await Browser.addListener('browserFinished', () => {
+                cleanupListeners();
+                localStorage.removeItem('isCheckingPayment');
+                setIsShowingCheckoutLoader(false);
+                setIsRedirecting(false);
+            });
+
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                await Browser.open({ url: data.url });
+            } else {
+                cleanupListeners();
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        
+        } else {
+            // --- 3. WEB FLOW (Stripe Redirect) ---
+            const returnUrl = `https://enjoycovered.com/dashboard`;
+
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
+
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }),
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                window.location.href = data.url;
+            } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        }
+    } catch (error: any) {
+        localStorage.removeItem('isCheckingPayment');
+        console.error("handleUpgradeClick Error:", error.message);
+        if (!error.message.includes("cancelled")) {
+          toast.error(`Failed to start subscription: ${error.message}`);
+        }
+        setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false);
+    }
+};
+
+  // --- NEW: Add useEffect to check trial status (from SideCart) ---
+  useEffect(() => {
+    if (isTrialUser && trialEndsAt) {
+      const trialEndDate = moment(trialEndsAt);
+      const now = moment();
+      setIsTrialEnded(trialEndDate.diff(now, 'days') <= 0);
+    }
+  }, [isTrialUser, trialEndsAt]);
+  
+const renderPredictedView = () => {
     if (hasPendingInvoices) {
       return (
         <motion.div
@@ -1270,176 +1893,126 @@ if (
             </div>
         );
     }
-return (
-        <div className="space-y-6">
-          {groupedPredictedItems.map(([cat, items], idx) => (
-              <div key={`${cat}-${idx}`} className="mb-8">
-                    <h2 className={`text-xl font-bold mb-3 pl-2 border-l-4 ${theme === 'dark' ? 'border-emerald-500 text-gray-100' : 'border-emerald-500 text-gray-800'}`}>{cat}</h2>
-                    <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-                      {items.map((item) => (
-                      <ShopProductCard
-                          key={`${cat}-${item.id}`} // <-- THIS IS THE FIX
-                          {...item}
-                          id={item.id}
-                          price={item.price || 0}
-                          product_name={item.item_name}
-                          onQuantityChange={handleQuantityChange}
-                          onShowHistory={handleShowPriceHistory}
-                          selectedQuantity={selectedItems[item.id]?.quantity || 0} 
-                          theme={theme}
-                          woolworths={!!item.woolworths_product_id}
-                          coles={!!item.coles_product_id}
-                          was_price={item.was_price}
-                          save_amount={item.save_amount}
-                          predicted_quantity={isPastOrdersView ? undefined : Math.ceil(Number(item.predicted_quantity) || 0)}
-                      />
-                      ))}
-                    </motion.div>
-                </div>
-            ))}
-        </div>
+
+    return (
+      <div className="space-y-8">
+        {groupedPredictedItems.map(([category, items]) => (
+          <div key={category}>
+            <h2 className={`text-2xl font-bold mb-4 pl-2 border-l-4 ${theme === 'dark' ? 'border-blue-500 text-gray-100' : 'border-blue-500 text-gray-800'}`}>
+              {category}
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {items.map(p => {
+                const isWoolies = !!p.woolworths_product_id;
+                const isColes = !!p.coles_product_id;
+                return (
+                  <ShopProductCard
+                    key={p.id}
+                    id={p.id}
+                    image_url={p.image_url ?? undefined}
+                    product_name={p.item_name}
+                    price={p.price}
+                    was_price={p.was_price}
+                    save_amount={p.save_amount}
+                    category={p.category}
+                    selectedQuantity={selectedItems[p.id]?.quantity || 0}
+                    onQuantityChange={(id, delta, price, wasPrice) => handleQuantityChange(id, delta, price, wasPrice, p.item_name)}
+                    onShowHistory={handleShowPriceHistory}
+                    theme={theme}
+                    woolworths={isWoolies}
+                    coles={isColes}
+                    estimated_next_purchase={p.estimated_next_purchase}
+                    predicted_quantity={p.predicted_quantity}
+                    size={p.size}
+                    onImageClick={handleProductImageClick}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
     );
   };
 
+  const renderSpecialsView = () => (
+    <ShopProductsSection
+      products={specialsProducts}
+      isLoading={isSpecialsLoading}
+      theme={theme}
+      selectedItems={selectedItems}
+      onQuantityChange={handleQuantityChange}
+      onShowHistory={handleShowPriceHistory}
+      title="Specials"
+      currentPage={specialsCurrentPage}
+      totalPages={specialsTotalPages}
+      onPageChange={setSpecialsCurrentPage}
+      onImageClick={handleProductImageClick}
+    />
+  );
 
-  const renderSpecialsView = () => {
-const shouldShowPrompt = 
-      specialsFilter === 'for_you' && 
-      !isSpecialsLoading && 
-      specialsProducts.length === 0 &&
-      totalInvoices === 0; // <-- Check if *any* invoices exist
-
-    if (shouldShowPrompt) {
-      return (
-        <InvoiceUploadPrompt
-          theme={theme}
-          extensionInstalled={extensionInstalled}
-          onStartWoolworthsSync={startWoolworthsSync}
-          onStartColesSync={startColesSync}
+  const AnalyzedItemCard = ({ item, theme }: { item: ComparisonGroceryItem; theme: "light" | "dark" }) => {
+  const isDarkMode = theme === 'dark';
+  return (
+    <div className={`flex items-center p-3 rounded-lg border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+      <div className="relative w-12 h-12 flex-shrink-0 mr-3">
+        <Image
+          src={getImageUrl(item)}
+          alt={item.item_name}
+          fill
+          className="object-contain rounded"
         />
-      );
-    }
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm font-medium truncate ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>
+          {item.item_name}
+        </p>
+        <p className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+          {item.size || 'Standard size'}
+        </p>
+      </div>
+      <p className={`text-sm font-semibold ml-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+        ${item.price.toFixed(2)}
+      </p>
+    </div>
+  );
+};
 
-    if (specialsFilter === 'for_you' && !isSpecialsLoading && specialsProducts.length === 0 && totalInvoices > 0) {
-      return (
-        <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
-            <Inbox size={52} className="mx-auto mb-4 text-gray-400" />
-            <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>No Personalised Specials (Yet!)</h3>
-            <p className="mt-2 text-sm">We're still learning your shopping habits. Keep using the app, and we'll find deals just for you.</p>
-        </div>
-      );
-    }
-
+const renderPriceComparisonView = () => {
     return (
-      <ShopProductsSection
-          products={specialsProducts}
-          isLoading={isSpecialsLoading}
-          theme={theme}
-          selectedItems={selectedItems}
-          onQuantityChange={handleQuantityChange}
-          onShowHistory={handleShowPriceHistory}
-          currentPage={specialsCurrentPage}
-          totalPages={specialsTotalPages}
-          onPageChange={setSpecialsCurrentPage}
+      <GlobalPriceComparisonView
+        // --- ⭐️ FIX: Pass the correct item list ---
+        items={itemsToDisplayInComparison}
+        comparisonVariants={comparisonVariants}
+        onUpdateCart={handleUpdateCart}
+        theme={theme}
+        selectedItems={selectedItems}
+        onBack={() => setMainView('shop')}
+        storeFilter={comparisonStoreFilter}
+        isLoading={loadingAlternatives}
+        
+        // --- NEW Lifted Props ---
+        compareView={compareView}
+        setCompareView={setCompareView} // You need to add state for this
+        analysis={analysis}
+        analysisLoading={analysisLoading}
+        analysisError={analysisError}
+        appliedSwaps={appliedSwaps}
+        selectedAxes={selectedAxes}
+        isTrialUser={isTrialUser}
+        recommendationCredits={recommendationCredits}
+        handleAnalyze={handleAnalyze}
+        onAcceptSwap={onAcceptSwap}
+        handleSwapBack={handleSwapBack}
+        onApplyAll={onApplyAll}
+        toggleAxis={toggleAxis}
+        onShowUpgradePopup={() => setShowUpgradePopup(true)}
+        isMobile={isMobile}
       />
     );
   };
-
-  const renderPriceComparisonView = () => {
-    if (comparisonError) return <div className="text-red-500 text-center py-8">Error finding alternatives: {comparisonError}</div>;
-    if (itemsForComparison.length === 0) {
-        return (
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: 'easeOut' }}
-              className={`text-center max-w-lg mx-auto my-16 p-8 rounded-2xl shadow-xl border ${
-                theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
-              }`}
-            >
-              <div className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-6 ${
-                theme === 'dark' ? 'bg-purple-900/50' : 'bg-purple-100'
-              }`}>
-                <RefreshCw className="w-8 h-8 text-purple-500" />
-              </div>
-              <h3 className={`text-2xl font-bold mb-3 ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
-                Get Better Comparisons
-              </h3>
-              <p className={`mb-6 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
-                Add items to the cart from the sections above to get price comparisons.
-              </p>
-
-            </motion.div>
-        );
-    }
-    return (<GlobalPriceComparisonView items={itemsForComparison} comparisonVariants={comparisonVariants} selectedItems={selectedItems} onBack={() => setViewMode("predicted")} theme={theme} storeFilter={comparisonStoreFilter} onUpdateCart={handleUpdateCart} />);
-  };
-
-useEffect(() => {
-  // 1. Wait until all loading is done.
-  if (sessionLoading || isUserDataLoading) {
-    return;
-  }
-
-  // 2. AFTER loading, check for a user.
-  if (!userId) {
-    router.replace('/auth/login');
-    return;
-  }
-
-  // 3. Now that we have a user, verify their status.
-  const verifyUserStatus = async () => {
-    try {
-      // Fetching fresh data here is great, keep doing this.
-      const { data: userData, error } = await supabase
-        .from('users')
-        .select('onboarding_complete, subscription_status, trial_ends_at')
-        .eq('user_id', userId)
-        .single();
-
-      if (error) throw error;
-
-      // Check 3a: Onboarding
-      if (!userData?.onboarding_complete) {
-        toast.error("Please complete onboarding first.", { id: "onboarding-toast" });
-        router.replace('/verifying-setup');
-        return;
-      }
-
-      // Check 3b: Subscription
-      const trialStillActive = userData.subscription_status === 'trialing' && userData.trial_ends_at && moment(userData.trial_ends_at).isAfter(moment());
-      const isSubActive = userData.subscription_status === 'active' || trialStillActive;
-
-      if (!isSubActive) {
-        toast.error("Your subscription is inactive.", { id: "sub-toast" });
-        router.replace('/dashboard');
-      }
-    } catch (err) {
-      console.error("Error verifying user status:", err);
-      toast.error("Could not verify your account status.", { id: "status-toast" });
-      router.replace('/dashboard'); 
-    }
-  };
-
-  verifyUserStatus();
-
-}, [
-  sessionLoading,
-  isUserDataLoading,
-  userId,
-  router
-]);
-
-if (sessionLoading || isSetupLoading || isUserDataLoading) {
-  return (
-    <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
-      <CustomLoader className="mr-3" size={48} speed="fast" />
-    </div>
-  );
-}
-
-  // --- Main component rendering happens from here ---
-  return (
+  // --- Main component rendering ---
+ return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
       <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} />
       <GuidedTour 
@@ -1454,13 +2027,68 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
           window.location.reload(); // Reload after they complete the tour
         }} 
       />
-      <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
-      <VideoTutorialModal
-        isOpen={tutorialVideo.isOpen}
-        onClose={closeTutorial}
-        title={tutorialVideo.title}
-        videoSrc={tutorialVideo.src}
-        theme={theme}
+      <GuidedTour
+              steps={compareTourSteps}
+              isOpen={showCompareTour}
+              onClose={handleCompareTourComplete}
+              onComplete={handleCompareTourComplete}
+            />
+    <UpgradePopup
+        isOpen={showUpgradePopup}
+        onClose={() => setShowUpgradePopup(false)}
+        onUpgradeClick={handleUpgradeNowClick}
+        isTrialEnded={isTrialEnded}
+        isRedirecting={isShowingCheckoutLoader}
+        isIOS={isIOS}
+        isIAPReady={true} // Set to true for web flow
+        isUserIdentified={true} // Set to true for web flow
+      />
+      <AnimatePresence>
+  {productImageModal.isOpen && (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-white/80 flex items-center justify-center z-50 p-4"
+      onClick={() => setProductImageModal({ isOpen: false, url: '', name: '' })}
+    >
+      <motion.div
+        initial={{ scale: 0.8 }}
+        animate={{ scale: 1 }}
+        exit={{ scale: 0.8 }}
+        className="max-w-xl w-full bg-white dark:bg-gray-500 rounded-xl shadow-2xl p-6 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="text-lg font-semibold mb-4 text-center dark:text-white">{productImageModal.name}</h3>
+        <div className="relative w-full h-96">
+          {/* Using Image component to display the zoomed product image */}
+          <Image
+            src={productImageModal.url}
+            alt={productImageModal.name}
+            layout="fill"
+            objectFit="contain"
+            priority // Load this high priority since it's a modal
+          />
+        </div>
+        {/* Close Button */}
+        <button
+          onClick={() => setProductImageModal({ isOpen: false, url: '', name: '' })}
+          className="absolute top-3 right-3 p-2 rounded-full bg-gray-200/50 dark:bg-gray-700/50 hover:bg-gray-300/70 dark:hover:bg-gray-600/70 text-gray-800 dark:text-white transition-colors"
+          aria-label="Close image zoom"
+        >
+          <X size={20} />
+        </button>
+      </motion.div>
+    </motion.div>
+  )}
+</AnimatePresence>
+
+<NavBar 
+        theme={theme} 
+        toggleTheme={toggleTheme} 
+        subscriptionStatus={subscriptionStatus} 
+        trialEndsAt={trialEndsAt} 
+        title={pageTitle}
       />
       <PriceHistoryModal isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productName={selectedProductForHistory?.name || ''} history={historyData} isLoading={isHistoryLoading} theme={theme} />
       <AnimatePresence>
@@ -1517,22 +2145,28 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
         <div className="hidden lg:block">
           {/* This now correctly uses the context state */}
           <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} />
-        </div>
-
-        {/* This now correctly uses the context loading state */}
+        </div>        
         {isUserDataLoading ? (
           <main className="flex-1 flex items-center justify-center">
              <CustomLoader className="mr-3" size={48} speed="fast" />
           </main>
         ) : (
-          // --- FIX 2: Changed pb-24 to pb-32 ---
-              <main className="flex-1 overflow-y-auto px-4 pt-6 safe-area-padding">
+          <main className="flex-1 overflow-y-auto px-4 pt-6 safe-area-padding">
               <div className="max-w-7xl mx-auto">
               <div id="enhanced-controls-section" className="relative z-20">
+              
+              {/* --- ⭐️⭐️⭐️ THIS IS THE FIX ⭐️⭐️⭐️ --- */}
+              {/* --- All compareView and analysis props are now passed in --- */}
               <EnhancedControls
-                viewMode={viewMode}
-                setViewMode={handleChangeViewMode}
+                mainView={mainView}
+                onMainViewChange={handleChangeMainView}
+                shopView={shopView}
+                onShopViewChange={setShopView}
+                cartItemCount={sidebarStats.totalItems} // <-- NEW prop
+                
                 theme={theme}
+                
+                // "Predicted" (For You) Props
                 filteredCategory={filteredCategory}
                 setFilteredCategory={setFilteredCategory}
                 predictedCategories={allAvailableCategories}
@@ -1542,6 +2176,8 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                 setPredictedVendorFilter={setPredictedVendorFilter}
                 predictionView={predictionView}
                 setPredictionView={handlePredictionViewChange}
+
+                // "Browse" Props
                 shopVendor={shopVendor}
                 setShopVendor={setShopVendor}
                 departments={departments}
@@ -1551,22 +2187,13 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                 selectedCategoryId={selectedCategoryId}
                 selectedSubCategoryId={selectedSubCategoryId}
                 onShopCategoryChange={handleShopCategoryChange}
-                onStartWoolworthsSync={startWoolworthsSync}
-                onStartColesSync={startColesSync}
                 activeShopCategoryId={activeShopCategoryId}
-                comparisonStoreFilter={comparisonStoreFilter}
-                setComparisonStoreFilter={setComparisonStoreFilter}
-                onNavigateToCompare={handleNavigateToCompareView}
-                specialsSubFilter={specialsSubFilter}
                 onSearchSubmit={handleSearchSubmit}
                 shopSearchQuery={shopSearchQuery}
                 onShopSearchQueryChange={setShopSearchQuery}
-                specialsSearchQuery={specialsSearchQuery}
-                onSpecialsSearchQueryChange={setSpecialsSearchQuery}
-                onSpecialsSubFilterChange={setSpecialsSubFilter}
-                pastOrderProductIds={pastOrderProductIds}
-                loadingPastOrders={loadingPastOrders}
-                userId={userId as string}
+                onCategorySelect={handleCategorySelect}
+                
+                // "Specials" Props
                 specialsStore={specialsStore}
                 setSpecialsStore={setSpecialsStore}
                 specialsFilter={specialsFilter}
@@ -1578,25 +2205,53 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                 selectedSpecialsCategoryId={selectedSpecialsCategoryId}
                 selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
                 onSpecialsCategoryChange={handleSpecialsCategoryChange}
-                onCategorySelect={handleCategorySelect}
+                specialsSearchQuery={specialsSearchQuery}
+                onSpecialsSearchQueryChange={setSpecialsSearchQuery}
                 onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
+                
+                // "Compare" Props
+                comparisonStoreFilter={comparisonStoreFilter}
+                setComparisonStoreFilter={setComparisonStoreFilter}
+
+                // Other/Shared Props
+                onStartWoolworthsSync={startWoolworthsSync}
+                onStartColesSync={startColesSync}
+                specialsSubFilter={specialsSubFilter} // Used by both shop and specials, keep
+                onSpecialsSubFilterChange={setSpecialsSubFilter} // Used by both
+                pastOrderProductIds={pastOrderProductIds}
+                loadingPastOrders={loadingPastOrders}
+                userId={userId as string}
                 extensionInstalled={extensionInstalled}
                 onShowInstallPrompt={() => setShowUploadPrompt(true)}
                 onShowTutorial={handleShowTutorial}
+
+                // --- NEWLY ADDED PROPS FOR COMPARE VIEW ---
+                compareView={compareView}
+                setCompareView={setCompareView}
+                analysis={analysis}
+                analysisLoading={analysisLoading}
+                analysisError={analysisError}
+                selectedAxes={selectedAxes}
+                isTrialUser={isTrialUser}
+                recommendationCredits={recommendationCredits}
+                handleAnalyze={handleAnalyze}
+                toggleAxis={toggleAxis}
+                onShowUpgradePopup={() => setShowUpgradePopup(true)}
               />
             </div>
             <div id="main-content-area" className="pb-32">
-              {viewMode === 'predicted' && renderPredictedView()}
-              {viewMode === 'shop' && (
+              
+              {/* --- UPDATED RENDER LOGIC --- */}
+              {mainView === 'shop' && shopView === 'predicted' && renderPredictedView()}
+              
+              {mainView === 'shop' && shopView === 'browse' && (
                 (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId)
                 ? (
-                  // --- THIS IS THE UPDATED SECTION ---
                   <CategoryBrowseGrid 
                     departments={departments} 
                     onCategorySelect={(categoryId) => handleShopCategoryChange(0, categoryId)} 
                     theme={theme} 
                   />
-                  // --- END OF UPDATE ---
                 )
                 : (
                   <ShopProductsSection
@@ -1609,11 +2264,14 @@ if (sessionLoading || isSetupLoading || isUserDataLoading) {
                     currentPage={shopCurrentPage}
                     totalPages={shopTotalPages}
                     onPageChange={setShopCurrentPage}
+                    onImageClick={handleProductImageClick}
                   />
                 )
               )}
-              {viewMode === 'specials' && renderSpecialsView()}
-              {viewMode === 'compare' && renderPriceComparisonView()}
+              
+              {mainView === 'shop' && shopView === 'specials' && renderSpecialsView()}
+              
+              {mainView === 'compare' && renderPriceComparisonView()}
 
             </div>
             {error && <div className="text-red-500 text-center">Error: {error}</div>}

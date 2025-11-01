@@ -66,67 +66,88 @@ const CreditsDisplay: React.FC<CreditsDisplayProps> = ({ creditCount, featureNam
   };
 
   // Function to handle the upgrade button click from the popup
-const handleUpgradeNowClick = async () => {
-  setShowUpgradePopup(false); // Close the popup immediately
-  setIsLoading(true); // Show loading state on the button
+  const handleUpgradeNowClick = async () => {
+    setShowUpgradePopup(false); // Close the popup immediately
+    setIsLoading(true); // Show loading state on the button
 
-  try {
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session) {
-      throw new Error("User not authenticated. Please log in again.");
-    }
-
-    const stripe = await stripePromise;
-    if (!stripe) {
-      throw new Error("Payment service is not ready. Please try again in a moment.");
-    }
-
-    const headers = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-    };
-
-    // FIX: Use the imported API_URL instead of the hardcoded one.
-    const response = await fetch(`${API_URL}/create-checkout-session`, {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify({}),
-    });
-
-    const data = await response.json();
-    
-    if (response.ok && data.url) { // FIX: Check for data.url instead of data.sessionId
-      if (typeof window !== 'undefined') {
-        window.location.href = data.url;
-      } else {
-        // Handle server-side redirection if necessary, or log a warning
-        console.warn('Cannot redirect on server. Checkout URL:', data.url);
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session) {
+        throw new Error("User not authenticated. Please log in again.");
       }
-    } else {
-      throw new Error(data.error || 'Failed to create a checkout session.');
+
+      const stripe = await stripePromise;
+      if (!stripe) {
+        throw new Error("Payment service is not ready. Please try again in a moment.");
+      }
+
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`,
+      };
+
+      // FIX: Use the imported API_URL instead of the hardcoded one.
+      const response = await fetch(`${API_URL}/create-checkout-session`, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({}),
+      });
+
+      const data = await response.json();
+      
+      if (response.ok && data.url) { // FIX: Check for data.url instead of data.sessionId
+        if (typeof window !== 'undefined') {
+          window.location.href = data.url;
+        } else {
+          // Handle server-side redirection if necessary, or log a warning
+          console.warn('Cannot redirect on server. Checkout URL:', data.url);
+        }
+      } else {
+        throw new Error(data.error || 'Failed to create a checkout session.');
+      }
+    } catch (error: any) {
+      console.error("Error creating Stripe checkout session:", error);
+      toast.error(`Failed to start subscription: ${error.message}`);
+    } finally {
+      setIsLoading(false); // Reset loading state
     }
-  } catch (error: any) {
-    console.error("Error creating Stripe checkout session:", error);
-    toast.error(`Failed to start subscription: ${error.message}`);
-  } finally {
-    setIsLoading(false); // Reset loading state
-  }
-};
+  };
 
   if (creditCount === 'unlimited') {
     return null; // Don't show for premium users
   }
 
-  const Icon = icon === 'meal' ? Sparkles : Zap;
+  const IconComponent = icon === 'meal' ? Sparkles : Zap;
 
   return (
     <>
-
+      {/* --- ⭐️ THIS IS THE MISSING CODE ⭐️ --- */}
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="p-3 rounded-lg border flex flex-col sm:flex-row items-center justify-between gap-3 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 dark:from-indigo-900/20 dark:via-purple-900/20 dark:to-pink-900/20 border-purple-300 dark:border-purple-800/60"
+      >
+        <div className="flex items-center gap-2">
+          <IconComponent className="w-5 h-5 text-purple-500 dark:text-purple-400" />
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            You have <span className="font-bold text-gray-900 dark:text-white">{creditCount}</span> {featureName} credits left today.
+          </p>
+        </div>
+        <button
+          onClick={handleGoPremium}
+          disabled={isLoading}
+          className="flex-shrink-0 w-full sm:w-auto px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-purple-500 to-indigo-500 rounded-md shadow-sm hover:from-purple-600 hover:to-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 dark:focus:ring-offset-gray-900 disabled:opacity-50"
+        >
+          {isLoading ? 'Processing...' : (subscriptionStatus === 'active' || subscriptionStatus === 'premium' ? 'Manage Subscription' : 'Go Premium')}
+        </button>
+      </motion.div>
+      {/* --- END OF MISSING CODE --- */}
 
       <UpgradePopup
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}
-        onUpgradeClick={handleUpgradeNowClick} // FIX: Correct prop name
+        onUpgradeClick={handleUpgradeNowClick} 
         isRedirecting={isLoading}
       />
     </>

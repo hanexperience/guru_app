@@ -40,7 +40,6 @@ const mobileMealTypes = [
   { name: 'Breakfast', icon: '🌅', color: 'from-yellow-400 to-orange-500' },
   { name: 'Lunch', icon: '☀️', color: 'from-blue-400 to-cyan-500' },
   { name: 'Dinner', icon: '🌙', color: 'from-purple-500 to-pink-600' },
-  { name: 'Snacks', icon: '⭐', color: 'from-green-400 to-emerald-500' }
 ];
 const desktopTabs = ['Meal Plan', 'Meal Ingredients', 'Pantry Manager'];
 
@@ -441,8 +440,8 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 </div>
             )}
 
-            <div className={isMobileApp ? "px-3 pb-24 space-y-3" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6"}>
-                {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType, index) => {
+            <div className={isMobileApp ? "px-3 pb-24 space-y-3" : "grid grid-cols-1 md:grid-cols-3 xl:grid-cols-3 gap-6"}>
+                {['Breakfast', 'Lunch', 'Dinner'].map((mealType, index) => {
                     const currentDayData = weekData[currentDayIndex];
                     const absoluteDayIndex = currentDayData.backendIndex;
                     const mealForThisCard = mealPlan?.[mealType.toLowerCase()]?.[absoluteDayIndex] || mealPlan?.[mealType]?.[absoluteDayIndex];

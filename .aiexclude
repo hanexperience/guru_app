@@ -1,0 +1,11 @@
+# Ignore build/output files
+dist/
+www/
+.capacitor/
+
+# Ignore native project files (unless you are explicitly working on a native plugin)
+android/
+ios/
+
+# Ignore dependency folders
+node_modules/

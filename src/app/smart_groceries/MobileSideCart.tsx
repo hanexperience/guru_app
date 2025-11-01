@@ -4,56 +4,15 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabaseClient';
-import { RecommendationsOverlay } from '../components/RecommendationsOverlay';
-import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import type { GroceryItem, SelectedItem, Vendor } from './types';
 import { useCart } from '@/contexts/CartContext'; 
-import { Settings, Trash2, AlertTriangleIcon, Bookmark } from 'lucide-react';
-import { useCredits } from '@/contexts/CreditsContext'; 
-import CreditsDisplay from '../components/CreditsDisplay';
+import { Trash2, AlertTriangleIcon, Bookmark } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Browser } from '@capacitor/browser';
-import UpgradePopup from '../components/UpgradePopup';
-import { loadStripe } from "@stripe/stripe-js";
-import { API_URL } from '@/lib/config';
-import { purchasePremium } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 import { usePlatformDetection } from "@/hooks/usePlatformDetection";
-import { useIAP } from '@/contexts/IAPContext';
 
 const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
-type Axis = typeof allAxes[number];
-
-interface OriginalItemFromAnalysis {
-  db_id: number;
-  product_id: string;
-  name: string;
-  quantity: number;
-  price: number;
-  image_url?: string | null;
-  vendor_product_code?: string;
-  canonical_department?: string | null;
-}
-interface AlternativeFromAnalysis {
-  db_id: number;
-  product_id: string;
-  name: string;
-  reason: string;
-  price: number;
-  vendor_product_code?: string;
-  image_url?: string | null;
-  store?: 'woolworths' | 'coles';
-  canonical_department?: string | null;
-}
-interface RecommendationFromAnalysis {
-  original_item: OriginalItemFromAnalysis;
-  alternatives: AlternativeFromAnalysis[];
-}
-interface AnalyzeResponse {
-  analysisId?: number;
-  overall_alignment: number;
-  recommendations: RecommendationFromAnalysis[];
-}
 
 interface MobileSideCartProps {
     isOpen: boolean;
@@ -64,9 +23,7 @@ interface MobileSideCartProps {
     onClearAll: () => void;
     vendorFilter: Vendor;
     setVendorFilter: (v: Vendor) => void;
-    onAddDynamicProducts: (products: GroceryItem[]) => void;
     startGuidedSearch: (store: Exclude<Vendor, "all">, items: any[]) => void;
-    onSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void;
     onShowHistory: (id: number, name: string) => void;
 }
 
@@ -87,34 +44,13 @@ export default function MobileSideCart(props: MobileSideCartProps) {
 
   
   const isDark = false; 
-  const [showUpgradePopup, setShowUpgradePopup] = useState(false);
-  const [isRedirecting, setIsRedirecting] = useState(false);
-  const [isTrialEnded, setIsTrialEnded] = useState(false);
-  const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
-  const [analysisLoading, setAnalysisLoading] = useState(false);
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
-  const [selectedAxes, setSelectedAxes] = useState<Axis[]>(['diet', 'budget', 'allergies']);
-  const [appliedSwaps, setAppliedSwaps] = useState<Record<number, { replacement_db_id: number }>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
-  const { handleSwap, adjustCurrentSessionSavings, priceAnalysis, dynamicProducts } = useCart(); // Get dynamicProducts
-  const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
-  const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
-  const { isIAPReady, isUserIdentified } = useIAP();
+  const { priceAnalysis, dynamicProducts } = useCart(); // Get dynamicProducts
   const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
   const isMobileApp = isIOS || isAndroid;
 
-  useEffect(() => {
-    if (isTrialUser && trialEndsAt) {
-      const trialEndDate = moment(trialEndsAt);
-      const now = moment();
-      const diffDays = trialEndDate.diff(now, 'days');
-      setIsTrialEnded(diffDays <= 0);
-    }
-  }, [isTrialUser, trialEndsAt]);
-
+ 
 const getItemData = useCallback((target_db_id: number): any => {
     // 1. Check main grocery list
     const foundInGrocery = groceryItems?.find(item => item && typeof item.id === 'number' && item.id === target_db_id);
@@ -125,33 +61,8 @@ const getItemData = useCallback((target_db_id: number): any => {
     if (foundInDynamic) return foundInDynamic;
 
     // 3. Fallback: Check the *current* analysis data
-    if (analysis) {
-        for (const rec of analysis.recommendations) {
-            // Check if it's one of the original items
-            if (rec.original_item.db_id === target_db_id) {
-                return { ...rec.original_item, item_name: rec.original_item.name };
-            }
-
-            // Check if it's one of the alternatives
-            const altMatch = rec.alternatives?.find(a => ((a as any).db_id || (a as any).id) === target_db_id);
-            if (altMatch) {
-                // --- THIS IS THE FIX ---
-                // Instead of returning the raw 'altMatch', we build the full
-                // object with the properties the "Send to..." buttons need.
-                return {
-                    ...altMatch,
-                    id: altMatch.db_id,
-                    item_name: altMatch.name,
-                    vendor: altMatch.store,
-                    woolworths_product_id: altMatch.store === 'woolworths' ? altMatch.product_id : undefined,
-                    coles_product_id: altMatch.store === 'coles' ? altMatch.product_id : undefined,
-                };
-                // --- END OF FIX ---
-            }
-        }
-    }
     return undefined;
-  }, [groceryItems, analysis, dynamicProducts]);
+  }, [groceryItems, dynamicProducts]);
 
 
   const cartEntries = useMemo(() => Object.entries(selectedItems)
@@ -203,16 +114,6 @@ const getItemData = useCallback((target_db_id: number): any => {
     return store === vendorFilter || store === 'both';
   }), [cartEntries, getItemData, vendorFilter]);
   
-  const filteredRecommendations = useMemo(() => {
-    return analysis?.recommendations?.filter(rec => {
-      const originalItem = getItemData(rec.original_item.db_id);
-      if (!originalItem) return false;
-      if (vendorFilter === 'all') return true;
-      const store = getItemStore(originalItem);
-      return store === vendorFilter || store === 'both';
-    }) ?? [];
-  }, [analysis, getItemData, vendorFilter]);
-
   const canSendToWoolworths = vendorsInCart.includes('woolworths') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.woolworths_product_id);
   const canSendToColes = vendorsInCart.includes('coles') && filteredCartEntries.some(({db_id}) => getItemData(db_id)?.coles_product_id);
 
@@ -233,246 +134,7 @@ const getItemData = useCallback((target_db_id: number): any => {
     }, 0);
   }, [selectedItems, priceAnalysis]);
 
-const getStripe = async () => {
-    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-    if (!STRIPE_PUBLISHABLE_KEY) {
-      throw new Error("Stripe public key is not set.");
-    }
-    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
-};
 
-const handleUpgradeNowClick = async () => {
-    setIsShowingCheckoutLoader(true);
-    setShowUpgradePopup(false);
-    setIsRedirecting(true);
-
-    // --- NOTE: returnUrl is now defined *inside* each platform's logic ---
-
-    try {
-        if (isIOS) {
-            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
-            const purchaseSuccess = await purchasePremium();
-            if (!purchaseSuccess) {
-                localStorage.removeItem('isCheckingPayment');
-                throw new Error("Purchase was cancelled or failed.");
-            }
-            // If successful, the IAP listener will handle toasts/redirects.
-            setIsShowingCheckoutLoader(false);
-            setIsRedirecting(false);
-
-        } else if (isAndroid) {
-            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
-            
-            // ✅ Set Android-specific returnUrl
-            const returnUrl = `https://enjoycovered.com/payment-return`;
-
-            let pageLoadedListener: any = null;
-            let finishedListener: any = null;
-
-            const cleanupListeners = () => {
-                if (pageLoadedListener) pageLoadedListener.remove();
-                if (finishedListener) finishedListener.remove();
-            };
-            
-            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
-                console.log('In-app browser loaded URL:', info.url);
-
-                if (info.url.startsWith(returnUrl)) {
-                    cleanupListeners(); 
-                
-                    const url = new URL(info.url);
-                    if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
-                        toast.success('Purchase successful! Verifying...');
-                        localStorage.setItem('isCheckingPayment', 'true');
-                    } else {
-                        toast.error('Purchase was cancelled.');
-                        localStorage.removeItem('isCheckingPayment');
-                    }
-                    Browser.close();
-                }
-            });
-
-            finishedListener = await Browser.addListener('browserFinished', () => {
-                // User closed the browser manually
-                cleanupListeners();
-                localStorage.removeItem('isCheckingPayment');
-               setIsShowingCheckoutLoader(false);
-                setIsRedirecting(false);
-            });
-
-            // Now, get the Stripe session
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-            if (sessionError || !session) throw new Error("User not authenticated.");
-
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /payment-return URL
-            });
-            
-            const data = await response.json();
-            if (response.ok && data.url) {
-                await Browser.open({ url: data.url });
-                // The listeners will handle closing the loader
-            } else {
-                // If this fails, clean up listeners and throw
-               cleanupListeners();
-                throw new Error(data.error || 'Failed to create a checkout session.');
-            }
-        
-        } else {
-            // --- 3. WEB FLOW (Stripe Redirect) ---
-
-           // ✅ Set Web-specific returnUrl
-            const returnUrl = `https://enjoycovered.com/dashboard`;
-
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-             if (sessionError || !session) throw new Error("User not authenticated.");
-
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-               method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /dashboard URL
-            });
-            
-             const data = await response.json();
-           if (response.ok && data.url) {
-                // Web redirect will trigger UserDataContext to reload on the dashboard
-                window.location.href = data.url;
-           } else {
-                throw new Error(data.error || 'Failed to create a checkout session.');
-         }
-        }
-    } catch (error: any) {
-        // This is the safety net for all flows
-        localStorage.removeItem('isCheckingPayment');
-        console.error("handleUpgradeClick Error:", error.message);
-        if (!error.message.includes("cancelled")) {
-          toast.error(`Failed to start subscription: ${error.message}`);
-       }
-        // If an error happens, hide the loader and reset state
-        setIsShowingCheckoutLoader(false);
-        setIsRedirecting(false);
-    }
-};
-
-  async function handleAnalyze() {
-    if (isTrialUser && recommendationCredits < 1) {
-        toast.error("You're out of recommendation credits for today.");
-        return;
-    }
-
-    setAnalysisLoading(true);
-    setAnalysisError(null);
-    setAnalysis(null);
-    setIsRecsPanelVisible(false);
-    setAppliedSwaps({});
-
-    try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error('You must be logged in to analyze your cart');
-        
-        const itemsForAnalysis = cartEntries.map(({ db_id, quantity }) => {
-            const item = getItemData(db_id) as GroceryItem;
-            if (!item) return null;
-            let vendorForAnalysis: 'woolworths' | 'coles' | undefined;
-            let skuForAnalysis: string | undefined;
-            if (vendorFilter === 'woolworths' && item.woolworths_product_id) { vendorForAnalysis = 'woolworths'; skuForAnalysis = item.woolworths_product_id; }
-            else if (vendorFilter === 'coles' && item.coles_product_id) { vendorForAnalysis = 'coles'; skuForAnalysis = item.coles_product_id; }
-            else { vendorForAnalysis = item.woolworths_product_id ? 'woolworths' : 'coles'; skuForAnalysis = item.woolworths_product_id || item.coles_product_id; }
-            if (!vendorForAnalysis || !skuForAnalysis) return null;
-            return { db_id: item.id, product_id: skuForAnalysis, vendor: vendorForAnalysis, name: item.item_name, quantity, price: item.price, image_url: item.image_url, category_path: item.category };
-        }).filter(Boolean);
-
-        if (!itemsForAnalysis.length) throw new Error('No suitable items for analysis.');
-        
-        const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/analyze-cart`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-            body: JSON.stringify({ items: itemsForAnalysis, axes: selectedAxes })
-        });
-
-        const resultData = await res.json();
-        if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
-
-        setAnalysis(resultData);
-        if (isTrialUser) await decrementRecommendationCredits(1);
-        if (resultData.recommendations?.length > 0) setIsRecsPanelVisible(true);
-        if (resultData.recommendations) {
-            const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
-            onAddDynamicProducts(allAlternatives.map((alt: AlternativeFromAnalysis) => ({
-                id: alt.db_id, item_name: alt.name, price: alt.price, vendor: alt.store,
-                image_url: alt.image_url, woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined,
-                coles_product_id: alt.store === 'coles' ? alt.product_id : undefined,
-                prices: { woolworths: [], coles: [] }, category: alt.canonical_department || 'Alternatives',
-            })));
-        }
-    } catch (e: any) {
-        setAnalysisError(e.message || "Failed to analyze cart.");
-        setAnalysis(null);
-    } finally {
-        setAnalysisLoading(false);
-    }
-  }
-
-  async function onAcceptSwap(originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis) {
-    if (!analysis?.analysisId) return;
-
-    const originalDbId = originalItem.db_id;
-    const replacementDbId = (replacementAlternative as any).db_id || (replacementAlternative as any).id;
-  
-    if (!replacementDbId) return;
-
-    const originalCartItem = selectedItems[originalDbId];
-    if (!originalCartItem) return;
-
-    onSwap(originalDbId, replacementDbId, replacementAlternative.price, originalCartItem.quantity);
-    setAppliedSwaps(prev => ({ ...prev, [originalDbId]: { replacement_db_id: replacementDbId } }));
-  }
-
-  async function handleSwapBack(originalItemDbId: number) {
-    if (!analysis?.analysisId) return;
-    const swapToUndo = appliedSwaps[originalItemDbId];
-    const recommendation = analysis.recommendations?.find(rec => rec.original_item.db_id === originalItemDbId);
-    if (!swapToUndo || !recommendation) return;
-
-    const { replacement_db_id } = swapToUndo;
-    const { original_item } = recommendation;
-    const replacementCartItem = selectedItems[replacement_db_id];
-    if (!replacementCartItem) return;
-    
-    onSwap(replacement_db_id, originalItemDbId, original_item.price, replacementCartItem.quantity);
-    
-    if (replacementCartItem.price < original_item.price) {
-        const lostSavingAmount = (original_item.price - replacementCartItem.price) * replacementCartItem.quantity;
-        adjustCurrentSessionSavings(-lostSavingAmount);
-    }
-
-    const newAppliedSwaps = { ...appliedSwaps };
-    delete newAppliedSwaps[originalItemDbId];
-    setAppliedSwaps(newAppliedSwaps);
-  }
-
-  async function onApplyAll() {
-    if (!analysis?.recommendations) return;
-    const newAppliedSwapsState: typeof appliedSwaps = {};
-    for (const rec of filteredRecommendations) {
-        if (rec.alternatives.length > 0) {
-            const bestAlternative = rec.alternatives[0];
-            const originalDbId = rec.original_item.db_id;
-            const originalCartItem = selectedItems[originalDbId];
-            if (originalCartItem?.quantity > 0) {
-                onSwap(originalDbId, bestAlternative.db_id, bestAlternative.price, originalCartItem.quantity);
-                newAppliedSwapsState[originalDbId] = { replacement_db_id: bestAlternative.db_id };
-            }
-        }
-    }
-    setAppliedSwaps(newAppliedSwapsState);
-  }
 
 const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
     
@@ -580,8 +242,6 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
     setIsSaving(false);
   };
 
-  const hideRecommendationsPanel = () => setIsRecsPanelVisible(false);
-  const toggleAxis = (axis: Axis) => setSelectedAxes(prev => prev.includes(axis) ? prev.filter(a => a !== axis) : [...prev, axis]);
   
   const ProductCard = ({ id, sel, onShowHistory }: { id: number, sel: SelectedItem, onShowHistory: (id: number, name: string) => void }) => {
     const item = getItemData(id);
@@ -626,63 +286,10 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
     );
   };
 
-  const AxisSelector = () => (
-    <div>
-        <h4 className={`text-sm font-semibold mb-3 ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Analysis Focus</h4>
-        <div className="flex flex-wrap gap-2">
-            {allAxes.map((axis) => {
-                const active = selectedAxes.includes(axis);
-                const axisLabels: Record<Axis, string> = { diet: '🥗 Diet', budget: '💰 Budget', allergies: '⚠️ Allergies', sustainability: '🌱 Sustainability', protein: '💪 Protein', sugar: '🍯 Sugar' };
-                return (
-                    <button key={axis} onClick={() => toggleAxis(axis)} className={`px-3 py-2 rounded-full text-xs font-medium transition-all duration-200 ${ active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'}` }>
-                        {axisLabels[axis] || axis.charAt(0).toUpperCase() + axis.slice(1)}
-                    </button>
-                );
-            })}
-        </div>
-    </div>
-  );
-  
+
   return (
     <>
-    <AnimatePresence>
-      {isShowingCheckoutLoader && (
-        <motion.div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <CustomLoader size={64} />
-          <p className="mt-4 text-white font-semibold text-lg">
-            Connecting to secure payment...
-          </p>
-        </motion.div>
-      )}
-    </AnimatePresence>
-      <RecommendationsOverlay
-        show={isRecsPanelVisible && !!analysis}
-        analysis={analysis}
-        recommendations={filteredRecommendations}
-        onClose={hideRecommendationsPanel}
-        onAcceptSwap={onAcceptSwap}
-        onSwapBack={handleSwapBack}
-        onApplyAll={onApplyAll}
-        appliedSwaps={appliedSwaps}
-        selectedItems={selectedItems}
-        isDark={isDark}
-      />
-    <UpgradePopup
-      isOpen={showUpgradePopup}
-      onClose={() => setShowUpgradePopup(false)}
-      onUpgradeClick={handleUpgradeNowClick}
-      isTrialEnded={isTrialEnded}
-      isRedirecting={isRedirecting}
-      isIOS={isIOS}
-      // These are now correctly defined in the parent scope
-      isIAPReady={isIAPReady} 
-      isUserIdentified={isUserIdentified}
-    />
+
       <AnimatePresence>
         {isOpen && (
           <>
@@ -749,69 +356,31 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
                     )}
                 </div>
               </main>
-              <footer className="p-4 border-t bg-white space-y-3">
-                  <AnimatePresence>
-                    {isAnalysisOptionsVisible && (
-                      <motion.div
-                          key="axis-selector"
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                      >
-                          <AxisSelector />
-                      </motion.div>
+            <footer className="p-4 border-t bg-white space-y-3">
+                <div className="flex flex-col gap-2">
+                    {canSendToWoolworths && (
+                        <button
+                            onClick={() => handleSend('woolworths')}
+                            className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-green-600 hover:bg-green-700 disabled:bg-gray-400"
+                            disabled={!canSendToWoolworths}
+                        >
+                            Send to Woolworths
+                        </button>
                     )}
-                  </AnimatePresence>
-                  {analysis && !isRecsPanelVisible && (
-                      <button onClick={() => setIsRecsPanelVisible(true)} className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-blue-500 to-cyan-500">Show Recommendations</button>
-                  )}
-                  {isTrialUser && (
-                      <div className="flex items-center justify-between text-xs px-1">
-                        <p className="text-gray-600">
-                          You have <span className="font-bold text-indigo-600">{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left (resets daily).
-                        </p>
-                        <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:text-indigo-700">Go Premium</button>
-                      </div>
-                  )}
-                  <div className="flex items-center gap-2">
-                      <button 
-                        onClick={handleAnalyze} 
-                        disabled={analysisLoading} 
-                        className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:bg-gray-400"
-                      >
-                        {analysisLoading ? 'Analyzing...' : (analysis ? 'Re-analyze Cart' : 'Get Smart Recommendations')}
-                      </button>
-                      <button
-                          onClick={() => setIsAnalysisOptionsVisible(p => !p)}
-                          className={`flex-shrink-0 p-3 rounded-xl transition-colors ${isAnalysisOptionsVisible ? 'bg-indigo-100 text-indigo-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
-                          title="Analysis Options"
-                      >
-                          <Settings size={20} />
-                      </button>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                      {canSendToWoolworths && (
-                          <button
-                              onClick={() => handleSend('woolworths')}
-                              className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-green-600 hover:bg-green-700 disabled:bg-gray-400"
-                              disabled={!canSendToWoolworths}
-                          >
-                              Send to Woolworths
-                          </button>
-                      )}
-                      {canSendToColes && (
-                          <button
-                              onClick={() => handleSend('coles')}
-                              className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-red-600 hover:bg-red-700 disabled:bg-gray-400"
-                              disabled={!canSendToColes}
-                          >
-                              Send to Coles
-                          </button>
-                      )}
-                  </div>
-                  
-                  {saveStatus && <p className={`text-sm text-center ${saveStatus.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{saveStatus.message}</p>}
-              </footer>
+                    {canSendToColes && (
+                        <button
+                            onClick={() => handleSend('coles')}
+                            className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-red-600 hover:bg-red-700 disabled:bg-gray-400"
+                            disabled={!canSendToColes}
+                        >
+                            Send to Coles
+                        </button>
+                    )}
+                </div>
+                
+                {saveStatus && <p className={`text-sm text-center ${saveStatus.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{saveStatus.message}</p>}
+
+            </footer>            
             </motion.div>
           </>
         )}

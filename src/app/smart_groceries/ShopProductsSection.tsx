@@ -1,6 +1,7 @@
 // ShopProductsSection.tsx
 "use client";
-import React from "react";
+
+import React, {  } from "react";
 import { Search } from "lucide-react"; 
 import ShopProductCard from '../components/ShopProductCard'; 
 import CustomLoader from '../components/CustomLoader';
@@ -35,6 +36,7 @@ export interface ShopProductsSectionProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  onImageClick: (url: string, name: string) => void;
 }
 
 export default function ShopProductsSection({
@@ -48,8 +50,10 @@ export default function ShopProductsSection({
   currentPage,
   totalPages,
   onPageChange,
+  onImageClick,
 }: ShopProductsSectionProps) {
 
+  
   const Pagination = () => (
     <nav className="mt-8 flex justify-center items-center gap-2">
         <button onClick={() => onPageChange(currentPage - 1)} disabled={currentPage <= 1} className="px-3 py-1 rounded bg-gray-200 dark:bg-gray-700 disabled:opacity-50">Prev</button>
@@ -57,6 +61,7 @@ export default function ShopProductsSection({
         <button onClick={() => onPageChange(currentPage + 1)} disabled={currentPage >= totalPages} className="px-3 py-1 rounded bg-gray-200 dark:bg-gray-700 disabled:opacity-50">Next</button>
     </nav>
   );
+  
 
   if (isLoading) {
     return <div className="flex justify-center items-center py-16"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
@@ -95,11 +100,13 @@ export default function ShopProductsSection({
             theme={theme}
             woolworths={p.vendor === 'woolworths'}
             coles={p.vendor === 'coles'}
-            size={p.size} // <-- PASS THE PROP HERE
+            size={p.size}
+            onImageClick={onImageClick}
           />
         ))}
       </div>
       {totalPages > 1 && <Pagination />}
     </div>
+    
   );
 }
