@@ -1,13 +1,14 @@
 // FILE: PantryAndMealPlanner.tsx
 
 "use client";
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PantryManager from '../components/PantryManager';
 import EnhancedMealCard from './EnhancedMealCard';
 import {
     RefreshCw, ChevronLeft, ChevronRight, FileText, Check, Award, ShoppingBag,
-    Calendar, Utensils, Zap, ChefHat, Sparkles, Heart, Flame, ThumbsUp, ThumbsDown, ChevronDown, Trash2, Pizza, Repeat, BookOpen
+    Calendar, Utensils, Zap, ChefHat, Sparkles, Heart, Flame, ThumbsUp, ThumbsDown, 
+    ChevronDown, Trash2, Pizza, Repeat, BookOpen, MessageSquarePlus
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { ShopProduct } from '../smart_groceries/ShopProductsSection';
@@ -80,16 +81,137 @@ interface ShoppingListTabProps {
 }
 
 // =================================================================
-// MAIN MEAL PLAN TAB
+// ADD PROMPT MODAL (NEW COMPONENT)
 // =================================================================
-function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal, setShowUpgradePopup, isGenerateModalOpen, setIsGenerateModalOpen, onClearPlan, planMode, setPlanMode }) {
+function AddPromptModal({ isOpen, onClose, onGenerate, preferredStore, setPreferredStore }) { 
+    const [prompt, setPrompt] = useState("");
+    const [generationMode, setGenerationMode] = useState<'preference' | 'prompt_only'>('preference');
+
+    const handleSubmit = () => {
+            onGenerate(prompt, generationMode); 
+            setPrompt("");
+            setGenerationMode('preference'); 
+            onClose();
+        };
+
+    return (
+        <AnimatePresence>
+            {isOpen && (
+                <motion.div 
+                    initial={{ opacity: 0 }} 
+                    animate={{ opacity: 1 }} 
+                    exit={{ opacity: 0 }} 
+                    className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" 
+                    onClick={onClose}
+                >
+                    <motion.div 
+                        initial={{ scale: 0.9, y: 20 }} 
+                        animate={{ scale: 1, y: 0 }} 
+                        exit={{ scale: 0.9, y: 20 }} 
+                        className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 text-gray-800" 
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h2 className="text-xl font-bold mb-2">Add a Prompt</h2>
+                        <p className="text-gray-500 text-sm mb-6">
+                            Add any specific ingredients, cuisines, or preferences. 
+                            (e.g., "a high-protein chicken dish", "something quick with salmon and rice").
+                        </p>
+                        
+                        {/* --- NEW STORE SELECTOR --- */}
+                        <div className="mb-6">
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Choose Store</label>
+                            <p className="text-gray-500 text-xs mb-3">
+                                We'll recommend products from this store for your shopping list.
+                            </p>
+                            <div className="bg-gray-100 rounded-lg p-1 flex">
+                                <button 
+                                    onClick={() => setPreferredStore('woolworths')} 
+                                    className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${
+                                        preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow' : 'text-gray-600'
+                                    }`}
+                                >
+                                    <Image src={WoolLogo} alt="Woolworths" width={16} height={16} /> Woolies
+                                </button>
+                                <button 
+                                    onClick={() => setPreferredStore('coles')} 
+                                    className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${
+                                        preferredStore === 'coles' ? 'bg-red-600 text-white shadow' : 'text-gray-600'
+                                    }`}
+                                >
+                                    <Image src={ColesLogo} alt="Coles" width={16} height={16} /> Coles
+                                </button>
+                            </div>
+                        </div>
+                        {/* --- END NEW STORE SELECTOR --- */}
+
+                        <div className="mb-6">
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Generation Mode</label>
+                            <p className="text-gray-500 text-xs mb-3">
+                                Choose whether to use your pantry or just your prompt.
+                            </p>
+                            <div className="bg-gray-100 rounded-lg p-1 flex">
+                                <button 
+                                    onClick={() => setGenerationMode('preference')} 
+                                    className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${
+                                        generationMode === 'preference' ? 'bg-blue-600 text-white shadow' : 'text-gray-600'
+                                    }`}
+                                >
+                                    <ChefHat size={16} /> Combine with Pantry
+                                </button>
+                                <button 
+                                    onClick={() => setGenerationMode('prompt_only')} 
+                                    className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${
+                                        generationMode === 'prompt_only' ? 'bg-purple-600 text-white shadow' : 'text-gray-600'
+                                    }`}
+                                >
+                                    <MessageSquarePlus size={16} /> Use Only Prompt
+                                </button>
+                            </div>
+                        </div>
+                        <textarea
+                            value={prompt}
+                            onChange={(e) => setPrompt(e.target.value)}
+                            className="w-full h-24 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                            placeholder="Type your prompt here..."
+                        />
+                        <div className="mt-8 flex justify-end gap-3">
+                            <button 
+                                onClick={onClose} 
+                                className="px-4 py-2 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200"
+                            >
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={handleSubmit} 
+                                className="px-5 py-2 rounded-lg text-white bg-blue-600 hover:bg-blue-700 font-semibold"
+                            >
+                                Generate Meal
+                            </button>
+                        </div>
+                    </motion.div>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}
+
+// FILE: PantryAndMealPlanner.tsx
+
+// =================================================================
+// MAIN MEAL PLAN TAB (MODIFIED)
+// =================================================================
+function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal, setShowUpgradePopup, isGenerateModalOpen, setIsGenerateModalOpen, onClearPlan, preferredStore, setPreferredStore }) {    
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
     const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
     const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
-    const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
+    // Removed preferredStore state, it's now in the modal
     const [isLeftoversModalOpen, setIsLeftoversModalOpen] = useState(false);
     const [leftoverSourceMeal, setLeftoverSourceMeal] = useState<Meal | null>(null);
     const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
+
+    const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
+    const [currentGenerationArgs, setCurrentGenerationArgs] = useState<any>(null);
+
 
     const userGoals = useMemo(() => ({
         target_calories: userProfile?.target_calories || 0,
@@ -127,8 +249,9 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         return `${year}-${month}-${day}`;
     };
 
-    const handleGenerateOrSwapMeal = async (originalMeal, mealType, date, dayIndex, mode) => {
-        if (isTrialUser && mealPlannerCredits < 1) {
+    // --- UPDATED handleGenerateOrSwapMeal signature and body ---
+    const handleGenerateOrSwapMeal = useCallback(async (originalMeal, mealType, date, dayIndex, mode, customPrompt = "") => {
+            if (isTrialUser && mealPlannerCredits < 1) {
             toast.error("You don't have enough credits.");
             return false;
         }
@@ -148,19 +271,26 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 cookingTime: userProfile.cooking_time || '',
             };
 
+const requestBody = {
+                userPreferences: userPreferences,
+                pantryItems: (mode === 'prompt_only') ? [] : pantryItems.map(p => p.name),
+                mealType: mealType,
+                planMode: mode, // This will now be 'pantry', 'preference', or 'prompt_only'
+                customPrompt: customPrompt,
+                store: preferredStore
+            };
+            
+            console.log("Sending to generate-rag-meal:", requestBody); 
+
             const startResponse = await fetch(`${API_URL}/generate-rag-meal`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({
-                    userPreferences: userPreferences,
-                    pantryItems: pantryItems.map(p => p.name),
-                    mealType: mealType,
-                    planMode: mode,
-                })
+                body: JSON.stringify(requestBody)
             });
-
+            
             if (startResponse.status !== 202) throw new Error("Failed to start meal generation.");
 
+            // ... (rest of the polling logic is unchanged) ...
             const { jobId } = await startResponse.json();
             let jobResult = null;
             for (let i = 0; i < 45; i++) {
@@ -193,9 +323,9 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         } finally {
             setLoadingStates(prev => ({ ...prev, [cardKey]: false }));
         }
-    };
+    }, [isTrialUser, mealPlannerCredits, userProfile, userGoals, pantryItems, session, decrementMealCredits, onPlanUpdate, userId]);
 
-   const handleUpdateMealStatus = async (planItemId, status, mealType, date, dayIndex) => {
+   const handleUpdateMealStatus = useCallback(async (planItemId, status, mealType, date, dayIndex) => {
         const toastId = toast.loading("Updating status...");
         const originalPlan = JSON.parse(JSON.stringify(mealPlan));
 
@@ -237,9 +367,9 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             toast.error(`Error: ${error.message}`, { id: toastId });
             setMealPlan(originalPlan);
         }
-    };
+    }, [mealPlan, setMealPlan, onPlanUpdate]);
 
-    const handleMealImageUpdate = async (mealId, newImageUrl) => {
+    const handleMealImageUpdate = useCallback(async (mealId, newImageUrl) => {
         setMealPlan(currentPlan => {
             const newPlan = JSON.parse(JSON.stringify(currentPlan));
             for (const mealType in newPlan) {
@@ -283,9 +413,10 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         } catch (error) {
             toast.error(`Save failed: ${error.message}`, { id: toastId });
         }
-    };
+    }, [session, setMealPlan, setCookingModeMeal]);
 
-    const handleGeneratePlan = async (options) => {
+    // --- handleGeneratePlan MODIFIED (removed planMode) ---
+    const handleGeneratePlan = useCallback(async (options) => {
         const creditsNeeded = options.mealTypes.length * options.days.length;
         if (isTrialUser && mealPlannerCredits < creditsNeeded) {
             toast.error(`You need ${creditsNeeded} credits, but have ${mealPlannerCredits}.`);
@@ -296,15 +427,16 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             options.days.map(dayIndex => {
                 const targetDate = weekData[dayIndex].date;
                 const dateString = getLocalDateString(targetDate);
-                return handleGenerateOrSwapMeal(null, mealType, dateString, dayIndex, planMode);
+                // Default to 'pantry' mode since the top-level toggle is gone
+                return handleGenerateOrSwapMeal(null, mealType, dateString, dayIndex, 'pantry'); 
             })
         );
         await Promise.all(promises);
         toast.success('Plan updated!', { id: toastId });
         setIsGenerateModalOpen(false);
-    };
+    }, [isTrialUser, mealPlannerCredits, weekData, handleGenerateOrSwapMeal, setIsGenerateModalOpen]);
 
-    const handleMealDelete = async (planItemId) => {
+    const handleMealDelete = useCallback(async (planItemId) => {
         if (!planItemId) return;
         const toastId = toast.loading('Deleting meal...');
 
@@ -324,14 +456,14 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             console.error("Deletion error:", error);
             toast.error(error.message || "Could not delete the meal.", { id: toastId });
         }
-    };
+    }, [onPlanUpdate]);
 
-    const handleOpenLeftoversModal = (sourceMeal) => {
+    const handleOpenLeftoversModal = useCallback((sourceMeal) => {
         setLeftoverSourceMeal(sourceMeal);
         setIsLeftoversModalOpen(true);
-    };
+    }, []);
 
-    const handleCopyMealToSlot = async (targetDayIndex, targetMealType) => {
+    const handleCopyMealToSlot = useCallback(async (targetDayIndex, targetMealType) => {
         if (!leftoverSourceMeal) return;
         const targetDate = getLocalDateString(weekData[targetDayIndex].date);
         const toastId = toast.loading('Copying leftovers...');
@@ -355,9 +487,9 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
             setIsLeftoversModalOpen(false);
             setLeftoverSourceMeal(null);
         }
-    };
+    }, [leftoverSourceMeal, weekData, session, onPlanUpdate]);
 
-    const handleCardDeletion = (meal, mealType, date, dayIndex) => {
+    const handleCardDeletion = useCallback((meal, mealType, date, dayIndex) => {
         if (!meal || !meal.plan_item_id) return;
 
         if (meal.status === 'EATEN_OUT') {
@@ -365,16 +497,16 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
         } else {
             handleMealDelete(meal.plan_item_id);
         }
-    };
+    }, [handleUpdateMealStatus, handleMealDelete]);
 
-    const handleOpenCookingModal = (meal: Meal) => {
+    const handleOpenCookingModal = useCallback((meal: Meal) => {
         setCookingModeMeal(meal);
         setIsCookingModalOpen(true);
-    };
-    const handleCloseCookingModal = () => {
+    }, []);
+    const handleCloseCookingModal = useCallback(() => {
         setCookingModeMeal(null);
         setIsCookingModalOpen(false);
-    };
+    }, []);
 
     return (
         <div>
@@ -386,6 +518,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 ))}
             </div>}
 
+            {/* --- MOBILE HEADER (MODIFIED) --- */}
             {isMobileApp && (
                 <div className="px-4 mb-6">
                     <div className="flex justify-between items-center mb-4">
@@ -403,54 +536,35 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                     </div>
 
                     <div className="bg-white/80 backdrop-blur-sm p-2 rounded-xl border border-gray-200 shadow-sm flex flex-col gap-3 mb-4">
-                        <div className="p-1 bg-gray-100 rounded-lg flex">
-                            <button onClick={() => setPlanMode('pantry')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600'}`}>
-                                <Zap size={16} /> Use Pantry
-                            </button>
-                            <button onClick={() => setPlanMode('preference')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600'}`}>
-                                <Sparkles size={16} /> Ideal Week
-                            </button>
-                        </div>
-                        <AnimatePresence>
-                            {planMode === 'preference' && (
-                                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
-                                    <div className="bg-gray-100 rounded-lg p-1 flex">
-                                    <button onClick={() => setPreferredStore('woolworths')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'woolworths' ? 'bg-green-600 text-white shadow' : 'text-gray-600'}`}>
-                                        <Image src={WoolLogo} alt="Woolworths" width={16} height={16} /> Woolies
-                                    </button>
-                                    <button onClick={() => setPreferredStore('coles')} className={`w-1/2 px-3 py-2 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${preferredStore === 'coles' ? 'bg-red-600 text-white shadow' : 'text-gray-600'}`}>
-                                        <Image src={ColesLogo} alt="Coles" width={16} height={16} /> Coles
-                                    </button>
-                                    </div>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-                        <button onClick={onOpenGoalsModal} className="w-full bg-white border border-gray-200 text-blue-600 font-semibold px-4 py-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
-                            <Award size={16} /> Goals & Preferences
-                        </button>
+                        {/* REMOVED: planMode toggle */}
+                        {/* REMOVED: AnimatePresence for store toggle */}
+                        
+                        {/* MODIFIED: Put Goals and Clear in one row */}
                         <div className="flex items-center gap-2">
-                           <button onClick={() => setIsGenerateModalOpen(true)} className="w-full bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
-                               <RefreshCw size={16} /> Generate
-                           </button>
-                           <button onClick={onClearPlan} className="flex-shrink-0 h-full px-4 py-3 bg-red-500 text-white rounded-lg shadow-md hover:bg-red-600 transition-all">
-                               <Trash2 size={16} />
-                           </button>
+                            <button onClick={onOpenGoalsModal} className="w-full bg-white border border-gray-200 text-blue-600 font-semibold px-4 py-3 rounded-lg shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
+                                <Award size={16} /> Goals & Preferences
+                            </button>
+                            <button onClick={onClearPlan} className="flex-shrink-0 h-full px-4 py-3 bg-red-500 text-white rounded-lg shadow-md hover:bg-red-600 transition-all">
+                                <Trash2 size={16} />
+                            </button>
                         </div>
+                        {/* REMOVED: Generate button row */}
                     </div>
                 </div>
             )}
 
-            <div className={isMobileApp ? "px-3 pb-24 space-y-3" : "grid grid-cols-1 md:grid-cols-3 xl:grid-cols-3 gap-6"}>
+           <div className={isMobileApp ? "px-3 pb-24 space-y-3" : "grid grid-cols-1 md:grid-cols-3 xl:grid-cols-3 gap-6"}>
                 {['Breakfast', 'Lunch', 'Dinner'].map((mealType, index) => {
                     const currentDayData = weekData[currentDayIndex];
                     const absoluteDayIndex = currentDayData.backendIndex;
                     const mealForThisCard = mealPlan?.[mealType.toLowerCase()]?.[absoluteDayIndex] || mealPlan?.[mealType]?.[absoluteDayIndex];
                     const dateString = getLocalDateString(currentDayData.date);
-                    const mealTypeConfig = mobileMealTypes[index];
-
+                    const cardKey = `${mealType}-${absoluteDayIndex}`;
+                    const isCardGenerating = loadingStates[cardKey] || false;
+                    
                     return (
                     <motion.div
-                            key={`${mealType}-${absoluteDayIndex}`}
+                            key={cardKey}
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.1 }}
@@ -463,17 +577,55 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                         session={session}
                         mealRatings={mealRatings}
                         setMealRatings={setMealRatings}
-                        onGenerate={(mode) => handleGenerateOrSwapMeal(mealForThisCard, mealType, dateString, absoluteDayIndex, mode)}
+                        // --- THIS onGenerate LOGIC IS UPDATED (passes 'pantry' or 'preference' to open modal) ---
+                        onGenerate={(mode) => {
+                            const args = {
+                                originalMeal: mealForThisCard,
+                                mealType: mealType,
+                                date: dateString,
+                                dayIndex: absoluteDayIndex
+                            };
+                            
+                            if (mode === 'pantry') {
+                                // 'pantry' mode generates directly
+                                handleGenerateOrSwapMeal(args.originalMeal, args.mealType, args.date, args.dayIndex, 'pantry');
+                            } else {
+                                // 'preference' mode now opens the prompt modal
+                                setCurrentGenerationArgs(args); // Save args
+                                setIsPromptModalOpen(true);    // Open modal
+                            }
+                        }}
                         onDelete={() => handleCardDeletion(mealForThisCard, mealType, dateString, absoluteDayIndex)}
                         onOpenLeftoversModal={() => handleOpenLeftoversModal(mealForThisCard)}
                         onOpenCookingModal={handleOpenCookingModal}
                         onMealImageUpdate={handleMealImageUpdate}
                         onUpdateMealStatus={(status) => handleUpdateMealStatus(mealForThisCard?.plan_item_id, status, mealType, dateString, absoluteDayIndex)}
+                        isGenerating={isCardGenerating}    
                     />
                     </motion.div>
                     );
                 })}
             </div>
+
+            {/* --- ADD PROMPT MODAL (MODIFIED onGenerate) --- */}
+            <AddPromptModal
+                isOpen={isPromptModalOpen}
+                onClose={() => setIsPromptModalOpen(false)}
+                preferredStore={preferredStore}
+                setPreferredStore={setPreferredStore}
+                onGenerate={(prompt, mode) => { 
+                    if (currentGenerationArgs) {
+                        handleGenerateOrSwapMeal(
+                            currentGenerationArgs.originalMeal,
+                            currentGenerationArgs.mealType,
+                            currentGenerationArgs.date,
+                            currentGenerationArgs.dayIndex,
+                            mode,
+                            prompt
+                        );
+                    }
+                }}
+            />
 
             <CookingModal
                 isOpen={isCookingModalOpen}
@@ -482,11 +634,13 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
                 session={session}
                 onMealImageUpdate={handleMealImageUpdate}
             />
+            {/* We keep GeneratePlanModal in case you want to add it back later */}
             <GeneratePlanModal isOpen={isGenerateModalOpen} onClose={() => setIsGenerateModalOpen(false)} onGenerate={handleGeneratePlan} />
             <LeftoversModal isOpen={isLeftoversModalOpen} onClose={() => setIsLeftoversModalOpen(false)} mealPlan={mealPlan} currentDayIndex={currentDayIndex} onSelectSlot={handleCopyMealToSlot} sourceMeal={leftoverSourceMeal} weekData={weekData}/>
         </div>
     );
 }
+
 
 // =================================================================
 // SHOPPING LIST TAB
@@ -503,7 +657,7 @@ function ShoppingListTab({ shoppingList, isLoading, onShowHistory }: ShoppingLis
         vendor: p.vendor,
         image_url: p.image_url,
         was_price: p.was_price,
-        category: p.category_path || 'Uncategorized',
+        category: p.category_path || 'Uncategorized', // <-- FIXED: Removed stray text
         prices: {
           woolworths: p.vendor === 'woolworths' ? [{ price: p.price ?? 0, source: 'woolworths' as const }] : [],
           coles: p.vendor === 'coles' ? [{ price: p.price ?? 0, source: 'coles' as const }] : [],
@@ -532,6 +686,7 @@ function ShoppingListTab({ shoppingList, isLoading, onShowHistory }: ShoppingLis
   return (
       <div className="space-y-6">
           <h2 className="text-2xl font-bold text-gray-800">Ingredients from Meals</h2>
+          <h1 className="text-2xs font-bold text-gray-500">We are actively improving this section</h1>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {shoppingList.map(p => (
                   <ShopProductCard
@@ -651,6 +806,13 @@ function GeneratePlanModal({ isOpen, onClose, onGenerate }) {
 }
 
 // =================================================================
+// MEMOIZED COMPONENTS
+// =================================================================
+const MemoizedMealPlanTab = React.memo(MealPlanTab);
+const MemoizedShoppingListTab = React.memo(ShoppingListTab);
+
+
+// =================================================================
 // MAIN PARENT COMPONENT
 // =================================================================
 export default function PantryAndMealPlanner(props: Props) {  
@@ -661,7 +823,6 @@ export default function PantryAndMealPlanner(props: Props) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0); 
   const [isFindingProducts, setIsFindingProducts] = useState(false);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
-  const [planMode, setPlanMode] = useState<'pantry' | 'preference'>('pantry');
   const { isTrialUser, mealPlannerCredits, isLoading: isCreditsLoading, trialEndsAt } = useCredits();
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -669,6 +830,7 @@ export default function PantryAndMealPlanner(props: Props) {
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
   const { isIOS, isAndroid, isDesktop } = usePlatformDetection(); 
+  const accessToken = props.session?.access_token;
   useEffect(() => {
     if (isTrialUser && trialEndsAt) {
       const trialEndDate = new Date(trialEndsAt);
@@ -684,7 +846,6 @@ const getStripe = async () => {
     }
     return await loadStripe(STRIPE_PUBLISHABLE_KEY);
   };
-
 
 
 const handleUpgradeNowClick = async () => {
@@ -736,7 +897,7 @@ const handleUpgradeNowClick = async () => {
                     }
                     Browser.close();
                 }
-            });
+      });
 
             finishedListener = await Browser.addListener('browserFinished', () => {
                 // User closed the browser manually
@@ -806,7 +967,6 @@ const handleUpgradeNowClick = async () => {
     }
 };
 
-
   useEffect(() => {
     setIsClient(true);
     const today = new Date();
@@ -815,7 +975,7 @@ const handleUpgradeNowClick = async () => {
     setCurrentDayIndex(offsetToMonday);
   }, []);
 
-  const handlePlanUpdate = (preserveDay = false) => {
+  const handlePlanUpdate = useCallback((preserveDay = false) => {
       if (!preserveDay) {
           const today = new Date();
           const dayOfWeek = today.getDay();
@@ -823,9 +983,9 @@ const handleUpgradeNowClick = async () => {
           setCurrentDayIndex(offsetToMonday);
       }
       props.onPlanUpdate();
-  };
+  }, [props.onPlanUpdate]);
   
-  const handleClearPlan = async () => {
+  const handleClearPlan = useCallback(async () => {
     if (window.confirm("Are you sure you want to delete your entire meal plan for this week? This cannot be undone.")) {
       const toastId = toast.loading("Clearing your meal plan...");
       try {
@@ -840,7 +1000,7 @@ const handleUpgradeNowClick = async () => {
           toast.error("Could not clear the meal plan.", { id: toastId });
       }
     }
-  };
+  }, [props.session, props.onPlanUpdate]);
 
   useEffect(() => {
     const calculateAndFetchShoppingList = async () => {
@@ -863,7 +1023,7 @@ const handleUpgradeNowClick = async () => {
         );
         return !foundInPantry;
       });
-      if (neededItemNames.length === 0) {
+if (neededItemNames.length === 0) {
         setShoppingList([]);
         return;
       }
@@ -871,12 +1031,14 @@ const handleUpgradeNowClick = async () => {
       try {
         const res = await fetch(`${API_URL}/fetch_shopping_list_products`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${props.session?.access_token}` },
+          // --- Use the stable accessToken ---
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${accessToken}` }, 
           body: JSON.stringify({
             ingredient_names: neededItemNames,
             store: preferredStore
           })
         });
+ 
         if (!res.ok) throw new Error('Failed to fetch products for Shopping List');
         const data = await res.json();
         const transformedResults = (data.results || []).map((product: any) => ({ ...product, db_id: parseInt(product.id, 10) })).filter(p => !isNaN(p.db_id));
@@ -900,174 +1062,165 @@ const handleUpgradeNowClick = async () => {
       }
     };
     calculateAndFetchShoppingList();
-  }, [props.mealPlan, props.pantryItems, props.session, preferredStore]);
+  }, [props.mealPlan, props.pantryItems, accessToken, preferredStore]);
 
   if (!isClient) return null;
 
-  const MobileLayout = () => (
-      <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
-        <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm mt-4">              <div className="flex justify-around rounded-lg bg-gray-200/50 p-1">
-                  {mobileTabs.map(tab => {
-                      const Icon = tab.icon;
-                      const isActive = activeTab === tab.id;
-                      return (
-                          <button
-                              key={tab.id}
-                              onClick={() => setActiveTab(tab.id)}
-                                    id={tab.id === 'Meal Plan' ? 'tour-target-meal-plan' : tab.id === 'Meal Ingredients' ? 'tour-target-shopping' : tab.id === 'Pantry Manager' ? 'tour-target-pantry' : undefined}                              className={`w-full flex items-center justify-center gap-2 rounded-md p-2 text-sm font-medium transition-all ${
-                                  isActive ? 'bg-white text-blue-600 shadow' : 'text-gray-500 hover:bg-white/50'
-                              }`}
-                          >
-                              <Icon size={16} strokeWidth={isActive ? 2.5 : 2} />
-                              <span>{tab.label}</span>
-                          </button>
-                      );
-                  })}
-              </div>
+const MobileLayout = () => (
+  <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
+    <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm mt-4">              <div className="flex justify-around rounded-lg bg-gray-200/50 p-1">
+              {mobileTabs.map(tab => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                      <button
+                          key={tab.id}
+                          onClick={() => setActiveTab(tab.id)}
+                                id={tab.id === 'Meal Plan' ? 'tour-target-meal-plan' : tab.id === 'Meal Ingredients' ? 'tour-target-shopping' : tab.id === 'Pantry Manager' ? 'tour-target-pantry' : undefined}                              className={`w-full flex items-center justify-center gap-2 rounded-md p-2 text-sm font-medium transition-all ${
+                              isActive ? 'bg-white text-blue-600 shadow' : 'text-gray-500 hover:bg-white/50'
+                          }`}
+                      >
+                          <Icon size={16} strokeWidth={isActive ? 2.5 : 2} />
+                          <span>{tab.label}</span>
+                      </button>
+                  );
+              })}
           </div>
+      </div>
 
-          {isCreditsLoading ? (
+      {isCreditsLoading ? (
+          <div className="text-center text-xs text-gray-400 p-2">Checking credits...</div>
+      ) : (
+          isTrialUser && (
+          <div className="flex items-center justify-between text-xs text-gray-500 px-4 pt-3 pb-1">
+              <p>
+              You have <span className="font-bold text-indigo-600">{mealPlannerCredits} Meal Plan credit{mealPlannerCredits !== 1 ? 's' : ''}</span> left.
+              </p>
+              <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:underline">
+              Go Premium
+              </button>
+          </div>
+          )
+      )}
+
+      <div className="pt-4">
+          <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
+              <MemoizedMealPlanTab 
+                isMobileApp={true}
+                userId={props.userId} 
+                session={props.session} 
+                mealPlan={props.mealPlan} 
+                setMealPlan={props.setMealPlan} 
+                mealRatings={props.mealRatings} 
+                setMealRatings={props.setMealRatings} 
+                onPlanUpdate={handlePlanUpdate} 
+                userProfile={props.userProfile} 
+                pantryItems={props.pantryItems} 
+                currentDayIndex={currentDayIndex} 
+                setCurrentDayIndex={setCurrentDayIndex} 
+                onOpenGoalsModal={props.onOpenGoalsModal}
+                setShowUpgradePopup={setShowUpgradePopup}
+                isGenerateModalOpen={isGenerateModalOpen}
+                setIsGenerateModalOpen={setIsGenerateModalOpen}
+                onClearPlan={handleClearPlan}
+                preferredStore={preferredStore}
+                setPreferredStore={setPreferredStore}
+                // REMOVED: planMode and setPlanMode
+              />               
+          </div>
+          <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
+              <div className="p-4"><MemoizedShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={props.onShowHistory} /></div>
+          </div>
+          <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
+              <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
+          </div>
+      </div>
+  </div>
+   );
+
+const DesktopLayout = () => (
+  <div className='bg-gray-50 text-gray-900 px-0 sm:px-4 py-6 max-w-7xl mx-auto'>
+      <div className="flex gap-3 justify-center mb-8">
+          {desktopTabs.map(tab => (
+              <motion.button key={tab} onClick={() => setActiveTab(tab)} 
+              id={tab === 'Meal Plan' ? 'tour-target-meal-plan' : tab === 'Meal Ingredients' ? 'tour-target-shopping' : tab === 'Pantry Manager' ? 'tour-target-pantry' : undefined}
+              className={`px-6 py-2 rounded-xl transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-gradient-to-r from-green-400 to-teal-400 text-white shadow' : 'bg-white text-gray-700 border border-gray-200 hover:shadow-sm'}`}>
+                  {tab === 'Pantry Manager' ? <ShoppingBag size={16} /> : 
+                   tab === 'Meal Plan' ? <Calendar size={16} /> : 
+                   <FileText size={16} />}
+                  {tab}
+              </motion.button>
+          ))}
+      </div>
+
+      {activeTab === 'Meal Plan' && (
+        <>
+<div className="flex flex-row justify-center items-center gap-4 mb-2 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
+                   <div className="flex-shrink-0 flex items-center gap-2">
+                       <button onClick={props.onOpenGoalsModal} title="Edit Goals & Preferences" className="bg-white border border-gray-300 text-gray-600 font-semibold px-4 py-2 rounded-lg hover:bg-gray-100 hover:text-blue-500 transition-all flex items-center gap-2">
+                           <Award size={16} />Goals and Preferences
+                       </button>
+                       <button
+                           onClick={handleClearPlan}
+                           title="Clear Entire Plan"
+                           className="bg-white border border-red-200 text-red-500 font-medium px-4 py-2 rounded-lg hover:bg-red-50 hover:text-red-600 transition-all flex items-center gap-2"
+                       >
+                           <Trash2 size={16} />
+                       </button>
+                   </div>
+              </div>
+        {isCreditsLoading ? (
               <div className="text-center text-xs text-gray-400 p-2">Checking credits...</div>
           ) : (
               isTrialUser && (
-              <div className="flex items-center justify-between text-xs text-gray-500 px-4 pt-3 pb-1">
-                  <p>
-                  You have <span className="font-bold text-indigo-600">{mealPlannerCredits} Meal Plan credit{mealPlannerCredits !== 1 ? 's' : ''}</span> left.
-                  </p>
-                  <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:underline">
-                  Go Premium
-                  </button>
-              </div>
+                  <div className="flex items-center justify-center gap-4 text-xs text-gray-500 mb-6 px-2">
+                      <p>
+                          You have <span className="font-bold text-indigo-600">{mealPlannerCredits} Meal Plan credit{mealPlannerCredits !== 1 ? 's' : ''}</span> left (resets daily).
+                      </p>
+                      <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:underline">
+                          Go Premium
+                      </button>
+                  </div>
               )
           )}
+        </>
+      )}
 
-          <div className="pt-4">
-              <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                  <MealPlanTab 
-                    isMobileApp={true}
-                    userId={props.userId} 
-                    session={props.session} 
-                    mealPlan={props.mealPlan} 
-                    setMealPlan={props.setMealPlan} 
-                    mealRatings={props.mealRatings} 
-                    setMealRatings={props.setMealRatings} 
-                    onPlanUpdate={handlePlanUpdate} 
-                    userProfile={props.userProfile} 
-                    pantryItems={props.pantryItems} 
-                    currentDayIndex={currentDayIndex} 
-                    setCurrentDayIndex={setCurrentDayIndex} 
-                    onOpenGoalsModal={props.onOpenGoalsModal}
-                    setShowUpgradePopup={setShowUpgradePopup}
-                    isGenerateModalOpen={isGenerateModalOpen}
-                    setIsGenerateModalOpen={setIsGenerateModalOpen}
-                    onClearPlan={handleClearPlan}
-                    planMode={planMode}
-                    setPlanMode={setPlanMode}
-                  />               
-              </div>
-              <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
-                  <div className="p-4"><ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={props.onShowHistory} /></div>
-              </div>
-              <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
-                  <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
-              </div>
+      <div className="px-4 sm:px-0">
+          <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
+              <MemoizedMealPlanTab 
+                isMobileApp={false} 
+                userId={props.userId} 
+                session={props.session} 
+                mealPlan={props.mealPlan} 
+                mealRatings={props.mealRatings} 
+                setMealRatings={props.setMealRatings} 
+                setMealPlan={props.setMealPlan} 
+                onPlanUpdate={handlePlanUpdate} 
+                userProfile={props.userProfile} 
+                pantryItems={props.pantryItems} 
+                currentDayIndex={currentDayIndex} 
+                setCurrentDayIndex={setCurrentDayIndex} 
+                onOpenGoalsModal={props.onOpenGoalsModal}
+                setShowUpgradePopup={setShowUpgradePopup}
+                isGenerateModalOpen={isGenerateModalOpen}
+                setIsGenerateModalOpen={setIsGenerateModalOpen}
+                onClearPlan={handleClearPlan}
+                preferredStore={preferredStore}
+                setPreferredStore={setPreferredStore}
+                // REMOVED: planMode and setPlanMode
+              />
+          </div>
+          <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
+              <MemoizedShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={props.onShowHistory} />
+          </div>
+          <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
+              <PantryManager isActive={activeTab === 'Pantry Manager'} />
           </div>
       </div>
-  );
-  
-  
-  const DesktopLayout = () => (
-      <div className='bg-gray-50 text-gray-900 px-0 sm:px-4 py-6 max-w-7xl mx-auto'>
-          <div className="flex gap-3 justify-center mb-8">
-              {desktopTabs.map(tab => (
-                  <motion.button key={tab} onClick={() => setActiveTab(tab)} 
-                  id={tab === 'Meal Plan' ? 'tour-target-meal-plan' : tab === 'Meal Ingredients' ? 'tour-target-shopping' : tab === 'Pantry Manager' ? 'tour-target-pantry' : undefined}
-                  className={`px-6 py-2 rounded-xl transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-gradient-to-r from-green-400 to-teal-400 text-white shadow' : 'bg-white text-gray-700 border border-gray-200 hover:shadow-sm'}`}>
-                      {tab === 'Pantry Manager' ? <ShoppingBag size={16} /> : 
-                       tab === 'Meal Plan' ? <Calendar size={16} /> : 
-                       <FileText size={16} />}
-                      {tab}
-                  </motion.button>
-              ))}
-          </div>
-          
-          {activeTab === 'Meal Plan' && (
-            <>
-              <div className="flex flex-row justify-between items-center gap-4 mb-2 bg-gray-50/50 p-3 rounded-2xl border border-gray-200 shadow-sm">
-                   <div className="p-1 bg-gray-200/80 rounded-lg flex">
-                       <button onClick={() => setPlanMode('pantry')} className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'pantry' ? 'bg-teal-500 text-white shadow' : 'text-gray-600 hover:bg-white/50'}`}>
-                           <Zap size={16} /> Use Pantry
-                       </button>
-                       <button onClick={() => setPlanMode('preference')} className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center justify-center gap-2 transition-all ${planMode === 'preference' ? 'bg-blue-500 text-white shadow' : 'text-gray-600 hover:bg-white/50'}`}>
-                           <Sparkles size={16} /> Ideal Week
-                       </button>
-                   </div>
-                   <div className="flex-shrink-0 flex items-center gap-2">
-                       <button onClick={props.onOpenGoalsModal} title="Edit Goals & Preferences" className="bg-white border border-gray-300 text-gray-600 font-semibold px-4 py-2 rounded-lg hover:bg-gray-100 hover:text-blue-500 transition-all flex items-center gap-2">
-                           <Award size={16} /> Preferences
-                       </button>
-                       <button onClick={() => setIsGenerateModalOpen(true)} title="Generate a New Plan" className="bg-gradient-to-r from-green-400 to-teal-500 text-white font-semibold px-4 py-2 rounded-lg hover:shadow-lg transition-all flex items-center gap-2">
-                           <RefreshCw size={16} /> Generate Plan
-                       </button>
-                                <button
-                                    onClick={handleClearPlan}
-                                    title="Clear Entire Plan"
-                                    className="bg-white border border-red-200 text-red-500 font-medium px-4 py-2 rounded-lg hover:bg-red-50 hover:text-red-600 transition-all flex items-center gap-2"
-                                >
-                                    <Trash2 size={16} />
-                                </button>
-                   </div>
-              </div>
-              {isCreditsLoading ? (
-                  <div className="text-center text-xs text-gray-400 p-2">Checking credits...</div>
-              ) : (
-                  isTrialUser && (
-                      <div className="flex items-center justify-between text-xs text-gray-500 mb-6 px-2">
-                          <p>
-                              You have <span className="font-bold text-indigo-600">{mealPlannerCredits} Meal Plan credit{mealPlannerCredits !== 1 ? 's' : ''}</span> left (resets daily).
-                          </p>
-                          <button onClick={() => setShowUpgradePopup(true)} className="font-semibold text-indigo-600 hover:underline">
-                              Go Premium
-                          </button>
-                      </div>
-                  )
-              )}
-            </>
-          )}
-
-          <div className="px-4 sm:px-0">
-              <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
-                  <MealPlanTab 
-                    isMobileApp={false} 
-                    userId={props.userId} 
-                    session={props.session} 
-                    mealPlan={props.mealPlan} 
-                    mealRatings={props.mealRatings} 
-                    setMealRatings={props.setMealRatings} 
-                    setMealPlan={props.setMealPlan} 
-                    onPlanUpdate={handlePlanUpdate} 
-                    userProfile={props.userProfile} 
-                    pantryItems={props.pantryItems} 
-                    currentDayIndex={currentDayIndex} 
-                    setCurrentDayIndex={setCurrentDayIndex} 
-                    onOpenGoalsModal={props.onOpenGoalsModal}
-                    setShowUpgradePopup={setShowUpgradePopup}
-                    isGenerateModalOpen={isGenerateModalOpen}
-                    setIsGenerateModalOpen={setIsGenerateModalOpen}
-                    onClearPlan={handleClearPlan}
-                    planMode={planMode}
-                    setPlanMode={setPlanMode}
-                  />
-              </div>
-              <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
-                  <ShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={props.onShowHistory} />
-              </div>
-              <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
-                  <PantryManager isActive={activeTab === 'Pantry Manager'} />
-              </div>
-          </div>
-      </div>
-  );
+  </div>
+    
+);
 
   return (
     <>
@@ -1100,3 +1253,4 @@ const handleUpgradeNowClick = async () => {
     </>
   );
 }
+

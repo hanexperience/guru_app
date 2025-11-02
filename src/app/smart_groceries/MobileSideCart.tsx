@@ -17,7 +17,6 @@ const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'su
 interface MobileSideCartProps {
     isOpen: boolean;
     onClose: () => void;
-    selectedItems: Record<number, SelectedItem>;
     groceryItems: GroceryItem[];
     onQuantityChange: (id: number, delta: number, price: number) => void;
     onClearAll: () => void;
@@ -31,7 +30,6 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const {
     isOpen,
     onClose,
-    selectedItems,
     groceryItems,
     onQuantityChange,
     onClearAll,
@@ -46,7 +44,7 @@ export default function MobileSideCart(props: MobileSideCartProps) {
   const isDark = false; 
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const { priceAnalysis, dynamicProducts } = useCart(); // Get dynamicProducts
+  const { priceAnalysis, dynamicProducts, selectedItems } = useCart(); // Get selectedItems here
   const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
   const isMobileApp = isIOS || isAndroid;
 

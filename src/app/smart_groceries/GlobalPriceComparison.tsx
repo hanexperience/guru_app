@@ -348,28 +348,14 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
   }, [originalItems, comparisonVariants]);
   
   
-  // --- AxisSelector Component is REMOVED ---
-  
-
   // --- Render function for Recommendations View ---
   const renderRecommendationsView = () => {
     const hasRecommendations = analysis && analysis.recommendations.length > 0;
     
     return (
       <div className="space-y-6">
-        {/* --- "Analyzing X Items" Section --- */}
-        <div className="space-y-3">
-          <h3 className="text-lg font-semibold">
-            Analyze the following: {items.length} Item{items.length !== 1 ? 's' : ''}
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {items.map((item, index) => (
-              <AnalyzedItemCard key={`${item.id}-${index}`} item={item} theme={theme} />
-            ))}
-          </div>
-        </div>
 
-        {/* --- FIX 5: Results Moved Here --- */}
+        {/* --- THIS IS THE FIX: RESULTS MOVED TO TOP --- */}
         {analysisLoading && (
           <div className="flex flex-col items-center justify-center py-16 space-y-4">
             <CustomLoader size={48} />
@@ -429,9 +415,20 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
             </div>
           </div>
         )}
-        {/* --- END OF MOVED RESULTS --- */}
+        {/* --- END OF MOVED RESULTS BLOCK --- */}
 
-        {/* --- Analyze Button / Axis Selector Section is REMOVED --- */}
+        {/* --- "Analyzing X Items" Section (Now at the bottom) --- */}
+        <div className="space-y-3">
+          <h3 className="text-lg font-semibold">
+            Analyze the following: {items.length} Item{items.length !== 1 ? 's' : ''}
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {items.map((item, index) => (
+              <AnalyzedItemCard key={`${item.id}-${index}`} item={item} theme={theme} />
+            ))}
+          </div>
+        </div>
+
       </div>
     );
   };
@@ -502,8 +499,6 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
   return (
     <div className="min-h-screen">
       
-      {/* --- FIX: The entire 'sticky top-0' div header is REMOVED --- */}
-
       {/* This is the main content area */}
       <div className="px-4 md:px-6 py-8">
         {compareView === 'price' ? renderPriceView() : renderRecommendationsView()}

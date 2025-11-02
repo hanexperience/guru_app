@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState, useRef } from "react";
-import { format, parseISO, isBefore, addDays, differenceInDays, isValid } from "date-fns";
 import { motion, AnimatePresence } from 'framer-motion';
+import { format, parseISO, isBefore, addDays, differenceInDays, isValid } from "date-fns"; 
 import { type Session } from '@supabase/supabase-js';
 import { createBrowserClient } from '@supabase/ssr';
 import {
@@ -242,7 +242,7 @@ const removeItem = (itemName: string) => {
 
 function PantryItemRow({ item_name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
   // FIX: Validate the date before trying to format it
-  const getFormattedDate = (dateString) => {
+const getFormattedDate = (dateString) => {
     if (!dateString) return null;
     const date = parseISO(dateString);
     return isValid(date) ? format(date, "MMM d, yyyy") : null;
@@ -294,10 +294,10 @@ function PantryItemRow({ item_name, expiration_date, last_purchased, is_estimate
 function PantryItemCard({ item_name, expiration_date, last_purchased, is_estimate, image_url, editing, onEditClick, onRemoveClick, onSaveClick, onCancelClick, onResetClick, newDate, setNewDate, badge }) {
   // FIX: Validate the date before trying to format it
   const getFormattedDate = (dateString) => {
-    if (!dateString) return null;
-    const date = parseISO(dateString);
-    return isValid(date) ? format(date, "MMM d, yyyy") : null;
-  };
+      if (!dateString) return null;
+      const date = parseISO(dateString);
+      return isValid(date) ? format(date, "MMM d, yyyy") : null;
+    };
 
   const formattedPurchaseDate = getFormattedDate(last_purchased);
 

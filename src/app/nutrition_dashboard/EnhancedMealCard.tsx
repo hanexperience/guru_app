@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown, Trash2, Pizza, Repeat, Sparkles, Zap, Star, Camera, ChevronDown } from 'lucide-react';
+import { RefreshCw, X, Flame, Heart, Clock, Utensils, ChefHat, ThumbsUp, ThumbsDown, Trash2, Pizza, Repeat, Sparkles, Zap, Star, Camera, ChevronDown, MessageSquarePlus } from 'lucide-react'; // Added MessageSquarePlus
 import { API_URL } from '@/lib/config';
 import toast from 'react-hot-toast';
-import ImageUploadButton from './ImageUploadButton';
+import ImageUploadButton from './ImageUploadButton'; 
 
-// --- TYPE DEFINITIONS (Unchanged) ---
+
 interface Ingredient {
   name: string;
   unused?: boolean;
@@ -32,15 +32,16 @@ interface Props {
   session: any;
   mealRatings: Record<string, 'liked' | 'disliked'>;
   setMealRatings: React.Dispatch<React.SetStateAction<Record<string, 'liked' | 'disliked'>>>;
-  onGenerate: (mode: 'pantry' | 'preference') => void;
+  onGenerate: (mode: 'pantry' | 'preference') => void; // Parent interprets 'preference' as 'prompt'
   onDelete: () => void;
   onUpdateMealStatus: (status: 'eaten_out' | 'clear') => void;
   onOpenLeftoversModal: () => void;
   onOpenCookingModal: (meal: Meal) => void;
   onMealImageUpdate: (mealId: string, newImageUrl: string) => void;
-  isLoadingCard: boolean;
+  isGenerating?: boolean; 
 }
-// --- HELPER FUNCTIONS ---
+
+
 const getGradient = (mealType: string, status?: Meal['status']) => {
   if (status === 'EATEN_OUT') return 'from-slate-400 via-slate-500 to-slate-600';
   switch (mealType.toLowerCase()) {
@@ -63,8 +64,6 @@ const getMealIcon = (mealType: string, status?: Meal['status']) => {
   }
 };
 
-
-// --- SUB-COMPONENTS ---
 
 const MealCardPlaceholder = ({ mealType, onGenerate, onUpdateMealStatus }: Pick<Props, 'mealType' | 'onGenerate' | 'onUpdateMealStatus'>) => (
   <motion.div
@@ -94,11 +93,12 @@ const MealCardPlaceholder = ({ mealType, onGenerate, onUpdateMealStatus }: Pick<
                 <Zap size={18} className="group-hover:rotate-12 transition-transform" />
                 <span className="font-medium">Use Pantry Items</span>
             </button>
+            {/* --- THIS BUTTON IS UPDATED --- */}
             <button
              id="tour-target-ideal-btn"
              onClick={() => onGenerate('preference')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gradient-to-r from-violet-500 to-purple-500 text-white rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300 group">
-                <Sparkles size={18} className="group-hover:rotate-12 transition-transform" />
-                <span className="font-medium">Generate Ideal Meal</span>
+                <MessageSquarePlus size={18} className="group-hover:rotate-12 transition-transform" />
+                <span className="font-medium">Add Prompt</span>
             </button>
             <button
              onClick={() => onUpdateMealStatus('eaten_out')} className="w-full flex items-center justify-center gap-3 px-5 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl border-2 border-gray-200/80 transition-all duration-300 group">
@@ -110,13 +110,13 @@ const MealCardPlaceholder = ({ mealType, onGenerate, onUpdateMealStatus }: Pick<
   </motion.div>
 );
 
+
 const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdate, setIsLoadingCard, isLoadingCard, onOpenCookingModal }: Pick<Props, 'meal' | 'mealType' | 'onGenerate' | 'onDelete' | 'onMealImageUpdate' | 'onOpenCookingModal'> & { setIsLoadingCard: (loading: boolean) => void, isLoadingCard: boolean }) => {
     const [showSwapOptions, setShowSwapOptions] = useState(false);
     const swapOptionsRef = useRef<HTMLDivElement>(null);
     
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            // FIX #1: Corrected the typo from 'swapOptions-Ref' to 'swapOptionsRef'
             if (swapOptionsRef.current && !swapOptionsRef.current.contains(event.target as Node)) {
                 setShowSwapOptions(false);
             }
@@ -155,7 +155,8 @@ const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdat
                             {showSwapOptions && (
                                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="absolute top-full right-0 mt-2 w-56 bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-gray-200/60 z-30 overflow-hidden">
                                     <button onClick={(e) => { e.stopPropagation(); onGenerate('pantry'); setShowSwapOptions(false); }} className="w-full text-left flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors border-b"><div className="p-2 bg-teal-100 rounded-lg"><Zap size={16} className="text-teal-600" /></div><span className="font-medium text-gray-700 text-sm">Use Pantry</span></button>
-                                    <button onClick={(e) => { e.stopPropagation(); onGenerate('preference'); setShowSwapOptions(false); }} className="w-full text-left flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors"><div className="p-2 bg-purple-100 rounded-lg"><Sparkles size={16} className="text-purple-600" /></div><span className="font-medium text-gray-700 text-sm">Generate Ideal</span></button>
+                                    {/* --- THIS BUTTON IS UPDATED --- */}
+                                    <button onClick={(e) => { e.stopPropagation(); onGenerate('preference'); setShowSwapOptions(false); }} className="w-full text-left flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors"><div className="p-2 bg-purple-100 rounded-lg"><MessageSquarePlus size={16} className="text-purple-600" /></div><span className="font-medium text-gray-700 text-sm">Add Prompt</span></button>
                                 </motion.div>
                             )}
                         </AnimatePresence>
@@ -172,7 +173,10 @@ const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdat
             )}
             
             <div className="absolute bottom-0 left-0 right-0 p-4 flex justify-between items-end">
-                <h1 className="text-white font-bold text-2xl leading-tight drop-shadow-lg max-w-[70%]">{meal.name}</h1>
+                {/* --- MODIFIED H1 TAG --- */}
+                <h1 className="text-white font-bold text-xl leading-tight drop-shadow-lg max-w-[70%] break-words">
+                    {meal.name}
+                </h1>
                 <motion.button
                     onClick={(e) => { e.stopPropagation(); onOpenCookingModal(meal); }}
                     id="tour-recipe-card-btn"
@@ -184,6 +188,7 @@ const MealCardHeader = ({ meal, mealType, onGenerate, onDelete, onMealImageUpdat
         </div>
     );
 };
+
 
 const MealCardBody = ({ meal, mealRatings, session, handleRateMeal, onOpenLeftoversModal, handleSwapMeal, onUpdateMealStatus }: Pick<Props, 'meal' | 'mealRatings' | 'session' | 'onOpenLeftoversModal' | 'onUpdateMealStatus'> & { handleRateMeal: (rating: 'liked' | 'disliked', e: React.MouseEvent) => void, handleSwapMeal: (e: React.MouseEvent) => void }) => {
     const [isInstructionsExpanded, setIsInstructionsExpanded] = useState(false);
@@ -197,7 +202,6 @@ const MealCardBody = ({ meal, mealRatings, session, handleRateMeal, onOpenLeftov
                 <div className="p-4 bg-gray-100 rounded-2xl inline-block mb-3"><Pizza size={32} className="text-gray-400" /></div>
                 <p className="font-medium">Dining Out</p>
                 <p className="text-sm text-gray-400 mt-1">Enjoy your meal!</p>
-                {/* FIX: The separate "Clear" button has been removed from here */}
             </div>
         );
     }
@@ -252,13 +256,28 @@ const MealCardBody = ({ meal, mealRatings, session, handleRateMeal, onOpenLeftov
     );
 };
 
-// --- MAIN COMPONENT ---
+
+
+const MemoizedMealCardHeader = React.memo(MealCardHeader);
+const MemoizedMealCardBody = React.memo(MealCardBody);
+
+
+// --- MAIN COMPONENT (WITH LOADER FIX) ---
 export default function EnhancedMealCard(props: Props) {
-  const { meal, mealType, session, setMealRatings, mealRatings, onOpenCookingModal, onUpdateMealStatus } = props;
+  
+  const { 
+    meal, mealType, session, setMealRatings, mealRatings, 
+    onOpenCookingModal, onUpdateMealStatus, onGenerate, 
+    onDelete, onMealImageUpdate, onOpenLeftoversModal,
+    isGenerating 
+  } = props;
+  
+  
   const [isLoadingCard, setIsLoadingCard] = useState(false);
-  // FIX #2: Event handlers now accept the event object to stop propagation
-  const handleRateMeal = async (rating: 'liked' | 'disliked', e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevents the main card's onClick from firing
+
+  
+  const handleRateMeal = useCallback(async (rating: 'liked' | 'disliked', e: React.MouseEvent) => {
+    e.stopPropagation(); 
     if (!meal || !session || !meal.id) {
       toast.error("This meal must be saved before it can be rated.");
       return;
@@ -268,7 +287,6 @@ export default function EnhancedMealCard(props: Props) {
     const newRating = currentRating === rating ? null : rating;
     setMealRatings(prev => ({ ...prev, [meal.id]: newRating }));
     
-    // ... rest of the function is the same
     try {
       const res = await fetch(`${API_URL}/rate_meal`, {
         method: 'POST',
@@ -282,37 +300,38 @@ export default function EnhancedMealCard(props: Props) {
       toast.error('Could not save feedback.');
       console.error(error);
     }
-  };
+  }, [meal, session, mealRatings, setMealRatings]);
 
-  const handleSwapMeal = (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevents the main card's onClick from firing
+  
+  
+  const handleSwapMeal = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation(); 
     if (!meal) return;
-    setIsLoadingCard(true);
-    props.onGenerate('preference');
-    setTimeout(() => setIsLoadingCard(false), 1500); 
-  };
+    onGenerate('preference');
+  }, [meal, onGenerate]); 
 
-  if (!meal || !meal.name) {
-      return <MealCardPlaceholder mealType={mealType} onGenerate={props.onGenerate} onUpdateMealStatus={onUpdateMealStatus} />;
-    }
+  
+  const onCardClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement).closest('button')) {
+        return;
+      }
+      if (meal) { 
+        onOpenCookingModal(meal);
+      }
+  }, [meal, onOpenCookingModal]);
 
+  // --- THIS IS THE LOADER FIX ---
+  // We use a single wrapper and conditionally render the content *inside*
+  // The loader overlay is placed at the top level, so it can cover everything.
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       className="cursor-pointer group bg-white backdrop-blur-sm border border-gray-200/60 rounded-3xl shadow-lg hover:shadow-xl transition-shadow duration-300 overflow-hidden h-full relative"
-        onClick={(e: React.MouseEvent<HTMLDivElement>) => {
-            // Check if the clicked element (or any of its parents) is a button.
-            // If it is, we ignore the click and do nothing.
-            if ((e.target as HTMLElement).closest('button')) {
-            return;
-            }
-            // Otherwise, it's a click on the main card body, so we open the modal.
-            onOpenCookingModal(meal);
-
-  }}
+      onClick={onCardClick}
     >
-      {isLoadingCard && (
+      {/* The loader overlay. It shows if isGenerating is true. */}
+      {isGenerating && (
         <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-50 rounded-3xl">
           <div className="text-center">
             <div className="w-10 h-10 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mb-3" />
@@ -321,25 +340,39 @@ export default function EnhancedMealCard(props: Props) {
         </div>
       )}
 
-      <MealCardHeader 
-        meal={meal} 
-        mealType={mealType}
-        onGenerate={props.onGenerate}
-        onDelete={props.onDelete}
-        onMealImageUpdate={props.onMealImageUpdate}
-        setIsLoadingCard={setIsLoadingCard}
-        isLoadingCard={isLoadingCard}
-        onOpenCookingModal={onOpenCookingModal}
-      />
-      <MealCardBody
-        meal={meal}
-        mealRatings={mealRatings}
-        session={session}
-        handleRateMeal={handleRateMeal}
-        onOpenLeftoversModal={props.onOpenLeftoversModal}
-        handleSwapMeal={handleSwapMeal}
-        onUpdateMealStatus={onUpdateMealStatus}
-      />
+      {/* Conditional content: Show Placeholder or Filled Card */}
+      {(!meal || !meal.name) ? (
+        // A. Render Placeholder
+        <MealCardPlaceholder 
+          mealType={mealType} 
+          onGenerate={onGenerate} 
+          onUpdateMealStatus={onUpdateMealStatus} 
+        />
+      ) : (
+        // B. Render Filled Card
+        <>
+          <MemoizedMealCardHeader 
+            meal={meal} 
+            mealType={mealType}
+            onGenerate={onGenerate}
+            onDelete={onDelete}
+            onMealImageUpdate={onMealImageUpdate}
+            
+            setIsLoadingCard={setIsLoadingCard}
+            isLoadingCard={isLoadingCard}
+            onOpenCookingModal={onOpenCookingModal}
+          />
+          <MemoizedMealCardBody
+            meal={meal}
+            mealRatings={mealRatings}
+            session={session}
+            handleRateMeal={handleRateMeal}
+            onOpenLeftoversModal={onOpenLeftoversModal}
+            handleSwapMeal={handleSwapMeal}
+            onUpdateMealStatus={onUpdateMealStatus}
+          />
+        </>
+      )}
     </motion.div>
   );
 }

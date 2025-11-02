@@ -3,17 +3,19 @@
 // --- (Imports remain the same) ---
 import React, { useState, FC, useRef, useEffect } from "react";
 import Image from 'next/image';
-import { Settings, BarChart3 as BarChartIcon, Sparkles, PlayCircle, CheckSquare, XSquare, ShoppingCart, TrendingUp, ChevronRight, RefreshCw, ShoppingBag, Search, ChevronLeft } from "lucide-react";
+// --- ⭐️ ADDED 'Clock' ICON ---
+import { Settings, BarChart3 as BarChartIcon, Sparkles, PlayCircle, CheckSquare, XSquare, ShoppingCart, TrendingUp, ChevronRight, RefreshCw, ShoppingBag, Search, ChevronLeft, Clock } from "lucide-react";
 import GrocerySearch, { SearchSuggestion } from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "../smart_groceries/ShopProductsSection";
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { 
   AnalyzeResponse, Axis 
 } from '../app/types';
+// --- ⭐️ IMPORTED THE FILTER CARDS ---
 import { 
   DesktopSpecialsSection, 
   MobileSpecialsSection, 
-  SpecialsFilterCards
+  SpecialsFilterCards // ⭐️
 } from '../components/SpecialsFilterControls';
 import UpgradePopup from '../components/UpgradePopup';
 import { motion, AnimatePresence } from "framer-motion";
@@ -144,11 +146,11 @@ const DesktopContextHeader = ({
   const headerTitle =
     (currentViewMode === "predicted" || currentViewMode === "browse" || currentViewMode === "specials") ? "Shop At" : "Compare Stores";
 
-  return (
-    <div className={`flex flex-col lg:flex-row items-stretch lg:items-center lg:justify-center p-4 border-b gap-6 lg:relative ${isDarkTheme ? `bg-gradient-to-r from-gray-800 to-gray-750 border-gray-600` : `bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200`}`}>      
-      <div className="flex items-center justify-center gap-6"> 
-        <div className={`flex items-center rounded-xl border overflow-hidden shadow-sm ${isDarkTheme ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'}`}>
-          <div className={`px-4 py-3 text-sm font-semibold border-r ${isDarkTheme ? `bg-gray-700 text-gray-300 border-gray-600` : `bg-gray-100 text-gray-600 border-gray-300`}`}>{headerTitle}</div>
+return (
+    <div className={`flex flex-col lg:flex-row items-stretch lg:items-center lg:justify-center p-4 border-b gap-4 lg:gap-6 lg:relative ${isDarkTheme ? `bg-gradient-to-r from-gray-800 to-gray-750 border-gray-600` : `bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200`}`}>      
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"> 
+        <div className={`flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl border overflow-hidden shadow-sm w-full sm:w-auto ${isDarkTheme ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'}`}>
+          <div className={`px-4 py-3 text-sm font-semibold border-b sm:border-b-0 sm:border-r text-center sm:text-left ${isDarkTheme ? `bg-gray-700 text-gray-300 border-gray-600` : `bg-gray-100 text-gray-600 border-gray-300`}`}>{headerTitle}</div>
           <div className="flex flex-row flex-1" id={currentViewMode === 'compare' ? 'tour-compare-filters' : undefined}>
               
               {currentViewMode === "predicted" ? (
@@ -230,7 +232,7 @@ const DesktopContextHeader = ({
                     {vendor !== 'all' && <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={18} height={18} />}
                     <span className="whitespace-nowrap font-medium">
                       {isMobile ? 
-                        (vendor === 'all' ? 'Cross-Store' : vendor === 'woolworths' ? 'W' : 'C') : 
+                        (vendor === 'all' ? 'Cross-Store' : vendor === 'woolworths' ? 'Woolworths' : 'Coles') : 
                         comparisonFilterLabels[vendor]
                       }
                     </span>
@@ -279,6 +281,8 @@ const Panel2Content = ({
   onStartWoolworthsSync, onStartColesSync,
   extensionInstalled, onShowInstallPrompt,
   theme,
+  // ⭐️ ADDED isMobile PROP
+  isMobile,
 }: {
   shopView: 'predicted' | 'browse' | 'specials' | string;
   isDark: boolean;
@@ -326,7 +330,9 @@ const Panel2Content = ({
   onStartColesSync: () => void;
   extensionInstalled: boolean;
   onShowInstallPrompt: () => void;
-  theme: "light" | "dark"; 
+  theme: "light" | "dark";
+  // ⭐️ ADDED isMobile PROP
+  isMobile: boolean;
 }) => {
   
   const getBackIcon = () => {
@@ -354,80 +360,193 @@ const Panel2Content = ({
   return (
     <div className="w-full"> 
       {shopView === 'predicted' && (
-        <div className={`p-4 flex flex-wrap items-center justify-between gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
+        // --- ⭐️ REBUILT "FOR YOU" PANEL ---
+        <div className={`p-4 flex flex-col gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
             <BackButton />
-            <div className="flex-1 flex flex-col sm:flex-row justify-center items-center gap-4 order-3 sm:order-2 w-full sm:w-auto">
-                <div className="flex items-center justify-center gap-3 w-full sm:w-auto max-w-sm">
-                  <div className="flex gap-2 sm:w-auto">
-                      <button
-                          id="prediction-view-next-button"
-                          onClick={() => setPredictionView('next')}
-                          className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
-                            predictionView === 'next' 
-                              ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
-                              : isDark 
-                              ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
-                              : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
-                          }`}
-                      >
-                          Next Shop
-                      </button>
-                      <button
-                          id="prediction-view-past-button"
-                          onClick={() => setPredictionView('past')}
-                          className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
-                            predictionView === 'past' 
-                              ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
-                              : isDark 
-                              ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
-                              : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
-                          }`}
-                      >
-                          Past Orders
-                      </button>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 w-full sm:w-auto max-w-sm">
-                    <label htmlFor="predicted-category-filter" className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-                        Filter:
-                    </label>
-                    <select 
-                        id="predicted-category-filter" 
-                        value={filteredCategory} 
-                        onChange={e => setFilteredCategory(e.target.value)} 
-                        className={`px-3 py-2 border rounded-xl text-sm focus:ring-1 w-full max-w-xs transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500 focus:border-transparent' : 'bg-white border-gray-300 text-gray-700 focus:ring-blue-500 focus:border-transparent shadow-sm'}`}
-                    >
-                        {predictedCategories?.map(cat => (
-                            <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
-                        ))}
-                    </select>
-                </div>
-            </div>
-            <div className={`flex rounded-lg overflow-hidden border shadow-sm order-2 sm:order-3 ${isDark ? 'border-gray-600' : 'border-gray-300'} w-auto`}>
-                <button
-                    onClick={handleSelectAll}
-                    disabled={predictionView === 'past'}
-                    className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none border-r ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
-                        predictionView !== 'past'
-                            ? (isDark ? 'bg-gray-750 hover:bg-gray-700 text-blue-400 focus:ring-blue-500' : 'bg-white hover:bg-gray-50 text-blue-500 focus:ring-blue-400')
-                            : (isDark ? `bg-gray-700 text-gray-500 cursor-not-allowed` : `bg-gray-100 text-gray-400 cursor-not-allowed`)
-                    }`}
-                >
-                    <CheckSquare size={14} />
-                    <span>All</span>
-                </button>
-                <button
-                    onClick={handleSelectNone}
-                    className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none ${
-                        isDark
-                            ? 'bg-gray-750 hover:bg-gray-700 text-red-400 focus:ring-red-500'
-                            : 'bg-white hover:bg-gray-50 text-red-500 focus:ring-red-400'
-                    }`}
-                >
-                    <XSquare size={14} />
-                    <span>None</span>
-                </button>
-            </div>
+            
+            {/* --- NEW MOBILE LAYOUT --- */}
+            {isMobile ? (
+                <>
+                    {/* Task 3: New Buttons */}
+                    <div className="grid grid-cols-2 gap-2">
+                        {/* Next Shop Button */}
+                        <button
+                            onClick={() => setPredictionView('next')}
+                            className={`group relative p-1.5 rounded-xl border-2 transition-all duration-300 transform ${
+                                predictionView === 'next'
+                                ? 'border-transparent bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-lg scale-105'
+                                : isDark
+                                ? 'border-gray-600 bg-gray-700 hover:bg-gray-600 hover:border-gray-500'
+                                : 'border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300'
+                            }`}
+                            style={{ height: '4.5rem' }}
+                            id="prediction-view-next-button"
+                        >
+                            <div className="flex flex-col items-center text-center">
+                                <div className={`p-1 rounded-lg mb-0.5 transition-all ${
+                                    predictionView === 'next' ? 'bg-white/20' : isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'
+                                }`}>
+                                    <TrendingUp size={16} className={predictionView === 'next' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
+                                </div>
+                                <span className={`font-semibold text-xs leading-tight ${predictionView === 'next' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                    Next Shop
+                                </span>
+                                <span className={`text-[10px] mt-0.5 opacity-80 leading-tight ${predictionView === 'next' ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                    AI-powered list
+                                </span>
+                            </div>
+                        </button>
+                        
+                        {/* Past Orders Button */}
+                        <button
+                            onClick={() => setPredictionView('past')}
+                            className={`group relative p-1.5 rounded-xl border-2 transition-all duration-300 transform ${
+                                predictionView === 'past'
+                                ? 'border-transparent bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-lg scale-105'
+                                : isDark
+                                ? 'border-gray-600 bg-gray-700 hover:bg-gray-600 hover:border-gray-500'
+                                : 'border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300'
+                            }`}
+                            style={{ height: '4.5rem' }}
+                            id="prediction-view-past-button"
+                        >
+                            <div className="flex flex-col items-center text-center">
+                                <div className={`p-1 rounded-lg mb-0.5 transition-all ${
+                                    predictionView === 'past' ? 'bg-white/20' : isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'
+                                }`}>
+                                    <Clock size={16} className={predictionView === 'past' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
+                                </div>
+                                <span className={`font-semibold text-xs leading-tight ${predictionView === 'past' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                                    Past Orders
+                                </span>
+                                <span className={`text-[10px] mt-0.5 opacity-80 leading-tight ${predictionView === 'past' ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                    Your full history
+                                </span>
+                            </div>
+                        </button>
+                    </div>
+
+                    {/* Task 4: All/None Buttons */}
+                    <div className={`flex rounded-lg overflow-hidden border shadow-sm ${isDark ? 'border-gray-600' : 'border-gray-300'} w-full`}>
+                        <button
+                            onClick={handleSelectAll}
+                            disabled={predictionView === 'past'}
+                            className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none border-r ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
+                                predictionView !== 'past'
+                                    ? (isDark ? 'bg-gray-750 hover:bg-gray-700 text-blue-400 focus:ring-blue-500' : 'bg-white hover:bg-gray-50 text-blue-500 focus:ring-blue-400')
+                                    : (isDark ? `bg-gray-700 text-gray-500 cursor-not-allowed` : `bg-gray-100 text-gray-400 cursor-not-allowed`)
+                            }`}
+                        >
+                            <CheckSquare size={14} />
+                            <span>All</span>
+                        </button>
+                        <button
+                            onClick={handleSelectNone}
+                            className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none ${
+                                isDark
+                                    ? 'bg-gray-750 hover:bg-gray-700 text-red-400 focus:ring-red-500'
+                                    : 'bg-white hover:bg-gray-50 text-red-500 focus:ring-red-400'
+                            }`}
+                        >
+                            <XSquare size={14} />
+                            <span>None</span>
+                        </button>
+                    </div>
+
+                    {/* Category Filter */}
+                    <div className="flex items-center gap-2 w-full">
+                        <label htmlFor="predicted-category-filter" className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+                            Filter:
+                        </label>
+                        <select 
+                            id="predicted-category-filter" 
+                            value={filteredCategory} 
+                            onChange={e => setFilteredCategory(e.target.value)} 
+                            className={`px-3 py-2 border rounded-xl text-sm focus:ring-1 w-full max-w-xs transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500 focus:border-transparent' : 'bg-white border-gray-300 text-gray-700 focus:ring-blue-500 focus:border-transparent shadow-sm'}`}
+                        >
+                            {predictedCategories?.map(cat => (
+                                <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
+                            ))}
+                        </select>
+                    </div>
+                </>
+            ) : (
+                <>
+                    {/* --- ORIGINAL DESKTOP LAYOUT --- */}
+                    <div className="flex-1 flex flex-col sm:flex-row justify-center items-center gap-4 order-3 sm:order-2 w-full sm:w-auto">
+                        <div className="flex items-center justify-center gap-3 w-full sm:w-auto max-w-sm">
+                          <div className="flex gap-2 sm:w-auto">
+                              <button
+                                  id="prediction-view-next-button"
+                                  onClick={() => setPredictionView('next')}
+                                  className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
+                                    predictionView === 'next' 
+                                      ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
+                                      : isDark 
+                                      ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
+                                      : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
+                                  }`}
+                              >
+                                  Next Shop
+                              </button>
+                              <button
+                                  id="prediction-view-past-button"
+                                  onClick={() => setPredictionView('past')}
+                                  className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
+                                    predictionView === 'past' 
+                                      ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
+                                      : isDark 
+                                      ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
+                                      : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
+                                  }`}
+                              >
+                                  Past Orders
+                              </button>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 w-full sm:w-auto max-w-sm">
+                            <label htmlFor="predicted-category-filter" className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+                                Filter:
+                            </label>
+                            <select 
+                                id="predicted-category-filter" 
+                                value={filteredCategory} 
+                                onChange={e => setFilteredCategory(e.target.value)} 
+                                className={`px-3 py-2 border rounded-xl text-sm focus:ring-1 w-full max-w-xs transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500 focus:border-transparent' : 'bg-white border-gray-300 text-gray-700 focus:ring-blue-500 focus:border-transparent shadow-sm'}`}
+                            >
+                                {predictedCategories?.map(cat => (
+                                    <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                    <div className={`flex rounded-lg overflow-hidden border shadow-sm order-2 sm:order-3 ${isDark ? 'border-gray-600' : 'border-gray-300'} w-auto`}>
+                        <button
+                            onClick={handleSelectAll}
+                            disabled={predictionView === 'past'}
+                            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none border-r ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
+                                predictionView !== 'past'
+                                    ? (isDark ? 'bg-gray-750 hover:bg-gray-700 text-blue-400 focus:ring-blue-500' : 'bg-white hover:bg-gray-50 text-blue-500 focus:ring-blue-400')
+                                    : (isDark ? `bg-gray-700 text-gray-500 cursor-not-allowed` : `bg-gray-100 text-gray-400 cursor-not-allowed`)
+                            }`}
+                        >
+                            <CheckSquare size={14} />
+                            <span>All</span>
+                        </button>
+                        <button
+                            onClick={handleSelectNone}
+                            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none ${
+                                isDark
+                                    ? 'bg-gray-750 hover:bg-gray-700 text-red-400 focus:ring-red-500'
+                                    : 'bg-white hover:bg-gray-50 text-red-500 focus:ring-red-400'
+                            }`}
+                        >
+                            <XSquare size={14} />
+                            <span>None</span>
+                        </button>
+                    </div>
+                </>
+            )}
         </div>
       )}
       
@@ -497,65 +616,79 @@ const Panel2Content = ({
       )}
 
       {shopView === 'specials' && (
+        // --- ⭐️ REBUILT "SPECIALS" PANEL ---
         <>
-          <div className={`p-4 flex flex-col lg:flex-row flex-wrap items-center gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>              
-              <BackButton />
-              <select 
-                value={selectedSpecialsDepartmentId ?? ""} 
-                onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
-                className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
-              >
-                {specialsDepartments.map(dept => (
-                  <option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>
-                ))}
-              </select>
-              
-              {specialsCategories.length > 0 && (
+            {/* --- NEW: Mobile Filter Cards --- */}
+            {isMobile && (
+                <SpecialsFilterCards 
+                    specialsFilter={specialsFilter as SpecialsFilterType}
+                    setSpecialsFilter={setSpecialsFilter as (filter: SpecialsFilterType) => void}
+                    isDark={isDark}
+                />
+            )}
+            
+            <div className={`p-4 flex flex-col lg:flex-row flex-wrap items-center gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>              
+                <BackButton />
                 <select 
-                  value={selectedSpecialsCategoryId ?? ""} 
-                  onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
+                  value={selectedSpecialsDepartmentId ?? ""} 
+                  onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
                   className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
                 >
-                  <option value="">All in {specialsDepartments.find(d => d.id === selectedSpecialsDepartmentId)?.name}</option>
-                  {specialsCategories.map(cat => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  {specialsDepartments.map(dept => (
+                    <option key={dept.id ?? 'all'} value={dept.id ?? ""}>{dept.name}</option>
                   ))}
                 </select>
-              )}
-              
-              {specialsSubCategories.length > 0 && (
-                <select 
-                  value={selectedSpecialsSubCategoryId ?? ""} 
-                  onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
-                  className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
-                >
-                  <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
-                  {specialsSubCategories.map(subCat => (
-                    <option key={subCat.id} value={subCat.id}>{subCat.name}</option>
-                  ))}
-                </select>
-              )}
-              
-              <div className="flex-grow w-full lg:w-auto min-w-[300px]">
-                <div className={`rounded-xl border-2 focus-within:ring-1 focus-within:ring-orange-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
-                    <GrocerySearch
-                    query={specialsSearchQuery}
-                    onQueryChange={onSpecialsSearchQueryChange}
-                    mode={specialsStoreForFilter}
-                    onSelect={(item) => onSpecialsSearchSubmit(item.product_name)}
-                    onShowAll={onSpecialsSearchSubmit}
-                    onCategorySelect={onCategorySelect}
-                    theme={isDark ? 'dark' : 'light'}
-                    categoryId={null}
-                  />
+                
+                {specialsCategories.length > 0 && (
+                  <select 
+                    value={selectedSpecialsCategoryId ?? ""} 
+                    onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
+                    className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                  >
+                    <option value="">All in {specialsDepartments.find(d => d.id === selectedSpecialsDepartmentId)?.name}</option>
+                    {specialsCategories.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                )}
+                
+                {specialsSubCategories.length > 0 && (
+                  <select 
+                    value={selectedSpecialsSubCategoryId ?? ""} 
+                    onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
+                    className={`p-3 border-2 rounded-xl text-sm focus:ring-1 focus:ring-orange-500 focus:border-transparent w-full lg:w-auto transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 shadow-sm' : 'bg-white border-gray-300 shadow-sm'}`}
+                  >
+                    <option value="">All in {specialsCategories.find(c => c.id === selectedSpecialsCategoryId)?.name}</option>
+                    {specialsSubCategories.map(subCat => (
+                      <option key={subCat.id} value={subCat.id}>{subCat.name}</option>
+                    ))}
+                  </select>
+                )}
+                
+                <div className="flex-grow w-full lg:w-auto min-w-[300px]">
+                  <div className={`rounded-xl border-2 focus-within:ring-1 focus-within:ring-orange-500 ${isDark ? 'border-gray-600' : 'border-gray-300'}`}>
+                      <GrocerySearch
+                      query={specialsSearchQuery}
+                      onQueryChange={onSpecialsSearchQueryChange}
+                      mode={specialsStoreForFilter}
+                      onSelect={(item) => onSpecialsSearchSubmit(item.product_name)}
+                      onShowAll={onSpecialsSearchSubmit}
+                      onCategorySelect={onCategorySelect}
+                      theme={isDark ? 'dark' : 'light'}
+                      categoryId={null}
+                    />
+                  </div>
                 </div>
-              </div>
-          </div>
-          <SpecialsFilterCards 
-            specialsFilter={specialsFilter as SpecialsFilterType}
-            setSpecialsFilter={setSpecialsFilter as (filter: SpecialsFilterType) => void}
-            isDark={isDark}
-          />
+            </div>
+            
+            {/* --- MODIFIED: Desktop Filter Cards --- */}
+            {!isMobile && (
+                <SpecialsFilterCards 
+                    specialsFilter={specialsFilter as SpecialsFilterType}
+                    setSpecialsFilter={setSpecialsFilter as (filter: SpecialsFilterType) => void}
+                    isDark={isDark}
+                />
+            )}
         </>
       )}
     </div>
@@ -645,6 +778,7 @@ interface EnhancedControlsProps {
   onShowUpgradePopup: () => void;
 }
 
+// ... (AxisSelector component remains unchanged) ...
 const AxisSelector = ({ isDark, selectedAxes, toggleAxis }: {
   isDark: boolean;
   selectedAxes: Axis[];
@@ -822,14 +956,16 @@ export default function EnhancedControls({
                     </div>
                   )}
                   
-                  <div className={`relative p-3 sm:p-4 flex flex-row items-center text-left`}>
-                    <div className="relative mr-3 flex-shrink-0">
-                      <div className={`p-2 rounded-lg transition-all duration-300 ${
+                  {/* --- ⭐️ TASK 1: REDUCED PADDING --- */}
+                  <div className={`relative p-2 sm:p-4 flex flex-row items-center text-left`}>
+                    {/* --- ⭐️ TASK 1: REDUCED MARGIN, PADDING, & ICON SIZE --- */}
+                    <div className="relative mr-2 sm:mr-3 flex-shrink-0">
+                      <div className={`p-1.5 sm:p-2 rounded-lg transition-all duration-300 ${
                         isActive
                           ? 'bg-white/20 backdrop-blur-sm shadow-md'
                           : `${isDark ? 'bg-gray-600/50 group-hover:bg-gray-500/70' : 'bg-gray-200/70 group-hover:bg-gray-300/80'}`
                       }`}>
-                        <Icon size={20} className={`transition-all duration-300 ${
+                        <Icon size={18} className={`transition-all duration-300 ${
                           isActive
                             ? 'text-white drop-shadow-lg'
                             : isDark ? 'text-gray-300 group-hover:text-white' : 'text-gray-700 group-hover:text-gray-900'
@@ -841,8 +977,9 @@ export default function EnhancedControls({
                     </div>
                     
                     <div className="flex-1 min-w-0">
+                      {/* --- ⭐️ TASK 1: REDUCED TEXT SIZE ON MOBILE --- */}
                       <h3 className={`font-semibold mb-1 transition-all duration-300 ${
-                        isMobile ? 'text-lg' : 'text-sm lg:text-base'
+                        isMobile ? 'text-base' : 'text-sm lg:text-base'
                       } ${
                         isActive
                           ? 'text-white drop-shadow-md'
@@ -1136,6 +1273,7 @@ export default function EnhancedControls({
                       activeShopCategoryId={activeShopCategoryId}
                       shopSearchQuery={shopSearchQuery}
                       onShopSearchQueryChange={onShopSearchQueryChange}
+      
                       onCategorySelect={onCategorySelect}
                       isShowingSpecials={isShowingSpecials}
                       specialsSubFilter={specialsSubFilter}
@@ -1158,6 +1296,8 @@ export default function EnhancedControls({
                       extensionInstalled={extensionInstalled}
                       onShowInstallPrompt={onShowInstallPrompt}
                       theme={theme}
+                      // ⭐️ PASSING THE isMobile PROP
+                      isMobile={isMobile}
                     />
                   </motion.div>
                 )}

@@ -56,7 +56,8 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
             Sync Your Invoices on Desktop
           </h3>
           <p className={`mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-            To use predictions, sign into your account on a desktop. From there, you can sync your past store invoices directly from Woolworths or Coles, it takes about 2 mins.
+            To begin predictions immediately, sign into your account on a desktop. From there, you can sync your past store invoices directly from Woolworths or Coles, it takes about 2 mins.<br />
+            Otherwise start fresh and we will start from your first shop with us.
           </p>
         </motion.div>
       );

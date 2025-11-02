@@ -40,10 +40,11 @@ export const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({ recom
         className={`relative rounded-xl border transition-shadow duration-200 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}
     >
         <div className="p-4">
-            {/* Main side-by-side view */}
-            <div className="grid grid-cols-[1fr,auto,1fr] items-start gap-x-3">
+            {/* --- THIS IS THE FIXED LAYOUT --- */}
+            <div className="flex flex-col md:flex-row items-stretch md:items-start gap-y-2 md:gap-x-3">
+                
                 {/* YOUR ITEM */}
-                <div>
+                <div className="flex-1">
                     <div className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>YOUR ITEM</div>
                     <div className="flex items-start space-x-3 mt-1">
                         <div className="relative w-12 h-12 flex-shrink-0">
@@ -57,14 +58,14 @@ export const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({ recom
                 </div>
 
                 {/* Arrow Icon */}
-                <div className="flex items-center h-full pt-6">
-                    <svg className={`w-6 h-6 transition-colors duration-300 ${isSwapped ? 'text-blue-500' : 'text-gray-300'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <div className="flex-shrink-0 flex items-center justify-center pt-2 md:pt-6">
+                    <svg className={`w-6 h-6 transition-colors duration-300 transform rotate-90 md:rotate-0 ${isSwapped ? 'text-blue-500' : 'text-gray-300'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
                     </svg>
                 </div>
 
                 {/* RECOMMENDED */}
-                <div>
+                <div className="flex-1">
                     <div className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>RECOMMENDED</div>
                     <div className="flex items-start space-x-3 mt-1">
                         <div className="relative w-12 h-12 flex-shrink-0">
@@ -77,6 +78,8 @@ export const CompactRecommendationCard: React.FC<CompactRecCardProps> = ({ recom
                     </div>
                 </div>
             </div>
+            {/* --- END OF FIXED LAYOUT --- */}
+
 
             {/* Reason & Savings */}
             <div className='text-center mt-3'>
