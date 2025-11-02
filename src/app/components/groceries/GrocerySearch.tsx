@@ -117,29 +117,31 @@ export default function GrocerySearch({
       />
       {isOpen && (
         <div className={`absolute w-full shadow-lg max-h-[450px] overflow-y-auto z-[999] mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          {loading ? (
-            <div className="p-4 text-center text-sm text-gray-500">Loading...</div>
-          ) : (
-            (results.length > 0 || suggestions.length > 0) ? (
-              <ul role="listbox">
-                {suggestions.length > 0 && (
-                  <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
-                    <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">CATEGORIES</li>
-                  {suggestions.map((suggestion) => (
-                    <li
-                      key={`suggestion-${suggestion.id}`}
-                      className={`px-3 py-2 text-sm cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}
-                      onClick={() => {
-                        onCategorySelect?.(suggestion);
-                        setIsOpen(false); // <-- Add this line
-                      }}
-                    >
-                      {suggestion.name}
-                    </li>
-                  ))}
-                  </div>
-                )}
-                {results.length > 0 && (
+      {loading ? (
+                  <div className="p-4 text-center text-sm text-gray-500">Loading...</div>
+                ) : (
+                  (results.length > 0 || suggestions.length > 0) ? (
+                    <ul role="listbox">
+                      {suggestions.length > 0 && (
+                        <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
+                          <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">CATEGORIES</li>
+                        {suggestions.map((suggestion) => (
+                          <li
+                            key={`suggestion-${suggestion.id}`}
+                            className={`px-3 py-2 text-sm cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}
+                            
+                            // --- THIS IS THE FIX ---
+                            onClick={() => {
+                              onCategorySelect?.(suggestion);
+                              setIsOpen(false); // <-- This line was missing
+                            }}
+                          >
+                            {suggestion.name}
+                          </li>
+                        ))}
+                        </div>
+                      )}
+                  {results.length > 0 && (
                   <>
                     <li className={`p-2 flex justify-between items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} onClick={() => onShowAll?.(query)}>
                       <span className="text-sm">Display all “{query}” products</span><Check size={16} />

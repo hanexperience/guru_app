@@ -1046,7 +1046,7 @@ export default function EnhancedControls({
             )}
 
             {/* --- This div wraps the sliding panels --- */}
-            <div className="relative overflow-x-hidden flex w-full">
+            <div className="relative overflow-visible flex w-full">
               <AnimatePresence initial={false}>
                 
                 {/* --- PANEL 1: The "Shop At" Headers / Compare Controls --- */}
