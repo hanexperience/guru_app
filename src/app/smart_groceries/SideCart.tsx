@@ -786,7 +786,6 @@ const closeRecommendations = () => {
     setAnalysis(null);
   };
 
-// --- REPLACED: handleSend function ---
 const handleSend = (store: Exclude<Vendor, "all">) => {
     // On mobile web, we need to format items for the URL
     if (isMobileBrowser) {
@@ -876,10 +875,19 @@ const handleSend = (store: Exclude<Vendor, "all">) => {
         // Native app behavior
         startGuidedSearch(store, itemsToSend);
     } else {
-        // Desktop behavior
+
+        // --- THIS IS THE MODIFIED PROMPT ---
         setPromptConfig({
             title: `Send to ${store.charAt(0).toUpperCase() + store.slice(1)}`,
-            message: (<p>Sending <strong>{itemsToSend.length}</strong> items to {store.charAt(0).toUpperCase() + store.slice(1)}.</p>),
+            message: (
+              <>
+                <p>Sending <strong>{itemsToSend.length}</strong> items to {store.charAt(0).toUpperCase() + store.slice(1)}.</p>
+                {/* This is the new warning text */}
+                <p className="text-sm text-yellow-500 dark:text-yellow-400 mt-3 font-semibold">
+                  ⚠️ Please make sure you're logged in to the {store.charAt(0).toUpperCase() + store.slice(1)} site in another tab first.
+                </p>
+              </>
+            ),
             onConfirm: () => {
                 setPromptConfig(null);
                 if (typeof sendToStore === 'function') {
@@ -889,6 +897,7 @@ const handleSend = (store: Exclude<Vendor, "all">) => {
         });
     }
   };
+
 
 const handleClearAndReset = () => {
   onClearAll();
