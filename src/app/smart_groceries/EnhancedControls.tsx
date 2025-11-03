@@ -3,7 +3,6 @@
 // --- (Imports remain the same) ---
 import React, { useState, FC, useRef, useEffect } from "react";
 import Image from 'next/image';
-// --- ⭐️ ADDED 'Clock' ICON ---
 import { Settings, BarChart3 as BarChartIcon, Sparkles, PlayCircle, CheckSquare, XSquare, ShoppingCart, TrendingUp, ChevronRight, RefreshCw, ShoppingBag, Search, ChevronLeft, Clock } from "lucide-react";
 import GrocerySearch, { SearchSuggestion } from "../components/groceries/GrocerySearch";
 import { ApiCategory, Vendor } from "../smart_groceries/ShopProductsSection";
@@ -11,11 +10,10 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { 
   AnalyzeResponse, Axis 
 } from '../app/types';
-// --- ⭐️ IMPORTED THE FILTER CARDS ---
 import { 
   DesktopSpecialsSection, 
   MobileSpecialsSection, 
-  SpecialsFilterCards // ⭐️
+  SpecialsFilterCards 
 } from '../components/SpecialsFilterControls';
 import UpgradePopup from '../components/UpgradePopup';
 import { motion, AnimatePresence } from "framer-motion";
@@ -102,8 +100,7 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensi
 };
 
 
-// ... (DesktopContextHeader component remains unchanged) ...
-// This component is now used conditionally inside the filter panels
+// ... (DesktopContextHeader component) ...
 const DesktopContextHeader = ({
   currentViewMode,
   isDarkTheme,
@@ -116,14 +113,13 @@ const DesktopContextHeader = ({
   extensionInstalled, onShowInstallPrompt,
   onStoreSelect,
   isMobile,
-  // --- ADDED PROPS ---
   isForcingChoice,
   setIsForcingChoice,
 }: {
   currentViewMode: 'predicted' | 'browse' | 'specials' | 'compare' | string;
   isDarkTheme: boolean;
-  predictedVendorFilter: "all" | "woolworths" | "coles" | null; // <-- Updated type
-  setPredictedVendorFilter: (val: "all" | "woolworths" | "coles" | null) => void; // <-- Updated type
+  predictedVendorFilter: "all" | "woolworths" | "coles" | null; 
+  setPredictedVendorFilter: (val: "all" | "woolworths" | "coles" | null) => void; 
   shopVendor: string;
   setShopVendor: (v: string) => void;
   comparisonStoreFilter: "all" | "woolworths" | "coles";
@@ -139,7 +135,6 @@ const DesktopContextHeader = ({
   onShowInstallPrompt: () => void;
   onStoreSelect?: () => void;
   isMobile: boolean;
-  // --- ADDED PROP TYPES ---
   isForcingChoice: boolean;
   setIsForcingChoice: (val: boolean) => void;
 }) => {
@@ -149,23 +144,27 @@ const DesktopContextHeader = ({
 return (
     <div className={`flex flex-col lg:flex-row items-stretch lg:items-center lg:justify-center p-4 border-b gap-4 lg:gap-6 lg:relative ${isDarkTheme ? `bg-gradient-to-r from-gray-800 to-gray-750 border-gray-600` : `bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200`}`}>      
       <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"> 
+        {/* --- ⭐️ MODIFIED: (Mobile Task 3) - Conditional "Shop At" title --- */}
         <div className={`flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl border overflow-hidden shadow-sm w-full sm:w-auto ${isDarkTheme ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'}`}>
-          <div className={`px-4 py-3 text-sm font-semibold border-b sm:border-b-0 sm:border-r text-center sm:text-left ${isDarkTheme ? `bg-gray-700 text-gray-300 border-gray-600` : `bg-gray-100 text-gray-600 border-gray-300`}`}>{headerTitle}</div>
+          {/* --- ⭐️ Only show title if it's "Compare Stores" --- */}
+          {headerTitle === 'Compare Stores' && (
+            <div className={`px-4 py-3 text-sm font-semibold border-b sm:border-b-0 sm:border-r text-center sm:text-left ${isDarkTheme ? `bg-gray-700 text-gray-300 border-gray-600` : `bg-gray-100 text-gray-600 border-gray-300`}`}>
+                {headerTitle}
+            </div>
+          )}
           <div className="flex flex-row flex-1" id={currentViewMode === 'compare' ? 'tour-compare-filters' : undefined}>
               
               {currentViewMode === "predicted" ? (
                 (["all", "woolworths", "coles"] as const).map(vendor => {
-                  // --- FIX: Use this 'isActive' variable ---
                   const isActive = !isForcingChoice && predictedVendorFilter === vendor;
                   return (
                     <button 
                       key={vendor} 
                       onClick={() => { 
                         setPredictedVendorFilter(vendor); 
-                        setIsForcingChoice(false); // <-- Reset illusion
-                        onStoreSelect?.(); // <-- Call for 'all' as well
+                        setIsForcingChoice(false); 
+                        onStoreSelect?.(); 
                       }}
-                      // --- FIX: Use 'isActive' here ---
                       className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${
                         isActive ? `bg-blue-500 text-white focus:ring-blue-300` : isDarkTheme ? `text-gray-300 hover:bg-gray-700 focus:ring-blue-400` : `text-gray-700 hover:bg-gray-50 focus:ring-blue-400`
                       }`}
@@ -178,18 +177,17 @@ return (
                 })
               ) : currentViewMode === "browse" ? ( 
                 (["woolworths", "coles"] as string[]).map(vendor => {
-                  // --- FIX: Use this 'isActive' variable ---
                   const isActive = !isForcingChoice && shopVendor === vendor;
                   return (
                     <button 
                       key={vendor} 
                       onClick={() => { 
                         setShopVendor(vendor);
-                        setIsForcingChoice(false); // <-- Reset illusion
+                        setIsForcingChoice(false); 
                         onStoreSelect?.(); 
                       }}
-                      // --- FIX: Use 'isActive' here ---
-                      className={`flex items-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${
+                      // --- ⭐️ FIX: Added flex-1 and justify-center ---
+                      className={`flex-1 flex items-center justify-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${
                         isActive ? 'bg-emerald-500 text-white focus:ring-emerald-300' : isDarkTheme ? 'text-gray-300 hover:bg-gray-700 focus:ring-emerald-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-emerald-400'
                       }`}
                     >
@@ -201,17 +199,15 @@ return (
                 })
               ) : currentViewMode === "specials" && setSpecialsStore ? (
                 (["woolworths", "coles"] as string[]).map(vendor => {
-                  // --- FIX: Add 'isActive' and update 'onClick' ---
                   const isActive = !isForcingChoice && specialsStore === vendor;
                   return (
                     <button 
                       key={vendor} 
                       onClick={() => { 
                         setSpecialsStore(vendor); 
-                        setIsForcingChoice(false); // <-- Reset illusion
+                        setIsForcingChoice(false); 
                         onStoreSelect?.(); 
                       }}
-                      // --- FIX: Use 'isActive' here ---
                       className={`flex items-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDarkTheme ? 'border-gray-600' : 'border-gray-300'} ${
                         isActive ? 'bg-orange-500 text-white focus:ring-orange-300' : isDarkTheme ? 'text-gray-300 hover:bg-gray-700 focus:ring-orange-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-orange-400'
                       }`}
@@ -256,9 +252,10 @@ return (
   );
 };
 
-// ... (Panel2Content component remains unchanged from your file) ...
+
+// ... (Panel2Content component) ...
 const Panel2Content = ({
-  shopView, isDark, onBack,
+  shopView, isDark,
   shopVendor, specialsStore, predictedVendorFilter,
   // "Predicted" (For You) Props
   filteredCategory, setFilteredCategory, predictedCategories = [],
@@ -281,16 +278,13 @@ const Panel2Content = ({
   onStartWoolworthsSync, onStartColesSync,
   extensionInstalled, onShowInstallPrompt,
   theme,
-  // ⭐️ ADDED isMobile PROP
   isMobile,
 }: {
   shopView: 'predicted' | 'browse' | 'specials' | string;
   isDark: boolean;
-  onBack: () => void;
   shopVendor: string;
   specialsStore: string;
-  predictedVendorFilter: "all" | "woolworths" | "coles" | null; // <-- Updated type
-  // All filter props
+  predictedVendorFilter: "all" | "woolworths" | "coles" | null; 
   filteredCategory: string;
   setFilteredCategory: (category: string) => void;
   predictedCategories: string[];
@@ -331,102 +325,52 @@ const Panel2Content = ({
   extensionInstalled: boolean;
   onShowInstallPrompt: () => void;
   theme: "light" | "dark";
-  // ⭐️ ADDED isMobile PROP
   isMobile: boolean;
 }) => {
-  
-  const getBackIcon = () => {
-    let vendor: string | null = "all";
-    if (shopView === 'browse') vendor = shopVendor;
-    if (shopView === 'specials') vendor = specialsStore;
-    if (shopView === 'predicted') vendor = predictedVendorFilter;
-
-    if (vendor === 'woolworths') return <Image src={WoolLogo} alt="Woolworths" width={20} height={20} className="rounded-sm" />;
-    if (vendor === 'coles') return <Image src={ColesLogo} alt="Coles" width={20} height={20} className="rounded-sm" />;
-    return <ShoppingBag size={18} className={`${isDark ? 'text-gray-400' : 'text-gray-500'}`} />; 
-  };
-
-  const BackButton = () => (
-    <button
-      onClick={onBack}
-      className={`flex-shrink-0 flex items-center gap-2 text-sm font-medium rounded-lg px-3 py-2 transition-colors ${isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'}`}
-    >
-      <ChevronLeft size={18} />
-      {getBackIcon()}
-      <span className="font-semibold whitespace-nowrap">Change Store</span>
-    </button>
-  );
 
   return (
     <div className="w-full"> 
       {shopView === 'predicted' && (
-        // --- ⭐️ REBUILT "FOR YOU" PANEL ---
         <div className={`p-4 flex flex-col gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
-            <BackButton />
             
-            {/* --- NEW MOBILE LAYOUT --- */}
             {isMobile ? (
                 <>
-                    {/* Task 3: New Buttons */}
-                    <div className="grid grid-cols-2 gap-2">
-                        {/* Next Shop Button */}
-                        <button
+                    {/* --- ⭐️ MODIFIED: Mobile Next/Past Buttons (Mobile Task 2) --- */}
+                    <div className="flex flex-row justify-center gap-2">
+                        <motion.button
                             onClick={() => setPredictionView('next')}
-                            className={`group relative p-1.5 rounded-xl border-2 transition-all duration-300 transform ${
+                            className={`flex-1 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-300 flex items-center justify-center gap-2 ${
                                 predictionView === 'next'
-                                ? 'border-transparent bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-lg scale-105'
+                                ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105'
                                 : isDark
-                                ? 'border-gray-600 bg-gray-700 hover:bg-gray-600 hover:border-gray-500'
-                                : 'border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300'
+                                ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102'
+                                : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
                             }`}
-                            style={{ height: '4.5rem' }}
+                            whileTap={{ scale: predictionView === 'next' ? 1.05 : 0.98 }}
                             id="prediction-view-next-button"
                         >
-                            <div className="flex flex-col items-center text-center">
-                                <div className={`p-1 rounded-lg mb-0.5 transition-all ${
-                                    predictionView === 'next' ? 'bg-white/20' : isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'
-                                }`}>
-                                    <TrendingUp size={16} className={predictionView === 'next' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
-                                </div>
-                                <span className={`font-semibold text-xs leading-tight ${predictionView === 'next' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                                    Next Shop
-                                </span>
-                                <span className={`text-[10px] mt-0.5 opacity-80 leading-tight ${predictionView === 'next' ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                                    AI-powered list
-                                </span>
-                            </div>
-                        </button>
+                            <TrendingUp size={16} />
+                            <span>Next Shop</span>
+                        </motion.button>
                         
-                        {/* Past Orders Button */}
-                        <button
+                        <motion.button
                             onClick={() => setPredictionView('past')}
-                            className={`group relative p-1.5 rounded-xl border-2 transition-all duration-300 transform ${
+                            className={`flex-1 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-300 flex items-center justify-center gap-2 ${
                                 predictionView === 'past'
-                                ? 'border-transparent bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-lg scale-105'
+                                ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105'
                                 : isDark
-                                ? 'border-gray-600 bg-gray-700 hover:bg-gray-600 hover:border-gray-500'
-                                : 'border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300'
+                                ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102'
+                                : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
                             }`}
-                            style={{ height: '4.5rem' }}
+                            whileTap={{ scale: predictionView === 'past' ? 1.05 : 0.98 }}
                             id="prediction-view-past-button"
                         >
-                            <div className="flex flex-col items-center text-center">
-                                <div className={`p-1 rounded-lg mb-0.5 transition-all ${
-                                    predictionView === 'past' ? 'bg-white/20' : isDark ? 'bg-gray-600 group-hover:bg-gray-500' : 'bg-gray-100 group-hover:bg-gray-200'
-                                }`}>
-                                    <Clock size={16} className={predictionView === 'past' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
-                                </div>
-                                <span className={`font-semibold text-xs leading-tight ${predictionView === 'past' ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                                    Past Orders
-                                </span>
-                                <span className={`text-[10px] mt-0.5 opacity-80 leading-tight ${predictionView === 'past' ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                                    Your full history
-                                </span>
-                            </div>
-                        </button>
+                            <Clock size={16} />
+                            <span>Past Orders</span>
+                        </motion.button>
                     </div>
 
-                    {/* Task 4: All/None Buttons */}
+                    {/* All/None Buttons */}
                     <div className={`flex rounded-lg overflow-hidden border shadow-sm ${isDark ? 'border-gray-600' : 'border-gray-300'} w-full`}>
                         <button
                             onClick={handleSelectAll}
@@ -472,78 +416,89 @@ const Panel2Content = ({
                 </>
             ) : (
                 <>
-                    {/* --- ORIGINAL DESKTOP LAYOUT --- */}
-                    <div className="flex-1 flex flex-col sm:flex-row justify-center items-center gap-4 order-3 sm:order-2 w-full sm:w-auto">
-                        <div className="flex items-center justify-center gap-3 w-full sm:w-auto max-w-sm">
-                          <div className="flex gap-2 sm:w-auto">
-                              <button
-                                  id="prediction-view-next-button"
-                                  onClick={() => setPredictionView('next')}
-                                  className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
-                                    predictionView === 'next' 
-                                      ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
-                                      : isDark 
-                                      ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
-                                      : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
-                                  }`}
-                              >
-                                  Next Shop
-                              </button>
-                              <button
-                                  id="prediction-view-past-button"
-                                  onClick={() => setPredictionView('past')}
-                                  className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
-                                    predictionView === 'past' 
-                                      ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
-                                      : isDark 
-                                      ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
-                                      : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
-                                  }`}
-                              >
-                                  Past Orders
-                              </button>
-                          </div>
+                    {/* --- ⭐️ MODIFIED DESKTOP LAYOUT (Desktop Task 1 & 2) --- */}
+                    <div className="flex flex-row justify-between items-center gap-4 w-full">
+                        
+                        {/* Left Spacer */}
+                        <div className="flex-1"></div> 
+                        
+                        {/* Center Group: Next/Past and Filter */}
+                        <div className="flex-shrink-0 flex flex-row items-center justify-center gap-4">
+                            {/* Next/Past Buttons */}
+                            <div className="flex gap-2 sm:w-auto">
+                                <button
+                                    id="prediction-view-next-button"
+                                    onClick={() => setPredictionView('next')}
+                                    className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
+                                      predictionView === 'next' 
+                                        ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
+                                        : isDark 
+                                        ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
+                                        : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
+                                    }`}
+                                >
+                                    Next Shop
+                                </button>
+                                <button
+                                    id="prediction-view-past-button"
+                                    onClick={() => setPredictionView('past')}
+                                    className={`whitespace-nowrap px-4 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
+                                      predictionView === 'past' 
+                                        ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' 
+                                        : isDark 
+                                        ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
+                                        : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102'
+                                    }`}
+                                >
+                                    Past Orders
+                                </button>
+                            </div>
+                            {/* Filter Dropdown */}
+                            <div className="flex items-center gap-2 w-full sm:w-auto">
+                                <label htmlFor="predicted-category-filter" className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+                                    Filter:
+                                </label>
+                                <select 
+                                    id="predicted-category-filter" 
+                                    value={filteredCategory} 
+                                    onChange={e => setFilteredCategory(e.target.value)} 
+                                    className={`px-3 py-2 border rounded-xl text-sm focus:ring-1 w-full max-w-xs transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500 focus:border-transparent' : 'bg-white border-gray-300 text-gray-700 focus:ring-blue-500 focus:border-transparent shadow-sm'}`}
+                                >
+                                    {predictedCategories?.map(cat => (
+                                        <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-2 w-full sm:w-auto max-w-sm">
-                            <label htmlFor="predicted-category-filter" className={`text-sm font-semibold whitespace-nowrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-                                Filter:
-                            </label>
-                            <select 
-                                id="predicted-category-filter" 
-                                value={filteredCategory} 
-                                onChange={e => setFilteredCategory(e.target.value)} 
-                                className={`px-3 py-2 border rounded-xl text-sm focus:ring-1 w-full max-w-xs transition-all duration-200 ${isDark ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500 focus:border-transparent' : 'bg-white border-gray-300 text-gray-700 focus:ring-blue-500 focus:border-transparent shadow-sm'}`}
-                            >
-                                {predictedCategories?.map(cat => (
-                                    <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
-                                ))}
-                            </select>
+
+                        {/* Right Group: All/None Buttons */}
+                        <div className="flex-1 flex justify-end">
+                            <div className={`flex rounded-lg overflow-hidden border shadow-sm ${isDark ? 'border-gray-600' : 'border-gray-300'} w-auto`}>
+                                <button
+                                    onClick={handleSelectAll}
+                                    disabled={predictionView === 'past'}
+                                    className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none border-r ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
+                                        predictionView !== 'past'
+                                            ? (isDark ? 'bg-gray-750 hover:bg-gray-700 text-blue-400 focus:ring-blue-500' : 'bg-white hover:bg-gray-50 text-blue-500 focus:ring-blue-400')
+                                            : (isDark ? `bg-gray-700 text-gray-500 cursor-not-allowed` : `bg-gray-100 text-gray-400 cursor-not-allowed`)
+                                    }`}
+                                >
+                                    <CheckSquare size={14} />
+                                    <span>All</span>
+                                </button>
+                                <button
+                                    onClick={handleSelectNone}
+                                    className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none ${
+                                        isDark
+                                            ? 'bg-gray-750 hover:bg-gray-700 text-red-400 focus:ring-red-500'
+                                            : 'bg-white hover:bg-gray-50 text-red-500 focus:ring-red-400'
+                                    }`}
+                                >
+                                    <XSquare size={14} />
+                                    <span>None</span>
+                                </button>
+                            </div>
                         </div>
-                    </div>
-                    <div className={`flex rounded-lg overflow-hidden border shadow-sm order-2 sm:order-3 ${isDark ? 'border-gray-600' : 'border-gray-300'} w-auto`}>
-                        <button
-                            onClick={handleSelectAll}
-                            disabled={predictionView === 'past'}
-                            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none border-r ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
-                                predictionView !== 'past'
-                                    ? (isDark ? 'bg-gray-750 hover:bg-gray-700 text-blue-400 focus:ring-blue-500' : 'bg-white hover:bg-gray-50 text-blue-500 focus:ring-blue-400')
-                                    : (isDark ? `bg-gray-700 text-gray-500 cursor-not-allowed` : `bg-gray-100 text-gray-400 cursor-not-allowed`)
-                            }`}
-                        >
-                            <CheckSquare size={14} />
-                            <span>All</span>
-                        </button>
-                        <button
-                            onClick={handleSelectNone}
-                            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors focus:z-10 focus:ring-1 focus:ring-offset-0 focus:outline-none ${
-                                isDark
-                                    ? 'bg-gray-750 hover:bg-gray-700 text-red-400 focus:ring-red-500'
-                                    : 'bg-white hover:bg-gray-50 text-red-500 focus:ring-red-400'
-                            }`}
-                        >
-                            <XSquare size={14} />
-                            <span>None</span>
-                        </button>
                     </div>
                 </>
             )}
@@ -552,7 +507,6 @@ const Panel2Content = ({
       
       {shopView === 'browse' && (
         <div className={`p-4 flex flex-col lg:flex-row flex-wrap items-center gap-4 ${isDark ? 'border-gray-700 bg-gray-800/50' : 'bg-gray-50/50'}`}>            
-            <BackButton />              
             <select 
               value={selectedDepartmentId ?? ""} 
               onChange={e => onShopCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
@@ -616,9 +570,7 @@ const Panel2Content = ({
       )}
 
       {shopView === 'specials' && (
-        // --- ⭐️ REBUILT "SPECIALS" PANEL ---
         <>
-            {/* --- NEW: Mobile Filter Cards --- */}
             {isMobile && (
                 <SpecialsFilterCards 
                     specialsFilter={specialsFilter as SpecialsFilterType}
@@ -628,7 +580,6 @@ const Panel2Content = ({
             )}
             
             <div className={`p-4 flex flex-col lg:flex-row flex-wrap items-center gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>              
-                <BackButton />
                 <select 
                   value={selectedSpecialsDepartmentId ?? ""} 
                   onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
@@ -681,7 +632,6 @@ const Panel2Content = ({
                 </div>
             </div>
             
-            {/* --- MODIFIED: Desktop Filter Cards --- */}
             {!isMobile && (
                 <SpecialsFilterCards 
                     specialsFilter={specialsFilter as SpecialsFilterType}
@@ -695,28 +645,23 @@ const Panel2Content = ({
   );
 };
 
-// --- Props Interface ---
+// ... (Props Interface remains unchanged) ...
 interface EnhancedControlsProps {
   mainView: MainView;
   onMainViewChange: (view: MainView) => void;
   shopView: ShopView;
   onShopViewChange: (view: ShopView) => void;
   cartItemCount: number;
-
   theme: "light" | "dark";
-  
-  // "Predicted" (For You) Props
   filteredCategory: string;
   setFilteredCategory: (category: string) => void;
   predictedCategories: string[];
-  predictedVendorFilter: "all" | "woolworths" | "coles" | null; // <-- Updated type
-  setPredictedVendorFilter: (vendor: "all" | "woolworths" | "coles" | null) => void; // <-- Updated type
+  predictedVendorFilter: "all" | "woolworths" | "coles" | null; 
+  setPredictedVendorFilter: (vendor: "all" | "woolworths" | "coles" | null) => void; 
   predictionView: 'next' | 'past';
   setPredictionView: (view: 'next' | 'past') => void;
   handleSelectAll: () => void;
   handleSelectNone: () => void;
-
-  // "Browse" Props
   shopVendor: Vendor;
   setShopVendor: (vendor: Vendor) => void;
   departments: any[];
@@ -731,12 +676,8 @@ interface EnhancedControlsProps {
   shopSearchQuery: string;
   onShopSearchQueryChange: (query: string) => void; 
   onCategorySelect: (suggestion: SearchSuggestion) => void;
-
-  // "Compare" Props
   comparisonStoreFilter: "all" | "woolworths" | "coles";
   setComparisonStoreFilter: (vendor: "all" | "woolworths" | "coles") => void;
-
-  // "Specials" Props
   specialsStore: Vendor;
   setSpecialsStore: (v: Vendor) => void;
   specialsFilter: SpecialsFilterType;
@@ -751,8 +692,6 @@ interface EnhancedControlsProps {
   onSpecialsSearchSubmit: (query: string) => void;
   specialsSearchQuery: string; 
   onSpecialsSearchQueryChange: (query: string) => void;
-
-  // Other/Shared Props
   specialsSubFilter: string;
   onSpecialsSubFilterChange: (filter: string) => void;
   pastOrderProductIds: Set<string>;
@@ -763,8 +702,6 @@ interface EnhancedControlsProps {
   extensionInstalled: boolean;
   onShowInstallPrompt: () => void;
   onShowTutorial: (view: MainView | ShopView) => void;
-
-  // Analysis Props
   compareView: "price" | "recommendations";
   setCompareView: (view: "price" | "recommendations") => void;
   analysis: AnalyzeResponse | null;
@@ -799,6 +736,89 @@ const AxisSelector = ({ isDark, selectedAxes, toggleAxis }: {
     </div>
   </div>
 );
+
+// ... (ShopNavHeader component) ...
+const ShopNavHeader = ({
+  isDark,
+  shopView,
+  onShopViewChange,
+  onBack,
+  predictedVendorFilter,
+  shopVendor,
+  specialsStore,
+}: {
+  isDark: boolean;
+  shopView: ShopView;
+  onShopViewChange: (view: ShopView) => void;
+  onBack: () => void;
+  predictedVendorFilter: "all" | "woolworths" | "coles" | null;
+  shopVendor: Vendor;
+  specialsStore: Vendor;
+}) => {
+
+  // Helper to get the correct icon for the "Change Store" button
+  const getBackIcon = () => {
+    let vendor: string | null = "all";
+    if (shopView === 'browse') vendor = shopVendor;
+    if (shopView === 'specials') vendor = specialsStore;
+    if (shopView === 'predicted') vendor = predictedVendorFilter;
+
+    if (vendor === 'woolworths') return <Image src={WoolLogo} alt="Woolworths" width={20} height={20} className="rounded-sm" />;
+    if (vendor === 'coles') return <Image src={ColesLogo} alt="Coles" width={20} height={20} className="rounded-sm" />;
+    return <ShoppingBag size={18} className={`${isDark ? 'text-gray-400' : 'text-gray-500'}`} />; 
+  };
+
+  const shopSubNavCards = [
+     { id: "predicted" as ShopView, title: "For You", icon: TrendingUp, color: "blue" },
+     { id: "browse" as ShopView, title: "Browse Stores", icon: Search, color: "emerald" },
+     { id: "specials" as ShopView, title: "All Specials", icon: Sparkles, color: "orange" }
+  ];
+
+  return (
+    <div className={`flex flex-col sm:flex-row sm:items-center gap-2 p-3 lg:p-4 border-b ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
+      {/* Back Button */}
+      <button
+        onClick={onBack}
+        className={`flex-shrink-0 flex items-center self-start sm:self-auto gap-2 text-sm font-medium rounded-lg px-3 py-2 transition-colors ${isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'}`}
+      >
+        <ChevronLeft size={18} />
+        {getBackIcon()}
+        {/* --- ⭐️ MODIFIED: (Mobile Task 1) Show text on all sizes --- */}
+        <span className="font-semibold whitespace-nowrap text-xs sm:text-sm">Change Store</span>
+      </button>
+
+      {/* Spacer */}
+      <div className={`flex-shrink-0 w-px h-6 mx-1 hidden sm:block ${isDark ? 'bg-gray-600' : 'bg-gray-300'}`}></div>
+
+      {/* Shop View Tabs */}
+      <div className="flex flex-row justify-center gap-2 flex-1 w-full">
+        {shopSubNavCards.map(card => {
+          const isActive = shopView === card.id;
+          const activeClasses = 
+            card.color === 'blue' ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' :
+            card.color === 'emerald' ? 'bg-gradient-to-br from-emerald-500 to-green-500 text-white shadow-md scale-105' :
+            'bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-md scale-105';                   
+          const inactiveClasses = isDark 
+            ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
+            : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102';                   
+          return (
+            <motion.button
+              key={card.id}
+              id={`tour-tab-${card.id}`}
+              onClick={() => onShopViewChange(card.id)}
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-300 flex items-center justify-center gap-2 ${isActive ? activeClasses : inactiveClasses}`}
+              whileTap={{ scale: isActive ? 1.05 : 0.98 }}
+            >
+              <card.icon size={16} />
+              <span>{card.title}</span>
+            </motion.button>
+          )
+        })}
+      </div>
+    </div>
+  );
+};
+
 
 // --- Main EnhancedControls Component ---
 export default function EnhancedControls({
@@ -840,22 +860,9 @@ export default function EnhancedControls({
   const isDark = theme === 'dark';
   const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
   
-  // --- FIX 1: Add the "illusion" state ---
   const [isForcingChoice, setIsForcingChoice] = useState(false);
 
-  const shouldShowFilterPanel = () => {
-    if (mainView === 'shop') {
-      if (shopView === 'predicted') {
-        return predictedVendorFilter !== null; // <-- Use null check
-      }
-      if (shopView === 'browse' || shopView === 'specials') {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const [showFilterPanel, setShowFilterPanel] = useState(shouldShowFilterPanel);
+  const [showFilterPanel, setShowFilterPanel] = useState(true);
   
   const isShowingSpecials = selectedDepartmentId === -1 && shopView === 'browse';
 
@@ -864,16 +871,8 @@ export default function EnhancedControls({
     checkSize();
     window.addEventListener('resize', checkSize);
     return () => window.removeEventListener('resize', checkSize);
-  }, [isMobileApp]); // <-- Corrected dependency
+  }, [isMobileApp]); 
 
-  useEffect(() => {
-    // When view changes, if we're not landing on Panel 2, reset the "illusion"
-    const shouldShow = shouldShowFilterPanel();
-    setShowFilterPanel(shouldShow);
-    if (!shouldShow) {
-      setIsForcingChoice(false);
-    }
-  }, [mainView, shopView, predictedVendorFilter]);
 
 
   const isMobile = isMobileApp || isMobileSize;
@@ -921,6 +920,30 @@ export default function EnhancedControls({
     }
   ];
 
+  // This is the "Back" button handler
+  const handleBackToStoreSelect = () => {
+    setIsForcingChoice(true);
+    setShowFilterPanel(false);
+    // When going back, if in 'predicted' view, reset the vendor
+    if (shopView === 'predicted') {
+      setPredictedVendorFilter(null);
+    }
+  };
+  
+const handleMainViewChange = (view: MainView) => {
+    onMainViewChange(view);
+    // When switching main tabs, always ensure we return to the filter panel (Panel 2)
+    if (view === 'shop') {
+        setShowFilterPanel(true); 
+        setIsForcingChoice(false);
+    }
+  };
+  
+const handleShopViewChange = (view: ShopView) => {
+    onShopViewChange(view);
+  };
+
+
   return (
     <div className="relative">
       
@@ -936,7 +959,7 @@ export default function EnhancedControls({
                 <motion.button
                   id={`tour-tab-${card.id}`}
                   key={card.id}
-                  onClick={() => onMainViewChange(card.id)}
+                  onClick={() => handleMainViewChange(card.id)} // ⭐️ Use new handler
                   disabled={isDisabled}
                   title={isDisabled ? "Add items to your cart to use Compare" : ""}
                   initial={{ opacity: 0, y: 20 }}
@@ -956,9 +979,7 @@ export default function EnhancedControls({
                     </div>
                   )}
                   
-                  {/* --- ⭐️ TASK 1: REDUCED PADDING --- */}
                   <div className={`relative p-2 sm:p-4 flex flex-row items-center text-left`}>
-                    {/* --- ⭐️ TASK 1: REDUCED MARGIN, PADDING, & ICON SIZE --- */}
                     <div className="relative mr-2 sm:mr-3 flex-shrink-0">
                       <div className={`p-1.5 sm:p-2 rounded-lg transition-all duration-300 ${
                         isActive
@@ -977,7 +998,6 @@ export default function EnhancedControls({
                     </div>
                     
                     <div className="flex-1 min-w-0">
-                      {/* --- ⭐️ TASK 1: REDUCED TEXT SIZE ON MOBILE --- */}
                       <h3 className={`font-semibold mb-1 transition-all duration-300 ${
                         isMobile ? 'text-base' : 'text-sm lg:text-base'
                       } ${
@@ -1015,296 +1035,233 @@ export default function EnhancedControls({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            {/* --- Shop Sub-Navigation (For You, Browse, Specials) --- */}
+            {/* --- REFACTORED SHOP CONTROLS --- */}
             {mainView === 'shop' && (
-              <div className={`p-3 lg:p-4 border-b ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>        
-                <div className="flex flex-row justify-center gap-2">       
-                    {shopSubNavCards.map(card => {
-                      const isActive = shopView === card.id;
-                      const activeClasses = 
-                        card.color === 'blue' ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md scale-105' :
-                        card.color === 'emerald' ? 'bg-gradient-to-br from-emerald-500 to-green-500 text-white shadow-md scale-105' :
-                        'bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-md scale-105';                   
-                        const inactiveClasses = isDark 
-                        ? 'bg-gradient-to-br from-gray-700 to-gray-600 text-gray-300 shadow-sm hover:scale-102' 
-                        : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 shadow-sm hover:scale-102';                   
-                      return (
-                        <motion.button
-                          key={card.id}
-                          id={`tour-tab-${card.id}`}
-                          onClick={() => onShopViewChange(card.id)}
-                          className={`flex-1 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-300 flex items-center justify-center gap-2 ${isActive ? activeClasses : inactiveClasses}`}
-                          whileTap={{ scale: isActive ? 1.05 : 0.98 }}
-                        >
-                          <card.icon size={16} />
-                          <span>{card.title}</span>
-                        </motion.button>
-                      )
-                    })}
+              <>
+                {/* --- ROW 1: Animated Header (Store Select OR Nav) --- */}
+                <div className="relative overflow-hidden">
+                  <AnimatePresence initial={false} mode="wait">
+                    
+                    {/* --- STATE A: Store Selection --- */}
+                    {!showFilterPanel && (
+                      <motion.div
+                        key="panel1-store-select"
+                        initial={{ opacity: 0, x: -30 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -30 }}
+                        transition={{ duration: 0.2, ease: "easeInOut" }}
+                      >
+                        {/* --- "Predicted" or "Browse" Store Chooser --- */}
+{shopView === 'specials' ? (
+                      <DesktopSpecialsSection 
+                        specialsStore={specialsStore} 
+                        setSpecialsStore={(v) => {
+                          setSpecialsStore(v);
+                          setShowFilterPanel(true); // This triggers the animation
+                        }} 
+                        specialsFilter={specialsFilter} 
+                        setSpecialsFilter={setSpecialsFilter} 
+                        isDark={isDark}
+                        onStartWoolworthsSync={onStartWoolworthsSync}
+                        onStartColesSync={onStartColesSync}
+                        extensionInstalled={extensionInstalled}
+                        onShowInstallPrompt={onShowInstallPrompt}
+                        isForcingChoice={isForcingChoice}
+                        setIsForcingChoice={setIsForcingChoice}
+                      /> 
+                    ) : (
+                      // Default to this for 'predicted', 'browse', or initial/undefined load
+                      <DesktopContextHeader
+                        currentViewMode={shopView} // Pass the dynamic shopView
+                        isDarkTheme={isDark} 
+                        predictedVendorFilter={predictedVendorFilter} 
+                        setPredictedVendorFilter={setPredictedVendorFilter} 
+                        shopVendor={shopVendor} 
+                        setShopVendor={setShopVendor}
+                        handleSelectAll={handleSelectAll}
+                        handleSelectNone={handleSelectNone} 
+                        predictionView={predictionView}
+                        onStartColesSync={onStartColesSync} 
+                        onStartWoolworthsSync={onStartWoolworthsSync}
+                        extensionInstalled={extensionInstalled}
+                        onShowInstallPrompt={onShowInstallPrompt}
+                        onStoreSelect={() => setShowFilterPanel(true)} // This triggers the animation
+                        isMobile={isMobile}
+                        isForcingChoice={isForcingChoice}
+                        setIsForcingChoice={setIsForcingChoice}
+                        comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} 
+                      />
+                    )}
+                      </motion.div>
+                    )} 
+
+                    {/* --- STATE B: Navigation Header --- */}
+                    {showFilterPanel && (
+                      <motion.div
+                        key="panel2-navigation"
+                        initial={{ opacity: 0, x: 30 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: 30 }}
+                        transition={{ duration: 0.2, ease: "easeInOut" }}
+                      >
+                        <ShopNavHeader
+                          isDark={isDark}
+                          shopView={shopView}
+                          onShopViewChange={handleShopViewChange} // ⭐️ Use new handler
+                          onBack={handleBackToStoreSelect} // This is the new back handler
+                          predictedVendorFilter={predictedVendorFilter}
+                          shopVendor={shopVendor}
+                          specialsStore={specialsStore}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+                
+                {/* --- ROW 2: Persistent Filter Content --- */}
+                <Panel2Content
+                  shopView={shopView}
+                  isDark={isDark}
+                  shopVendor={shopVendor}
+                  specialsStore={specialsStore}
+                  predictedVendorFilter={predictedVendorFilter}
+                  filteredCategory={filteredCategory}
+                  setFilteredCategory={setFilteredCategory}
+                  predictedCategories={predictedCategories}
+                  predictionView={predictionView}
+                  setPredictionView={setPredictionView}
+                  handleSelectAll={handleSelectAll}
+                  handleSelectNone={handleSelectNone}
+                  departments={departments}
+                  categories={categories}
+                  subCategories={subCategories}
+                  selectedDepartmentId={selectedDepartmentId}
+                  selectedCategoryId={selectedCategoryId}
+                  selectedSubCategoryId={selectedSubCategoryId}
+                  onShopCategoryChange={onShopCategoryChange}
+                  onSearchSubmit={onSearchSubmit}
+                  activeShopCategoryId={activeShopCategoryId}
+                  shopSearchQuery={shopSearchQuery}
+                  onShopSearchQueryChange={onShopSearchQueryChange}
+                  onCategorySelect={onCategorySelect}
+                  isShowingSpecials={isShowingSpecials}
+                  specialsSubFilter={specialsSubFilter}
+                  onSpecialsSubFilterChange={onSpecialsSubFilterChange}
+                  setSpecialsStore={setSpecialsStore}
+                  specialsFilter={specialsFilter}
+                  setSpecialsFilter={setSpecialsFilter}
+                  specialsDepartments={specialsDepartments}
+                  specialsCategories={specialsCategories}
+                  specialsSubCategories={specialsSubCategories}
+                  selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
+                  selectedSpecialsCategoryId={selectedSpecialsCategoryId}
+                  selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
+                  onSpecialsCategoryChange={onSpecialsCategoryChange}
+                  onSpecialsSearchSubmit={onSpecialsSearchSubmit}
+                  specialsSearchQuery={specialsSearchQuery}
+                  onSpecialsSearchQueryChange={onSpecialsSearchQueryChange}
+                  onStartWoolworthsSync={onStartWoolworthsSync}
+                  onStartColesSync={onStartColesSync}
+                  extensionInstalled={extensionInstalled}
+                  onShowInstallPrompt={onShowInstallPrompt}
+                  theme={theme}
+                  isMobile={isMobile}
+                />
+              </>
+            )}
+            
+            {/* --- "Compare" Panel (Unchanged) --- */}
+            {mainView === 'compare' && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                
+                <div className={`p-3 lg:p-4 border-b ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
+                  <div className={`flex p-1 rounded-lg border w-full md:w-auto max-w-md mx-auto ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
+                    <button
+                      onClick={() => setCompareView('price')}
+                      className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'price' ? (isDark ? 'bg-purple-600 text-white shadow' : 'bg-purple-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
+                    >
+                      <BarChartIcon size={16} />
+                      Price Comparison
+                    </button>
+                    <button
+                      id="tour-smart-recs-button"
+                      onClick={() => setCompareView('recommendations')}
+                      className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'recommendations' ? (isDark ? 'bg-indigo-600 text-white shadow' : 'bg-indigo-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
+                    >
+                      <Sparkles size={16} />
+                      Smart Recommendations
+                    </button>
                   </div>
                 </div>
-            )}
 
-            {/* --- This div wraps the sliding panels --- */}
-            <div className="relative overflow-visible flex w-full">
-              <AnimatePresence initial={false}>
-                
-                {/* --- PANEL 1: The "Shop At" Headers / Compare Controls --- */}
-                {!showFilterPanel && (
-                  <motion.div
-                    key="panel1"
-                    initial={{ x: "-100%" }}
-                    animate={{ x: 0 }}
-                    exit={{ x: "-100%" }}
-                    transition={{ duration: 0.3, ease: "easeInOut" }}
-                    className="w-full flex-shrink-0"
-                  >
-                    {/* --- "Predicted" (For You) Panel 1 --- */}
-                    {mainView === 'shop' && shopView === 'predicted' && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <DesktopContextHeader
-                          currentViewMode="predicted"
-                          isDarkTheme={isDark} 
-                          predictedVendorFilter={predictedVendorFilter} 
-                          setPredictedVendorFilter={setPredictedVendorFilter} 
-                          handleSelectAll={handleSelectAll}
-                          handleSelectNone={handleSelectNone} 
-                          predictionView={predictionView}
-                          onStartColesSync={onStartColesSync} 
-                          onStartWoolworthsSync={onStartWoolworthsSync}
-                          extensionInstalled={extensionInstalled}
-                          onShowInstallPrompt={onShowInstallPrompt}
-                          onStoreSelect={() => setShowFilterPanel(true)}
-                          isMobile={isMobile}
-                          // --- FIX: Pass illusion props ---
-                          isForcingChoice={isForcingChoice}
-                          setIsForcingChoice={setIsForcingChoice}
-                          // Dummy props
-                          shopVendor={shopVendor} setShopVendor={setShopVendor} 
-                          comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} 
-                        />
-                      </motion.div>
-                    )}
-
-                    {/* --- "Browse" Panel 1 --- */}
-                    {mainView === 'shop' && shopView === 'browse' && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <DesktopContextHeader 
-                          currentViewMode="browse"
-                          isDarkTheme={isDark} 
-                          shopVendor={shopVendor} 
-                          setShopVendor={setShopVendor}
-                          onStartColesSync={onStartColesSync} 
-                          onStartWoolworthsSync={onStartWoolworthsSync}
-                          extensionInstalled={extensionInstalled}
-                          onShowInstallPrompt={onShowInstallPrompt}
-                          onStoreSelect={() => setShowFilterPanel(true)}
-                          isMobile={isMobile}
-                          // --- FIX: Pass illusion props ---
-                          isForcingChoice={isForcingChoice}
-                          setIsForcingChoice={setIsForcingChoice}
-                          // Dummy props
-                          predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} 
-                          handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} predictionView={predictionView}
-                          comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} 
-                        />
-                      </motion.div>
-                    )}
-
-                    {/* --- "Specials" Panel 1 --- */}
-                    {mainView === 'shop' && shopView === 'specials' && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <DesktopSpecialsSection 
-                          specialsStore={specialsStore} 
-                          setSpecialsStore={(v) => {
-                            setSpecialsStore(v);
-                            setShowFilterPanel(true);
-                          }} 
-                          specialsFilter={specialsFilter} 
-                          setSpecialsFilter={setSpecialsFilter} 
-                          isDark={isDark}
-                          onStartWoolworthsSync={onStartWoolworthsSync}
-                          onStartColesSync={onStartColesSync}
-                          extensionInstalled={extensionInstalled}
-                          onShowInstallPrompt={onShowInstallPrompt}
-                          // --- FIX: Pass illusion props ---
-                          isForcingChoice={isForcingChoice}
-                          setIsForcingChoice={setIsForcingChoice}
-                        /> 
-                      </motion.div>
-                    )}
-                    
-                    {/* --- "Compare" Panel 1 --- */}
-                    {mainView === 'compare' && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        
-                        <div className={`p-3 lg:p-4 border-b ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
-                          <div className={`flex p-1 rounded-lg border w-full md:w-auto max-w-md mx-auto ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
-                            <button
-                              onClick={() => setCompareView('price')}
-                              className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'price' ? (isDark ? 'bg-purple-600 text-white shadow' : 'bg-purple-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
-                            >
-                              <BarChartIcon size={16} />
-                              Price Comparison
-                            </button>
-                            <button
-                              id="tour-smart-recs-button"
-                              onClick={() => setCompareView('recommendations')}
-                              className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'recommendations' ? (isDark ? 'bg-indigo-600 text-white shadow' : 'bg-indigo-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
-                            >
-                              <Sparkles size={16} />
-                              Smart Recommendations
-                            </button>
-                          </div>
-                        </div>
-
-                        {compareView === 'price' && (
-                          <DesktopContextHeader 
-                            currentViewMode="compare"
-                            isDarkTheme={isDark} 
-                            comparisonStoreFilter={comparisonStoreFilter} 
-                            setComparisonStoreFilter={setComparisonStoreFilter}
-                            onStartColesSync={onStartColesSync} 
-                            onStartWoolworthsSync={onStartWoolworthsSync}
-                            extensionInstalled={extensionInstalled}
-                            onShowInstallPrompt={onShowInstallPrompt}
-                            isMobile={isMobile}
-                            // --- FIX: Pass illusion props (even if unused, good for consistency) ---
-                            isForcingChoice={isForcingChoice}
-                            setIsForcingChoice={setIsForcingChoice}
-                            // Dummy props
-                            predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} 
-                            handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} predictionView={predictionView}
-                            shopVendor={shopVendor} setShopVendor={setShopVendor} 
-                          />
-                        )}
-
-                        {compareView === 'recommendations' && (
-                <div className={`p-4 border-b ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
-                            {isTrialUser && (
-                              <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-3">
-                                  <p>
-                                      You have <span className={`font-bold ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left (resets daily).
-                                  </p>
-                                  <button onClick={onShowUpgradePopup} className={`font-semibold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} hover:underline ml-4 flex-shrink-0`}>
-                                      Go Premium
-                                  </button>
-                              </div>
-                            )}
-                            <AnimatePresence>
-                              {isAnalysisOptionsVisible && (
-                                <motion.div
-                                  key="axis-selector"
-                                  initial={{ opacity: 0, height: 0 }}
-                                  animate={{ opacity: 1, height: 'auto' }}
-                                  exit={{ opacity: 0, height: 0 }}
-                                  className="overflow-hidden mb-4"
-                                >
-                                  <AxisSelector 
-                                    isDark={isDark}
-                                    selectedAxes={selectedAxes}
-                                    toggleAxis={toggleAxis}
-                                  />
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                            <div className="flex items-center gap-2">
-                              <button 
-                                onClick={handleAnalyze} 
-                                disabled={cartItemCount === 0 || analysisLoading} 
-                                className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                              >
-                                {analysisLoading ? <><RefreshCw size={18} className="animate-spin" />Analyzing...</> : (analysis ? <><Sparkles size={18} />Re-analyze</> : <><Sparkles size={18} />Get Smart Recommendations</>)}
-                              </button>
-                              <button
-                                onClick={() => setIsAnalysisOptionsVisible(p => !p)}
-                                className={`flex-shrink-0 p-3 rounded-xl transition-colors ${isAnalysisOptionsVisible ? (isDark ? 'bg-indigo-900/50 text-indigo-300' : 'bg-indigo-100 text-indigo-600') : (isDark ? 'bg-gray-700 text-gray-400 hover:bg-gray-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200')}`}
-                                title="Analysis Options"
-                              >
-                                <Settings size={20} />
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </motion.div>
-                    )}      
-                  </motion.div> 
-                )} 
-
-                {/* --- PANEL 2: The Filters & Search --- */}
-                {showFilterPanel && mainView === 'shop' && (
-                  <motion.div
-                    key="panel2"
-                    initial={{ x: "100%" }}
-                    animate={{ x: 0 }}
-                    exit={{ x: "100%" }}
-                    transition={{ duration: 0.3, ease: "easeInOut" }}
-                    className="w-full flex-shrink-0"
-                  >
-                    <Panel2Content
-                      shopView={shopView}
-                      isDark={isDark}
-                      // --- FIX: Update onBack to trigger the illusion ---
-                      onBack={() => {
-                        setIsForcingChoice(true);
-                        setShowFilterPanel(false);
-                      }}
-                      shopVendor={shopVendor}
-                      specialsStore={specialsStore}
-                      predictedVendorFilter={predictedVendorFilter}
-                      
-                      // ... (all other props for Panel2Content)
-                      
-                      filteredCategory={filteredCategory}
-                      setFilteredCategory={setFilteredCategory}
-                      predictedCategories={predictedCategories}
-                      predictionView={predictionView}
-                      setPredictionView={setPredictionView}
-                      handleSelectAll={handleSelectAll}
-                      handleSelectNone={handleSelectNone}
-                      departments={departments}
-                      categories={categories}
-                      subCategories={subCategories}
-                      selectedDepartmentId={selectedDepartmentId}
-                      selectedCategoryId={selectedCategoryId}
-                      selectedSubCategoryId={selectedSubCategoryId}
-                      onShopCategoryChange={onShopCategoryChange}
-                      onSearchSubmit={onSearchSubmit}
-                      activeShopCategoryId={activeShopCategoryId}
-                      shopSearchQuery={shopSearchQuery}
-                      onShopSearchQueryChange={onShopSearchQueryChange}
-      
-                      onCategorySelect={onCategorySelect}
-                      isShowingSpecials={isShowingSpecials}
-                      specialsSubFilter={specialsSubFilter}
-                      onSpecialsSubFilterChange={onSpecialsSubFilterChange}
-                      setSpecialsStore={setSpecialsStore}
-                      specialsFilter={specialsFilter}
-                      setSpecialsFilter={setSpecialsFilter}
-                      specialsDepartments={specialsDepartments}
-                      specialsCategories={specialsCategories}
-                      specialsSubCategories={specialsSubCategories}
-                      selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
-                      selectedSpecialsCategoryId={selectedSpecialsCategoryId}
-                      selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
-                      onSpecialsCategoryChange={onSpecialsCategoryChange}
-                      onSpecialsSearchSubmit={onSpecialsSearchSubmit}
-                      specialsSearchQuery={specialsSearchQuery}
-                      onSpecialsSearchQueryChange={onSpecialsSearchQueryChange}
-                      onStartWoolworthsSync={onStartWoolworthsSync}
-                      onStartColesSync={onStartColesSync}
-                      extensionInstalled={extensionInstalled}
-                      onShowInstallPrompt={onShowInstallPrompt}
-                      theme={theme}
-                      // ⭐️ PASSING THE isMobile PROP
-                      isMobile={isMobile}
-                    />
-                  </motion.div>
+                {compareView === 'price' && (
+                  <DesktopContextHeader 
+                    currentViewMode="compare"
+                    isDarkTheme={isDark} 
+                    comparisonStoreFilter={comparisonStoreFilter} 
+                    setComparisonStoreFilter={setComparisonStoreFilter}
+                    onStartColesSync={onStartColesSync} 
+                    onStartWoolworthsSync={onStartWoolworthsSync}
+                    extensionInstalled={extensionInstalled}
+                    onShowInstallPrompt={onShowInstallPrompt}
+                    isMobile={isMobile}
+                    isForcingChoice={isForcingChoice}
+                    setIsForcingChoice={setIsForcingChoice}
+                    predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} 
+                    handleSelectAll={handleSelectAll} handleSelectNone={handleSelectNone} predictionView={predictionView}
+                    shopVendor={shopVendor} setShopVendor={setShopVendor} 
+                  />
                 )}
-                {/* --- END OF PANEL 2 --- */}
 
-              </AnimatePresence>
-            </div>
+                {compareView === 'recommendations' && (
+                  <div className={`p-4 border-b ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
+                    {isTrialUser && (
+                      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-3">
+                          <p>
+                              You have <span className={`font-bold ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>{recommendationCredits} Smart credit{recommendationCredits !== 1 ? 's' : ''}</span> left (resets daily).
+                          </p>
+                          <button onClick={onShowUpgradePopup} className={`font-semibold ${isDark ? 'text-indigo-400' : 'text-indigo-600'} hover:underline ml-4 flex-shrink-0`}>
+                              Go Premium
+                          </button>
+                      </div>
+                    )}
+                    <AnimatePresence>
+                      {isAnalysisOptionsVisible && (
+                        <motion.div
+                          key="axis-selector"
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="overflow-hidden mb-4"
+                        >
+                          <AxisSelector 
+                            isDark={isDark}
+                            selectedAxes={selectedAxes}
+                            toggleAxis={toggleAxis}
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                    <div className="flex items-center gap-2">
+                      <button 
+                        onClick={handleAnalyze} 
+                        disabled={cartItemCount === 0 || analysisLoading} 
+                        className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      >
+                        {analysisLoading ? <><RefreshCw size={18} className="animate-spin" />Analyzing...</> : (analysis ? <><Sparkles size={18} />Re-analyze</> : <><Sparkles size={18} />Get Smart Recommendations</>)}
+                      </button>
+                      <button
+                        onClick={() => setIsAnalysisOptionsVisible(p => !p)}
+                        className={`flex-shrink-0 p-3 rounded-xl transition-colors ${isAnalysisOptionsVisible ? (isDark ? 'bg-indigo-900/50 text-indigo-300' : 'bg-indigo-100 text-indigo-600') : (isDark ? 'bg-gray-700 text-gray-400 hover:bg-gray-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200')}`}
+                        title="Analysis Options"
+                      >
+                        <Settings size={20} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}      
           </motion.div>
         )}
       </AnimatePresence>

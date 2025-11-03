@@ -706,6 +706,7 @@ const handleTourComplete = useCallback(async () => {
 const hasFetchedGroceries = useRef(false);
 
 
+
 useEffect(() => {
   // This now correctly uses the context
   if (!userId || !onboardingCompleteFromContext) {
@@ -1244,22 +1245,30 @@ const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
 
   const isPastOrdersView = shopView === 'predicted' && predictionView === 'past'; // <-- UPDATED
 
-  const filteredPredictedItems = useMemo(() => {
-    // UPDATED: Check mainView and shopView
+const filteredPredictedItems = useMemo(() => {
     if (mainView !== 'shop' || shopView !== 'predicted') return [];
-    
-    // ... (rest of the logic is unchanged) ...
-    const currentData = isPastOrdersView ? orderedGroceries : groceries; 
-    let sourceItems: GroceryItem[] = [];
+
+    // 1. Use the *already de-duplicated* flat list as the source
+    const sourceItems = isPastOrdersView ? orderedItemsFlat : predictedItemsFlat;
+
+    let itemsToDisplay: GroceryItem[] = [];
+
+    // 2. Filter by category *from the flat list*
     if (filteredCategory === "All") {
-        const itemsToUse = isPastOrdersView ? orderedGroceries : groceries;
-        sourceItems = Object.values(itemsToUse).flat().filter(Boolean);
+        itemsToDisplay = sourceItems;
     } else {
-        sourceItems = currentData[filteredCategory] || [];
+        itemsToDisplay = sourceItems.filter(item => item.category === filteredCategory);
     }
+    
+    // 3. Filter by vendor
+    if (predictedVendorFilter !== 'all') {
+      itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
+    }
+
+    // 4. Apply 'past orders' name-uniqueness logic (if needed)
     if (isPastOrdersView) {
       const seenNames = new Set<string>();
-      sourceItems = sourceItems.filter(item => {
+      itemsToDisplay = itemsToDisplay.filter(item => {
         if (seenNames.has(item.item_name)) {
           return false;
         }
@@ -1267,22 +1276,19 @@ const orderedItemsFlat = useFlattenAndDedupeById(orderedGroceries);
         return true;
       });
     }
-    let itemsToDisplay = sourceItems;
-    if (predictedVendorFilter !== 'all') {
-      itemsToDisplay = itemsToDisplay.filter(i => predictedVendorFilter === 'woolworths' ? !!i.woolworths_product_id : !!i.coles_product_id);
-    }
+
+    // 5. Final filter for valid items (already done by useFlattenAndDedupeById, but good for safety)
     return itemsToDisplay.filter(i => typeof i.id === 'number' && (i.price ?? 0) > 0);
+
   }, [
-      mainView, // <-- NEW dependency
-      shopView, // <-- NEW dependency
+      mainView, 
+      shopView, 
       filteredCategory, 
       predictedVendorFilter, 
-      groceries, 
-      orderedGroceries, 
       isPastOrdersView, 
-      predictionView 
+      predictedItemsFlat, // <-- Changed from groceries
+      orderedItemsFlat    // <-- Changed from orderedGroceries
   ]);
-  
   const handleSelectAll = useCallback(() => {
     const itemsToSelect = filteredPredictedItems;
     const newSelectedItems = itemsToSelect.reduce((acc, item) => {

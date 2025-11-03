@@ -83,12 +83,33 @@ interface ShoppingListTabProps {
 // =================================================================
 // ADD PROMPT MODAL (NEW COMPONENT)
 // =================================================================
-function AddPromptModal({ isOpen, onClose, onGenerate, preferredStore, setPreferredStore }) { 
+function AddPromptModal({ 
+  isOpen, 
+  onClose, 
+  onGenerate, 
+  initialPreferredStore 
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onGenerate: (prompt: string, generationMode: 'preference' | 'prompt_only', store: 'woolworths' | 'coles') => void;
+  initialPreferredStore: 'woolworths' | 'coles';
+}) { 
     const [prompt, setPrompt] = useState("");
     const [generationMode, setGenerationMode] = useState<'preference' | 'prompt_only'>('preference');
+    
+    // --- ⭐️ FIX 1: Give the modal its OWN state for the store ---
+    const [preferredStore, setPreferredStore] = useState(initialPreferredStore);
+    
+    // Syncs the modal's store state with the app's state when it opens
+    useEffect(() => {
+        if (isOpen) {
+            setPreferredStore(initialPreferredStore);
+        }
+    }, [isOpen, initialPreferredStore]);
 
     const handleSubmit = () => {
-            onGenerate(prompt, generationMode); 
+            // --- ⭐️ FIX 1: Pass the modal's internal store state out ---
+            onGenerate(prompt, generationMode, preferredStore); 
             setPrompt("");
             setGenerationMode('preference'); 
             onClose();
@@ -101,14 +122,14 @@ function AddPromptModal({ isOpen, onClose, onGenerate, preferredStore, setPrefer
                     initial={{ opacity: 0 }} 
                     animate={{ opacity: 1 }} 
                     exit={{ opacity: 0 }} 
-                    className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" 
+                    className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex justify-center p-4 sm:items-center items-start" 
                     onClick={onClose}
                 >
                     <motion.div 
                         initial={{ scale: 0.9, y: 20 }} 
                         animate={{ scale: 1, y: 0 }} 
                         exit={{ scale: 0.9, y: 20 }} 
-                        className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 text-gray-800" 
+                        className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 text-gray-800 overflow-y-auto max-h-[90vh]" 
                         onClick={(e) => e.stopPropagation()}
                     >
                         <h2 className="text-xl font-bold mb-2">Add a Prompt</h2>
@@ -117,7 +138,6 @@ function AddPromptModal({ isOpen, onClose, onGenerate, preferredStore, setPrefer
                             (e.g., "a high-protein chicken dish", "something quick with salmon and rice").
                         </p>
                         
-                        {/* --- NEW STORE SELECTOR --- */}
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-gray-700 mb-2">Choose Store</label>
                             <p className="text-gray-500 text-xs mb-3">
@@ -142,7 +162,6 @@ function AddPromptModal({ isOpen, onClose, onGenerate, preferredStore, setPrefer
                                 </button>
                             </div>
                         </div>
-                        {/* --- END NEW STORE SELECTOR --- */}
 
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-gray-700 mb-2">Generation Mode</label>
@@ -194,13 +213,12 @@ function AddPromptModal({ isOpen, onClose, onGenerate, preferredStore, setPrefer
         </AnimatePresence>
     );
 }
-
 // FILE: PantryAndMealPlanner.tsx
 
 // =================================================================
 // MAIN MEAL PLAN TAB (MODIFIED)
 // =================================================================
-function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal, setShowUpgradePopup, isGenerateModalOpen, setIsGenerateModalOpen, onClearPlan, preferredStore, setPreferredStore }) {    
+function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, mealRatings, setMealRatings, onPlanUpdate, userProfile, pantryItems, currentDayIndex, setCurrentDayIndex, onOpenGoalsModal, setShowUpgradePopup, isGenerateModalOpen, setIsGenerateModalOpen, onClearPlan, preferredStore }) {    
     const [cookingModeMeal, setCookingModeMeal] = useState<Meal | null>(null);
     const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
     const { isTrialUser, mealPlannerCredits, decrementMealCredits } = useCredits();
@@ -250,7 +268,7 @@ function MealPlanTab({ isMobileApp, userId, session, mealPlan, setMealPlan, meal
     };
 
     // --- UPDATED handleGenerateOrSwapMeal signature and body ---
-    const handleGenerateOrSwapMeal = useCallback(async (originalMeal, mealType, date, dayIndex, mode, customPrompt = "") => {
+    const handleGenerateOrSwapMeal = useCallback(async (originalMeal, mealType, date, dayIndex, mode, customPrompt = "", store) => {
             if (isTrialUser && mealPlannerCredits < 1) {
             toast.error("You don't have enough credits.");
             return false;
@@ -277,7 +295,7 @@ const requestBody = {
                 mealType: mealType,
                 planMode: mode, // This will now be 'pantry', 'preference', or 'prompt_only'
                 customPrompt: customPrompt,
-                store: preferredStore
+                store: store
             };
             
             console.log("Sending to generate-rag-meal:", requestBody); 
@@ -612,8 +630,7 @@ const requestBody = {
                 isOpen={isPromptModalOpen}
                 onClose={() => setIsPromptModalOpen(false)}
                 preferredStore={preferredStore}
-                setPreferredStore={setPreferredStore}
-                onGenerate={(prompt, mode) => { 
+                onGenerate={(prompt, mode, store) => {
                     if (currentGenerationArgs) {
                         handleGenerateOrSwapMeal(
                             currentGenerationArgs.originalMeal,
@@ -621,7 +638,8 @@ const requestBody = {
                             currentGenerationArgs.date,
                             currentGenerationArgs.dayIndex,
                             mode,
-                            prompt
+                            prompt, 
+                            store
                         );
                     }
                 }}
@@ -1124,8 +1142,6 @@ const MobileLayout = () => (
                 setIsGenerateModalOpen={setIsGenerateModalOpen}
                 onClearPlan={handleClearPlan}
                 preferredStore={preferredStore}
-                setPreferredStore={setPreferredStore}
-                // REMOVED: planMode and setPlanMode
               />               
           </div>
           <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
@@ -1207,7 +1223,6 @@ const DesktopLayout = () => (
                 setIsGenerateModalOpen={setIsGenerateModalOpen}
                 onClearPlan={handleClearPlan}
                 preferredStore={preferredStore}
-                setPreferredStore={setPreferredStore}
                 // REMOVED: planMode and setPlanMode
               />
           </div>

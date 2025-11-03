@@ -18,76 +18,6 @@ import ColesLogo from "@/public/coles.svg";
 
 type Vendor = 'woolworths' | 'coles';
 
-// --- SyncDropdown component remains unchanged ---
-const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensionInstalled, onShowInstallPrompt }: { onStartWoolworthsSync: () => void; onStartColesSync: () => void; isDark: boolean; extensionInstalled: boolean; onShowInstallPrompt: () => void; }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const handleButtonClick = () => {
-    if (extensionInstalled) {
-      setIsOpen(!isOpen);
-    } else {
-      onShowInstallPrompt();
-    }
-  };
-
-  return (
-    <div className="relative" ref={dropdownRef}>
-      {/* ... (SyncDropdown's internal JSX remains unchanged) ... */}
-      <button
-        onClick={handleButtonClick}
-        className={`flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-xl border transition-colors duration-200 focus:ring-1 focus:ring-offset-2 focus:outline-none ${
-          isDark
-            ? "bg-gray-700 border-gray-600 hover:bg-gray-600 text-white focus:ring-blue-500"
-            : "bg-white border-gray-300 hover:bg-gray-50 text-gray-800 focus:ring-blue-500 shadow-sm"
-        }`}
-      >
-        <RefreshCw size={16} />
-        <span>Update Purchase History</span>
-      </button>
-      
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.95 }}
-            className={`absolute top-full right-0 mt-2 w-56 rounded-xl shadow-2xl border z-50 ${
-              isDark ? "bg-gray-800 border-gray-600" : "bg-white border-gray-200"
-            }`}
-          >
-            <div className="p-3 space-y-1">
-              <button
-                onClick={() => { onStartWoolworthsSync(); setIsOpen(false); }}
-                className={`w-full flex items-center gap-3 px-3 py-3 text-sm rounded-lg transition-colors duration-150 ${isDark ? "text-gray-200 hover:bg-gray-700" : "text-gray-700 hover:bg-gray-50"}`}
-              >
-                <Image src={WoolLogo} alt="Woolworths" width={18} height={18} />
-                <span className="font-medium">Sync Woolworths</span>
-              </button>
-              <button
-                onClick={() => { onStartColesSync(); setIsOpen(false); }}
-                className={`w-full flex items-center gap-3 px-3 py-3 text-sm rounded-lg transition-colors duration-150 ${isDark ? "text-gray-200 hover:bg-gray-700" : "text-gray-700 hover:bg-gray-50"}`}
-              >
-                <Image src={ColesLogo} alt="Coles" width={18} height={18} />
-                <span className="font-medium">Sync Coles</span>
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
 
 // --- Config remains unchanged ---
 const specialsFilterConfig = {
@@ -110,6 +40,7 @@ interface SpecialsControlsProps {
 }
 
 // --- FIX: This component NOW ONLY shows the store selection header ---
+// --- ⭐️ MODIFIED: (Task 2) This component is restyled to match EnhancedControls ---
 export const DesktopSpecialsSection = ({
   specialsStore,
   setSpecialsStore,
@@ -120,6 +51,9 @@ export const DesktopSpecialsSection = ({
   onStartColesSync,
   extensionInstalled,
   onShowInstallPrompt,
+  // --- ⭐️ ADDED ---
+  isForcingChoice,
+  setIsForcingChoice,
 }: {
   specialsStore: Vendor;
   setSpecialsStore: (vendor: Vendor) => void;
@@ -130,50 +64,40 @@ export const DesktopSpecialsSection = ({
   onStartColesSync: () => void;
   extensionInstalled: boolean;
   onShowInstallPrompt: () => void;
+  // --- ⭐️ ADDED ---
+  isForcingChoice: boolean;
+  setIsForcingChoice: (val: boolean) => void;
 }) => {
   return (
-    <div className={`border-t ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-      {/* Store Selection Header */}
-      <div className={`p-4 border-b relative ${isDark ? 'border-gray-700 bg-gray-750' : 'border-gray-200 bg-gray-50'}`}>
-        <div className="flex items-center justify-center">
-          <div className="flex items-center gap-4">
-            <span className={`text-sm font-semibold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-              Shop at:
-            </span>
-            <div className={`flex flex-row p-1 rounded-xl border-2 ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-200'} shadow-sm`}>
-              {(['woolworths', 'coles'] as Vendor[]).map(vendor => (
-                <button
-                  key={vendor}
-                  onClick={() => setSpecialsStore(vendor)}
-                  className={`px-4 py-2 text-sm rounded-lg flex items-center gap-2 font-medium transition-all duration-200 ${
-                  specialsStore === vendor 
-                    ? `bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md transform scale-105` 
-                    : isDark 
-                    ? 'text-gray-400 hover:text-gray-200 hover:bg-gray-600' 
-                    : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
-                  }`}
-                  style={{ marginRight: vendor === 'woolworths' ? '2px' : 0 }}
-                >
-                  <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={18} height={18} />
-                  {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
-                </button>
-              ))}
+    <div className={`flex flex-col lg:flex-row items-stretch lg:items-center lg:justify-center p-4 border-b gap-4 lg:gap-6 lg:relative ${isDark ? `bg-gradient-to-r from-gray-800 to-gray-750 border-gray-600` : `bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200`}`}>      
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"> 
+        <div className={`flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl border overflow-hidden shadow-sm w-full sm:w-auto ${isDark ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'}`}>
+          {/* "Shop At" text is removed for consistency */}
+          <div className="flex flex-row flex-1">
+              {(['woolworths', 'coles'] as Vendor[]).map(vendor => {
+                const isActive = !isForcingChoice && specialsStore === vendor;
+                return (
+                  <button 
+                    key={vendor} 
+                    onClick={() => { 
+                      setSpecialsStore(vendor); 
+                      setIsForcingChoice(false); 
+                      // The onStoreSelect logic (setShowFilterPanel) is handled 
+                      // in EnhancedControls where setSpecialsStore is passed.
+                    }}
+                    // --- ⭐️ FIX: Added flex-1 and justify-center ---
+                    className={`flex-1 flex items-center justify-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
+                      isActive ? 'bg-orange-500 text-white focus:ring-orange-300' : isDark ? 'text-gray-300 hover:bg-gray-700 focus:ring-orange-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-orange-400'
+                    }`}
+                  >
+                    <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={18} height={18} />
+                    <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
+                  </button>
+                )
+              })}
             </div>
-          </div>
-        </div>
-        <div className="absolute right-4 top-1/2 -translate-y-1/2">
-            <SyncDropdown 
-                onStartWoolworthsSync={onStartWoolworthsSync} 
-                onStartColesSync={onStartColesSync} 
-                isDark={isDark} 
-                extensionInstalled={extensionInstalled}
-                onShowInstallPrompt={onShowInstallPrompt}
-            />
         </div>
       </div>
-      
-      {/* --- The main content area with filter cards has been REMOVED from here --- */}
-      
     </div>
   );
 };
