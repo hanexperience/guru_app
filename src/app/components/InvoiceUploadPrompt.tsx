@@ -176,7 +176,7 @@ const openTutorial = () => {
           Connect your accounts to get the freshest predictions and insights.
         </p>
         <p className={`mb-8 text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-          It's a safe, **one-time sync that takes about 2 minutes.** We'll grab your last 5 invoices to get started.
+          It's a safe, one-time sync that takes about 2 minutes. We'll grab your last 5 invoices to get started.
         </p>
 
         {/* --- BUTTON CONTAINER --- */}
