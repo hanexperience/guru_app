@@ -282,9 +282,8 @@ const tutorialVideoLinks = {
     predicted: { src: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'How "My Predictions" Works' },
     shop: { src: 'https://www.youtube.com/embed/o-YBDTqX_ZU', title: 'How to "Browse Store"' },
     specials: { src: 'https://www.youtube.com/embed/y6120QOlsfU', title: 'How to Find "Specials"' },
-    compare: { src: 'https://www.youtube.com/embed/ILVfzx5Pe-A', title: 'How to "Compare Prices"' },
+    compare: { src: 'https://www.youtube.com/embed/iVxHANTpFSI', title: 'How to "Price Comparison and Smart Recommendations"' },
   };
-
 
   const postSyncTourSteps = useMemo((): TourStep[] => [
     {
@@ -2118,6 +2117,13 @@ const renderPriceComparisonView = () => {
         title={pageTitle}
       />
       <PriceHistoryModal isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productName={selectedProductForHistory?.name || ''} history={historyData} isLoading={isHistoryLoading} theme={theme} />
+      <VideoTutorialModal
+        isOpen={tutorialVideo.isOpen}
+        onClose={closeTutorial}
+        title={tutorialVideo.title}
+        videoSrc={tutorialVideo.src}
+        theme={theme}
+      />
       <AnimatePresence>
         {showUploadPrompt && (
           <motion.div

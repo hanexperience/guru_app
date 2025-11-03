@@ -1174,29 +1174,66 @@ const handleShopViewChange = (view: ShopView) => {
                </>
             )}
             
-            {/* --- "Compare" Panel (Unchanged) --- */}
-            {mainView === 'compare' && (
+          {mainView === 'compare' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 
-                <div className={`p-3 lg:p-4 border-b ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
-                  <div className={`flex p-1 rounded-lg border w-full md:w-auto max-w-md mx-auto ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
-                    <button
-                      onClick={() => setCompareView('price')}
-                      className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'price' ? (isDark ? 'bg-purple-600 text-white shadow' : 'bg-purple-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
+                {/* --- Main Compare Header --- */}
+                <div className={`p-3 lg:p-4 border-b flex flex-col lg:flex-row items-center lg:justify-between relative ${isDark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-200 bg-gray-50/50'}`}>
+                  
+                  {/* Spacer for desktop (left) */}
+                  <div className="hidden lg:flex flex-1"></div>
+
+                  {/* This div groups the main buttons and the mobile tutorial button.
+                    It's centered on mobile.
+                  */}
+                  <div className="flex flex-col items-center gap-2"> {/* gap-2 adds space between buttons and tutorial on mobile */}
+                    
+                    {/* --- Price/Smart Buttons (unchanged) --- */}
+                    <div className={`flex p-1 rounded-lg border w-full md:w-auto max-w-md ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-100 border-gray-200'}`}>
+                      <button
+                        onClick={() => setCompareView('price')}
+                        className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'price' ? (isDark ? 'bg-purple-600 text-white shadow' : 'bg-purple-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
+                      >
+                        <BarChartIcon size={16} />
+                        Price Comparison
+                      </button>
+                      <button
+                        id="tour-smart-recs-button"
+                        onClick={() => setCompareView('recommendations')}
+                        className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'recommendations' ? (isDark ? 'bg-indigo-600 text-white shadow' : 'bg-indigo-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
+                      >
+                        <Sparkles size={16} />
+                        Smart Recommendations
+                      </button>
+                    </div>
+
+                    {/* --- NEW: Mobile Tutorial Button (renders below on mobile) --- */}
+                    <motion.button
+                      onClick={() => onShowTutorial('compare')}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      className={`flex lg:hidden items-center gap-2 px-3 py-1 text-sm font-medium rounded-xl transition-all ${isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'}`}
                     >
-                      <BarChartIcon size={16} />
-                      Price Comparison
-                    </button>
-                    <button
-                      id="tour-smart-recs-button"
-                      onClick={() => setCompareView('recommendations')}
-                      className={`flex-1 px-4 py-3 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${compareView === 'recommendations' ? (isDark ? 'bg-indigo-600 text-white shadow' : 'bg-indigo-500 text-white shadow') : (isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-50')}`}
-                    >
-                      <Sparkles size={16} />
-                      Smart Recommendations
-                    </button>
+                      <PlayCircle size={16} /> {/* Smaller icon */}
+                      <span>Watch Tutorial</span>
+                    </motion.button>
                   </div>
+
+                  {/* --- MODIFIED: Desktop Tutorial Button --- */}
+                  <div className="hidden lg:flex flex-1 justify-end">
+                    <motion.button
+                      onClick={() => onShowTutorial('compare')}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      className={`flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-xl transition-all ${isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'}`}
+                    >
+                      <PlayCircle size={18} />
+                      <span className="hidden lg:inline">Watch Tutorial</span>
+                    </motion.button>
+                  </div>
+
                 </div>
+
 
                 {compareView === 'price' && (
                   <DesktopContextHeader 
