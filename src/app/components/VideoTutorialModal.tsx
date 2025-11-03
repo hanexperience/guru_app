@@ -21,6 +21,9 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
 }) => {
   const isDark = theme === 'dark';
 
+  // Append the autoplay and mute parameters to the video source URL
+  const autoPlaySrc = `${videoSrc}?autoplay=1&mute=1`;
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -61,10 +64,12 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
             <div className="p-4">
               <div className="w-full aspect-video overflow-hidden rounded-xl bg-black">
                 <iframe
-                  src={videoSrc}
+                  // --- THIS IS THE FIX ---
+                  src={autoPlaySrc}
                   title={title}
                   frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  // Added "autoplay" to the allow list
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; autoplay"
                   allowFullScreen
                   className="w-full h-full"
                 ></iframe>
