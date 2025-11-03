@@ -764,7 +764,6 @@ const predicted = predictedData?.predicted_groceries || {};
   };
 
 useEffect(() => {
-    // 1. Message handler
     const handleExtensionResponse = (event: MessageEvent) => {
       if (event.source === window && event.data?.action === "extensionLoaded") {
         console.log("Smart Groceries Page: Extension detected and loaded.");
@@ -779,20 +778,30 @@ useEffect(() => {
         };
     }
 
-    // 2. Polling mechanism
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        console.log("Smart Groceries Page: Tab focused. Pinging extension.");
+        window.postMessage({ action: "pingExtension" }, "*");
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+
     const pingInterval = setInterval(() => {
-        console.log("Smart Groceries Page: Pinging extension...");
+        console.log("Smart Groceries Page: Polling extension...");
         window.postMessage({ action: "pingExtension" }, "*");
     }, 3000);
 
-    // 3. Cleanup
+    console.log("Smart Groceries Page: Initial ping.");
+    window.postMessage({ action: "pingExtension" }, "*");
+
     return () => {
       window.removeEventListener("message", handleExtensionResponse);
+      document.removeEventListener('visibilitychange', handleVisibilityChange); // Clean up the new listener
       clearInterval(pingInterval);
     };
 
   }, [extensionInstalled]);
-
     useEffect(() => {
       if (!session?.access_token) return;
       const headers = { 'Authorization': `Bearer ${session.access_token}` };
