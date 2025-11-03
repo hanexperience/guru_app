@@ -1862,23 +1862,35 @@ const renderPredictedView = () => {
           key="syncing-view"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`flex flex-col items-center justify-center text-center space-y-4 py-16 px-6 rounded-lg mx-auto max-w-xl ${
-            theme === 'dark' ? 'bg-gray-800/50' : 'bg-gray-100/50'
+          className={`flex flex-col items-center justify-center text-center space-y-6 py-20 px-6 rounded-2xl mx-auto max-w-2xl overflow-hidden relative border ${
+            theme === 'dark' 
+            ? 'bg-gradient-to-br from-gray-800 to-gray-900 border-blue-700/50' 
+            : 'bg-gradient-to-br from-white to-gray-50 border-blue-200 shadow-lg'
           }`}
         >
-          <CustomLoader className="mr-3" size={48} speed="fast" />
-          <h3 className={`text-2xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>
-            Syncing your past 5 invoices...
-          </h3>
-          <p className={`mt-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
-            This may take a minute. The page will automatically refresh when it's all done.
-          </p>
-          <p className={`mt-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
-            We will send you a wrap up email with insights of your invoices when it's done (check that spam)
-          </p>
+          {/* Pulsating Glow Effect */}
+          <div className="absolute -top-1/4 -left-1/4 w-full h-full bg-blue-400/10 blur-[120px] rounded-full animate-pulse -z-10" />
+
+          {/* Animated Sync Icon */}
+          <div className={`relative flex items-center justify-center w-16 h-16 rounded-full ${theme === 'dark' ? 'bg-gray-700' : 'bg-white'}`}>
+            <RefreshCw className={`w-8 h-8 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'} animate-spin`} style={{ animationDuration: '2s' }} />
+            {/* Ping animation */}
+            <div className={`absolute inset-0 rounded-full border-4 ${theme === 'dark' ? 'border-blue-700/30' : 'border-blue-200/50'} animate-ping`} />
+          </div>
+          
+          <div className="space-y-2">
+            <h3 className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+              Syncing Your Invoices...
+            </h3>
+            
+            <p className={`text-lg max-w-md ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+              This may take 1-2 minutes. We'll send you a wrap-up email with fascinating insights when it's done and this page will refresh automatically. <br></br><br></br>Feel Free to browse the rest of the features in the meantime. 
+            </p>
+          </div>
         </motion.div>
       );
     }
+
 
         const vendor = predictedVendorFilter;
 if (

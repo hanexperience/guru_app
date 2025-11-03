@@ -3,14 +3,16 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { UploadCloud, ArrowRight, ShieldCheck  } from 'lucide-react';
+// --- 1. IMPORTED PlayCircle ---
+import { UploadCloud, ArrowRight, ShieldCheck, PlayCircle } from 'lucide-react'; 
 import Image from 'next/image';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
-// Assuming you have these logos in your public folder
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 import ActionPrompt from './invoices/ActionPrompt'; 
-import AnimatedLogo from '@/components/AnimatedLogo'; // Import your actual logo
+import AnimatedLogo from '@/components/AnimatedLogo'; 
+// --- 2. IMPORTED THE VIDEO MODAL ---
+import VideoTutorialModal from '../components/VideoTutorialModal'; // Adjust this path if needed
 
 interface InvoiceUploadPromptProps {
   theme?: 'light' | 'dark';
@@ -36,7 +38,28 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
     onConfirm: () => void;
   } | null>(null);
 
+  // --- 3. ADDED STATE FOR THE TUTORIAL MODAL ---
+  const [tutorialModal, setTutorialModal] = useState({
+    isOpen: false,
+    title: '',
+    videoSrc: ''
+  });
+
+const openTutorial = () => {
+    setTutorialModal({
+      isOpen: true,
+      title: 'How to Sync Your Invoices (2 Mins)',      
+      videoSrc: 'https://www.youtube.com/embed/s0fiucI9URY' 
+    });
+  };
+
+  const closeTutorial = () => {
+    setTutorialModal({ isOpen: false, title: '', videoSrc: '' });
+  };
+
+
   if (!extensionInstalled) {
+    // ... (This section for non-extension users is unchanged)
     if (isMobileApp) {
       return (
         <motion.div
@@ -119,6 +142,7 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
     );
   }
 
+  // --- 4. THIS IS THE MODIFIED SECTION ---
   return (
     <>
       {promptConfig && (
@@ -147,30 +171,63 @@ export const InvoiceUploadPrompt: React.FC<InvoiceUploadPromptProps> = ({
         <h3 className={`text-2xl font-bold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>
           Sync Your Purchase History
         </h3>
-        <p className={`mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
-          Connect to your shopping accounts to get the freshest predictions and insights for your smart list.
+        {/* --- EMPHASIS TEXT --- */}
+        <p className={`mb-4 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+          Connect your accounts to get the freshest predictions and insights.
         </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <p className={`mb-8 text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+          It's a safe, **one-time sync that takes about 2 minutes.** We'll grab your last 5 invoices to get started.
+        </p>
+
+        {/* --- BUTTON CONTAINER --- */}
+        <div className="w-full max-w-sm mx-auto space-y-4">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <motion.button
+                onClick={onStartWoolworthsSync}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-lg shadow-md hover:shadow-lg transition-colors transform"
+            >
+                <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />
+                <span>Sync Woolworths</span>
+            </motion.button>
+            <motion.button
+                onClick={onStartColesSync}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-lg shadow-md hover:shadow-lg transition-colors transform"
+            >
+                <Image src={ColesLogo} alt="Coles" width={16} height={16} />
+                <span>Sync Coles</span>
+            </motion.button>
+          </div>
+          
+          {/* --- NEW TUTORIAL BUTTON --- */}
           <motion.button
-              onClick={onStartWoolworthsSync}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-lg shadow-md hover:shadow-lg transition-colors transform"
+            onClick={openTutorial}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className={`flex w-full items-center justify-center gap-2 px-6 py-3 text-sm font-semibold rounded-lg shadow-md hover:shadow-lg transition-all transform ${
+              isDark 
+              ? 'bg-gray-700 hover:bg-gray-600 text-white' 
+              : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+            }`}
           >
-              <Image src={WoolLogo} alt="Woolworths" width={16} height={16} />
-              <span>Sync Woolworths</span>
-          </motion.button>
-          <motion.button
-              onClick={onStartColesSync}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-lg shadow-md hover:shadow-lg transition-colors transform"
-          >
-              <Image src={ColesLogo} alt="Coles" width={16} height={16} />
-              <span>Sync Coles</span>
+            <PlayCircle size={16} />
+            <span>Watch 1-min Tutorial</span>
           </motion.button>
         </div>
+
       </motion.div>
+
+      {/* --- 5. RENDER THE MODAL --- */}
+      <VideoTutorialModal
+        isOpen={tutorialModal.isOpen}
+        onClose={closeTutorial}
+        title={tutorialModal.title}
+        videoSrc={tutorialModal.videoSrc}
+        theme={theme}
+      />
     </>
   );
 };
