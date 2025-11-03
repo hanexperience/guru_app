@@ -212,17 +212,26 @@ export function useInvoiceSync({ onSuccess }: { onSuccess?: () => void; }) {
       : 'bg-gradient-to-br from-red-500 to-rose-600';
 
     setPromptConfig({
-      title: `Sync ${store === 'woolworths' ? 'Woolworths' : 'Coles'} History`,
-      message: (
-        <>
-          <p>Please ensure you are logged into {store === 'woolworths' ? 'Woolworths' : 'Coles'} in another browser tab before continuing.</p>
-          <p className="mt-2 flex items-center gap-2 text-white/80 text-sm">⚠️ Make sure you are logged in first on another tab.</p>
-        </>
-      ),
-      onConfirm: () => startSync(store),
-      gradientClass: gradientClass, // Apply the new class here
-    });
-  };
+          title: `Sync ${store === 'woolworths' ? 'Woolworths' : 'Coles'} History`,
+          message: (
+            <>
+              {/* Main instruction, now larger and centered */}
+              <p className="text-center text-lg">
+                Please ensure you are logged into 
+                <strong className="font-bold"> {store === 'woolworths' ? 'Woolworths' : 'Coles'} </strong> 
+                in another browser tab before continuing.
+              </p>
+              
+              {/* This is the modified warning */}
+              <p className="mt-4 flex items-center justify-center gap-2 text-white font-semibold text-lg animate-pulse">
+                ⚠️ Make sure you are logged in first.
+              </p>
+            </>
+          ),
+          onConfirm: () => startSync(store),
+          gradientClass: gradientClass, // Apply the new class here
+        });
+      };
 
   return { 
     isSyncing,
