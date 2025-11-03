@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const mealTypes = ["Breakfast", "Lunch", "Dinner", "Snacks"];
+const mealTypes = ["Breakfast", "Lunch", "Dinner"];
 
 export default function AddToPlanModal({ isOpen, onClose, post, onConfirm }) {
   const [dayIndex, setDayIndex] = useState(0);

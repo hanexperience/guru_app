@@ -1039,10 +1039,10 @@ const handleShopViewChange = (view: ShopView) => {
             {mainView === 'shop' && (
               <>
                 {/* --- ROW 1: Animated Header (Store Select OR Nav) --- */}
-                <div className="relative overflow-hidden">
+                <div className="relative overflow-visible"> {/* <-- Changed to overflow-visible for search dropdown */}
                   <AnimatePresence initial={false} mode="wait">
                     
-                    {/* --- STATE A: Store Selection --- */}
+                    {/* --- STATE A: Store Selection (Panel 1) --- */}
                     {!showFilterPanel && (
                       <motion.div
                         key="panel1-store-select"
@@ -1051,10 +1051,9 @@ const handleShopViewChange = (view: ShopView) => {
                         exit={{ opacity: 0, x: -30 }}
                         transition={{ duration: 0.2, ease: "easeInOut" }}
                       >
-                        {/* --- "Predicted" or "Browse" Store Chooser --- */}
-{shopView === 'specials' ? (
-                      <DesktopSpecialsSection 
-                        specialsStore={specialsStore} 
+                        {/* ... (logic for DesktopSpecialsSection vs DesktopContextHeader is unchanged) ... */}
+                        {shopView === 'specials' ? (
+                          <DesktopSpecialsSection                        specialsStore={specialsStore} 
                         setSpecialsStore={(v) => {
                           setSpecialsStore(v);
                           setShowFilterPanel(true); // This triggers the animation
@@ -1096,78 +1095,83 @@ const handleShopViewChange = (view: ShopView) => {
                     )} 
 
                     {/* --- STATE B: Navigation Header --- */}
-                    {showFilterPanel && (
+{showFilterPanel && (
                       <motion.div
-                        key="panel2-navigation"
+                        key="panel2-navigation-and-content" // Renamed key
                         initial={{ opacity: 0, x: 30 }}
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: 30 }}
                         transition={{ duration: 0.2, ease: "easeInOut" }}
                       >
-                        <ShopNavHeader
-                          isDark={isDark}
-                          shopView={shopView}
-                          onShopViewChange={handleShopViewChange} // ⭐️ Use new handler
-                          onBack={handleBackToStoreSelect} // This is the new back handler
-                          predictedVendorFilter={predictedVendorFilter}
-                          shopVendor={shopVendor}
-                          specialsStore={specialsStore}
-                        />
+                        {/* --- THIS IS THE FIX --- */}
+                        {/* Both components now live inside the Panel 2 motion.div */}
+                        <>
+                          <ShopNavHeader
+                            isDark={isDark}
+                            shopView={shopView}
+                            onShopViewChange={handleShopViewChange}
+                            onBack={handleBackToStoreSelect}
+                            predictedVendorFilter={predictedVendorFilter}
+                            shopVendor={shopVendor}
+                            specialsStore={specialsStore}
+                          />
+                          
+                          {/* Panel2Content was moved from outside into here */}
+                          <Panel2Content
+                            shopView={shopView}
+                            isDark={isDark}
+                            shopVendor={shopVendor}
+                            specialsStore={specialsStore}
+                            predictedVendorFilter={predictedVendorFilter}
+                            filteredCategory={filteredCategory}
+                            setFilteredCategory={setFilteredCategory}
+                            predictedCategories={predictedCategories}
+                            predictionView={predictionView}
+                            setPredictionView={setPredictionView}
+                            handleSelectAll={handleSelectAll}
+                            handleSelectNone={handleSelectNone}
+                            departments={departments}
+                            categories={categories}
+                            subCategories={subCategories}
+                            selectedDepartmentId={selectedDepartmentId}
+                            selectedCategoryId={selectedCategoryId}
+                            selectedSubCategoryId={selectedSubCategoryId}
+                            onShopCategoryChange={onShopCategoryChange}
+                            onSearchSubmit={onSearchSubmit}
+                            activeShopCategoryId={activeShopCategoryId}
+                            shopSearchQuery={shopSearchQuery}
+                            onShopSearchQueryChange={onShopSearchQueryChange}
+                            onCategorySelect={onCategorySelect}
+                            isShowingSpecials={isShowingSpecials}
+                            specialsSubFilter={specialsSubFilter}
+                            onSpecialsSubFilterChange={onSpecialsSubFilterChange}
+                            setSpecialsStore={setSpecialsStore}
+                            specialsFilter={specialsFilter}
+                            setSpecialsFilter={setSpecialsFilter}
+                            specialsDepartments={specialsDepartments}
+                            specialsCategories={specialsCategories}
+                            specialsSubCategories={specialsSubCategories}
+                            selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
+                            selectedSpecialsCategoryId={selectedSpecialsCategoryId}
+                            selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
+                            onSpecialsCategoryChange={onSpecialsCategoryChange}
+                            onSpecialsSearchSubmit={onSpecialsSearchSubmit}
+                            specialsSearchQuery={specialsSearchQuery}
+                            onSpecialsSearchQueryChange={onSpecialsSearchQueryChange}
+                            onStartWoolworthsSync={onStartWoolworthsSync}
+                            onStartColesSync={onStartColesSync}
+                            extensionInstalled={extensionInstalled}
+                            onShowInstallPrompt={onShowInstallPrompt}
+                            theme={theme}
+                            isMobile={isMobile}
+                          />
+                        </>
+                        {/* --- END OF FIX --- */}
                       </motion.div>
                     )}
                   </AnimatePresence>
                 </div>
-                
-                {/* --- ROW 2: Persistent Filter Content --- */}
-                <Panel2Content
-                  shopView={shopView}
-                  isDark={isDark}
-                  shopVendor={shopVendor}
-                  specialsStore={specialsStore}
-                  predictedVendorFilter={predictedVendorFilter}
-                  filteredCategory={filteredCategory}
-                  setFilteredCategory={setFilteredCategory}
-                  predictedCategories={predictedCategories}
-                  predictionView={predictionView}
-                  setPredictionView={setPredictionView}
-                  handleSelectAll={handleSelectAll}
-                  handleSelectNone={handleSelectNone}
-                  departments={departments}
-                  categories={categories}
-                  subCategories={subCategories}
-                  selectedDepartmentId={selectedDepartmentId}
-                  selectedCategoryId={selectedCategoryId}
-                  selectedSubCategoryId={selectedSubCategoryId}
-                  onShopCategoryChange={onShopCategoryChange}
-                  onSearchSubmit={onSearchSubmit}
-                  activeShopCategoryId={activeShopCategoryId}
-                  shopSearchQuery={shopSearchQuery}
-                  onShopSearchQueryChange={onShopSearchQueryChange}
-                  onCategorySelect={onCategorySelect}
-                  isShowingSpecials={isShowingSpecials}
-                  specialsSubFilter={specialsSubFilter}
-                  onSpecialsSubFilterChange={onSpecialsSubFilterChange}
-                  setSpecialsStore={setSpecialsStore}
-                  specialsFilter={specialsFilter}
-                  setSpecialsFilter={setSpecialsFilter}
-                  specialsDepartments={specialsDepartments}
-                  specialsCategories={specialsCategories}
-                  specialsSubCategories={specialsSubCategories}
-                  selectedSpecialsDepartmentId={selectedSpecialsDepartmentId}
-                  selectedSpecialsCategoryId={selectedSpecialsCategoryId}
-                  selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId}
-                  onSpecialsCategoryChange={onSpecialsCategoryChange}
-                  onSpecialsSearchSubmit={onSpecialsSearchSubmit}
-                  specialsSearchQuery={specialsSearchQuery}
-                  onSpecialsSearchQueryChange={onSpecialsSearchQueryChange}
-                  onStartWoolworthsSync={onStartWoolworthsSync}
-                  onStartColesSync={onStartColesSync}
-                  extensionInstalled={extensionInstalled}
-                  onShowInstallPrompt={onShowInstallPrompt}
-                  theme={theme}
-                  isMobile={isMobile}
-                />
-              </>
+               </>
             )}
             
             {/* --- "Compare" Panel (Unchanged) --- */}
