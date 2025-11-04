@@ -112,6 +112,9 @@ const Header = ({ isVisible, platform }) => {
                     <div className={`gap-10 text-slate-700 font-medium ${platform.isNativeApp ? 'hidden' : 'hidden md:flex'}`}>
                         <a href="#features" onClick={(e) => handleScroll(e, 'features')} className="hover:text-[#00ff9f] transition-colors">Features</a>
                         <a href="#pricing" onClick={(e) => handleScroll(e, 'pricing')} className="hover:text-[#00ff9f] transition-colors">Pricing</a>
+                    <Link href="/support" className="text-gray-600 hover:text-black">
+                        Support
+                    </Link>
                     </div>
                     <div className="flex items-center gap-4">
                         <div className="flex items-center gap-4 text-slate-600">
