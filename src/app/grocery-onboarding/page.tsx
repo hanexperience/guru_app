@@ -554,7 +554,11 @@ export default function GroceryOnboardingPage() {
     document.documentElement.classList.toggle('dark', newTheme === 'dark');
   };
 
-  useEffect(() => {
+  const handleChange = useCallback((key: keyof FormData, value: any) => {
+    setFormData(prev => ({ ...prev, [key]: value }));
+  }, []);
+  
+useEffect(() => {
     async function checkSession() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -562,6 +566,14 @@ export default function GroceryOnboardingPage() {
         return;
       }
       
+      // --- ADDED: Check for name from OAuth (Apple, Google, etc.) ---
+      const providerName = session.user.user_metadata?.full_name;
+      if (providerName) {
+        // Automatically fill the form data with the provider name
+        handleChange("user_nickname", providerName); 
+      }
+      // --- END ADDED ---
+
       const { data: userProfile } = await supabase.from('users').select('onboarding_complete, user_nickname').eq('user_id', session.user.id).single();
       
       if (userProfile?.onboarding_complete) {
@@ -569,19 +581,21 @@ export default function GroceryOnboardingPage() {
         return;
       }
 
-      if (userProfile?.user_nickname) {
+      // --- UPDATED: Prioritize provider name for the welcome message ---
+      if (providerName) {
+        setUserName(providerName);
+      } else if (userProfile?.user_nickname) {
         setUserName(userProfile.user_nickname);
       } else if (session.user.email) {
         const namePart = session.user.email.split('@')[0];
         setUserName(namePart.charAt(0).toUpperCase() + namePart.slice(1));
       }
+      // --- END UPDATED ---
     }
     checkSession();
-  }, [router]);
+  }, [router, handleChange]);
 
-  const handleChange = useCallback((key: keyof FormData, value: any) => {
-    setFormData(prev => ({ ...prev, [key]: value }));
-  }, []);
+
 
   // --- NEW: Function to handle multi-select store logic ---
   const handleUsualStoreToggle = useCallback((store: StoreLocation | string) => {
@@ -818,10 +832,23 @@ useEffect(() => {
     };
   }, [step, isLoading, isStepComplete, nextStep, handleSubmit]);
 
-  return (
+const handleStartOnboarding = () => {
+    // Check if the user_nickname is already filled (from our updated useEffect)
+    if (formData.user_nickname.trim() !== '') {
+      // Name exists! Skip step 1 and go directly to step 2.
+      setStep(2);
+    } else {
+      // No name found (e.g., email/password user), start at step 1.
+      setStep(1);
+    }
+  };
+  
+  
+return (
     <>
       {step === 0 ? (
-          <WelcomeScreen onStart={() => setStep(1)} userName={userName} />
+          // --- UPDATED: Use the new handler function for the onStart prop ---
+          <WelcomeScreen onStart={handleStartOnboarding} userName={userName} />
       ) : (
         <MobileOnboardingScreen
             step={step}
@@ -842,7 +869,6 @@ useEffect(() => {
             applyDietaryToAll={applyDietaryToAll}
             suburbResults={suburbResults}
             onSuburbSelect={handleSuburbSelect}
-            // --- UPDATED PROPS ---
             onStoreToggle={handleUsualStoreToggle}
             selectedStoreObjects={selectedStoreObjects}
         />
