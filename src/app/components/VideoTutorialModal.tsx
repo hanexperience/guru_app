@@ -22,7 +22,7 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
   const isDark = theme === 'dark';
 
   // Append the autoplay and mute parameters to the video source URL
-  const autoPlaySrc = `${videoSrc}?autoplay=1&mute=1`;
+  const autoPlaySrc = videoSrc;
 
   return (
     <AnimatePresence>
