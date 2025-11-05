@@ -22,7 +22,7 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
   const isDark = theme === 'dark';
 
   // Append the autoplay and mute parameters to the video source URL
-  const autoPlaySrc = videoSrc;
+  const videoSrcNoAutoplay = videoSrc;
 
   return (
     <AnimatePresence>
@@ -65,12 +65,13 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
               <div className="w-full aspect-video overflow-hidden rounded-xl bg-black">
                 <iframe
                   // --- THIS IS THE FIX ---
-                  src={autoPlaySrc}
+                 src={videoSrcNoAutoplay}
                   title={title}
                   frameBorder="0"
                   // Add this comment to ignore the TypeScript error on the next line
                   // @ts-ignore 
                   playsInline
+                  referrerPolicy="origin"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; autoplay"
                   allowFullScreen
                   className="w-full h-full"
