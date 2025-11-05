@@ -787,7 +787,64 @@ const closeRecommendations = () => {
   };
 
 const handleSend = (store: Exclude<Vendor, "all">) => {
-    // On mobile web, we need to format items for the URL
+
+ (async () => { // Fire-and-forget async function
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return; // Not logged in, can't save
+
+        const itemsToLog = filteredCartEntries
+          .filter(({ db_id }) => {
+            // Ensure item is valid for the selected store
+            const item = getItemData(db_id);
+            if (!item) return false;
+            if (store === 'woolworths') return !!item.woolworths_product_id;
+            if (store === 'coles') return !!item.coles_product_id;
+            return false;
+          })
+          .map(({ db_id, quantity, price }) => {
+            const itemData = getItemData(db_id);
+            let vendor_product_code = store === 'woolworths' 
+                ? itemData?.woolworths_product_id 
+                : itemData?.coles_product_id;
+            
+            // Match sanitization logic for Coles from this file's send logic
+            if (store === 'coles' && vendor_product_code && vendor_product_code.includes('_')) {
+                vendor_product_code = vendor_product_code.split('_')[0];
+            }
+
+            return {
+              product_id: db_id,
+              name: itemData?.item_name || 'Unknown Item',
+              quantity,
+              price,
+              vendor_product_code: vendor_product_code
+            };
+          });
+
+        if (itemsToLog.length > 0) {
+          const total_price = itemsToLog.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+          const item_count = itemsToLog.length;
+
+          // Insert into DB. We don't block the UI on this.
+          const { error } = await supabase.from('checkout').insert({
+            user_id: user.id,
+            store: store,
+            items: itemsToLog,
+            item_count: item_count,
+            total_price: total_price
+          });
+
+          if (error) {
+            console.error('Failed to log checkout:', error.message);
+          }
+        }
+      } catch (error) {
+        console.error('Error logging checkout:', error);
+      }
+    })(); // <-- Immediately invoke
+    // --- END: LOGGING LOGIC ---
+  
     if (isMobileBrowser) {
         const itemsForUrl = filteredCartEntries.map(({ db_id, quantity }) => {
             const item = getItemData(db_id) as GroceryItem;
