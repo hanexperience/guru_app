@@ -61,7 +61,7 @@ export type SelectedItem = { quantity: number; price: number };
 // ... (CategoryCard, CategoryBrowseGrid, and normalizeName remain unchanged) ...
 const categoryImages = {
   "Fruit & Veg": "/categories/fruit-veg.jpg", // Corrected key from user
-  "Baby": "/categories/baby.jpg",
+  "Baby": "/categories/baby.jpg", 
   "Bakery": "/categories/bakery.jpg",
   "Cleaning & Maintenance": "/categories/cleaning-maintenance.jpg",
   "Dairy/Eggs/Fridge": "/categories/dairy-eggs-fridge.jpg", 
@@ -280,7 +280,6 @@ export default function SmartGroceries() {
 
 const tutorialVideoLinks = {
     predicted: { src: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'How "My Predictions" Works' },
-    shop: { src: 'https://www.youtube.com/embed/o-YBDTqX_ZU', title: 'How to "Browse Store"' },
     specials: { src: 'https://www.youtube.com/embed/y6120QOlsfU', title: 'How to Find "Specials"' },
     compare: { src: 'https://www.youtube.com/embed/iVxHANTpFSI', title: 'How to "Price Comparison and Smart Recommendations"' },
   };
@@ -368,7 +367,6 @@ const smartGroceriesTourSteps = useMemo(() => {
         emoji: "✅",
         title: "You're Ready!",
         description: "Take your time to explore, our aim is to provide you with all the necessary tools to streamline and improve your experience",
-        targetId: "main-content-area",
       },
     ];
 
