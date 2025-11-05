@@ -280,7 +280,6 @@ export default function SmartGroceries() {
 
 const tutorialVideoLinks = {
     predicted: { src: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'How "My Predictions" Works' },
-    shop: { src: 'https://www.youtube.com/embed/o-YBDTqX_ZU', title: 'How to "Browse Store"' },
     specials: { src: 'https://www.youtube.com/embed/y6120QOlsfU', title: 'How to Find "Specials"' },
     compare: { src: 'https://www.youtube.com/embed/iVxHANTpFSI', title: 'How to "Price Comparison and Smart Recommendations"' },
   };
@@ -363,12 +362,7 @@ const smartGroceriesTourSteps = useMemo(() => {
         description: "After adding items to your cart, come here to see a side-by-side price comparison and  get smart recommendations. Over time this is going to save you lots!.",
         targetId: "tour-tab-compare",
       },
-      {
-        emoji: "✅",
-        title: "Download our Free Extension",
-        description: "To get even better insights, download our free chrome extension to sync to woolworths and coles",
-        targetId: "main-content-area",
-      },
+      // --- FIX: Removed "Download our Free Extension" step ---
       {
         emoji: "✅",
         title: "You're Ready!",
@@ -377,13 +371,9 @@ const smartGroceriesTourSteps = useMemo(() => {
       },
     ];
 
-
-    if (isMobileApp) {
-      return allSteps.filter(step => step.title !== "Download our Free Extension");
-    }
-
+    // --- FIX: Removed isMobileApp filter logic ---
     return allSteps;
-  }, [isMobileApp]);
+  }, []); // --- FIX: Removed isMobileApp from dependencies ---
 
   useEffect(() => {
     const checkPendingStatus = async () => {
@@ -575,7 +565,18 @@ useEffect(() => {
       });
       
       setInvoiceStatusByStore(statusByStore);
-      setTotalInvoices(invoices.length);
+      const invoiceCount = invoices.length; // <-- Get count
+      setTotalInvoices(invoiceCount); // <-- Set state
+
+      // --- FIX: Set default shop view based on invoice count ---
+      if (invoiceCount === 0) {
+        setShopView('browse'); // Default to Browse if no invoices
+        firstTimeShopView.current = true; // Mark this for tutorial logic
+      } else {
+        setShopView('predicted'); // Default to Predicted if invoices exist
+        firstTimeShopView.current = false;
+      }
+      // --- END FIX ---
 
       // 2. Process user preferences
       const userData = prefsData.data;
@@ -651,7 +652,15 @@ useEffect(() => {
 const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
     setHasSeenGroceriesTour(true);
-    // handleShowTutorial('predicted'); // <-- Temporarily commented out
+    
+    // --- FIX: Show tutorial based on which view they defaulted to ---
+    if (firstTimeShopView.current) {
+      handleShowTutorial('browse'); // Show browse tutorial if they started there
+    } else {
+      handleShowTutorial('predicted'); // Show predicted tutorial if they started there
+    }
+    // --- END FIX ---
+
     if (!userId) return;
     try {
       await supabase.from('users').update({ has_seen_groceries_tour: true }).eq('user_id', userId);
