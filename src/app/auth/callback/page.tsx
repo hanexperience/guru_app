@@ -1,124 +1,149 @@
-// app/auth/callback/page.tsx
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
 import CustomLoader from '../../components/CustomLoader';
-import { useIsMobileApp } from '@/hooks/useIsMobileApp'; // Reverted to useIsMobileApp for simplicity here
+import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
 import AnimatedLogo from '@/components/AnimatedLogo';
-import GradientText from '../../components/GradientText'; // Ensure path is correct
+import GradientText from '../../components/GradientText';
+import toast from 'react-hot-toast'; // Ensure toast is imported for notifications
 
 export default function CallbackPage() {
   const router = useRouter();
-  const { supabase, session } = useSupabase(); // Get supabase instance AND session
+  // We assume useSupabase provides the Supabase client and the current session
+  const { supabase, session } = useSupabase(); 
   const hasRedirected = useRef(false);
-  const isMobileApp = useIsMobileApp(); // Use the simpler hook for native vs web check
+  const isMobileApp = useIsMobileApp();
   const [pkceError, setPkceError] = useState<string | null>(null);
-  const hasAttemptedExchange = useRef(false); // Flag to ensure exchange runs only once per load
+  const [instagramProcessing, setInstagramProcessing] = useState(false); // NEW STATE
+  const hasAttemptedExchange = useRef(false); 
 
-  // --- Attempt PKCE Exchange if Code is Present (for Browsers) ---
+  // --- Core PKCE/Magic Link/Instagram Handling ---
   useEffect(() => {
-    // Check if running in a browser context (isMobileApp === false)
-    // Check if supabase client is available
-    // Check if exchange hasn't been attempted yet on this render cycle
-    // Check if pkceError isn't already set (important)
+    // Only proceed in the browser environment when the client is ready
+    if (typeof window === 'undefined' || !supabase) {
+        return;
+    }
+
+    const url = new URL(window.location.href);
+    const authCode = url.searchParams.get('code');
+    const isPkceFlow = url.searchParams.has('code'); // PKCE flow uses 'code' in URL
+    
+    // --- 1. Handle Instagram OAuth Code Exchange ---
+    // This runs only if a code is present, a session is active (user is logged in), 
+    // and we haven't started processing yet.
+    if (authCode && session && !instagramProcessing) {
+        // We assume that the user is logged in (session is active) and the external
+        // Facebook redirect (FACEBOOK_REDIRECT_URI) has brought them here with the 'code'.
+        
+        setInstagramProcessing(true); // Flag to show loading UI and prevent conflicts
+
+        const handleTokenExchange = async () => {
+            try {
+                // Call the secure Edge Function to exchange the code for the long-lived token
+                const { error } = await supabase.functions.invoke('exchange-instagram-code', {
+                    // Pass the temporary code received from Facebook/Instagram
+                    body: { authCode: authCode },
+                });
+
+                if (error) throw error;
+                
+                // Success: Token saved and creator profile updated
+                toast.success('Instagram connected successfully! Sync ready.');
+                // Redirect immediately to the Creator Hub Sync tab
+                router.replace('/creator?tab=sync'); 
+
+            } catch (err: any) {
+                console.error('Instagram Token Exchange Failed:', err);
+                setInstagramProcessing(false); 
+                toast.error('Instagram connection failed. Please try again from the Sync tab.');
+                router.replace('/creator?tab=sync');
+            }
+        };
+        
+        handleTokenExchange();
+        return; 
+    }
+    
+    // --- 2. Handle Standard Supabase PKCE Exchange (Existing Logic) ---
+    // Only run PKCE logic if the session is NOT active yet, and we have a code, 
+    // and we haven't already tried to exchange it.
     if (
-      typeof window !== 'undefined' &&
-      supabase &&
+      isPkceFlow &&
+      !session && // Crucial: Only run if session is NOT yet active (standard login)
       isMobileApp === false && // Only run for web browsers
       !hasAttemptedExchange.current &&
-      !pkceError // Don't run if an error is already set
+      !pkceError
     ) {
-      const url = new URL(window.location.href);
-      const code = url.searchParams.get('code'); // Check specifically for the PKCE code
-
-      // Only proceed if a 'code' parameter exists
-      if (code) {
-        hasAttemptedExchange.current = true; // Mark that we are attempting the exchange
-        console.log("CallbackPage: PKCE code found in URL. Attempting manual exchange...");
+        hasAttemptedExchange.current = true; 
+        console.log("CallbackPage: PKCE code found. Attempting manual exchange...");
 
         const attemptExchange = async () => {
           try {
-            // Attempt the exchange. This is expected to FAIL in in-app browsers
-            // and SUCCEED (or be harmlessly redundant) in normal/desktop browsers.
             const { error } = await supabase.auth.exchangeCodeForSession(window.location.href);
-
-            if (error) {
-              // If ANY error occurs during exchange, assume it's a PKCE problem (like in-app browser)
-              console.error("CallbackPage: Manual exchange failed:", error.message);
-              throw error; // Throw to be caught below and trigger the error UI
-            }
-
-            // If successful, the SupabaseProvider's listener OR this exchange
-            // will eventually update the session state. We don't need to do anything else here.
-            console.log("CallbackPage: Manual exchange successful (or was already handled). Waiting for session update via Provider.");
-
+            if (error) throw error;
+            console.log("CallbackPage: Manual exchange successful. Waiting for session update.");
           } catch (error: any) {
             console.error('CallbackPage: Setting PKCE error state due to exchange failure.');
-            // Show user-friendly error for ANY exchange failure
             setPkceError(
-              'Verification failed. This can happen in some email app browsers. Please try logging in directly using your email and password.'
+              'Verification failed. Please try logging in directly using your email and password.'
             );
           }
         };
         attemptExchange();
-      } else {
-        console.log("CallbackPage: No PKCE code found in URL. Likely OAuth, Magic Link, or deeplink.");
-      }
-    } else {
-       // Log why the attempt was skipped
-       if (!pkceError) { // Avoid logging if already in error state
-           console.log("CallbackPage: Skipping manual exchange attempt.", {
-               isBrowser: typeof window !== 'undefined',
-               supabaseAvailable: !!supabase,
-               isWebApp: isMobileApp === false,
-               alreadyAttempted: hasAttemptedExchange.current,
-               noCodeInUrl: typeof window !== 'undefined' && !new URL(window.location.href).searchParams.has('code')
-           });
-       }
     }
-    // Intentionally omitting pkceError from deps to prevent re-running exchange if error is set
-  }, [supabase, isMobileApp]);
+    
+  // Dependencies must include session to trigger the Instagram check after login
+  }, [supabase, isMobileApp, session, pkceError, instagramProcessing, router]); 
 
   // --- Deep Link Handler (for native mobile app) ---
-  useDeepLinkHandler(); // Keep this for Capacitor integration
+  useDeepLinkHandler(); 
 
   // --- Session-Based Redirect Logic ---
   useEffect(() => {
-    // Wait until platform check is done AND no PKCE error has been set
-    if (isMobileApp === null || pkceError) {
-        return; // Don't redirect if error is set or platform unknown
+    // Wait until platform check is done, no PKCE error, and we aren't processing Instagram
+    if (isMobileApp === null || pkceError || instagramProcessing) {
+        return; 
     }
 
-    // --- DESKTOP / NORMAL MOBILE BROWSER FLOW ---
-    // Redirects if session becomes available AND it's not the native app
+    // --- DESKTOP / NORMAL MOBILE BROWSER FLOW (Generic Login Redirect) ---
     if (isMobileApp === false && session && !hasRedirected.current) {
       hasRedirected.current = true;
       console.log("CallbackPage: Session detected, redirecting web user...");
-      router.replace('/grocery-onboarding'); // Or your desired destination after login/signup
+      // Existing generic redirect for standard login/signup
+      router.replace('/grocery-onboarding'); 
     }
 
     // --- NATIVE MOBILE APP FLOW ---
-    // Redirects if session becomes available AND it IS the native app
     if (isMobileApp === true && session && !hasRedirected.current) {
       hasRedirected.current = true;
-      console.log("CallbackPage: Session found on native mobile app (Deep Link Handler should manage).");
-      // Fallback redirect for native app if needed
+      console.log("CallbackPage: Session found on native mobile app.");
+      // Fallback redirect for native app
       if (window.location.hash || window.location.search) {
            const timeout = setTimeout(() => {
                 console.log("CallbackPage: Fallback redirecting native app.");
-                router.replace('/dashboard'); // Adjust native app destination if needed
+                router.replace('/dashboard'); 
             }, 150);
             return () => clearTimeout(timeout);
       }
     }
-  }, [session, router, isMobileApp, pkceError]); // Run when session, platform, or error state changes
+  }, [session, router, isMobileApp, pkceError, instagramProcessing]); 
 
   // --- RENDER LOGIC ---
 
-  // Render PKCE error page if the exchange failed
+  // 1. If we are actively processing the Instagram token exchange
+  if (instagramProcessing) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center">
+            <CustomLoader size={48} />
+            <p className="mt-4 text-emerald-600 font-semibold">Securing Instagram Connection and Webhooks...</p>
+        </div>
+      );
+  }
+
+  // 2. Render PKCE error page if the exchange failed
   if (pkceError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#ff332b] to-[#f1b341] flex flex-col">
@@ -144,7 +169,7 @@ export default function CallbackPage() {
     );
   }
 
-  // Default loading indicator (shown while waiting for exchange/session OR if no code was in URL)
+  // 3. Default loading indicator (for standard login/signup flows)
   return (
     <div className="min-h-screen flex flex-col items-center justify-center">
       <CustomLoader size={48} />
