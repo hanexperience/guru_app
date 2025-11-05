@@ -363,12 +363,7 @@ const smartGroceriesTourSteps = useMemo(() => {
         description: "After adding items to your cart, come here to see a side-by-side price comparison and  get smart recommendations. Over time this is going to save you lots!.",
         targetId: "tour-tab-compare",
       },
-      {
-        emoji: "✅",
-        title: "Download our Free Extension",
-        description: "To get even better insights, download our free chrome extension to sync to woolworths and coles",
-        targetId: "main-content-area",
-      },
+      // --- FIX: Removed "Download our Free Extension" step ---
       {
         emoji: "✅",
         title: "You're Ready!",
@@ -377,13 +372,9 @@ const smartGroceriesTourSteps = useMemo(() => {
       },
     ];
 
-
-    if (isMobileApp) {
-      return allSteps.filter(step => step.title !== "Download our Free Extension");
-    }
-
+    // --- FIX: Removed isMobileApp filter logic ---
     return allSteps;
-  }, [isMobileApp]);
+  }, []); // --- FIX: Removed isMobileApp from dependencies ---
 
   useEffect(() => {
     const checkPendingStatus = async () => {
@@ -575,7 +566,19 @@ useEffect(() => {
       });
       
       setInvoiceStatusByStore(statusByStore);
-      setTotalInvoices(invoices.length);
+      
+      // --- FIX: Set default shop view based on invoice count ---
+      const invoiceCount = invoices.length; // <-- Get count
+      setTotalInvoices(invoiceCount); // <-- Set state
+
+      if (invoiceCount === 0) {
+        setShopView('browse'); // Default to Browse if no invoices
+        firstTimeShopView.current = true; // Mark this for tutorial logic
+      } else {
+        setShopView('predicted'); // Default to Predicted if invoices exist
+        firstTimeShopView.current = false;
+      }
+      // --- END FIX ---
 
       // 2. Process user preferences
       const userData = prefsData.data;
@@ -651,14 +654,22 @@ useEffect(() => {
 const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
     setHasSeenGroceriesTour(true);
-    // handleShowTutorial('predicted'); // <-- Temporarily commented out
+    
+    // --- FIX: Show tutorial based on which view they defaulted to ---
+    if (firstTimeShopView.current) {
+      handleShowTutorial('browse'); // Show browse tutorial if they started there
+    } else {
+      handleShowTutorial('predicted'); // Show predicted tutorial if they started there
+    }
+    // --- END FIX ---
+
     if (!userId) return;
     try {
       await supabase.from('users').update({ has_seen_groceries_tour: true }).eq('user_id', userId);
     } catch (error) {
       console.error('Error saving tour completion status:', error);
     }
-  }, [userId, handleShowTutorial]);
+  }, [userId, handleShowTutorial]); // <-- Removed handleShowTutorial from dependencies as it's stable
 
   const compareTourSteps = useMemo((): TourStep[] => [
     {
@@ -801,8 +812,19 @@ useEffect(() => {
     };
 
   }, [extensionInstalled]);
+
+    // --- FIX: This hook now depends on mainView and shopView ---
     useEffect(() => {
+      // Add guard to only run when Specials tab is active
+      if (mainView !== 'shop' || shopView !== 'specials') {
+        // Clear departments if not on specials tab to avoid stale data
+        setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }]);
+        setSpecialsCategories([]);
+        setSpecialsSubCategories([]);
+        return;
+      }
       if (!session?.access_token) return;
+
       const headers = { 'Authorization': `Bearer ${session.access_token}` };
       fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers })
           .then(res => res.ok ? res.json() : Promise.reject(res))
@@ -812,9 +834,11 @@ useEffect(() => {
               }
           })
           .catch(err => console.error("Error fetching specials departments:", err));
-    }, [specialsStore, session]);
+    }, [mainView, shopView, specialsStore, session]); // <-- ADDED mainView and shopView
   
+    // --- FIX: This hook now depends on mainView and shopView ---
     useEffect(() => {
+      if (mainView !== 'shop' || shopView !== 'specials') return; // Guard
       if (!selectedSpecialsDepartmentId || !session?.access_token) {
         setSpecialsCategories([]); return;
       }
@@ -823,9 +847,11 @@ useEffect(() => {
         .then(res => res.ok ? res.json() : Promise.reject(res))
         .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
         .catch(err => console.error("Error fetching specials categories:", err));
-    }, [selectedSpecialsDepartmentId, specialsStore, session]);
+    }, [mainView, shopView, selectedSpecialsDepartmentId, specialsStore, session]); // <-- ADDED mainView and shopView
   
+    // --- FIX: This hook now depends on mainView and shopView ---
     useEffect(() => {
+      if (mainView !== 'shop' || shopView !== 'specials') return; // Guard
       if (!selectedSpecialsCategoryId || !session?.access_token) {
         setSpecialsSubCategories([]); return;
       }
@@ -834,7 +860,7 @@ useEffect(() => {
         .then(res => res.ok ? res.json() : Promise.reject(res))
         .then(data => setSpecialsSubCategories(Array.isArray(data) ? data : []))
         .catch(err => console.error("Error fetching specials sub-categories:", err));
-    }, [selectedSpecialsCategoryId, specialsStore, session]);
+    }, [mainView, shopView, selectedSpecialsCategoryId, specialsStore, session]); // <-- ADDED mainView and shopView
   
     useEffect(() => {
       setActiveSpecialsCategoryId(selectedSpecialsSubCategoryId ?? selectedSpecialsCategoryId ?? selectedSpecialsDepartmentId);
@@ -906,8 +932,18 @@ useEffect(() => {
     }
   }, [mainView, shopView, specialsStore, specialsFilter, activeSpecialsCategoryId, specialsSearchQuery]); // <-- UPDATED dependencies
 
+  // --- FIX: This hook now depends on mainView and shopView ---
   useEffect(() => {
+    // Add guard to only run when Browse tab is active
+    if (mainView !== 'shop' || shopView !== 'browse') {
+      // Clear departments if not on browse tab to avoid stale data
+      setDepartments([]);
+      setCategories([]);
+      setSubCategories([]);
+      return;
+    }
     if (!session?.access_token) return;
+
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=0&store=${shopVendor}`, { headers })
         .then(res => res.ok ? res.json() : Promise.reject(res))
@@ -915,9 +951,11 @@ useEffect(() => {
             if (Array.isArray(data)) setDepartments(data);
         })
         .catch(err => console.error("Error fetching shop departments:", err));
-  }, [shopVendor, session]);
+  }, [mainView, shopView, shopVendor, session]); // <-- ADDED mainView and shopView
 
+  // --- FIX: This hook now depends on mainView and shopView ---
   useEffect(() => {
+    if (mainView !== 'shop' || shopView !== 'browse') return; // Guard
     if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID || !session?.access_token) {
         setCategories([]); return;
     }
@@ -926,9 +964,11 @@ useEffect(() => {
         .then(res => res.ok ? res.json() : Promise.reject(res))
         .then(data => setCategories(Array.isArray(data) ? data : []))
         .catch(err => console.error("Error fetching shop categories:", err));
-  }, [selectedDepartmentId, shopVendor, session]);
+  }, [mainView, shopView, selectedDepartmentId, shopVendor, session]); // <-- ADDED mainView and shopView
 
+  // --- FIX: This hook now depends on mainView and shopView ---
   useEffect(() => {
+    if (mainView !== 'shop' || shopView !== 'browse') return; // Guard
     if (selectedCategoryId === null || !session?.access_token) {
       setSubCategories([]); return;
     }
@@ -937,7 +977,7 @@ useEffect(() => {
       .then(res => res.ok ? res.json() : Promise.reject(res))
       .then(data => setSubCategories(Array.isArray(data) ? data : []))
       .catch(err => console.error("Error fetching shop sub-categories:", err));
-  }, [selectedCategoryId, shopVendor, session]);
+  }, [mainView, shopView, selectedCategoryId, shopVendor, session]); // <-- ADDED mainView and shopView
 
   useEffect(() => {
     let activeId = null;
