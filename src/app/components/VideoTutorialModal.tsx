@@ -2,15 +2,15 @@
 "use client";
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, PlayCircle } from 'lucide-react'; // Added PlayCircle
-import { Browser } from '@capacitor/browser';     // Import the browser plugin
-import { Capacitor } from '@capacitor/core';   // Import Capacitor
+import { X, PlayCircle } from 'lucide-react';
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
 
 interface VideoTutorialModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
-  videoSrc: string;
+  videoSrc: string; // This is still the 'embed' src, e.g., https://www.youtube.com/embed/dQw4w9WgXcQ
   theme: string;
 }
 
@@ -22,19 +22,20 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
   theme
 }) => {
   const isDark = theme === 'dark';
-
-  // --- Platform Check ---
-  // We check if the native platform is 'ios'
   const isIos = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 
-  // --- Browser/Android Logic ---
-  // This is the original logic that worked for you
+  // --- Android / Web Logic ---
   const autoPlaySrc = `${videoSrc}?autoplay=1&mute=1`;
 
   // --- iOS Logic ---
-  // This function will open the video in the native In-App Browser
   const openVideoInBrowser = async () => {
-    await Browser.open({ url: videoSrc });
+    // --- THIS IS THE FIX ---
+    // 1. Convert the 'embed' URL to a 'watch' URL
+    const watchUrl = videoSrc.replace("/embed/", "/watch?v=");
+    
+    // 2. Open the new 'watch' URL
+    await Browser.open({ url: watchUrl });
+    // --- END OF FIX ---
   };
 
   return (
@@ -53,7 +54,7 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
             exit={{ scale: 0.9, y: 30, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             className={`relative w-full ${
-              isIos ? 'max-w-lg' : 'max-w-3xl' // Smaller modal for iOS button
+              isIos ? 'max-w-lg' : 'max-w-3xl'
             } rounded-2xl shadow-2xl border ${
               isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
             }`}
@@ -75,7 +76,7 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
               </button>
             </div>
             
-            {/* --- CONDITIONAL BODY --- */}
+            {/* Conditional Body (unchanged) */}
             {isIos ? (
               // --- 1. iOS RENDER (Button) ---
               <div className="p-6 flex flex-col items-center justify-center">
@@ -83,7 +84,7 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
                   Tap below to watch the tutorial.
                 </p>
                 <button
-                  onClick={openVideoInBrowser}
+                  onClick={openVideoInBrowser} // This function is now fixed
                   className="w-full max-w-xs flex items-center justify-center gap-3 px-6 py-4 bg-green-500 text-white rounded-xl shadow-lg font-bold text-lg hover:bg-green-600 transition-all"
                 >
                   <PlayCircle size={24} />
@@ -95,11 +96,11 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
               <div className="p-4">
                 <div className="w-full aspect-video overflow-hidden rounded-xl bg-black">
                   <iframe
-                    src={autoPlaySrc} // Back to using autoplay
+                    src={autoPlaySrc}
                     title={title}
                     frameBorder="0"
                     // @ts-ignore
-                    playsInline // This is needed for Android/Web
+                    playsInline
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                     className="w-full h-full"
