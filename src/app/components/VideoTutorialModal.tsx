@@ -68,7 +68,9 @@ const VideoTutorialModal: React.FC<VideoTutorialModalProps> = ({
                   src={autoPlaySrc}
                   title={title}
                   frameBorder="0"
-                  // Added "autoplay" to the allow list
+                  // Add this comment to ignore the TypeScript error on the next line
+                  // @ts-ignore 
+                  playsInline
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; autoplay"
                   allowFullScreen
                   className="w-full h-full"
