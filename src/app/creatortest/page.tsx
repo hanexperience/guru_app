@@ -284,7 +284,7 @@ export default function CreatorPage() {
     
     useEffect(() => { checkUserAndCreatorStatus(); }, [checkUserAndCreatorStatus]);
     
-    const renderContent = () => {
+const renderContent = () => {
         if (isLoading) {
             return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-500" size={32} /></div>;
         }
@@ -296,14 +296,24 @@ export default function CreatorPage() {
         switch(activeTab) {
             case 'profile':
                 return <ProfileTab />;
-            case 'feed':
-              return <CreatorFeedTab userId={session?.user?.id} />;
             case 'cookbooks':
                 return <CookbooksTab />;
             case 'recipes':
                 return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
+
+          {/* --- THIS IS THE CHANGE --- */}
             case 'sync': 
-                return <SyncTab creator={creatorProfile} checkUserAndCreatorStatus={checkUserAndCreatorStatus} />;
+                return (
+                <div className="space-y-8">
+                    {/* This is your existing settings component */}
+                    <SyncTab creator={creatorProfile} checkUserAndCreatorStatus={checkUserAndCreatorStatus} />
+                    
+                    {/* This adds the feed component below the settings */}
+                    <CreatorFeedTab userId={session?.user?.id} />
+                </div>
+            );
+          {/* --- END OF CHANGE --- */}
+
             case 'stripe':
             default:
                 return <OverviewTab creator={creatorProfile} />;
