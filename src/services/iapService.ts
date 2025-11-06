@@ -44,3 +44,23 @@ export const purchasePremium = async (): Promise<boolean> => {
     return false;
   }
 };
+
+export const restorePurchases = async (): Promise<boolean> => {
+  try {
+    const { customerInfo } = await Purchases.restorePurchases();
+    
+    // Check if the user has the 'premium' entitlement
+    if (typeof customerInfo.entitlements.active['premium'] !== 'undefined') {
+      toast.success('Your purchase has been restored!');
+      return true;
+    } else {
+      toast.error('No previous purchases found.');
+      return false;
+    }
+  } catch (error: any) {
+    if (!error.userCancelled) {
+      toast.error(error.message || 'An unknown error occurred.');
+    }
+    return false;
+  }
+};
