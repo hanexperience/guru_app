@@ -120,17 +120,16 @@ const SharePreviewModal: React.FC<Props> = ({ isOpen, onClose, meal }) => {
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.9, opacity: 0 }}
-        // FIX 4: The container now uses the ref and has a max-width
         ref={containerRef}
         className="relative bg-gray-800 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-6 w-full max-w-sm"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          className="absolute -top-3 -right-3 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform"
-        >
-          <X size={20} className="text-gray-700" />
-        </button>
+      <button
+          onClick={onClose}
+          className="absolute -top-3 -right-3 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform z-20" 
+        >
+          <X size={40} className="text-gray-700" />
+        </button>
 
         {/* FIX 5: The card is wrapped and scaled dynamically */}
         <div 

@@ -6,6 +6,9 @@ import toast from 'react-hot-toast';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { toPng } from 'html-to-image';
 import ShareableMealCard from './ShareableMealCard';
+import { Share } from '@capacitor/share';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
 
 interface Meal {
   id?: string;
@@ -55,35 +58,68 @@ export default function CookingModal({ meal, isOpen, onClose, session, onMealIma
     }
   }, [activeTab]);
 
-  const handleShare = async () => {
-    if (!meal || !shareCardRef.current) return;
-    const toastId = toast.loading("Creating share image...");
-    
-    try {
-      const dataUrl = await toPng(shareCardRef.current);
-      const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], `${meal.name}.png`, { type: blob.type });
+const handleShare = async () => {
+    if (!shareCardRef.current || !meal) return;
 
-      if (navigator.share) {
+    const toastId = toast.loading("Creating share image...");
+    let errorOccurred: Error | null = null;
+
+    try {
+      // Create the image from the card. We use pixelRatio for a high-res image.
+      const dataUrl = await toPng(shareCardRef.current, { pixelRatio: 2 });
+
+      if (Capacitor.isNativePlatform()) {
+        // --- NATIVE (iOS/ANDROID) PATH ---
+        
+        // 1. Save the dataUrl to a temporary file in the app's cache
+        const result = await Filesystem.writeFile({
+          path: `share-${Date.now()}.png`,
+          data: dataUrl, // The base64 dataUrl
+          directory: Directory.Cache,
+        });
+
+        // 2. Use the native Share plugin with the file's URI
+        await Share.share({
+          title: meal.name,
+          text: `Check out this recipe for ${meal.name}!`,
+          files: [result.uri], // This is the native file path
+          dialogTitle: 'Share Recipe',
+        });
+        
+        toast.success("Shared!", { id: toastId });
+
+      } else if (navigator.share) {
+        // --- WEB BROWSER PATH ---
+        
+        // 1. Convert the dataUrl to a Blob, then a File
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = new File([blob], `${meal.name}.png`, { type: blob.type });
+
+        // 2. Use the Web Share API
         await navigator.share({
           title: meal.name,
-          text: `Check out this delicious recipe for ${meal.name}!`,
+          text: `Check out this recipe for ${meal.name}!`,
           files: [file],
         });
         toast.success("Ready to share!", { id: toastId });
       } else {
-        const link = document.createElement('a');
-        link.download = `${meal.name}.png`;
-        link.href = dataUrl;
-        link.click();
-        toast.success("Image downloaded!", { id: toastId });
+        // Fallback for browsers that don't support sharing files
+        toast.error("Sharing is not supported on this browser.", { id: toastId });
       }
     } catch (error) {
-      toast.error("Could not create share image.", { id: toastId });
-      console.error(error);
+      errorOccurred = error as Error;
+      const errorMessage = errorOccurred.message;
+      
+      // Don't show an error if the user just cancelled the share
+      if (errorMessage !== 'Share canceled' && !errorMessage.includes('AbortError')) {
+        toast.error("Could not share image.", { id: toastId });
+        console.error(error);
+      } else {
+        toast.dismiss(toastId);
+      }
     }
   };
-
+  
   const startTimer = (minutes: number) => {
     setCookingTimer(minutes * 60);
     setIsTimerRunning(true);

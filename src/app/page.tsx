@@ -135,9 +135,9 @@ const Header = ({ isVisible, platform }) => {
     );
 };
 
-// New Reusable Green Button
-const GreenButton = ({ href, children, icon: Icon, rightIcon: RightIcon, className = "" }) => (
-    <a href={href} className={`w-full max-w-sm sm:w-auto ${className}`}>
+const GreenButton = ({ href, children, icon: Icon, rightIcon: RightIcon, className = "" }) => {
+    
+    const MotionButton = (
         <motion.button
             className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-white bg-gradient-to-r from-[#2bff88] to-[#10b981] rounded-2xl shadow-2xl shadow-emerald-500/50 hover:shadow-emerald-400/70 w-full"
             whileHover={{ scale: 1.05 }}
@@ -149,8 +149,22 @@ const GreenButton = ({ href, children, icon: Icon, rightIcon: RightIcon, classNa
                 {RightIcon && <RightIcon className="w-5 h-5" />}
             </span>
         </motion.button>
-    </a>
-);
+    );
+
+    if (href) {
+        return (
+            <a href={href} className={`w-full max-w-sm sm:w-auto ${className}`}>
+                {MotionButton}
+            </a>
+        );
+    }
+
+    return (
+        <div className={`w-full max-w-sm sm:w-auto ${className}`}>
+            {MotionButton}
+        </div>
+    );
+};
 
 const AppStoreButtons = ({ platform }) => (
     <div className="w-full flex flex-col items-center justify-center gap-4 mt-4 max-w-sm">
@@ -245,7 +259,11 @@ const HeroSection = ({ platform }) => {
                         {platform.isNativeApp ? (
                             <div className="w-full flex flex-col items-center justify-center gap-4 mt-4 max-w-sm">
                                 
-                                {/* FIX: Use the 'Link' component from next/link to force internal routing */}
+                                {/* * ✅ NO CHANGE NEEDED HERE
+                                * Your "FIX" was correct! Now that GreenButton is fixed,
+                                * this <Link> will wrap the <motion.button> directly,
+                                * and navigation will work *inside* your app.
+                                */}
                                 <Link href="/auth/login" className="w-full max-w-sm sm:w-auto">
                                     <GreenButton>
                                         Log In

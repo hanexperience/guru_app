@@ -7,13 +7,13 @@ import toast from 'react-hot-toast';
 import Cookbook from '../components/Cookbook';
 import UserProfileModal from '../components/UserProfileModal';
 import CookingModal from '../components/CookingModal';
+import SharePreviewModal from '../components/SharePreviewModal';
 import { useUserData } from "@/contexts/UserDataContext";
 import CustomLoader from '../components/CustomLoader';
 import { Session } from '@supabase/supabase-js'; 
 import { useRouter, usePathname } from "next/navigation"; 
 import moment from "moment";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
-
 // ✅ DEFINE YOUR TOUR STEPS
 const cookbookTourSteps: TourStep[] = [
   { emoji: "👋", title: "Share!", description: "This is your central hub for all recipes, personal and social." },
@@ -53,7 +53,8 @@ export default function CookbookPage() {
   const [purchasedCookbookIds, setPurchasedCookbookIds] = useState<string[]>([]);
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
-  
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [mealToShare, setMealToShare] = useState<Meal | null>(null);
   const [showCookbookTour, setShowCookbookTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
 
@@ -249,8 +250,59 @@ const handleTourComplete = useCallback(async () => {
     }
   };
   
-  const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => { /* ... */ };
+const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
+    if (!userId) {
+        toast.error("You must be logged in to rate meals.");
+        return;
+    }
 
+    const oldRating = mealRatings[mealId];
+    
+    // 1. Optimistic UI Update: Update the state immediately
+    setMealRatings(prevRatings => {
+        const newRatings = { ...prevRatings };
+        if (newRating) {
+            newRatings[mealId] = newRating;
+        } else {
+            delete newRatings[mealId]; // Remove the rating if newRating is null
+        }
+        return newRatings;
+    });
+
+    try {
+        if (newRating) {
+            // 2a. Upsert (insert or update) the rating in Supabase
+            const { error } = await supabase
+                .from('user_meal_feedback')
+                .upsert(
+                    { meal_id: mealId, user_id: userId, rating: newRating },
+                    { onConflict: 'user_id, meal_id' } // This is the key for upsert
+                );
+            if (error) throw error;
+        
+        } else {
+            // 2b. Delete the rating if the user un-clicked it
+            const { error } = await supabase
+                .from('user_meal_feedback')
+                .delete()
+                .eq('user_id', userId)
+                .eq('meal_id', mealId);
+            if (error) throw error;
+        }
+    } catch (error: any) {
+        // 3. Rollback on error: Revert the UI if the database call fails
+        toast.error(`Could not save your rating: ${error.message}`);
+        setMealRatings(prevRatings => {
+            const newRatings = { ...prevRatings };
+            if (oldRating) {
+                newRatings[mealId] = oldRating; // Revert to old rating
+            } else {
+                delete newRatings[mealId]; // Remove if it was a new entry
+            }
+            return newRatings;
+        });
+    }
+  };
   const handleSaveCookbook = async (cookbook: CookbookType) => {
     const { error } = await supabase.from('saved_cookbooks').insert({ user_id: userId, cookbook_id: cookbook.id });
     if (error) { toast.error("Could not save cookbook."); }
@@ -411,6 +463,10 @@ const handleCookbookMealImageUpdate = async (mealId: string, newImageUrl: string
 
   const handleOpenCookingModal = (meal: Meal) => { setSelectedMeal(meal); setIsCookingModalOpen(true); };
   const handleCloseCookingModal = () => { setIsCookingModalOpen(false); setSelectedMeal(null); };
+const handleOpenShareModal = (meal: Meal) => {
+    setMealToShare(meal);
+    setIsShareModalOpen(true);
+  };
 
 if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
     return (
@@ -458,6 +514,7 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
                 isCookbookDetailLoading={isCookbookDetailLoading}
                 onSelectCookbook={handleSelectCookbook}
                 onBackToCommunity={handleBackToCommunity}
+                onShareMeal={handleOpenShareModal}
                 purchasedCookbookIds={purchasedCookbookIds}
                 onPurchase={handlePurchase}
                 isPurchasing={isPurchasing}
@@ -467,7 +524,6 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
                 onRateMeal={handleRateMeal}
                 isFollowLoading={isFollowLoading}
                 onAuthorClick={handleAuthorClick}
-                onShareMeal={() => {}}
                 onDataRefresh={fetchAllCookbookData} 
                 isCreator={isCreator} 
                 userBigIntId={userBigIntId}
@@ -491,7 +547,11 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
       
       <CookingModal isOpen={isCookingModalOpen} meal={selectedMeal} onClose={handleCloseCookingModal} session={session}   onMealImageUpdate={(mealId, newImageUrl) => handleCookbookMealImageUpdate(mealId, newImageUrl, session)} 
  />
-      
+      <SharePreviewModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        meal={mealToShare}
+      />
       <UserProfileModal isOpen={isProfileModalOpen} author={selectedUser} onClose={() => setIsProfileModalOpen(false)} currentUserId={userId}
         recentMeals={authorMeals} authorCookbooks={authorCookbooks} onGoToAuthorPage={() => handleViewAuthorPage(selectedUser)}
         relationshipStatus={relationshipStatus} onRelationshipAction={(action) => handleRelationshipAction(action, selectedUser)}

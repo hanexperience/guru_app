@@ -16,6 +16,7 @@ interface UpgradePopupProps {
   isOpen: boolean;
   onClose: () => void;
   onUpgradeClick: () => void;
+  onRestoreClick: () => void;
   isTrialEnded: boolean;
   isRedirecting: boolean;
   isIOS: boolean; // Use isIOS instead of isMobileApp
@@ -30,7 +31,7 @@ export default function UpgradePopup({
   onUpgradeClick,
   isTrialEnded,
   isRedirecting,
-  // --- CHANGE START ---
+  onRestoreClick,
   isIOS, // Use the new prop
   isIAPReady,
   isUserIdentified,
@@ -144,10 +145,16 @@ export default function UpgradePopup({
                     isTrialEnded ? 'Subscribe Now' : 'Go Premium!'
                 )}
             </button>
-            {/* --- CHANGE END --- */}
+            {isIOS && (
+              <button
+                onClick={onRestoreClick}
+                className="w-full text-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold mt-4 hover:underline disabled:opacity-50"
+                disabled={isRedirecting}
+              >
+                Restore Purchases
+              </button>
+            )}
 
-            {/* --- APPLE GUIDELINE 3.1.2 START --- */}
-            {/* Replaced the old "Cancel anytime" text with the full disclaimer and links */}
             <div className="mt-6 text-center text-xs text-gray-500 dark:text-gray-400">
               <p className="mb-2">
                 Auto-renewable. Payment will be charged to your {isIOS ? 'Apple' : 'Stripe'} account. Your subscription will automatically renew unless canceled at least 24 hours before the end of the current period.

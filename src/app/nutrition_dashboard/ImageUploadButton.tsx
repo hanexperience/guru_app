@@ -1,5 +1,11 @@
-import React, { useRef } from 'react';
-import { Camera } from 'lucide-react';
+// ImageUploadButton.tsx
+"use client";
+
+import React from 'react';
+// 🎨 CHANGE: Import Capacitor and the Camera plugin
+import { Capacitor } from '@capacitor/core';
+import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera'; // Renamed to avoid name conflict
+import { Camera } from 'lucide-react'; // Your icon
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
@@ -10,50 +16,94 @@ interface ImageUploadButtonProps {
   onUploadSuccess: (newImageUrl: string) => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
-  variant?: 'card' | 'modal'; // New optional prop
+  variant?: 'card' | 'modal';
 }
 
 export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, setIsLoading, variant = 'card' }: ImageUploadButtonProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  // 🎨 CHANGE: All the file input logic has been removed.
+  // We will now call the native plugin directly.
 
-const handleButtonClick = () => {
-  fileInputRef.current?.click();
-};
+  const handleNativePhotoUpload = async (e: React.MouseEvent) => {
+    e.stopPropagation();
 
-const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    // --- Keep all your validation logic ---
-    if (!file.type.startsWith('image/')) {
-      toast.error('Only image files are allowed.');
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) { // 2MB limit
-      toast.error('File size must be less than 2MB.');
+    // 1. Check if the plugin is available (good practice)
+    if (!Capacitor.isPluginAvailable('Camera')) {
+      toast.error('Camera not available on this device.');
       return;
     }
     
+    // 2. Request permissions (this will use your Info.plist strings)
+    try {
+      // We request both, but the plugin is smart.
+      // If the user selects "Take Photo", it only needs camera.
+      // If they select "Choose", it only needs photos.
+      const permissions = await CapCamera.requestPermissions();
+      if (permissions.camera === 'denied' || permissions.photos === 'denied') {
+        toast.error('Permissions are required to add a photo.');
+        return;
+      }
+    } catch (error) {
+      console.error("Error requesting permissions", error);
+      toast.error('Error checking permissions.');
+      return;
+    }
+
+    // 3. Get the photo (this opens the native UI)
+    let image;
+    try {
+      image = await CapCamera.getPhoto({
+        quality: 90,
+        allowEditing: false, // You can set this to true if you want
+        resultType: CameraResultType.Uri, // Gets a file URI, best for performance
+        source: CameraSource.Prompt, // LETS THE USER CHOOSE "Take Photo" or "Choose from Library"
+      });
+    } catch (error: any) {
+      // This catches if the user cancels the photo selection
+      if (error.message && error.message.includes('User cancelled')) {
+        console.log('User cancelled photo selection.');
+        return; // Don't show an error
+      }
+      console.error('Error taking photo', error);
+      toast.error('Error getting photo.');
+      return;
+    }
+
+    if (!image || !image.webPath) {
+      toast.error('Could not get photo.');
+      return;
+    }
+
+    // 4. Start the upload process (same as your old logic, but with the new image)
     setIsLoading(true);
     const toastId = toast.loading('Uploading image...');
-    const filePath = `meal_photos/${mealId}/${Date.now()}_${file.name}`;
 
     try {
-      // 1. Upload the file to storage
+      // 5. Convert the image URI to a file (Blob)
+      const response = await fetch(image.webPath);
+      const blob = await response.blob();
+
+      const fileType = blob.type.split('/')[1] || 'jpeg';
+      const fileName = `meal_${mealId}_${Date.now()}.${fileType}`;
+      const filePath = `meal_photos/${mealId}/${fileName}`;
+
+      // 6. Upload the file to Supabase (your existing logic)
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('meal-images')
-        .upload(filePath, file);
+        .upload(filePath, blob, {
+          contentType: blob.type
+        });
 
       if (uploadError) throw uploadError;
 
-      // 2. Get the public URL
+      // 7. Get the public URL (your existing logic)
       const { data: publicUrlData } = supabase.storage
         .from('meal-images')
         .getPublicUrl(filePath);
         
       const publicUrl = publicUrlData.publicUrl;
 
-      // 3. Pass the URL to the parent and show success. The parent will handle the DB update.
+      // 8. Success (your existing logic)
       onUploadSuccess(publicUrl);
       toast.success('Image uploaded successfully!', { id: toastId });
 
@@ -64,7 +114,8 @@ const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
       setIsLoading(false);
     }
   };
-  // Define styles based on the variant prop
+
+  // --- Your styling logic remains the same ---
   const buttonStyles = {
     card: {
       buttonClasses: 'p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-all shadow-md',
@@ -75,24 +126,15 @@ const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
       iconClasses: 'text-gray-700 size-36',
     },
   };
-  
   const currentStyles = buttonStyles[variant];
 
   return (
     <motion.div>
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleFileChange}
-        onClick={(e) => e.stopPropagation()} // <-- ADD THIS LINE
-        accept="image/*"
-        className="hidden"
-      />
+      {/* 🎨 CHANGE: The hidden file input is GONE */}
+
       <motion.button
-          onClick={(e) => {
-          e.stopPropagation();
-          handleButtonClick();
-        }}
+        // 🎨 CHANGE: Click handler is now the new native function
+        onClick={handleNativePhotoUpload}
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         disabled={isLoading}
