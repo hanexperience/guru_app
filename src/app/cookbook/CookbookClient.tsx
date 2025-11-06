@@ -7,7 +7,6 @@ import toast from 'react-hot-toast';
 import Cookbook from '../components/Cookbook';
 import UserProfileModal from '../components/UserProfileModal';
 import CookingModal from '../components/CookingModal';
-import SharePreviewModal from '../components/SharePreviewModal';
 import { useUserData } from "@/contexts/UserDataContext";
 import CustomLoader from '../components/CustomLoader';
 import { Session } from '@supabase/supabase-js'; 
