@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from "framer-motion";
 
-import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2, Zap, Instagram } from 'lucide-react';
+import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2, Zap, Instagram, LayoutGrid } from 'lucide-react'; // Added LayoutGrid
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -16,8 +16,9 @@ import ApplicationForm from '../components/ApplicationForm';
 import RecipeCard from '../components/RecipeCard';
 import CommunityCookbookCard from '../components/CommunityCookbookCard'; 
 import ProfileEditor from '../components/ProfileEditor'; 
+import { CreatorFeedTab } from '../components/CreatorFeedTab'; // Make sure this path is correct
+import { LayoutGrid } from 'lucide-react'; // NEW: Import the feed component
 
-// --- Interfaces ---
 interface CreatorProfile { payout_account_id: string | null; is_verified: boolean; instagram_connected: boolean; webhooks_active: boolean; }
 interface CookbookType { id: string; name: string; is_published: boolean; created_at: string; recipe_count?: number; }
 interface Meal { id: string; name: string; image?: string; }
@@ -295,6 +296,8 @@ export default function CreatorPage() {
         switch(activeTab) {
             case 'profile':
                 return <ProfileTab />;
+            case 'feed':
+              return <CreatorFeedTab userId={session?.user?.id} />;
             case 'cookbooks':
                 return <CookbooksTab />;
             case 'recipes':
@@ -327,6 +330,7 @@ export default function CreatorPage() {
                 {creatorProfile && (
                     <div className="mb-8 border-b border-gray-200">
                         <nav className="-mb-px flex space-x-6" aria-label="Tabs">
+                            <button onClick={() => setActiveTab('feed')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'feed' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Synced Feed</button>
                             <button onClick={() => setActiveTab('sync')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Sync & Automation</button>
                             <button onClick={() => setActiveTab('profile')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Profile</button>
                             <button onClick={() => setActiveTab('cookbooks')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Cookbooks</button>
