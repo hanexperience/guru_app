@@ -113,8 +113,8 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }) => {
     // FIX 2: Correct the REDIRECT_URI path format
     const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || 'YOUR_APP_ID';    
     const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/callback'; 
-    const scopes = 'instagram_basic,pages_show_list,instagram_manage_insights,instagram_content_publish,pages_manage_metadata,pages_read_engagement';   
-    const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
+    const scopes = 'instagram_basic,pages_show_list,instagram_manage_insights,instagram_content_publish,pages_manage_metadata,pages_read_engagement,business_management'; 
+    const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
                      `client_id=${FACEBOOK_APP_ID}&` + // CORRECT: Uses the defined variable FACEBOOK_APP_ID
                      `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
                      `scope=${scopes}&` +
