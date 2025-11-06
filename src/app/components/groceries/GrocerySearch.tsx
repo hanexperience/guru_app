@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, KeyboardEvent } from "react";
 import Image from "next/image";
-import { Check } from "lucide-react";
+import { Check, Tag } from "lucide-react";
 import { API_URL } from '@/lib/config';
 import useSupabaseSession from "@/lib/useSupabaseSession";
 
@@ -16,7 +16,13 @@ export type SearchResult = {
   price: number | null;
   brand?: string;
 };
-export type SearchSuggestion = { id: number; name: string; product_count: number };
+
+export type SearchSuggestion = { 
+  id: number; 
+  name: string; 
+  product_count: number;
+  type: 'category' | 'brand';
+};
 
 type Props = {
   query: string;
@@ -38,14 +44,12 @@ export default function GrocerySearch({
   theme,
 }: Props) {
   const { session } = useSupabaseSession();
-  const [results, setResults] = useState<SearchResult[]>([]); // We still capture this, just don't display it
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [previouslyPurchased, setPreviouslyPurchased] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  
-  // ⭐️ FIX 1: This ref will track if Enter was pressed
   const enterPressed = useRef(false);
 
   const fetchResults = useCallback(async (q: string, signal: AbortSignal) => {
@@ -53,8 +57,14 @@ export default function GrocerySearch({
     setIsOpen(true);
     try {
       const params = new URLSearchParams({ query: q, store: mode });
+      
+      // ⭐️ --- THIS IS THE FIX --- ⭐️
+      // Tell the backend we ONLY want fast suggestions, not the full vector search.
+      params.set('search_type', 'suggestions');
+      
       const url = `${API_URL}/search_groceries?${params.toString()}`;
-      console.log('Fetching search results from URL:', url);
+      console.log('Fetching SUGGESTIONS from URL:', url); // <-- Updated log
+      
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
       if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
       
@@ -62,7 +72,7 @@ export default function GrocerySearch({
       if (!response.ok) throw new Error(`Request failed: ${response.status}`);
       
       const data = await response.json();
-      setResults(data.results || []);
+      setResults(data.results || []); // This will now be empty, which is fine
       setSuggestions(data.suggestions || []);
       setPreviouslyPurchased(data.previouslyPurchased || []);
 
@@ -81,25 +91,21 @@ export default function GrocerySearch({
     }
   }, [mode, session]); 
 
-  useEffect(() => {
-    // ⭐️ FIX 1: Reset the Enter key check when query changes
-    enterPressed.current = false;
+  // ... (rest of the file is unchanged) ...
 
+  useEffect(() => {
+    enterPressed.current = false;
     if (query.trim().length < 2) {
       setIsOpen(false);
       return;
     }
-    
     const controller = new AbortController();
     const signal = controller.signal;
-
     const timerId = setTimeout(() => {
-      // ⭐️ FIX 1: Only fetch if Enter was NOT pressed
       if (!enterPressed.current) {
         fetchResults(query, signal);
       }
     }, 500);
-    
     return () => {
       clearTimeout(timerId);
       controller.abort();
@@ -118,7 +124,6 @@ export default function GrocerySearch({
     if (e.key === "Enter") {
       e.preventDefault();
       if (query.trim().length > 0) {
-        // ⭐️ FIX 1: Set the ref to true
         enterPressed.current = true;
         onShowAll?.(query);
         setIsOpen(false);
@@ -130,6 +135,15 @@ export default function GrocerySearch({
 
   const selectItem = (item: SearchResult) => {
     onSelect?.(item);
+    setIsOpen(false);
+  };
+
+  const handleSuggestionClick = (suggestion: SearchSuggestion) => {
+    if (suggestion.type === 'category') {
+      onCategorySelect?.(suggestion);
+    } else {
+      onShowAll?.(suggestion.name);
+    }
     setIsOpen(false);
   };
 
@@ -148,7 +162,6 @@ export default function GrocerySearch({
       {loading ? (
                   <div className="p-4 text-center text-sm text-gray-500">Loading...</div>
                 ) : (
-                  // ⭐️ FIX 2: Only show previouslyPurchased or suggestions
                   (previouslyPurchased.length > 0 || suggestions.length > 0) ? (
                     <ul role="listbox">
                       
@@ -168,20 +181,25 @@ export default function GrocerySearch({
                         </div>
                       )}
 
-                      {/* --- Keyword Suggestions --- */}
+                      {/* --- Keyword Suggestions (Categories & Brands) --- */}
                       {suggestions.length > 0 && (
                         <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
                           <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">SUGGESTIONS</li>
-                        {suggestions.map((suggestion) => (
+                        {suggestions.map((suggestion, index) => (
                           <li
-                            key={`suggestion-${suggestion.id}`}
-                            className={`px-3 py-2 text-sm cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}
-                            onClick={() => {
-                              onCategorySelect?.(suggestion);
-                              setIsOpen(false);
-                            }}
+                            key={`${suggestion.type}-${suggestion.id}-${index}`}
+                            className={`px-3 py-2 text-sm cursor-pointer flex items-center justify-between ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}
+                            onClick={() => handleSuggestionClick(suggestion)}
                           >
-                            {suggestion.name}
+                            <div className="flex items-center gap-2">
+                              {suggestion.type === 'brand' && (
+                                <Tag className="w-4 h-4 text-gray-500" />
+                              )}
+                              <span>{suggestion.name}</span>
+                            </div>
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                              {suggestion.product_count}
+                            </span>
                           </li>
                         ))}
                         </div>
@@ -196,7 +214,6 @@ export default function GrocerySearch({
                     <span className="text-sm">Display all “{query}” products</span><Check size={16} />
                   </li>
                   
-                  {/* ⭐️ FIX 2: General product results are permanently removed from here */}
               </ul>
             ) : (
               <div className="p-4 text-center text-sm text-gray-500">No results found for "{query}"</div>
