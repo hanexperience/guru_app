@@ -118,7 +118,8 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }) => {
                      `client_id=${FACEBOOK_APP_ID}&` + // CORRECT: Uses the defined variable FACEBOOK_APP_ID
                      `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
                      `scope=${scopes}&` +
-                     `response_type=code`;
+                    `response_type=code&` + // <-- Add an & here
+                     `auth_type=reauthenticate`;
 
     // This action is now simplified since the browser handles the redirect
     const handleActivateWebhooks = async () => {
