@@ -53,13 +53,13 @@ export default function CallbackPage() {
                 // Success: Token saved and creator profile updated
                 toast.success('Instagram connected successfully! Sync ready.');
                 // Redirect immediately to the Creator Hub Sync tab
-                router.replace('/creator?tab=sync'); 
+                
 
             } catch (err: any) {
                 console.error('Instagram Token Exchange Failed:', err);
                 setInstagramProcessing(false); 
                 toast.error('Instagram connection failed. Please try again from the Sync tab.');
-                router.replace('/creator?tab=sync');
+                router.replace('/creatortest');
             }
         };
         
