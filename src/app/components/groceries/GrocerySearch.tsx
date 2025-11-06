@@ -38,34 +38,43 @@ export default function GrocerySearch({
   theme,
 }: Props) {
   const { session } = useSupabaseSession();
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]); // We still capture this, just don't display it
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+  const [previouslyPurchased, setPreviouslyPurchased] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  
+  // ⭐️ FIX 1: This ref will track if Enter was pressed
+  const enterPressed = useRef(false);
 
-  const fetchResults = useCallback(async (q: string) => {
+  const fetchResults = useCallback(async (q: string, signal: AbortSignal) => {
     setLoading(true);
     setIsOpen(true);
     try {
       const params = new URLSearchParams({ query: q, store: mode });
-
       const url = `${API_URL}/search_groceries?${params.toString()}`;
       console.log('Fetching search results from URL:', url);
-
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
       if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
-
-      const response = await fetch(url, { headers });
+      
+      const response = await fetch(url, { headers, signal });
       if (!response.ok) throw new Error(`Request failed: ${response.status}`);
       
       const data = await response.json();
       setResults(data.results || []);
       setSuggestions(data.suggestions || []);
-    } catch (error) {
+      setPreviouslyPurchased(data.previouslyPurchased || []);
+
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.log('Search fetch aborted');
+        return;
+      }
       console.error("Search error", error);
       setResults([]);
       setSuggestions([]);
+      setPreviouslyPurchased([]);
       setIsOpen(false);
     } finally {
       setLoading(false);
@@ -73,12 +82,28 @@ export default function GrocerySearch({
   }, [mode, session]); 
 
   useEffect(() => {
+    // ⭐️ FIX 1: Reset the Enter key check when query changes
+    enterPressed.current = false;
+
     if (query.trim().length < 2) {
       setIsOpen(false);
       return;
     }
-    const timerId = setTimeout(() => fetchResults(query), 300);
-    return () => clearTimeout(timerId);
+    
+    const controller = new AbortController();
+    const signal = controller.signal;
+
+    const timerId = setTimeout(() => {
+      // ⭐️ FIX 1: Only fetch if Enter was NOT pressed
+      if (!enterPressed.current) {
+        fetchResults(query, signal);
+      }
+    }, 500);
+    
+    return () => {
+      clearTimeout(timerId);
+      controller.abort();
+    };
   }, [query, fetchResults]);
   
   useEffect(() => {
@@ -90,11 +115,14 @@ export default function GrocerySearch({
   }, []);
 
   const handleKeyDown = (e: KeyboardEvent) => {
-    if (!isOpen) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      onShowAll?.(query);
-      setIsOpen(false);
+      if (query.trim().length > 0) {
+        // ⭐️ FIX 1: Set the ref to true
+        enterPressed.current = true;
+        onShowAll?.(query);
+        setIsOpen(false);
+      }
     } else if (e.key === "Escape") {
       setIsOpen(false);
     }
@@ -113,27 +141,44 @@ export default function GrocerySearch({
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        className={`w-full px-4 py-3 rounded-lg border-2 focus:outline-none focus:ring-0 ${theme === 'dark' ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-300'}`}
+        className={`w-full px-4 py-3 rounded-lg focus:outline-none ${theme === 'dark' ? 'bg-gray-700' : 'bg-white'}`}
       />
       {isOpen && (
         <div className={`absolute w-full shadow-lg max-h-[450px] overflow-y-auto z-[999] mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
       {loading ? (
                   <div className="p-4 text-center text-sm text-gray-500">Loading...</div>
                 ) : (
-                  (results.length > 0 || suggestions.length > 0) ? (
+                  // ⭐️ FIX 2: Only show previouslyPurchased or suggestions
+                  (previouslyPurchased.length > 0 || suggestions.length > 0) ? (
                     <ul role="listbox">
+                      
+                      {/* --- Previously Purchased --- */}
+                      {previouslyPurchased.length > 0 && (
+                        <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
+                          <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">PREVIOUSLY PURCHASED</li>
+                          {previouslyPurchased.map((item) => (
+                            <li key={item.db_id} className={`p-2 flex gap-2 items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} onClick={() => selectItem(item)}>
+                              {item.image_url && <Image src={item.image_url} alt={item.product_name} width={40} height={40} className="rounded bg-white object-contain" />}
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium line-clamp-2 text-sm">{item.product_name}</p>
+                              </div>
+                              <p className="font-semibold text-green-500 text-sm">{item.price != null ? `$${item.price.toFixed(2)}` : ""}</p>
+                            </li>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* --- Keyword Suggestions --- */}
                       {suggestions.length > 0 && (
                         <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
-                          <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">CATEGORIES</li>
+                          <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">SUGGESTIONS</li>
                         {suggestions.map((suggestion) => (
                           <li
                             key={`suggestion-${suggestion.id}`}
                             className={`px-3 py-2 text-sm cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}
-                            
-                            // --- THIS IS THE FIX ---
                             onClick={() => {
                               onCategorySelect?.(suggestion);
-                              setIsOpen(false); // <-- This line was missing
+                              setIsOpen(false);
                             }}
                           >
                             {suggestion.name}
@@ -141,22 +186,17 @@ export default function GrocerySearch({
                         ))}
                         </div>
                       )}
-                  {results.length > 0 && (
-                  <>
-                    <li className={`p-2 flex justify-between items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} onClick={() => onShowAll?.(query)}>
-                      <span className="text-sm">Display all “{query}” products</span><Check size={16} />
-                    </li>
-                    {results.slice(0, 5).map((item) => (
-                      <li key={item.db_id} className={`p-2 flex gap-2 items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} onClick={() => selectItem(item)}>
-                        {item.image_url && <Image src={item.image_url} alt={item.product_name} width={40} height={40} className="rounded bg-white object-contain" />}
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium line-clamp-2 text-sm">{item.product_name}</p>
-                        </div>
-                        <p className="font-semibold text-green-500 text-sm">{item.price != null ? `$${item.price.toFixed(2)}` : ""}</p>
-                      </li>
-                    ))}
-                  </>
-                )}
+                  
+                  {/* --- Show All --- */}
+                  <li className={`p-2 flex justify-between items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} 
+                      onClick={() => { 
+                        onShowAll?.(query); 
+                        setIsOpen(false);
+                      }}>
+                    <span className="text-sm">Display all “{query}” products</span><Check size={16} />
+                  </li>
+                  
+                  {/* ⭐️ FIX 2: General product results are permanently removed from here */}
               </ul>
             ) : (
               <div className="p-4 text-center text-sm text-gray-500">No results found for "{query}"</div>
