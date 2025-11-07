@@ -15,7 +15,7 @@ interface Meal {
   name: string;
   image?: string;
   ingredients: { name: string; amount?: string }[];
-  instructions: string[];
+  instructions: string[] | { step: number; instruction: string }[];
   cookingTime?: number;
   servings?: number;
   difficulty?: 'Easy' | 'Medium' | 'Hard';
@@ -119,7 +119,7 @@ const handleShare = async () => {
       }
     }
   };
-  
+
   const startTimer = (minutes: number) => {
     setCookingTimer(minutes * 60);
     setIsTimerRunning(true);
@@ -139,15 +139,27 @@ const handleShare = async () => {
 
   if (!isOpen || !meal) return null;
 
-  const processedInstructions = Array.isArray(meal.instructions) 
-    ? meal.instructions 
-    : typeof meal.instructions === 'string' 
-      ? meal.instructions.split('\n') 
-      : [];
-
-  const instructions = processedInstructions
-    .map(step => step.trim().replace(/^\d+\.\s*/, ''))
-    .filter(step => step);
+const instructions = (
+    Array.isArray(meal.instructions)
+      // Check if it's an array of objects or strings
+      ? meal.instructions.map((step: any) => {
+          // Handle [{instruction: "..."}] format
+          if (typeof step === 'object' && step !== null && 'instruction' in step) {
+            return step.instruction || ''; // Get the instruction text
+          }
+          // Handle legacy string[] format
+          if (typeof step === 'string') {
+            return step;
+          }
+          return ''; // Handle unexpected array content
+        })
+      : typeof meal.instructions === 'string'
+        // Handle legacy string format "step 1\nstep 2"
+        ? meal.instructions.split('\n')
+        : [] // Default to empty
+  )
+    .map(step => (step || '').trim().replace(/^\d+\.\s*/, '')) // Clean up the string
+    .filter(step => step); // Remove any empty steps
 
   const totalSteps = instructions.length;
   
