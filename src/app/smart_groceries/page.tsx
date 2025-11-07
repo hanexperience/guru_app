@@ -4,7 +4,8 @@ import moment from "moment";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
-import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight } from "lucide-react";
+// --- MODIFIED --- (Added BadgePercent)
+import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight, BadgePercent } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext";
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -217,8 +218,7 @@ export default function SmartGroceries() {
   const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
-  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('half_price');
-  
+  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('for_you');  
   const [itemsToDisplayInComparison, setItemsToDisplayInComparison] = useState<GroceryItem[]>([]);
   const [originalItemsForComparison, setOriginalItemsForComparison] = useState<GroceryItem[]>([]);
   const [productImageModal, setProductImageModal] = useState<{ isOpen: boolean, url: string, name: string }>({ isOpen: false, url: '', name: '' });
@@ -226,6 +226,8 @@ export default function SmartGroceries() {
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [specialsSearchQuery, setSpecialsSearchQuery] = useState("");
+  const [submittedSpecialsQuery, setSubmittedSpecialsQuery] = useState("");
+  const [hasCheckedSpecialsDefault, setHasCheckedSpecialsDefault] = useState(false);
   const [specialsCurrentPage, setSpecialsCurrentPage] = useState(1);
   const [specialsTotalPages, setSpecialsTotalPages] = useState(1);
   const [comparisonStoreFilter, setComparisonStoreFilter] = useState<'all' | 'woolworths' | 'coles'>('all');
@@ -811,41 +813,93 @@ useEffect(() => {
 
   }, [extensionInstalled]);
 
-    // --- FIX: This hook now depends on mainView and shopView ---
-    useEffect(() => {
-      // Add guard to only run when Specials tab is active
-      if (mainView !== 'shop' || shopView !== 'specials') {
-        // Clear departments if not on specials tab to avoid stale data
-        setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }]);
-        setSpecialsCategories([]);
-        setSpecialsSubCategories([]);
-        return;
-      }
-      if (!session?.access_token) return;
+// --- UPDATED useEffect for fetchSpecials ---
+  useEffect(() => {
+    // UPDATED: Check mainView and shopView
+    if (mainView !== 'shop' || shopView !== 'specials') {
+      // --- THIS IS THE FIX (3/3) - Part A ---
+      // Reset the default check when we leave the specials tab
+      setHasCheckedSpecialsDefault(false);
+      return;
+    }
+    if (specialsFilter === 'past_orders' && loadingPastOrders) return;
 
-      const headers = { 'Authorization': `Bearer ${session.access_token}` };
-      fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers })
-          .then(res => res.ok ? res.json() : Promise.reject(res))
-          .then(data => {
-              if (Array.isArray(data)) {
-                setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }, ...data]);
-              }
-          })
-          .catch(err => console.error("Error fetching specials departments:", err));
-    }, [mainView, shopView, specialsStore, session]); // <-- ADDED mainView and shopView
-  
-    // --- FIX: This hook now depends on mainView and shopView ---
-    useEffect(() => {
-      if (mainView !== 'shop' || shopView !== 'specials') return; // Guard
-      if (!selectedSpecialsDepartmentId || !session?.access_token) {
-        setSpecialsCategories([]); return;
+    const fetchSpecials = async () => {
+      // ... (rest of the function setup is the same) ...
+      setIsSpecialsLoading(true);
+      setError(null);
+      try {
+        const limit = 20;
+        let rpcPromise;
+        const categoryFilter = activeSpecialsCategoryId;
+        const searchQuery = submittedSpecialsQuery.trim() || null;
+
+        if (specialsFilter === 'for_you') {
+          rpcPromise = supabase.rpc('get_personalized_specials', { store_vendor_input: specialsStore, user_id_input: userId, category_id_input: categoryFilter, p_search_query: searchQuery, p_page: specialsCurrentPage, p_limit: limit });
+        } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
+          rpcPromise = supabase.rpc('get_filtered_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_search_query: searchQuery, p_page: specialsCurrentPage, p_limit: limit });
+        } else {
+          rpcPromise = supabase.rpc('get_general_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null, p_page: specialsCurrentPage, p_limit: limit, p_search_query: searchQuery });
+        }
+
+        const { data: rawData, error } = await rpcPromise;
+        if (error) throw error;
+
+        const results = rawData.results || [];
+        const totalCount = rawData.total_count || 0;
+
+        // --- THIS IS THE FIX (3/3) - Part B ---
+        // This block checks if we should fallback from 'for_you' to 'all'
+        if (
+          !hasCheckedSpecialsDefault &&  // 1. Is this the first run?
+          specialsFilter === 'for_you' &&   // 2. Is the filter our default?
+          !searchQuery &&                 // 3. Is the user NOT searching?
+          !categoryFilter &&              // 4. Is the user NOT in a category?
+          totalCount === 0                  // 5. Did 'for_you' return 0 items?
+        ) {
+          // If all true, mark as checked and switch to 'all'
+          setHasCheckedSpecialsDefault(true);
+          setSpecialsFilter('all');
+          
+          // This 'return' is important. It stops this render
+          // and lets the useEffect re-run with the new 'all' filter.
+          return; 
+        }
+        // Mark as checked so we don't fallback again
+        // (e.g., if user *clicks* 'for_you' and it's empty)
+        setHasCheckedSpecialsDefault(true);
+        // --- END OF FIX BLOCK ---
+
+        const filteredResults = results.filter(p => p.price && p.price > 0);
+        const standardizedData = filteredResults.map((p: any) => ({
+          id: p.id,
+          db_id: p.id,
+          product_name: p.product_name,
+          vendor: p.store,
+          price: p.price,
+          image_url: p.image_url,
+          was_price: p.was_price,
+          save_amount: p.save_amount,
+          size: p.size,
+          category_path: p.canonical_department || p.category || 'Specials',
+          item_name: p.product_name || 'Unnamed Special',
+          category: p.canonical_department || p.category || 'Specials',
+          woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
+          coles_product_id: p.store === 'coles' ? p.product_id : undefined,
+        }));
+        setSpecialsProducts(standardizedData as any);
+        setSpecialsTotalPages(Math.ceil(totalCount / limit));
+        console.log("[page.tsx > fetchSpecials] Standardized Data being sent to context:", standardizedData); 
+        if (standardizedData.length > 0) addDynamicProducts(standardizedData);
+      } catch (err: any) {
+        setError(err.message);
+        setSpecialsProducts([]);
+      } finally {
+        setIsSpecialsLoading(false);
       }
-      const headers = { 'Authorization': `Bearer ${session.access_token}` };
-      fetch(`${API_URL}/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers })
-        .then(res => res.ok ? res.json() : Promise.reject(res))
-        .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
-        .catch(err => console.error("Error fetching specials categories:", err));
-    }, [mainView, shopView, selectedSpecialsDepartmentId, specialsStore, session]); // <-- ADDED mainView and shopView
+    };
+    fetchSpecials();
+  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage]); // Keep this dependency array as-is
   
     // --- FIX: This hook now depends on mainView and shopView ---
     useEffect(() => {
@@ -878,7 +932,8 @@ useEffect(() => {
         const limit = 20;
         let rpcPromise;
         const categoryFilter = activeSpecialsCategoryId;
-        const searchQuery = specialsSearchQuery.trim() || null;
+        // --- MODIFIED --- Use submittedSpecialsQuery
+        const searchQuery = submittedSpecialsQuery.trim() || null;
 
         if (specialsFilter === 'for_you') {
           rpcPromise = supabase.rpc('get_personalized_specials', { store_vendor_input: specialsStore, user_id_input: userId, category_id_input: categoryFilter, p_search_query: searchQuery, p_page: specialsCurrentPage, p_limit: limit });
@@ -921,14 +976,16 @@ useEffect(() => {
       }
     };
     fetchSpecials();
-  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, specialsSearchQuery, specialsCurrentPage]); // <-- UPDATED dependencies
+    // --- MODIFIED --- Use submittedSpecialsQuery
+  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage]); // <-- UPDATED dependencies
 
   useEffect(() => {
     // UPDATED: Check mainView and shopView
     if (mainView === 'shop' && shopView === 'specials') {
       setSpecialsCurrentPage(1);
     }
-  }, [mainView, shopView, specialsStore, specialsFilter, activeSpecialsCategoryId, specialsSearchQuery]); // <-- UPDATED dependencies
+    // --- MODIFIED --- Use submittedSpecialsQuery
+  }, [mainView, shopView, specialsStore, specialsFilter, activeSpecialsCategoryId, submittedSpecialsQuery]); // <-- UPDATED dependencies
 
   // --- FIX: This hook now depends on mainView and shopView ---
   useEffect(() => {
@@ -1152,6 +1209,7 @@ const handleQuantityChange = useCallback((
   const handleSpecialsCategoryChange = useCallback((level: number, id: number | null) => {
     setIsSpecialsLoading(true);
     setSpecialsSearchQuery("");
+    setSubmittedSpecialsQuery(""); // --- NEW ---
     if (level === 0) { setSelectedSpecialsDepartmentId(id); setSelectedSpecialsCategoryId(null); setSelectedSpecialsSubCategoryId(null); }
     else if (level === 1) { setSelectedSpecialsCategoryId(id); setSelectedSpecialsSubCategoryId(null); }
     else if (level === 2) { setSelectedSpecialsSubCategoryId(id); }
@@ -1178,11 +1236,12 @@ const handleQuantityChange = useCallback((
   }, []);
 
   const handleSpecialsSearchSubmit = useCallback((query: string) => {
-    setSpecialsSearchQuery(query);
+    setSubmittedSpecialsQuery(query); // --- MODIFIED ---
     setSelectedSpecialsDepartmentId(null);
     setSelectedSpecialsCategoryId(null);
     setSelectedSpecialsSubCategoryId(null);
     setSpecialsCurrentPage(1);
+    setSpecialsFilter('all');
   }, []);
 
 
@@ -1196,6 +1255,25 @@ const handleQuantityChange = useCallback((
     setSelectedCategoryId(null);
     setSelectedSubCategoryId(null);
     setSearchByCategoryId(suggestion.id);
+  }, []);
+
+  // --- NEW ---
+  const handleSpecialsCategorySelect = useCallback((suggestion: any) => {
+    console.log('Specials Category suggestion clicked. Setting activeSpecialsCategoryId to:', suggestion.id);
+    
+    // Clear text search state
+    setSubmittedSpecialsQuery(''); 
+    setSpecialsSearchQuery(''); 
+    
+    // Set the category ID to search for
+    setActiveSpecialsCategoryId(suggestion.id);
+    
+    // Clear the manual dropdowns
+    setSelectedSpecialsDepartmentId(null);
+    setSelectedSpecialsCategoryId(null);
+    setSelectedSpecialsSubCategoryId(null);
+
+    setSpecialsCurrentPage(1); // Reset page
   }, []);
 
   const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, newItem: CatalogEntry, originalPriceOfItemInCart: number, newItemPrice: number) => {
@@ -2004,21 +2082,43 @@ if (
     );
   };
 
-  const renderSpecialsView = () => (
-    <ShopProductsSection
-      products={specialsProducts}
-      isLoading={isSpecialsLoading}
-      theme={theme}
-      selectedItems={selectedItems}
-      onQuantityChange={handleQuantityChange}
-      onShowHistory={handleShowPriceHistory}
-      title="Specials"
-      currentPage={specialsCurrentPage}
-      totalPages={specialsTotalPages}
-      onPageChange={setSpecialsCurrentPage}
-      onImageClick={handleProductImageClick}
-    />
-  );
+  // --- MODIFIED --- (Added no results logic)
+  const renderSpecialsView = () => {
+    // This is the new logic block
+    if (!isSpecialsLoading && specialsProducts.length === 0) {
+      return (
+        <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+          <BadgePercent size={52} className="mx-auto mb-4 text-gray-400" />
+          <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>
+            {/* Show a specific message if they were searching */}
+            {submittedSpecialsQuery // --- MODIFIED ---
+              ? `No Specials Found for "${submittedSpecialsQuery}"`
+              : "No Specials Found"
+            }
+          </h3>
+          <p className="mt-2 text-sm">We couldn't find any products on special matching your search.</p>
+          <p className="mt-1 text-sm">Try changing the search term or adjusting your filters.</p>
+        </div>
+      );
+    }
+
+    // This is the existing code
+    return (
+      <ShopProductsSection
+        products={specialsProducts}
+        isLoading={isSpecialsLoading}
+        theme={theme}
+        selectedItems={selectedItems}
+        onQuantityChange={handleQuantityChange}
+        onShowHistory={handleShowPriceHistory}
+        title="Specials"
+        currentPage={specialsCurrentPage}
+        totalPages={specialsTotalPages}
+        onPageChange={setSpecialsCurrentPage}
+        onImageClick={handleProductImageClick}
+      />
+    );
+  };
 
   const AnalyzedItemCard = ({ item, theme }: { item: ComparisonGroceryItem; theme: "light" | "dark" }) => {
   const isDarkMode = theme === 'dark';
@@ -2284,6 +2384,7 @@ const renderPriceComparisonView = () => {
                 specialsSearchQuery={specialsSearchQuery}
                 onSpecialsSearchQueryChange={setSpecialsSearchQuery}
                 onSpecialsSearchSubmit={handleSpecialsSearchSubmit}
+                onSpecialsCategorySelect={handleSpecialsCategorySelect} // --- NEW ---
                 
                 // "Compare" Props
                 comparisonStoreFilter={comparisonStoreFilter}

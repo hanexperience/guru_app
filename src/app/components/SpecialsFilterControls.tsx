@@ -28,7 +28,7 @@ const specialsFilterConfig = {
     past_orders: { label: "Past Orders", icon: Clock, gradient: "from-teal-500 to-cyan-500", description: "Deals on your items" },
     new_deals: { label: "New Deals", icon: Gift, gradient: "from-blue-500 to-cyan-500", description: "Fresh offers" },
     clearance: { label: "Clearance", icon: Tag, gradient: "from-orange-500 to-red-600", description: "Last chance deals" },
-    all: { label: "All Specials", icon: BadgePercent, gradient: "from-gray-500 to-gray-600", description: "Everything on sale" }
+    all: { label: "All Specials", icon: BadgePercent, gradient: "from-yellow-500 to-orange-500", description: "Everything on sale" }
 };
 
 interface SpecialsControlsProps {
@@ -112,11 +112,11 @@ export const SpecialsFilterCards = ({
   setSpecialsFilter: (filter: SpecialsFilterType) => void;
   isDark: boolean;
 }) => {
-  const primaryFilters: SpecialsFilterType[] = ['for_you', 'trending', 'half_price', 'big_discounts'];
+  const primaryFilters: SpecialsFilterType[] = ['for_you', 'all'];
   
   return (
     <div className={`p-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 lg:grid-cols-2 gap-2">
         {primaryFilters.map(filter => {
           const config = specialsFilterConfig[filter];
           const Icon = config.icon;
@@ -167,7 +167,7 @@ export const SpecialsFilterCards = ({
 // --- MobileSpecialsSection remains unchanged ---
 export const MobileSpecialsSection = ({ specialsStore, setSpecialsStore, specialsFilter, setSpecialsFilter, isDark }: SpecialsControlsProps) => {
     // ... (code for mobile section remains unchanged)
-    const allFilters: SpecialsFilterType[] = ['for_you', 'trending', 'half_price', 'past_orders', 'all'];
+    const allFilters: SpecialsFilterType[] = ['for_you', 'all'];
 
     return (
         <div className="space-y-4">

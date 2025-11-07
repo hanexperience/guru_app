@@ -274,6 +274,7 @@ const Panel2Content = ({
   selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId,
   onSpecialsCategoryChange, onSpecialsSearchSubmit,
   specialsSearchQuery, onSpecialsSearchQueryChange,
+  onSpecialsCategorySelect, // --- FIX 1: Add prop here ---
   // Sync props for DesktopSpecialsSection
   onStartWoolworthsSync, onStartColesSync,
   extensionInstalled, onShowInstallPrompt,
@@ -320,6 +321,7 @@ const Panel2Content = ({
   onSpecialsSearchSubmit: (query: string) => void;
   specialsSearchQuery: string;
   onSpecialsSearchQueryChange: (query: string) => void;
+  onSpecialsCategorySelect: (suggestion: any) => void; // --- FIX 1: Add prop here ---
   onStartWoolworthsSync: () => void;
   onStartColesSync: () => void;
   extensionInstalled: boolean;
@@ -563,6 +565,8 @@ const Panel2Content = ({
                   onShowAll={onSearchSubmit}
                   theme={isDark ? 'dark' : 'light'}
                   categoryId={activeShopCategoryId}
+                  // --- FIX 3: Removed the incorrect duplicate prop ---
+                  // onCategorySelect={onSpecialsCategorySelect} 
                 /> 
               </div>
             </div>
@@ -624,9 +628,12 @@ const Panel2Content = ({
                       mode={specialsStoreForFilter}
                       onSelect={(item) => onSpecialsSearchSubmit(item.product_name)}
                       onShowAll={onSpecialsSearchSubmit}
-                      onCategorySelect={onCategorySelect}
+                      // --- FIX 3: Changed this to use the correct prop ---
+                      onCategorySelect={onSpecialsCategorySelect}
                       theme={isDark ? 'dark' : 'light'}
                       categoryId={null}
+                      // --- FIX 3: Removed the duplicate prop ---
+                      // onCategorySelect={onSpecialsCategorySelect}
                     />
                   </div>
                 </div>
@@ -713,6 +720,7 @@ interface EnhancedControlsProps {
   handleAnalyze: () => void;
   toggleAxis: (axis: Axis) => void;
   onShowUpgradePopup: () => void;
+  onSpecialsCategorySelect: (suggestion: any) => void;
 }
 
 // ... (AxisSelector component remains unchanged) ...
@@ -843,6 +851,7 @@ export default function EnhancedControls({
   selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId,
   onSpecialsCategoryChange, onSpecialsSearchSubmit,
   specialsSearchQuery, onSpecialsSearchQueryChange,
+  onSpecialsCategorySelect, // <-- This prop is now received
   // Other/Shared Props
   specialsSubFilter, onSpecialsSubFilterChange,
   pastOrderProductIds, loadingPastOrders, userId,
@@ -1158,6 +1167,7 @@ const handleShopViewChange = (view: ShopView) => {
                             onSpecialsSearchSubmit={onSpecialsSearchSubmit}
                             specialsSearchQuery={specialsSearchQuery}
                             onSpecialsSearchQueryChange={onSpecialsSearchQueryChange}
+                            onSpecialsCategorySelect={onSpecialsCategorySelect} // --- FIX 2: Pass prop down ---
                             onStartWoolworthsSync={onStartWoolworthsSync}
                             onStartColesSync={onStartColesSync}
                             extensionInstalled={extensionInstalled}
