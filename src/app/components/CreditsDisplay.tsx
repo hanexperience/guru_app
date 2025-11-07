@@ -11,6 +11,7 @@ import { useUserData } from '@/contexts/UserDataContext';
 import toast from 'react-hot-toast';
 import UpgradePopup from './UpgradePopup'; // Import the popup
 import { loadStripe } from '@stripe/stripe-js';
+import { purchasePremium, restorePurchases } from "@/services/iapService";
 
 // Initialize Stripe
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);

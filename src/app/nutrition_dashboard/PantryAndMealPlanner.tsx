@@ -24,7 +24,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { loadStripe } from "@stripe/stripe-js";
 import UpgradePopup from '../components/UpgradePopup';
 import { API_URL } from '@/lib/config';
-import { purchasePremium } from "@/services/iapService";
+import { purchasePremium, restorePurchases } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 import { useIAP } from '@/contexts/IAPContext';
