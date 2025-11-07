@@ -1,4 +1,3 @@
-// src/app/components/groceries/GrocerySearch.tsx
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef, KeyboardEvent } from "react";
@@ -89,11 +88,9 @@ export default function GrocerySearch({
     } finally {
       setLoading(false);
     }
-  }, [mode, session]); 
+  }, [mode, session]);
 
-  // ... (rest of the file is unchanged) ...
-
-  useEffect(() => {
+useEffect(() => {
     enterPressed.current = false;
     if (query.trim().length < 2) {
       setIsOpen(false);
@@ -159,66 +156,78 @@ export default function GrocerySearch({
       />
       {isOpen && (
         <div className={`absolute w-full shadow-lg max-h-[450px] overflow-y-auto z-[999] mt-1 rounded-md border ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+      
+      {/* ⭐️ --- START FIX --- ⭐️ */}
+      {/* This logic is changed. We now show the <ul> unconditionally and render sections inside it. */}
       {loading ? (
-                  <div className="p-4 text-center text-sm text-gray-500">Loading...</div>
-                ) : (
-                  (previouslyPurchased.length > 0 || suggestions.length > 0) ? (
-                    <ul role="listbox">
-                      
-                      {/* --- Previously Purchased --- */}
-                      {previouslyPurchased.length > 0 && (
-                        <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
-                          <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">PREVIOUSLY PURCHASED</li>
-                          {previouslyPurchased.map((item) => (
-                            <li key={item.db_id} className={`p-2 flex gap-2 items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} onClick={() => selectItem(item)}>
-                              {item.image_url && <Image src={item.image_url} alt={item.product_name} width={40} height={40} className="rounded bg-white object-contain" />}
-                              <div className="flex-1 min-w-0">
-                                <p className="font-medium line-clamp-2 text-sm">{item.product_name}</p>
-                              </div>
-                              <p className="font-semibold text-green-500 text-sm">{item.price != null ? `$${item.price.toFixed(2)}` : ""}</p>
-                            </li>
-                          ))}
-                        </div>
-                      )}
+        <div className="p-4 text-center text-sm text-gray-500">Loading...</div>
+      ) : (
+        <ul role="listbox">
+          
+          {/* --- 1. "Display all" is ALWAYS first --- */}
+          {/* This is always shown, even if no suggestions, to allow vector search */}
+          <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
+            <li 
+              className={`p-2 flex justify-between items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} 
+              onClick={() => { 
+                onShowAll?.(query); 
+                setIsOpen(false);
+              }}
+            >
+              <span className="text-sm">Display all “{query}” products</span><Check size={16} />
+            </li>
+          </div>
 
-                      {/* --- Keyword Suggestions (Categories & Brands) --- */}
-                      {suggestions.length > 0 && (
-                        <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
-                          <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">SUGGESTIONS</li>
-                        {suggestions.map((suggestion, index) => (
-                          <li
-                            key={`${suggestion.type}-${suggestion.id}-${index}`}
-                            className={`px-3 py-2 text-sm cursor-pointer flex items-center justify-between ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`}
-                            onClick={() => handleSuggestionClick(suggestion)}
-                          >
-                            <div className="flex items-center gap-2">
-                              {suggestion.type === 'brand' && (
-                                <Tag className="w-4 h-4 text-gray-500" />
-                              )}
-                              <span>{suggestion.name}</span>
-                            </div>
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                              {suggestion.product_count}
-                            </span>
-                          </li>
-                        ))}
-                        </div>
-                      )}
-                  
-                  {/* --- Show All --- */}
-                  <li className={`p-2 flex justify-between items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} 
-                      onClick={() => { 
-                        onShowAll?.(query); 
-                        setIsOpen(false);
-                      }}>
-                    <span className="text-sm">Display all “{query}” products</span><Check size={16} />
-                  </li>
-                  
-              </ul>
-            ) : (
-              <div className="p-4 text-center text-sm text-gray-500">No results found for "{query}"</div>
-            )
+          {/* --- 2. Previously Purchased (conditional) --- */}
+          {previouslyPurchased.length > 0 && (
+            <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
+              <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">PREVIOUSLY PURCHASED</li>
+              {previouslyPurchased.map((item) => (
+                <li key={item.db_id} className={`p-2 flex gap-2 items-center cursor-pointer ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'}`} onClick={() => selectItem(item)}>
+                  {item.image_url && <Image src={item.image_url} alt={item.product_name} width={40} height={40} className="rounded bg-white object-contain" />}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium line-clamp-2 text-sm">{item.product_name}</p>
+                  </div>
+                  <p className="font-semibold text-green-500 text-sm">{item.price != null ? `$${item.price.toFixed(2)}` : ""}</p>
+                </li>
+              ))}
+            </div>
           )}
+
+          {/* --- 3. Suggestions (conditional) --- */}
+          {suggestions.length > 0 && (
+            <div className={`border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
+              <li className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">SUGGESTIONS</li>
+              {suggestions.map((suggestion, index) => (
+                <li
+                  key={`${suggestion.type}-${suggestion.id}-${index}`}
+                  className={`px-3 py-2 text-sm cursor-pointer flex items-center justify-between ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-ray-100'}`}
+                  onClick={() => handleSuggestionClick(suggestion)}
+                >
+                  <div className="flex items-center gap-2">
+                    {suggestion.type === 'brand' && (
+                      <Tag className="w-4 h-4 text-gray-500" />
+                    )}
+                    <span>{suggestion.name}</span>
+                  </div>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {suggestion.product_count}
+                  </span>
+                </li>
+              ))}
+            </div>
+          )}
+
+          {/* --- 4. "No results" message (conditional) --- */}
+          {/* This only shows if there are no suggestions AND no previously purchased items */}
+          {previouslyPurchased.length === 0 && suggestions.length === 0 && (
+            <div className="p-4 text-center text-sm text-gray-500">Click Display all for "{query}"</div>
+          )}
+          
+        </ul>
+      )}
+      {/* ⭐️ --- END FIX --- ⭐️ */}
+
         </div>
       )}
     </div>

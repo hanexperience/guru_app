@@ -1011,8 +1011,7 @@ useEffect(() => {
     localStorage.setItem('shopFilters', JSON.stringify(filters));
   }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
 
-
-  // --- UPDATED useEffect for fetchProducts ---
+// --- UPDATED useEffect for fetchProducts ---
   useEffect(() => {
     // UPDATED: Check mainView and shopView
     if (mainView !== 'shop' || shopView !== 'browse') return;
@@ -1056,7 +1055,15 @@ useEffect(() => {
       fetch(url, { headers, signal })
         .then(res => { if (!res.ok) throw new Error(`Request to ${res.url} failed with status ${res.status}`); return res.json(); })
         .then(data => {
-          const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
+
+          // ⭐️ --- THIS IS THE FIX --- ⭐️
+          // We must add the price filter back in to handle results
+          // from the Vector Search (Path A) which is not pre-filtered.
+          const results = (data.results || []).filter((p: any) => 
+              (p.price ?? 0) > 0 && 
+              !String(p.availability).toLowerCase().includes('unavailable')
+          );
+
           setShopProducts(results);
           handleShopProductsUpdate(results.map((p: any) => ({ ...p, vendor: shopVendor })), shopVendor);
           setShopTotalPages(Math.ceil((data.total_count || 0) / limit));
@@ -1068,9 +1075,7 @@ useEffect(() => {
     fetchProducts();
     return () => controller.abort();
 
-  }, [mainView, shopView, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]); // <-- UPDATED dependencies
-
-  
+  }, [mainView, shopView, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]);
   // --- UPDATED useEffect for fetchAlternativesForItem ---
   useEffect(() => {
     // UPDATED: Check mainView
