@@ -46,18 +46,18 @@ function AnimatedPoints({ points }: { points: number }) {
 
 const PostPreviewCard = ({ platform, url }: { platform: ActionKey; url: string }) => {
   if (platform === 'shareInstagram') {
-    return (
-      // CHANGED: Wrapped the embed in an anchor tag to make the preview clickable.
-      <a href={url} target="_blank" rel="noopener noreferrer" className="block">
+      return (
+        // FIX: Removed the outer <a> tag to prevent nesting.
+        // The "Share Now" button below is what handles the click.
         <div className="bg-white rounded-lg overflow-hidden [&>div]:!m-0 max-h-[350px]">
-           {/* ADDED: pointer-events-none ensures the link is clickable, not the embed's content */}
+          {/* This pointer-events-none correctly guides the user to the main button */}
           <div className="overflow-hidden pointer-events-none">
             <InstagramEmbed url={url} width="100%" />
           </div>
         </div>
-      </a>
-    );
-  }
+      );
+    }
+  
 
   // Fallback for other platforms (Facebook, Twitter)
   const icons: Record<string, React.ReactNode> = {

@@ -159,14 +159,13 @@ export default function UpgradePopup({
               <p className="mb-2">
                 Auto-renewable. Payment will be charged to your {isIOS ? 'Apple' : 'Stripe'} account. Your subscription will automatically renew unless canceled at least 24 hours before the end of the current period.
               </p>
-<div className="flex justify-center space-x-4">
-                <Link href="/privacy" legacyBehavior>
-                  <a className="underline hover:text-gray-900 dark:hover:text-white">Privacy Policy</a>
+              <div className="flex justify-center space-x-4">
+                <Link href="/privacy" className="underline hover:text-gray-900 dark:hover:text-white">
+                  Privacy Policy
                 </Link>
-                <Link href="/terms-of-use" legacyBehavior>
-                  <a className="underline hover:text-gray-900 dark:hover:text-white">Terms of Use (EULA)</a>
-                </Link> 
-                {/* --- FIX IS HERE --- */}
+                <Link href="/terms-of-use" className="underline hover:text-gray-900 dark:hover:text-white">
+                  Terms of Use (EULA)
+                </Link>
               </div>
             </div>
             {/* --- APPLE GUIDELINE 3.1.2 END --- */}

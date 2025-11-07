@@ -22,7 +22,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core'; 
 import toast from 'react-hot-toast';
 import FeedbackPopup from './FeedbackPopup';
-import { purchasePremium } from "@/services/iapService";
+import { purchasePremium, restorePurchases } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
 
@@ -301,6 +301,29 @@ const handleUpgradeNowClick = async () => {
     }
 };
 
+const handleRestorePurchases = async () => {
+  // Only run this on iOS
+  if (!isIOS) return;
+
+  // Use isRedirecting to disable buttons and prevent double-clicks
+  setIsRedirecting(true);
+  try {
+    const success = await restorePurchases();
+    if (success) {
+      // The iapService shows a success toast
+      // We can also close the popup
+      setShowUpgradePopup(false);
+    }
+    // The iapService already shows an error toast if it fails
+  } catch (error: any) {
+    console.error("Restore failed:", error);
+    toast.error(error.message || "Failed to restore purchases.");
+  } finally {
+    // Re-enable buttons
+    setIsRedirecting(false);
+  }
+};
+
   const mobileNavItems = [
     { href: "/smart_groceries", label: "Save", icon: ShoppingBasket },
     { href: "/nutrition_dashboard", label: "Cook", icon: Salad },
@@ -533,6 +556,7 @@ const handleUpgradeNowClick = async () => {
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}
         onUpgradeClick={handleUpgradeNowClick}
+        onRestoreClick={handleRestorePurchases}
         isTrialEnded={isTrialEnded}
         isRedirecting={isRedirecting}
         isIOS={isIOS}

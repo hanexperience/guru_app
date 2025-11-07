@@ -21,7 +21,7 @@ import { FailedItemsOverlay } from '../components/FailedItemsOverlay'; // Adjust
 import UpgradePopup from '../components/UpgradePopup'; // Import the popup
 import { loadStripe } from "@stripe/stripe-js";
 import { useDeviceType } from '@/hooks/useDeviceType';
-import { purchasePremium } from "@/services/iapService";
+import { purchasePremium, restorePurchases } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 // --- ADDED: moment for trial check ---
@@ -697,6 +697,30 @@ const handleUpgradeClick = async () => {
     }
 };
 
+// --- FIX 2: Add this new handler function ---
+const handleRestorePurchases = async () => {
+  // Only run this on iOS
+  if (!isIOS) return;
+
+  // Use isRedirecting to disable buttons and prevent double-clicks
+  setIsRedirecting(true);
+  try {
+    const success = await restorePurchases();
+    if (success) {
+      // The iapService shows a success toast
+      // We can also close the popup
+      setShowUpgradePopup(false);
+    }
+    // The iapService already shows an error toast if it fails
+  } catch (error: any) {
+    console.error("Restore failed:", error);
+    toast.error(error.message || "Failed to restore purchases.");
+  } finally {
+    // Re-enable buttons
+    setIsRedirecting(false);
+  }
+};
+
 async function handleAnalyze() {
     if (isTrialUser && recommendationCredits < 1) {
         toast.error("You are out of recommendation credits for today.");
@@ -1254,6 +1278,7 @@ return (
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}
         onUpgradeClick={handleUpgradeClick}
+        onRestoreClick={handleRestorePurchases}
         isTrialEnded={isTrialEnded}
         isRedirecting={isRedirecting}
         // --- ADDED: Props for mobile IAP ---
