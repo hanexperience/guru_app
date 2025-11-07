@@ -813,93 +813,41 @@ useEffect(() => {
 
   }, [extensionInstalled]);
 
-// --- UPDATED useEffect for fetchSpecials ---
-  useEffect(() => {
-    // UPDATED: Check mainView and shopView
-    if (mainView !== 'shop' || shopView !== 'specials') {
-      // --- THIS IS THE FIX (3/3) - Part A ---
-      // Reset the default check when we leave the specials tab
-      setHasCheckedSpecialsDefault(false);
-      return;
-    }
-    if (specialsFilter === 'past_orders' && loadingPastOrders) return;
-
-    const fetchSpecials = async () => {
-      // ... (rest of the function setup is the same) ...
-      setIsSpecialsLoading(true);
-      setError(null);
-      try {
-        const limit = 20;
-        let rpcPromise;
-        const categoryFilter = activeSpecialsCategoryId;
-        const searchQuery = submittedSpecialsQuery.trim() || null;
-
-        if (specialsFilter === 'for_you') {
-          rpcPromise = supabase.rpc('get_personalized_specials', { store_vendor_input: specialsStore, user_id_input: userId, category_id_input: categoryFilter, p_search_query: searchQuery, p_page: specialsCurrentPage, p_limit: limit });
-        } else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') {
-          rpcPromise = supabase.rpc('get_filtered_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_search_query: searchQuery, p_page: specialsCurrentPage, p_limit: limit });
-        } else {
-          rpcPromise = supabase.rpc('get_general_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null, p_page: specialsCurrentPage, p_limit: limit, p_search_query: searchQuery });
-        }
-
-        const { data: rawData, error } = await rpcPromise;
-        if (error) throw error;
-
-        const results = rawData.results || [];
-        const totalCount = rawData.total_count || 0;
-
-        // --- THIS IS THE FIX (3/3) - Part B ---
-        // This block checks if we should fallback from 'for_you' to 'all'
-        if (
-          !hasCheckedSpecialsDefault &&  // 1. Is this the first run?
-          specialsFilter === 'for_you' &&   // 2. Is the filter our default?
-          !searchQuery &&                 // 3. Is the user NOT searching?
-          !categoryFilter &&              // 4. Is the user NOT in a category?
-          totalCount === 0                  // 5. Did 'for_you' return 0 items?
-        ) {
-          // If all true, mark as checked and switch to 'all'
-          setHasCheckedSpecialsDefault(true);
-          setSpecialsFilter('all');
-          
-          // This 'return' is important. It stops this render
-          // and lets the useEffect re-run with the new 'all' filter.
-          return; 
-        }
-        // Mark as checked so we don't fallback again
-        // (e.g., if user *clicks* 'for_you' and it's empty)
-        setHasCheckedSpecialsDefault(true);
-        // --- END OF FIX BLOCK ---
-
-        const filteredResults = results.filter(p => p.price && p.price > 0);
-        const standardizedData = filteredResults.map((p: any) => ({
-          id: p.id,
-          db_id: p.id,
-          product_name: p.product_name,
-          vendor: p.store,
-          price: p.price,
-          image_url: p.image_url,
-          was_price: p.was_price,
-          save_amount: p.save_amount,
-          size: p.size,
-          category_path: p.canonical_department || p.category || 'Specials',
-          item_name: p.product_name || 'Unnamed Special',
-          category: p.canonical_department || p.category || 'Specials',
-          woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined,
-          coles_product_id: p.store === 'coles' ? p.product_id : undefined,
-        }));
-        setSpecialsProducts(standardizedData as any);
-        setSpecialsTotalPages(Math.ceil(totalCount / limit));
-        console.log("[page.tsx > fetchSpecials] Standardized Data being sent to context:", standardizedData); 
-        if (standardizedData.length > 0) addDynamicProducts(standardizedData);
-      } catch (err: any) {
-        setError(err.message);
-        setSpecialsProducts([]);
-      } finally {
-        setIsSpecialsLoading(false);
+    // --- FIX: This hook now depends on mainView and shopView ---
+    useEffect(() => {
+      // Add guard to only run when Specials tab is active
+      if (mainView !== 'shop' || shopView !== 'specials') {
+        // Clear departments if not on specials tab to avoid stale data
+        setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }]);
+        setSpecialsCategories([]);
+        setSpecialsSubCategories([]);
+        return;
       }
-    };
-    fetchSpecials();
-  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage]); // Keep this dependency array as-is
+      if (!session?.access_token) return;
+
+      const headers = { 'Authorization': `Bearer ${session.access_token}` };
+      fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers })
+          .then(res => res.ok ? res.json() : Promise.reject(res))
+          .then(data => {
+              if (Array.isArray(data)) {
+                setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }, ...data]);
+              }
+          })
+          .catch(err => console.error("Error fetching specials departments:", err));
+    }, [mainView, shopView, specialsStore, session]); // <-- ADDED mainView and shopView
+  
+    // --- FIX: This hook now depends on mainView and shopView ---
+    useEffect(() => {
+      if (mainView !== 'shop' || shopView !== 'specials') return; // Guard
+      if (!selectedSpecialsDepartmentId || !session?.access_token) {
+        setSpecialsCategories([]); return;
+      }
+      const headers = { 'Authorization': `Bearer ${session.access_token}` };
+      fetch(`${API_URL}/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers })
+        .then(res => res.ok ? res.json() : Promise.reject(res))
+        .then(data => setSpecialsCategories(Array.isArray(data) ? data : []))
+        .catch(err => console.error("Error fetching specials categories:", err));
+    }, [mainView, shopView, selectedSpecialsDepartmentId, specialsStore, session]); // <-- ADDED mainView and shopView
   
     // --- FIX: This hook now depends on mainView and shopView ---
     useEffect(() => {
