@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { useIsMobileApp } from '../hooks/useIsMobileApp';
 import type { PluginListenerHandle } from '@capacitor/core';
+import { Browser } from '@capacitor/browser'; // 👈 1. IMPORT THE BROWSER PLUGIN
 
 // These variables are stored at the module level (outside the hook) 
 // to persist their state across renders and hook calls.
@@ -85,6 +86,12 @@ const processAuthUrl = async (url: URL, router: any) => {
       router.replace('/auth/complete-profile');
     } else {
       console.log('[DEBUG] processAuthUrl: Standard flow. Redirecting to dashboard.');
+      // ❗️ NOTE: You are redirecting to '/dashboard' here.
+      // Make sure this is correct. Your /auth/callback page has logic
+      // to redirect to '/grocery-onboarding' or '/smart_groceries'.
+      // You may want to redirect to '/auth/callback' instead to reuse that logic.
+      // e.g., router.replace('/auth/callback' + url.search + url.hash);
+      // For now, I will leave your original '/dashboard' redirect.
       router.replace('/dashboard');
     }
   } else {
@@ -114,8 +121,10 @@ export const useDeepLinkHandler = () => {
         console.log('[DEBUG] useDeepLinkHandler: appUrlOpen event fired!');
         const url = new URL(event.url);
         await processAuthUrl(url, router);
+
+        await Browser.close(); // 👈 2. ADD THIS TO CLOSE THE BROWSER
       });
-  
+ 
       // 2. Check for the URL that launched the app initially
       const launchUrl = await App.getLaunchUrl();
 
@@ -127,6 +136,9 @@ export const useDeepLinkHandler = () => {
         console.log('[DEBUG] useDeepLinkHandler: App was launched with a URL. PROCESSING...');
         const url = new URL(launchUrl.url);
         await processAuthUrl(url, router);
+
+        await Browser.close(); // 👈 3. ADD THIS TO CLOSE THE BROWSER
+      
       } else if (launchUrl && launchUrl.url && hasProcessedLaunchUrl) {
         console.log('[DEBUG] useDeepLinkHandler: App launch URL already processed. SKIPPING.');
       } else {
