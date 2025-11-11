@@ -39,12 +39,29 @@ body {
   font-family: 'Roboto', sans-serif;
 }
 
-.safe-area-padding {
+.safe-area-padding-top {
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
-  padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Specific padding for BOTTOM fixed elements */
+.safe-area-padding-bottom {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  
+  /* This cap prevents buggy Android phones from creating a huge bar */
+  padding-bottom: min(env(safe-area-inset-bottom), 2.5rem); 
+}
+
+.main-content-padding {
+  
+
+  padding-top: calc(2.75rem + env(safe-area-inset-top));
+
+  padding-bottom: calc(4rem + min(env(safe-area-inset-bottom), 2.5rem));
+}
+
 /* ✅ Glassmorphism Cards */
 .glass-card {
   background: rgba(255, 255, 255, 0.08); /* ✅ Slightly more contrast */

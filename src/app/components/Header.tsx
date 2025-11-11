@@ -350,7 +350,7 @@ const handleRestorePurchases = async () => {
     </AnimatePresence>
     
       <nav 
-        className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding" 
+        className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding-top"
         style={{
           background: 'linear-gradient(to right, rgba(251, 146, 60, 0.6), rgba(239, 68, 68, 0.6))', // Soft orange to red gradient
           borderBottom: `1px solid rgba(255, 255, 255, 0.1)`
@@ -502,7 +502,7 @@ const handleRestorePurchases = async () => {
         </div>
       </nav>
 
-      <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding"
+      <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom"
         style={{
           backgroundColor: theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(255, 255, 255)',
           borderColor: theme === 'dark' ? 'rgb(55, 65, 81)' : 'rgb(229, 231, 235)',

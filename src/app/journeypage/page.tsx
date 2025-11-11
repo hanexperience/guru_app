@@ -604,12 +604,12 @@ const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(t
         title={pageTitle} 
       />
 
-      <div className="flex h-screen pt-12">
+      <div className="flex h-screen">
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userName} />
         </div>
 
-        <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
+        <main className="flex-1 px-6 lg:px-10 overflow-y-auto main-content-padding">
           <div className="max-w-7xl mx-auto">
             <motion.div
               initial={{ opacity: 0, y: 20 }}

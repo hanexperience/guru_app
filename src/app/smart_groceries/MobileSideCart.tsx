@@ -347,7 +347,8 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
         {isOpen && (
           <>
             <motion.div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-            <motion.div className="fixed top-0 right-0 bottom-0 w-full max-w-md flex flex-col bg-slate-50 shadow-2xl z-50" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+              <motion.div className="fixed top-0 right-0 bottom-0 w-full max-w-md flex flex-col bg-slate-50 shadow-2xl z-50 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+            
               <header className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
                 <div className="flex items-center justify-between">
                     <div>
@@ -410,6 +411,7 @@ const handleSend = useCallback(async (store: Exclude<Vendor, "all">) => {
                 </div>
               </main>
             <footer className="p-4 border-t bg-white space-y-3">
+
                 <div className="flex flex-col gap-2">
                     {canSendToWoolworths && (
                         <button

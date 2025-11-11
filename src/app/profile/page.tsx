@@ -353,15 +353,16 @@ if (loading) {
           trialEndsAt={trialEndsAt}
         />
 
-        <div className="flex h-screen pt-16">
+        <div className="flex h-screen">
           {!isMobileApp && (
             <div className="hidden lg:block">
               <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
             </div>
           )}
 
-          <main className="flex-1 overflow-y-auto">
+          <main className="flex-1 overflow-y-auto main-content-padding">
             {isMobileApp ? (
+            <div className="p-6">
               <MobileProfileLayout
                 formData={formData}
                 handleChange={handleChange}
@@ -374,6 +375,7 @@ if (loading) {
                 handleDeleteAccount={handleDeleteAccount}
                 isDeleting={isDeleting}
               />
+            </div>  
             ) : (
               // This is the desktop view
               <div className="p-6 lg:p-10">

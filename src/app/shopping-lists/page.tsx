@@ -326,8 +326,7 @@ export default function ShoppingListsPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="max-w-4xl mx-auto p-4 sm:p-6 h-full pt-24"
-            >
+              className="max-w-4xl mx-auto px-4 sm:px-6 h-full main-content-padding"            >
               <SubscriptionInactive
                 handleSubscribe={handleSubscribe}
                 handleManageSubscription={handleManageSubscription}
@@ -335,17 +334,18 @@ export default function ShoppingListsPage() {
               />
             </motion.div>
           ) : (
-            <motion.div
-              key="lists"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
+              <motion.div
+                key="lists"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="main-content-padding"
+              >
               {error ? (
                 <div className={`flex flex-col justify-center items-center h-screen text-center p-4 ${theme === 'dark' ? 'bg-gray-900' : 'bg-gray-50'}`}><ServerCrash className="text-red-500 mb-4" size={48} /><p className="font-semibold text-red-600">{error}</p></div>
               ) : (
-                <div className="p-4 pt-24">
-                  <header className="text-center mb-8">
+                  <div className="p-4">
+                    <header className="text-center mb-8">
                       <h1 className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>My Shopping Lists</h1>
                       <p className="text-gray-500">View and manage your saved lists.</p>
                   </header>

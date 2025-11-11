@@ -2289,7 +2289,7 @@ const renderPriceComparisonView = () => {
         currentQuote={currentQuote}
       />
 
-      <div className="flex h-screen pt-12">
+      <div className="flex">
         <div className="hidden lg:block">
           {/* This now correctly uses the context state */}
           <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} />
@@ -2299,7 +2299,7 @@ const renderPriceComparisonView = () => {
              <CustomLoader className="mr-3" size={48} speed="fast" />
           </main>
         ) : (
-          <main className="flex-1 overflow-y-auto px-4 pt-6 safe-area-padding">
+          <main className="flex-1 overflow-y-auto px-4 main-content-padding">
               <div className="max-w-7xl mx-auto">
               <div id="enhanced-controls-section" className="relative z-20">
               

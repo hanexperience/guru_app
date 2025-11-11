@@ -423,7 +423,7 @@ const isTrialActive = () => {
         trialEndsAt={trialEndsAt}
         title={pageTitle} 
       />
-      <div className="flex h-screen pt-12">
+      <div className="flex h-screen">
         <div className="hidden lg:block">
           <Sidebar
             theme={theme}
@@ -438,7 +438,7 @@ const isTrialActive = () => {
             trialEndsAt={trialEndsAt}
           />
         </div>
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto main-content-padding">
           <AnimatePresence mode="wait">
         {!isSubscriptionActive ? (
           <motion.div

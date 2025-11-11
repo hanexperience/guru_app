@@ -57,11 +57,11 @@ useEffect(() => {
   return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen`}>
       <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
-      <div className="flex h-screen pt-12">
+      <div className="flex h-screen">
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userNickname} onboardingComplete={onboardingComplete} stats={{}} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
         </div>
-        <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto">
+        <main className="flex-1 overflow-y-auto px-4 max-w-7xl mx-auto main-content-padding">
           {children}
         </main>
       </div>

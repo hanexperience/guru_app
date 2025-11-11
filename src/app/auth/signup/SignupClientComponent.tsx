@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import GradientText from '../../components/GradientText';
 import { AuthError } from '@supabase/supabase-js';
+import { Browser } from '@capacitor/browser'; // <-- IMPORT FOR IN-APP BROWSER
 
 type Provider = 'google' | 'facebook' | 'apple';
 
@@ -19,23 +20,45 @@ export default function SignupClientComponent() {
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // --- REVISED handleSocialLogin ---
   const handleSocialLogin = async (provider: Provider) => {
     setLoading(true);
     setMessage(null);
 
-    // FIX: Corrected ternary operator structure (was using two '?' instead of '?:')
     const redirectUrl = isMobileApp
       ? 'com.covered.app://auth/callback'
       : `${window.location.origin}/auth/callback`;
 
     try {
-      await supabase.auth.signInWithOAuth({
+      // 1. Get the OAuth provider URL from Supabase
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
           redirectTo: redirectUrl,
+          // Tell Supabase not to redirect automatically on mobile
+          skipBrowserRedirect: isMobileApp, 
         },
       });
-      // Redirect happens externally
+
+      if (error) throw error;
+
+      // 2. If we are on mobile and got a URL, use the Capacitor Browser plugin
+      if (isMobileApp && data.url) {
+        // This opens the SFSafariViewController (iOS) / ChromeCustomTabs (Android)
+        await Browser.open({ url: data.url, windowName: '_self' });
+        
+        // The plugin flow doesn't throw an error; we just wait for the 
+        // user to return via the deep link. We can set loading to false 
+        // as our "job" (opening the browser) is done.
+        setLoading(false);
+
+      } else if (!isMobileApp && data.url) {
+        // On web, Supabase client handles the redirect (this is default)
+        // No action needed here as the redirect will have already started
+      } else {
+        throw new Error("Could not get OAuth URL");
+      }
+
     } catch (err) {
       console.error("Social login error:", err);
       setMessage("Could not start social login. Please try again.");
@@ -48,7 +71,6 @@ export default function SignupClientComponent() {
     setMessage(null);
     setLoading(true);
 
-    // FIX: Corrected ternary operator structure (was using two '?' instead of '?:')
     const redirectUrl = isMobileApp
       ? 'com.covered.app://auth/callback'
       : `${window.location.origin}/auth/callback`;
@@ -71,6 +93,7 @@ export default function SignupClientComponent() {
       console.error("Signup error:", err);
       setMessage(authError.message || 'Signup failed. Please try again.');
     } finally {
+      // Ensure loading is always set to false after attempt
       setLoading(false);
     }
   };
