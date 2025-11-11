@@ -36,13 +36,25 @@ export default function RootLayout({
           async 
           src="https://www.googletagmanager.com/gtag/js?id=G-R3H6Q5F6Z7"
         />
-        <script
+<script
           dangerouslySetInnerHTML={{
             __html: `
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-              gtag('config', 'G-R3H6Q5F6Z7');
+              (function() {
+                try {
+                  const theme = localStorage.getItem('theme');
+                  if (theme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                  } else if (!theme) {
+                    // Optional: You could check OS preference here as a default
+                    // if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    //   document.documentElement.classList.add('dark');
+                    // }
+                  }
+                  // If theme is 'light', do nothing (it's the default)
+                } catch (e) {
+                  // Ignore errors
+                }
+              })();
             `,
           }}
         />

@@ -35,25 +35,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // This ref is to make sure we only run this check once
   const themeCheckRef = React.useRef(false);
 
-  useEffect(() => {
-    // Wait until the user context has finished loading its data
-    if (!isUserDataLoading && !themeCheckRef.current) {
-      // Mark as checked so this doesn't run on every re-render
-      themeCheckRef.current = true;
-
-      // Check if a theme is already saved in localStorage.
-      // (We assume the key is 'theme' based on common practice)
-      const savedTheme = localStorage.getItem('theme');
-
-      // If there is NO saved theme AND the current theme is 'dark' (the wrong default)
-      if (!savedTheme && theme === 'dark') {
-        // Toggle the theme to 'light'.
-        if (toggleTheme) {
-          toggleTheme();
-        }
-      }
-    }
-  }, [isUserDataLoading, theme, toggleTheme]); // Depend on loading state and theme
 
   const {
     loginRequest,
