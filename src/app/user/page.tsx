@@ -1,7 +1,7 @@
 // /app/user/page.tsx
 
 import { Suspense } from 'react';
-import UserProfileClientPage from './UserProfileClientPage'; 
+import UserProfileClientPage from './userProfileClientPage'; 
 import CustomLoader from '@/app/components/CustomLoader';
 
 export default function UserPage() {
