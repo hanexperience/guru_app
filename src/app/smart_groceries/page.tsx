@@ -1,10 +1,10 @@
 // page.tsx
 "use client";
 import moment from "moment";
-import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import React, { Suspense, useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+// --- MODIFIED --- (Removed useSearchParams)
 import { useRouter, usePathname } from "next/navigation";
-// --- MODIFIED --- (Added BadgePercent)
 import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight, BadgePercent } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext";
@@ -20,12 +20,10 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import NavBar from "../components/Header";
 import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import EnhancedControls from "./EnhancedControls"; // This will be our updated component
-import ShopProductsSection, { Vendor, ApiCategory, ShopProduct } from '../smart_groceries/ShopProductsSection';
-// --- FIX: Corrected import name ---
+import ShopProductsSection, { Vendor, ApiCategory, ShopProduct } from './ShopProductsSection';
 import GlobalPriceComparisonView from "./GlobalPriceComparison";
 import { API_URL } from '@/lib/config';
 import { InvoiceUploadPrompt } from '../components/InvoiceUploadPrompt';
-// --- FIX: Corrected import name ---
 import { SpecialsFilterType } from "./EnhancedControls";
 import { useUserData } from "@/contexts/UserDataContext";
 import PriceHistoryModal, { PriceHistoryEntry } from "../components/PriceHistoryModal";
@@ -116,6 +114,15 @@ const CategoryCard = ({ category, onSelect, theme }: { category: ApiCategory, on
   );
 };
 
+const SearchLoadingState = ({ text, theme }: { text: string; theme: 'light' | 'dark' }) => (
+  <div className={`flex flex-col items-center justify-center text-center py-20 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+    <CustomLoader className="mr-3" size={48} speed="fast" />
+    <h3 className={`text-xl font-semibold mt-6 ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>
+      {text}
+    </h3>
+    <p className="mt-2 text-sm">Please wait a moment...</p>
+  </div>
+);
 
 // Renders the grid of category cards
 const CategoryBrowseGrid = ({ departments, onCategorySelect, theme }: { departments: ApiCategory[], onCategorySelect: (id: number) => void, theme: string }) => {
@@ -145,14 +152,17 @@ const normalizeName = (name: string | null | undefined): string => {
 };
 
 
-export default function SmartGroceries() {
+function SmartGroceriesClient() {
   const router = useRouter();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
   const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
 
-  // ... (useUserData hook) ...
+  // --- MODIFIED --- Removed all useSearchParams logic
+  const [mainView, setMainView] = useState<MainView>('shop');
+  const [shopView, setShopView] = useState<ShopView>('predicted');
+  
   const {
     isLoading: isUserDataLoading,
     onboardingComplete: onboardingCompleteFromContext,
@@ -179,9 +189,7 @@ export default function SmartGroceries() {
   } = useCart();
 
 
-  // --- NEW SIMPLIFIED VIEW STATE ---
-  const [mainView, setMainView] = useState<MainView>('shop');
-  const [shopView, setShopView] = useState<ShopView>('predicted');
+
 
   const [error, setError] = useState<string | null>(null);
   const [isSetupLoading, setIsSetupLoading] = useState(true);
@@ -567,18 +575,18 @@ useEffect(() => {
       
       setInvoiceStatusByStore(statusByStore);
       
-      // --- FIX: Set default shop view based on invoice count ---
-      const invoiceCount = invoices.length; // <-- Get count
-      setTotalInvoices(invoiceCount); // <-- Set state
-
+      // --- MODIFIED: Removed URL check ---
+      const invoiceCount = invoices.length;
+      setTotalInvoices(invoiceCount); 
+      
+      // Set default shop view based on invoice count
       if (invoiceCount === 0) {
         setShopView('browse'); // Default to Browse if no invoices
-        firstTimeShopView.current = true; // Mark this for tutorial logic
+        firstTimeShopView.current = true; 
       } else {
         setShopView('predicted'); // Default to Predicted if invoices exist
         firstTimeShopView.current = false;
       }
-      // --- END FIX ---
 
       // 2. Process user preferences
       const userData = prefsData.data;
@@ -650,6 +658,7 @@ useEffect(() => {
       setTutorialVideo({ isOpen: false, src: '', title: '' });
     }, []);
 
+  // --- MODIFIED --- (DELETED the useEffect that syncs to URL params)
 
 const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
@@ -925,8 +934,7 @@ useEffect(() => {
     };
     fetchSpecials();
     // --- MODIFIED --- Use submittedSpecialsQuery
-  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, addDynamicProducts, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage]); // <-- UPDATED dependencies
-
+}, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage]); 
   useEffect(() => {
     // UPDATED: Check mainView and shopView
     if (mainView === 'shop' && shopView === 'specials') {
@@ -949,12 +957,17 @@ useEffect(() => {
 
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=0&store=${shopVendor}`, { headers })
-        .then(res => res.ok ? res.json() : Promise.reject(res))
+        // ⭐️ --- START FIX --- ⭐️
+        .then(res => {
+            if (!res.ok) throw new Error(`Failed to fetch departments: ${res.status}`);
+            return res.json();
+        })
+        // ⭐️ --- END FIX --- ⭐️
         .then(data => {
             if (Array.isArray(data)) setDepartments(data);
         })
-        .catch(err => console.error("Error fetching shop departments:", err));
-  }, [mainView, shopView, shopVendor, session]); // <-- ADDED mainView and shopView
+        .catch(err => console.error("Error fetching shop departments:", err.message)); // Log err.message
+  }, [mainView, shopView, shopVendor, session]);; // <-- ADDED mainView and shopView
 
   // --- FIX: This hook now depends on mainView and shopView ---
   useEffect(() => {
@@ -964,9 +977,14 @@ useEffect(() => {
     }
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`, { headers })
-        .then(res => res.ok ? res.json() : Promise.reject(res))
+        // ⭐️ --- START FIX --- ⭐️
+        .then(res => {
+            if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`);
+            return res.json();
+        })
+        // ⭐️ --- END FIX --- ⭐️
         .then(data => setCategories(Array.isArray(data) ? data : []))
-        .catch(err => console.error("Error fetching shop categories:", err));
+        .catch(err => console.error("Error fetching shop categories:", err.message)); // Log err.message
   }, [mainView, shopView, selectedDepartmentId, shopVendor, session]); // <-- ADDED mainView and shopView
 
   // --- FIX: This hook now depends on mainView and shopView ---
@@ -977,10 +995,15 @@ useEffect(() => {
     }
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=2&parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers })
-      .then(res => res.ok ? res.json() : Promise.reject(res))
+      // ⭐️ --- START FIX --- ⭐️
+      .then(res => {
+          if (!res.ok) throw new Error(`Failed to fetch sub-categories: ${res.status}`);
+          return res.json();
+      })
+      // ⭐️ --- END FIX --- ⭐️
       .then(data => setSubCategories(Array.isArray(data) ? data : []))
-      .catch(err => console.error("Error fetching shop sub-categories:", err));
-  }, [mainView, shopView, selectedCategoryId, shopVendor, session]); // <-- ADDED mainView and shopView
+      .catch(err => console.error("Error fetching shop sub-categories:", err.message)); // Log err.message
+  }, [mainView, shopView, selectedCategoryId, shopVendor, session]);
 
   useEffect(() => {
     let activeId = null;
@@ -1080,9 +1103,9 @@ useEffect(() => {
     fetchProducts();
     return () => controller.abort();
 
-  }, [mainView, shopView, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, handleShopProductsUpdate, searchByCategoryId]);
-  // --- UPDATED useEffect for fetchAlternativesForItem ---
-  useEffect(() => {
+}, [mainView, shopView, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, searchByCategoryId]);  // --- UPDATED useEffect for fetchAlternativesForItem ---
+ 
+useEffect(() => {
     // UPDATED: Check mainView
     if (mainView !== 'compare' || itemsToDisplayInComparison.length === 0) {
       setLoadingAlternatives(false);
@@ -1138,7 +1161,7 @@ useEffect(() => {
     Promise.allSettled(itemsToDisplayInComparison.map(fetchAlternativesForItem)).finally(() => {
       setLoadingAlternatives(false);
     });
-  }, [mainView, itemsToDisplayInComparison, addDynamicProducts, comparisonStoreFilter]); // <-- UPDATED dependencies
+  }, [mainView, itemsToDisplayInComparison, comparisonStoreFilter]);
 
 const handleQuantityChange = useCallback((
       productId: number, // <-- Renamed from db_id
@@ -1173,7 +1196,8 @@ const handleQuantityChange = useCallback((
     else if (level === 2) { setSelectedSubCategoryId(id); }
   }, []);
 
-  const handleSearchSubmit = useCallback((query: string) => {
+const handleSearchSubmit = useCallback((query: string) => {
+    setIsShopLoading(true);
     setSubmittedShopQuery(query);
     setSelectedDepartmentId(null);
     setSelectedCategoryId(null);
@@ -2055,7 +2079,14 @@ if (
 
   // --- MODIFIED --- (Added no results logic)
   const renderSpecialsView = () => {
-    // This is the new logic block
+    if (isSpecialsLoading) {
+      return (
+        <SearchLoadingState
+          text="Searching for the Best specials for you..."
+          theme={theme}
+        />
+      );
+    }
     if (!isSpecialsLoading && specialsProducts.length === 0) {
       return (
         <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
@@ -2390,10 +2421,18 @@ const renderPriceComparisonView = () => {
             </div>
             <div id="main-content-area" className="pb-32">
               
-              {/* --- UPDATED RENDER LOGIC --- */}
               {mainView === 'shop' && shopView === 'predicted' && renderPredictedView()}
               
               {mainView === 'shop' && shopView === 'browse' && (
+                
+                // ⭐️ --- START FIX --- ⭐️
+                // We add a new check for isShopLoading at the very top.
+                isShopLoading ? (
+                  <SearchLoadingState
+                    text="Searching for the Best products for you..."
+                    theme={theme}
+                  />
+                ) : // This was the previous logic, now in the 'else' block
                 (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId)
                 ? (
                   <CategoryBrowseGrid 
@@ -2405,7 +2444,8 @@ const renderPriceComparisonView = () => {
                 : (
                   <ShopProductsSection
                     products={shopProducts}
-                    isLoading={isShopLoading}
+                    // Set isLoading to false, as we are handling it ourselves now
+                    isLoading={false} 
                     theme={theme}
                     selectedItems={selectedItems}
                     onQuantityChange={handleQuantityChange}
@@ -2416,6 +2456,7 @@ const renderPriceComparisonView = () => {
                     onImageClick={handleProductImageClick}
                   />
                 )
+                // ⭐️ --- END FIX --- ⭐️
               )}
               
               {mainView === 'shop' && shopView === 'specials' && renderSpecialsView()}
@@ -2429,5 +2470,29 @@ const renderPriceComparisonView = () => {
         )}
       </div>
     </div>
+  );
+}
+
+const PageLoader = () => {
+  return (
+    <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="flex flex-col items-center">
+        {/* We can re-use the CustomLoader component you already imported */}
+        <CustomLoader size={48} speed="fast" />
+        <p className="mt-4 text-lg text-gray-700 dark:text-gray-300">Loading Smart Groceries...</p>
+      </div>
+    </div>
+  );
+};
+
+// 2. This is the new Page component that will be pre-rendered
+export default function SmartGroceriesPage() {
+  // This component is safe to run on the server
+  // It wraps our main client component in a Suspense boundary
+
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <SmartGroceriesClient />
+    </Suspense>
   );
 }
