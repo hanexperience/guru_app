@@ -14,7 +14,8 @@ import { Session } from '@supabase/supabase-js';
 import { useRouter, usePathname } from "next/navigation"; 
 import moment from "moment";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
-// ✅ DEFINE YOUR TOUR STEPS
+
+// Tour steps
 const cookbookTourSteps: TourStep[] = [
   { emoji: "👋", title: "Share!", description: "This is your central hub for all recipes, personal and social." },
   { emoji: "📖", title: "My Cookbook", description: "This is your personal space. All your saved recipes and custom cookbooks live here.", targetId: "tour-target-personal" },
@@ -32,6 +33,7 @@ export default function CookbookPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
   const { theme } = useUserData();
   const router = useRouter();
+  
   // State Management
   const [isLoading, setIsLoading] = useState(true);
   const [myMeals, setMyMeals] = useState<Meal[]>([]);
@@ -45,7 +47,34 @@ export default function CookbookPage() {
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [followingList, setFollowingList] = useState<string[]>([]);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
-  const [activeView, setActiveView] = useState<'personal' | 'community' | 'following' | 'author' | 'cookbookDetail'>('personal');
+  
+  // --- SESSIONSTORAGE STATE FOR NAVIGATION ---
+  const [activeView, setActiveView] = useState(() => {
+    if (typeof window !== 'undefined') {
+        return (sessionStorage.getItem('cookbookView') as any) || 'personal';
+    }
+    return 'personal';
+  });
+  
+  const [previousView, setPreviousView] = useState(() => {
+    if (typeof window !== 'undefined') {
+        return (sessionStorage.getItem('cookbookPrevView') as any) || 'community';
+    }
+    return 'community';
+  });
+
+  // State wrappers to save to sessionStorage
+  const handleSetView = (view: 'personal' | 'community' | 'following' | 'author' | 'cookbookDetail') => {
+      setActiveView(view);
+      sessionStorage.setItem('cookbookView', view);
+  };
+
+  const handleSetPreviousView = (view: 'personal' | 'community' | 'following') => {
+      setPreviousView(view);
+      sessionStorage.setItem('cookbookPrevView', view);
+  };
+  // --- END SESSIONSTORAGE STATE ---
+
   const [selectedCookbook, setSelectedCookbook] = useState<CookbookType | null>(null);
   const [selectedCookbookRecipes, setSelectedCookbookRecipes] = useState<Meal[]>([]);
   const [isCookbookDetailLoading, setIsCookbookDetailLoading] = useState(false);
@@ -57,6 +86,9 @@ export default function CookbookPage() {
   const [mealToShare, setMealToShare] = useState<Meal | null>(null);
   const [showCookbookTour, setShowCookbookTour] = useState(false);
   const [hasSeenTour, setHasSeenTour] = useState(false);
+  
+  // --- NEW STATE FOR FEATURED CREATORS ---
+  const [featuredCreators, setFeaturedCreators] = useState([]);
 
   // State for Profile Modal & Author Page
   const [selectedUser, setSelectedUser] = useState(null);
@@ -66,7 +98,6 @@ export default function CookbookPage() {
   const [isAuthorDetailsLoading, setIsAuthorDetailsLoading] = useState(false);
   const [relationshipStatus, setRelationshipStatus] = useState<'not_friends' | 'pending_them' | 'pending_me' | 'friends' | null>(null);
   const [authorPageMeals, setAuthorPageMeals] = useState([]);
-  const [previousView, setPreviousView] = useState<'personal' | 'community' | 'following'>('community');
   const [viewingAuthor, setViewingAuthor] = useState(null);
 
   // State for Global Search
@@ -78,26 +109,26 @@ export default function CookbookPage() {
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [isCookingModalOpen, setIsCookingModalOpen] = useState(false);
 
-  const { subscriptionStatus, trialEndsAt, onboardingComplete } = useUserData();
+  const { subscriptionStatus, trialEndsAt, onboardingComplete, isLoading: isUserDataLoading } = useUserData();
 
-  // ✅ --- CALCULATE SUBSCRIPTION STATUS ---
+  // Subscription Status
   const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
   const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
-    const {
-      isLoading: isUserDataLoading,
-    } = useUserData();
 
-  const fetchAllCookbookData = useCallback(async () => {
+const fetchAllCookbookData = useCallback(async () => {
     if (!userId) return;
     setIsLoading(true);
     let seenTour = false;
     try {
-      const { data: profileData } = await supabase.from('users').select('id, has_seen_cookbook_tour').eq('user_id', userId).single();      const bigIntId = profileData?.id;
+      const { data: profileData } = await supabase.from('users').select('id, has_seen_cookbook_tour').eq('user_id', userId).single();
+      const bigIntId = profileData?.id;
       seenTour = profileData?.has_seen_cookbook_tour || false; 
       setHasSeenTour(seenTour); 
 
       if (bigIntId) { setUserBigIntId(bigIntId); }
 
+      // --- 1. RUN ALL THE OTHER PROMISES ---
+      // Note: The featuredCreators query is REMOVED from this list
       const [
         myMealsResult, communityCookbooksResult, myCreatedCookbooksResult, foodieRecipesResult, myFoodiesResult,
         ratingsResult, purchasesResult, creatorStatusResult, pendingRequestsResult, savedCookbooksResult
@@ -111,9 +142,10 @@ export default function CookbookPage() {
         supabase.from('cookbook_purchases').select('cookbook_id').eq('user_id', bigIntId),
         supabase.from('creators').select('id').eq('user_id', userId).eq('is_verified', true).single(),
         supabase.rpc('get_pending_foodie_requests'),
-        supabase.rpc('get_my_saved_cookbooks')
+        supabase.rpc('get_my_saved_cookbooks'),
       ]);
 
+      // --- 2. SET ALL STATE FOR OTHER PROMISES ---
       if (myMealsResult.status === 'fulfilled' && !myMealsResult.value.error) setMyMeals(myMealsResult.value.data || []);
       if (communityCookbooksResult.status === 'fulfilled' && !communityCookbooksResult.value.error) setCommunityCookbooks(communityCookbooksResult.value.data || []);
       if (myCreatedCookbooksResult.status === 'fulfilled' && !myCreatedCookbooksResult.value.error) setMyCookbooks(myCreatedCookbooksResult.value.data || []);
@@ -142,51 +174,85 @@ export default function CookbookPage() {
       }
       if (creatorStatusResult.status === 'fulfilled' && creatorStatusResult.value.data) setIsCreator(true);
       if (pendingRequestsResult.status === 'fulfilled' && !pendingRequestsResult.value.error) setPendingRequests(pendingRequestsResult.value.data || []);
+      
 
-    } catch (error) {
-      toast.error("Could not load cookbook data.");
+      // --- 3. FETCH FEATURED CREATORS IN A SEPARATE, ROBUST WAY ---
+      // First, get the featured creators
+      const { data: creatorsData, error: creatorsError } = await supabase
+        .from('creators')
+        .select('user_id, bio')
+        .is('is_featured', true)
+        .limit(10);
+
+      if (creatorsError) {
+        // This will be caught by the main catch block
+        throw new Error(`Failed to fetch creators: ${creatorsError.message}`);
+      }
+
+      if (creatorsData && creatorsData.length > 0) {
+        // Get the user_ids from the creators
+        const userIds = creatorsData.map(c => c.user_id);
+
+        // Now, get the user details for those creators
+        const { data: usersData, error: usersError } = await supabase
+          .from('users')
+          .select('user_id, user_nickname, avatar_url, is_verified')
+          .in('user_id', userIds);
+
+        if (usersError) {
+          throw new Error(`Failed to fetch users for creators: ${usersError.message}`);
+        }
+
+        // --- 4. MERGE THE DATA AND SET THE STATE ---
+        // Create a map of user_id -> user_details for easy lookup
+        const usersMap = new Map(usersData.map(u => [u.user_id, u]));
+
+        // Merge the creator data with the user data
+        const finalCreators = creatorsData.map(creator => ({
+          ...(usersMap.get(creator.user_id) || {}), // Get user details
+          id: creator.user_id,                      // Ensure 'id' is set to user_id
+          bio: creator.bio,                         // Get bio from creators table
+        }));
+
+        setFeaturedCreators(finalCreators);
+      } else {
+        // No featured creators found, set to empty
+        setFeaturedCreators([]);
+      }
+
+    } catch (error: any) {
+      console.error("Error in fetchAllCookbookData:", error);
+      toast.error(error.message || "Could not load cookbook data.");
     } finally {
       setIsLoading(false);
-      if (!seenTour) { // ✅ Use the local variable to show tour
+      if (!seenTour) {
           setShowCookbookTour(true);
       }
     }
   }, [userId]);
 
+  // --- USE EFFECT HOOKS ---
   useEffect(() => {
     if (userId) { fetchAllCookbookData(); }
   }, [userId, fetchAllCookbookData]);
 
-useEffect(() => {
-  // Assume you have `isUserDataLoading` and `userId` from your hooks
-  if (sessionLoading || isUserDataLoading) { // Also check isUserDataLoading
-    return; // Wait for data
-  }
-
-  // --- ADD THIS BLOCK ---
-  if (!userId) {
-    router.replace('/auth/login');
-    return;
-  }
-  // --- END FIX ---
-
-  if (!onboardingComplete) {
-    router.replace('/grocery-onboarding'); 
-    return;
-  }
-  
-  if (onboardingComplete && !isSubscriptionActive) {
-    toast.error("Your subscription is inactive.", { id: "sub-toast" });
-    router.replace('/dashboard');
-  }
-}, [
-  sessionLoading, 
-  isUserDataLoading, // Add this
-  userId, // Add this
-  onboardingComplete, 
-  isSubscriptionActive, 
-  router
-]);
+  useEffect(() => {
+    if (sessionLoading || isUserDataLoading) {
+      return;
+    }
+    if (!userId) {
+      router.replace('/auth/login');
+      return;
+    }
+    if (!onboardingComplete) {
+      router.replace('/grocery-onboarding'); 
+      return;
+    }
+    if (onboardingComplete && !isSubscriptionActive) {
+      toast.error("Your subscription is inactive.", { id: "sub-toast" });
+      router.replace('/dashboard');
+    }
+  }, [sessionLoading, isUserDataLoading, userId, onboardingComplete, isSubscriptionActive, router]);
 
   useEffect(() => {
     const searchTimeout = setTimeout(async () => {
@@ -202,21 +268,23 @@ useEffect(() => {
     return () => clearTimeout(searchTimeout);
   }, [globalUserSearchTerm]);
 
-const handleTourComplete = useCallback(async () => {
-    setShowCookbookTour(false);
-    setHasSeenTour(true);
-    if (userId) {
-      try {
-        await supabase.from('users').update({ has_seen_cookbook_tour: true }).eq('user_id', userId);
-      } catch (error) {
-        console.error('Failed to save cookbook tour completion:', error);
+  // --- HANDLER FUNCTIONS ---
+  const handleTourComplete = useCallback(async () => {
+      setShowCookbookTour(false);
+      setHasSeenTour(true);
+      if (userId) {
+        try {
+          await supabase.from('users').update({ has_seen_cookbook_tour: true }).eq('user_id', userId);
+        } catch (error) {
+          console.error('Failed to save cookbook tour completion:', error);
+        }
       }
-    }
-  }, [userId]);
+    }, [userId]);
 
   const handleSelectCookbook = async (cookbook: CookbookType) => {
+    handleSetPreviousView(activeView as any); // Use wrapper
     setSelectedCookbook(cookbook);
-    setActiveView('cookbookDetail');
+    handleSetView('cookbookDetail'); // Use wrapper
     setIsCookbookDetailLoading(true);
     const { data, error } = await supabase.rpc('get_recipes_for_cookbook', { p_cookbook_id: cookbook.id });
     if (error) {
@@ -229,7 +297,7 @@ const handleTourComplete = useCallback(async () => {
   };
   
   const handleBackToCommunity = () => {
-      setActiveView('community');
+      handleSetView(previousView); // Use wrapper (and go to previous)
       setSelectedCookbook(null);
       setSelectedCookbookRecipes([]);
   };
@@ -250,38 +318,31 @@ const handleTourComplete = useCallback(async () => {
     }
   };
   
-const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
+  const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
     if (!userId) {
         toast.error("You must be logged in to rate meals.");
         return;
     }
-
     const oldRating = mealRatings[mealId];
-    
-    // 1. Optimistic UI Update: Update the state immediately
     setMealRatings(prevRatings => {
         const newRatings = { ...prevRatings };
         if (newRating) {
             newRatings[mealId] = newRating;
         } else {
-            delete newRatings[mealId]; // Remove the rating if newRating is null
+            delete newRatings[mealId];
         }
         return newRatings;
     });
-
     try {
         if (newRating) {
-            // 2a. Upsert (insert or update) the rating in Supabase
             const { error } = await supabase
                 .from('user_meal_feedback')
                 .upsert(
                     { meal_id: mealId, user_id: userId, rating: newRating },
-                    { onConflict: 'user_id, meal_id' } // This is the key for upsert
+                    { onConflict: 'user_id, meal_id' }
                 );
             if (error) throw error;
-        
         } else {
-            // 2b. Delete the rating if the user un-clicked it
             const { error } = await supabase
                 .from('user_meal_feedback')
                 .delete()
@@ -290,19 +351,19 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
             if (error) throw error;
         }
     } catch (error: any) {
-        // 3. Rollback on error: Revert the UI if the database call fails
         toast.error(`Could not save your rating: ${error.message}`);
         setMealRatings(prevRatings => {
             const newRatings = { ...prevRatings };
             if (oldRating) {
-                newRatings[mealId] = oldRating; // Revert to old rating
+                newRatings[mealId] = oldRating;
             } else {
-                delete newRatings[mealId]; // Remove if it was a new entry
+                delete newRatings[mealId];
             }
             return newRatings;
         });
     }
   };
+
   const handleSaveCookbook = async (cookbook: CookbookType) => {
     const { error } = await supabase.from('saved_cookbooks').insert({ user_id: userId, cookbook_id: cookbook.id });
     if (error) { toast.error("Could not save cookbook."); }
@@ -315,97 +376,87 @@ const handleRateMeal = async (mealId: string, mealName: string, newRating: 'like
     await fetchAllCookbookData();
   };
 
-const handleDeleteRecipe = async (mealId: string, mealName: string) => {
-  if (confirm(`Are you sure you want to permanently delete "${mealName}"? This cannot be undone.`)) {
-    const toastId = toast.loading(`Deleting ${mealName}...`);
-
-    // We now call the Edge Function instead
-    const { error } = await supabase.functions.invoke('delete-recipe', {
-      body: { meal_id: mealId },
-    });
-
-    if (error) {
-      toast.error(`Failed to delete: ${error.message}`, { id: toastId });
-    } else {
-      toast.success(`"${mealName}" was deleted permanently.`, { id: toastId });
-      // The optimistic UI update remains the same
-      setMyMeals(prevMeals => prevMeals.filter(meal => meal.id !== mealId));
+  const handleDeleteRecipe = async (mealId: string, mealName: string) => {
+    if (confirm(`Are you sure you want to permanently delete "${mealName}"? This cannot be undone.`)) {
+      const toastId = toast.loading(`Deleting ${mealName}...`);
+      const { error } = await supabase.functions.invoke('delete-recipe', {
+        body: { meal_id: mealId },
+      });
+      if (error) {
+        toast.error(`Failed to delete: ${error.message}`, { id: toastId });
+      } else {
+        toast.success(`"${mealName}" was deleted permanently.`, { id: toastId });
+        setMyMeals(prevMeals => prevMeals.filter(meal => meal.id !== mealId));
+      }
     }
-  }
-};
+  };
 
-const handleCookbookMealImageUpdate = async (mealId: string, newImageUrl: string, session: Session | null) => { // <--- ADD session HERE
+  const handleCookbookMealImageUpdate = async (mealId: string, newImageUrl: string, session: Session | null) => {
     if (!session || !session.access_token) {
         toast.error("User not authenticated. Please log in again.");
         return;
     }
-    
     const toastId = toast.loading("Saving image to recipe...");
-
     try {
-        // ... (rest of the logic remains the same)
         const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/update-meal-image`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                // Use the passed-in session argument
                 'Authorization': `Bearer ${session.access_token}` 
             },
             body: JSON.stringify({ mealId, newImageUrl }),
         });
-
       const result = await response.json();
       if (!response.ok) {
           throw new Error(result.error || "Failed to save image.");
       }
-
-      // 2. Optimistic UI update for the Cookbook view (My Saved Recipes)
       setMyMeals(prevMeals => prevMeals.map(meal => 
         meal.id === mealId ? { ...meal, image: newImageUrl } : meal
       ));
-      
-      // 3. Update the currently selected meal in the modal
       setSelectedMeal(prevMeal => {
           if (prevMeal && prevMeal.id === mealId) {
               return { ...prevMeal, image: newImageUrl };
           }
           return prevMeal;
       });
-
       toast.success("Image saved!", { id: toastId });
-
-  } catch (error: any) {
-      console.error('Save failed:', error);
-      toast.error(`Save failed: ${error.message}`, { id: toastId });
-  }
-};
+    } catch (error: any) {
+        console.error('Save failed:', error);
+        toast.error(`Save failed: ${error.message}`, { id: toastId });
+    }
+  };
+  
   const handleRelationshipAction = async (action: 'request' | 'accept' | 'reject' | 'remove', otherUser: any) => {
     if (!otherUser) return;
     setIsFollowLoading(true);
     let success = false;
     try {
-        if (action === 'request') {
-            const { error } = await supabase.from('foodie_requests').insert({ requester_id: userId, recipient_id: otherUser.user_id });
-            if (error) throw error;
-            setRelationshipStatus('pending_them');
-            toast.success('Request sent!');
-            success = true;
-        } else if (action === 'accept') {
-            const { error } = await supabase.from('foodie_requests').update({ status: 'accepted' }).eq('id', otherUser.request_id);
-            if (error) throw error;
-            toast.success('Request accepted!');
-            success = true;
-        } else if (action === 'reject' || action === 'remove') {
-            const requestId = otherUser.request_id || (await supabase.from('foodie_requests').select('id').or(`and(requester_id.eq.${userId},recipient_id.eq.${otherUser.user_id}),and(requester_id.eq.${otherUser.user_id},recipient_id.eq.${userId})`).single()).data?.id;
-            if (requestId) {
-                const { error } = await supabase.from('foodie_requests').delete().eq('id', requestId);
-                if (error) throw error;
-                toast.success(action === 'reject' ? 'Request declined.' : 'Foodie removed.');
-                setRelationshipStatus('not_friends');
-                success = true;
-            }
-        }
-    } catch (error) {
+      // Using RPCs for all actions as established
+      if (action === 'request') {
+          const { error } = await supabase.from('foodie_requests').insert({ requester_id: userId, recipient_id: otherUser.user_id });
+          if (error) throw error;
+          setRelationshipStatus('pending_them');
+          toast.success('Request sent!');
+          success = true;
+      } else if (action === 'accept') {
+          const { error } = await supabase.rpc('accept_foodie_request', { 
+              p_requester_id: otherUser.user_id, // This needs the requester's ID
+              p_recipient_id: userId 
+          });
+          if (error) throw error;
+          toast.success('Request accepted!');
+          success = true;
+      } else if (action === 'reject' || action === 'remove') {
+          const { error } = await supabase.rpc('remove_foodie', { 
+              user_a: userId, 
+              user_b: otherUser.user_id
+          });
+          if (error) throw error;
+          toast.success(action === 'reject' ? 'Request declined.' : 'Foodie removed.');
+          setRelationshipStatus('not_friends');
+          success = true;
+      }
+    } catch (error: any) {
         toast.error(error.message);
     }
     if (success) { fetchAllCookbookData(); }
@@ -413,62 +464,86 @@ const handleCookbookMealImageUpdate = async (mealId: string, newImageUrl: string
   };
   
   const handleAuthorClick = async (author) => {
-    if (!author || !author.user_id) return;
+    handleSetPreviousView(activeView as any); // Use wrapper
+    if (!author) return;
+    const authorUserId = author.user_id || author.id;
+    if (!authorUserId) {
+        console.error("Author object is missing a valid ID (user_id or id).", author);
+        return; 
+    }
     setIsAuthorDetailsLoading(true);
-    setSelectedUser(author);
+    setSelectedUser(author); 
     setAuthorMeals([]);
     setAuthorCookbooks([]);
     setRelationshipStatus(null);
     try {
-      const [statsResult, mealsResult, cookbooksResult, relationshipResult] = await Promise.all([
-        supabase.rpc('get_user_profile_stats', { user_id_param: author.user_id }),
-        supabase.rpc('get_meals_by_author', { author_id_param: author.user_id, limit_count: 2 }),
-        supabase.rpc('get_user_cookbooks', { p_user_id: author.user_id }),
-        supabase.from('foodie_requests').select('status, requester_id').or(`and(requester_id.eq.${userId},recipient_id.eq.${author.user_id}),and(requester_id.eq.${author.user_id},recipient_id.eq.${userId})`).single(),
-      ]);
-      if (statsResult.error) throw statsResult.error;
-      if (mealsResult.error) throw mealsResult.error;
-      if (cookbooksResult.error) throw cookbooksResult.error;
-      if (relationshipResult.error || !relationshipResult.data) setRelationshipStatus('not_friends');
-      else if (relationshipResult.data.status === 'accepted') setRelationshipStatus('friends');
-      else if (relationshipResult.data.status === 'pending') relationshipResult.data.requester_id === userId ? setRelationshipStatus('pending_them') : setRelationshipStatus('pending_me');
-      const completeUser = { ...author, ...statsResult.data };
-      setSelectedUser(completeUser);
-      setAuthorMeals(mealsResult.data || []);
-      setAuthorCookbooks(cookbooksResult.data || []);
-      setIsProfileModalOpen(true);
-    } catch (error) {
-      toast.error("Could not load this user's profile.");
-    } finally {
-      setIsAuthorDetailsLoading(false);
-    }
-  };
+            // --- UPDATED THIS PROMISE ---
+            const [statsResult, mealsResult, cookbooksResult, relationshipResult, socialLinksResult] = await Promise.all([
+                supabase.rpc('get_user_profile_stats', { user_id_param: authorUserId }).single(),
+                supabase.rpc('get_meals_by_author', { author_id_param: authorUserId, limit_count: 2 }),
+                supabase.rpc('get_user_cookbooks', { p_user_id: authorUserId }),
+                supabase.rpc('get_friendship_status', { p_other_user_id: authorUserId }),
+                // Query creators table, NOT users, and DO NOT use .single()
+                supabase.from('creators').select('social_links').eq('user_id', authorUserId)
+            ]);
 
-  const handleViewAuthorPage = async (author) => {
+            if (statsResult.error) throw statsResult.error;
+            if (mealsResult.error) throw mealsResult.error;
+            if (cookbooksResult.error) throw cookbooksResult.error;
+            if (relationshipResult.error) throw relationshipResult.error;
+            // socialLinksResult.error is ok
+
+            // Handle the 'text' type and array result
+            const rawInstagramUrl = socialLinksResult.data?.[0]?.social_links || null;
+                
+            const completeUser = { 
+                ...author, 
+                ...statsResult.data,
+                social_links: { instagram: rawInstagramUrl }, // Wrap in object
+                id: authorUserId, 
+                user_id: authorUserId 
+            };
+            // --- END UPDATE ---
+
+            setSelectedUser(completeUser);
+            setAuthorMeals(mealsResult.data || []);
+            setAuthorCookbooks(cookbooksResult.data || []);
+            setRelationshipStatus(relationshipResult.data as any);
+            setIsProfileModalOpen(true); 
+
+        } catch (error: any) {
+            toast.error("Could not load this user's profile.");
+            console.error(error);
+        } finally {
+            setIsAuthorDetailsLoading(false);
+        }
+    };
+
+  const handleViewAuthorPage = (author) => {
+    if (!author || !author.id) {
+        console.error("Cannot navigate to author page, author ID is missing.", author);
+        return;
+    }
     setIsProfileModalOpen(false);
-    setPreviousView(activeView);
-    setViewingAuthor(author);
-    setIsLoading(true);
-    const { data } = await supabase.rpc('get_meals_by_author', { author_id_param: author.user_id });
-    setAuthorPageMeals(data || []);
-    setActiveView('author');
-    setIsLoading(false);
+
+        router.push(`/user?id=${author.id}`);
+    // }
   };
 
   const handleBackToPreviousView = () => {
     setViewingAuthor(null);
     setAuthorPageMeals([]);
-    setActiveView(previousView);
+    handleSetView(previousView); // Use wrapper
   };
 
   const handleOpenCookingModal = (meal: Meal) => { setSelectedMeal(meal); setIsCookingModalOpen(true); };
   const handleCloseCookingModal = () => { setIsCookingModalOpen(false); setSelectedMeal(null); };
-const handleOpenShareModal = (meal: Meal) => {
+  const handleOpenShareModal = (meal: Meal) => {
     setMealToShare(meal);
     setIsShareModalOpen(true);
   };
 
-if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
+  if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
     return (
       <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
         <CustomLoader className="mr-3" size={48} speed="fast" />
@@ -492,13 +567,11 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
         onClose={handleTourComplete}
         onComplete={handleTourComplete}
       />
-<main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto pt-8">
+      <main className="flex-1 overflow-y-auto px-4 pb-12 max-w-7xl mx-auto pt-8">
         <Suspense fallback={<div className="flex items-center justify-center h-full"><CustomLoader className="mr-3" size={48} speed="fast" /></div>}>
           {isLoading ? (
             <div className="flex items-center justify-center h-full"><CustomLoader className="mr-3" size={48} speed="fast" /></div>
           ) : (
-              // ✅ ADDED CHECK: Don't render UI if tour is active
-
               <Cookbook
                 myMeals={myMeals}
                 myCookbooks={myCookbooks}
@@ -508,7 +581,12 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
                 pendingRequests={pendingRequests}
                 session={session}
                 activeView={activeView}
-                setActiveView={setActiveView}
+                
+                // --- THIS IS THE FIX ---
+                // We pass the wrapper function `handleSetView`
+                setActiveView={handleSetView}
+                // --- END FIX ---
+                
                 selectedCookbook={selectedCookbook}
                 selectedCookbookRecipes={selectedCookbookRecipes}
                 isCookbookDetailLoading={isCookbookDetailLoading}
@@ -540,22 +618,38 @@ if (sessionLoading || !userId || !onboardingComplete || !isSubscriptionActive) {
                 viewingAuthor={viewingAuthor}
                 handleBackToPreviousView={handleBackToPreviousView}
                 onDeleteRecipe={handleDeleteRecipe}
+                
+                // --- ADDED THIS PROP ---
+                featuredCreators={featuredCreators}
             />
           )}
-        </Suspense>
+        </Suspense> 
       </main>
       
-      <CookingModal isOpen={isCookingModalOpen} meal={selectedMeal} onClose={handleCloseCookingModal} session={session}   onMealImageUpdate={(mealId, newImageUrl) => handleCookbookMealImageUpdate(mealId, newImageUrl, session)} 
- />
+      <CookingModal 
+        isOpen={isCookingModalOpen} 
+        meal={selectedMeal} 
+        onClose={handleCloseCookingModal} 
+        session={session}   
+        onMealImageUpdate={(mealId, newImageUrl) => handleCookbookMealImageUpdate(mealId, newImageUrl, session)} 
+      />
       <SharePreviewModal
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         meal={mealToShare}
       />
-      <UserProfileModal isOpen={isProfileModalOpen} author={selectedUser} onClose={() => setIsProfileModalOpen(false)} currentUserId={userId}
-        recentMeals={authorMeals} authorCookbooks={authorCookbooks} onGoToAuthorPage={() => handleViewAuthorPage(selectedUser)}
-        relationshipStatus={relationshipStatus} onRelationshipAction={(action) => handleRelationshipAction(action, selectedUser)}
-        isFollowLoading={isAuthorDetailsLoading || isFollowLoading} />
+      <UserProfileModal 
+        isOpen={isProfileModalOpen} 
+        author={selectedUser} 
+        onClose={() => setIsProfileModalOpen(false)} 
+        currentUserId={userId}
+        recentMeals={authorMeals} 
+        authorCookbooks={authorCookbooks} 
+        onGoToAuthorPage={() => handleViewAuthorPage(selectedUser)}
+        relationshipStatus={relationshipStatus} 
+        onRelationshipAction={(action) => handleRelationshipAction(action, selectedUser)}
+        isFollowLoading={isAuthorDetailsLoading || isFollowLoading} 
+      />
     </div>
   );
 }

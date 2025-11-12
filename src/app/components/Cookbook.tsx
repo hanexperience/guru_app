@@ -22,12 +22,14 @@ interface CookbookProps {
     onOpenCookingModal: (meal: any) => void; mealRatings: Record<string, 'liked' | 'disliked'>; followingList: string[];
     onRateMeal: (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => void;
     isFollowLoading: boolean; onDataRefresh: () => void; isCreator: boolean; userBigIntId: number | null;
-    onAuthorClick: (author: any) => void; onShareMeal: (meal: any) => void; onRelationshipAction: (action: 'accept' | 'reject', otherUser: any) => void;
+    onAuthorClick: (author: any) => void; onShareMeal: (meal: any) => void; onRelationshipAction: (action: 'accept' | 'reject' | 'remove', otherUser: any) => void;
     globalUserSearchTerm: string; setGlobalUserSearchTerm: (term: string) => void; userSearchResults: any[]; isSearching: boolean;
     savedCookbooks: CookbookType[]; savedCookbookIds: Set<string>; onSaveCookbook: (cookbook: CookbookType) => void;
     onUnsaveCookbook: (cookbookId: string) => void; authorPageMeals: Meal[]; viewingAuthor: any; handleBackToPreviousView: () => void;
     onDeleteRecipe: (mealId: string, mealName: string) => void; 
     
+    // --- ADDED THIS PROP ---
+    featuredCreators: any[];
 }
 interface CookbookCardProps { meal: Meal; onSelectMeal: (meal: any) => void; session: any; rating: 'liked' | 'disliked' | null;
     currentUserId: string | undefined; onAuthorClick: (author: any) => void; onRateMeal: (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => void;
@@ -40,7 +42,7 @@ interface CookbookCardProps { meal: Meal; onSelectMeal: (meal: any) => void; ses
 const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, onAuthorClick, isFollowLoading, onShareMeal, onDelete }) => {
     return (
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelectMeal(meal)}
-            className="group relative bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
+            className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
             <div className="relative h-48 overflow-hidden">
                 {meal.image ? (
                     <img src={meal.image} alt={meal.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
@@ -54,27 +56,26 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
             </div>
             <div className="p-4 space-y-3 flex-grow flex flex-col">
                 {meal.author && (
-                    <div className="flex items-center justify-between border-b pb-3 mb-2">
+                    <div className="flex items-center justify-between border-b dark:border-gray-700 pb-3 mb-2">
                         <div className="flex items-center gap-3 cursor-pointer group/author" onClick={(e) => { e.stopPropagation(); onAuthorClick(meal.author); }}>
                             <div className="relative">
                                 <img src={meal.author.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={meal.author.user_nickname} className="w-10 h-10 rounded-full object-cover" />
                             </div>
-                            <div><span className="text-sm font-semibold text-gray-700 group-hover/author:text-purple-600 transition-colors">{meal.author.user_nickname}</span></div>
+                            <div><span className="text-sm font-semibold text-gray-700 dark:text-gray-200 group-hover/author:text-purple-600 transition-colors">{meal.author.user_nickname}</span></div>
                         </div>
                     </div>
                 )}
-                <div className="flex justify-between items-center flex-grow text-sm text-gray-600">
-                    <div className="flex items-center gap-2"><Flame size={16} className="text-orange-500" /> <span className="font-semibold">{meal.calories}</span><span className="text-xs text-gray-400">kcal</span></div>
-                    <div className="flex items-center gap-2"><Heart size={16} className="text-red-500" /> <span className="font-semibold">{meal.protein}g</span><span className="text-xs text-gray-400">protein</span></div>
+                <div className="flex justify-between items-center flex-grow text-sm text-gray-600 dark:text-gray-400">
+                    <div className="flex items-center gap-2"><Flame size={16} className="text-orange-500" /> <span className="font-semibold dark:text-gray-300">{meal.calories}</span><span className="text-xs">kcal</span></div>
+                    <div className="flex items-center gap-2"><Heart size={16} className="text-red-500" /> <span className="font-semibold dark:text-gray-300">{meal.protein}g</span><span className="text-xs">protein</span></div>
                 </div>
-                <div className="border-t border-gray-100 pt-3 flex justify-end items-center gap-2">
-                    {/* The Delete Button logic belongs here */}
+                <div className="border-t border-gray-100 dark:border-gray-700 pt-3 flex justify-end items-center gap-2">
                     {onDelete && (
-                         <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onDelete(meal.id, meal.name); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-red-100 hover:text-red-600 transition-all"><Trash2 size={16} /></motion.button>
+                         <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onDelete(meal.id, meal.name); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-red-100 dark:hover:bg-red-900/50 hover:text-red-600 dark:hover:text-red-400 transition-all"><Trash2 size={16} /></motion.button>
                     )}
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onShareMeal(meal); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-all"><Share2 size={16} /></motion.button>
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'liked' ? null : 'liked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'liked' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400 hover:bg-green-100'}`}><ThumbsUp size={16} /></motion.button>
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'disliked' ? null : 'disliked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'disliked' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 hover:bg-red-100'}`}><ThumbsDown size={16} /></motion.button>
+                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onShareMeal(meal); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:text-blue-600 dark:hover:text-blue-400 transition-all"><Share2 size={16} /></motion.button>
+                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'liked' ? null : 'liked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'liked' ? 'bg-green-100 dark:bg-green-900/50 text-green-600 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-green-100 dark:hover:bg-green-900/50'}`}><ThumbsUp size={16} /></motion.button>
+                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'disliked' ? null : 'disliked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'disliked' ? 'bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-red-100 dark:hover:bg-red-900/50'}`}><ThumbsDown size={16} /></motion.button>
                 </div>
             </div>
         </motion.div>
@@ -87,7 +88,7 @@ const CommunityCookbookCard: React.FC<any> = ({ cookbook, onSelect, onAuthorClic
 
     return (
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelect(cookbook)}
-            className="group relative bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
+            className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
             <div className="relative h-48 overflow-hidden">
                 {cookbook.cover_image_url ? (
                     <img src={cookbook.cover_image_url} alt={cookbook.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
@@ -103,14 +104,14 @@ const CommunityCookbookCard: React.FC<any> = ({ cookbook, onSelect, onAuthorClic
             </div>
             <div className="p-4 space-y-3 flex-grow flex flex-col">
                 {cookbook.author && (
-                    <div onClick={handleAuthorAreaClick} className="flex items-center gap-3 border-b pb-3 mb-2 cursor-pointer group/author">
+                    <div onClick={handleAuthorAreaClick} className="flex items-center gap-3 border-b dark:border-gray-700 pb-3 mb-2 cursor-pointer group/author">
                         <img src={cookbook.author.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={cookbook.author.user_nickname} className="w-10 h-10 rounded-full object-cover" />
-                        <div><span className="text-sm font-semibold text-gray-700 group-hover/author:text-purple-600 transition-colors">{cookbook.author.user_nickname}</span></div>
+                        <div><span className="text-sm font-semibold text-gray-700 dark:text-gray-200 group-hover/author:text-purple-600 transition-colors">{cookbook.author.user_nickname}</span></div>
                     </div>
                 )}
-                <div className="flex justify-between items-center text-sm text-gray-600 flex-grow">
-                    <div className="flex items-center gap-2"><Book size={16} className="text-purple-500" /> <span className="font-semibold">{cookbook.recipe_count || 0}</span> Recipes</div>
-                    <div className="flex items-center gap-2"><DollarSign size={16} className="text-green-500" /> <span className="font-semibold">{cookbook.price > 0 ? `$${cookbook.price}` : 'Free'}</span></div>
+                <div className="flex justify-between items-center text-sm text-gray-600 dark:text-gray-400 flex-grow">
+                    <div className="flex items-center gap-2"><Book size={16} className="text-purple-500" /> <span className="font-semibold dark:text-gray-300">{cookbook.recipe_count || 0}</span> Recipes</div>
+                    <div className="flex items-center gap-2"><DollarSign size={16} className="text-green-500" /> <span className="font-semibold dark:text-gray-300">{cookbook.price > 0 ? `$${cookbook.price}` : 'Free'}</span></div>
                 </div>
             </div>
         </motion.div>
@@ -119,12 +120,12 @@ const CommunityCookbookCard: React.FC<any> = ({ cookbook, onSelect, onAuthorClic
 
 const FollowingUserCard = ({ user, onAuthorClick }) => (
     <motion.div layout initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} onClick={() => onAuthorClick(user)}
-        className="flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors">
+        className="flex items-center justify-between p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
         <div className="flex items-center gap-4">
             <img src={user.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={user.user_nickname} className="w-12 h-12 rounded-full object-cover"/>
             <div>
-                <h4 className="font-bold text-gray-800">{user.user_nickname}</h4>
-                <p className="text-sm text-gray-500 line-clamp-1">{user.bio || 'No bio available.'}</p>
+                <h4 className="font-bold text-gray-800 dark:text-gray-100">{user.user_nickname}</h4>
+                <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-1">{user.bio || 'No bio available.'}</p>
             </div>
         </div>
         <span className="text-sm text-gray-400">&rarr;</span>
@@ -133,12 +134,12 @@ const FollowingUserCard = ({ user, onAuthorClick }) => (
 
 const RequestCard = ({ request, onAction }) => (
     <motion.div layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between p-4 bg-white rounded-xl shadow-sm">
+        className="flex items-center justify-between p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
         <div className="flex items-center gap-3">
             <img src={request.avatar_url || 'https://placehold.co/40x40/cccccc/ffffff?text=U'} alt={request.nickname} className="w-10 h-10 rounded-full" />
             <div>
-                <span className="font-semibold">{request.nickname}</span>
-                <span className="text-sm text-gray-500"> sent you a Foodie request.</span>
+                <span className="font-semibold dark:text-gray-100">{request.nickname}</span>
+                <span className="text-sm text-gray-500 dark:text-gray-400"> sent you a Foodie request.</span>
             </div>
         </div>
         <div className="flex gap-2">
@@ -147,6 +148,29 @@ const RequestCard = ({ request, onAction }) => (
         </div>
     </motion.div>
 );
+
+// --- ADDED THIS NEW COMPONENT ---
+const FeaturedCreatorCard: React.FC<any> = ({ creator, onAuthorClick }) => {
+    return (
+        <motion.div
+            onClick={() => onAuthorClick(creator)}
+            className="flex-shrink-0 w-32 flex flex-col items-center gap-2 cursor-pointer group"
+            whileHover={{ scale: 1.05 }}
+            layout
+        >
+            <img 
+                src={creator.avatar_url || "https://placehold.co/100x100/cccccc/ffffff?text=U"}
+                alt={creator.user_nickname}
+                className="w-24 h-24 rounded-full object-cover shadow-lg transition-all duration-300 group-hover:shadow-xl"
+            />
+            <div className="text-center">
+                <h4 className="font-semibold text-sm text-gray-800 dark:text-gray-100 group-hover:text-purple-600 transition-colors truncate w-full">{creator.user_nickname}</h4>
+                {creator.is_verified && <CheckCircle size={14} className="text-blue-500 inline-block" />}
+            </div>
+        </motion.div>
+    );
+};
+// --- END NEW COMPONENT ---
 
 const CookbookManagerModal = ({ isOpen, onClose, onDataRefresh, userBigIntId }) => {
     const router = useRouter(); 
@@ -206,33 +230,33 @@ const CookbookManagerModal = ({ isOpen, onClose, onDataRefresh, userBigIntId }) 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl w-full max-w-md relative p-6" onClick={(e) => e.stopPropagation()}>
+                className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md relative p-6" onClick={(e) => e.stopPropagation()}>
                 <button onClick={onClose} className="absolute top-3 right-3 text-gray-400 hover:text-gray-600"><X size={24} /></button>
-                <h2 className="text-xl font-bold mb-4 text-gray-900">Manage Your Cookbooks</h2>
-                <form onSubmit={handleCreateCookbook} className="flex gap-2 mb-4 pb-4 border-b">
+                <h2 className="text-xl font-bold mb-4 text-gray-900 dark:text-white">Manage Your Cookbooks</h2>
+                <form onSubmit={handleCreateCookbook} className="flex gap-2 mb-4 pb-4 border-b dark:border-gray-700">
                     <input type="text" value={newCookbookName} onChange={(e) => setNewCookbookName(e.target.value)} placeholder="New Cookbook Name..."
-                        className="flex-grow rounded-md border-gray-300 shadow-sm text-gray-900 focus:border-emerald-500 focus:ring-emerald-500" />
+                        className="flex-grow rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white focus:border-emerald-500 focus:ring-emerald-500" />
                     <button type="submit" disabled={isSaving || !newCookbookName.trim()} className="px-4 py-2 bg-emerald-600 text-white font-semibold rounded-md disabled:opacity-50 flex items-center justify-center">
                         {isSaving ? <CustomLoader className="mr-3" size={48} speed="fast" /> : 'Create'}
                     </button>
                 </form>
-                <h3 className="font-semibold mb-2 text-gray-800">Your Existing Cookbooks:</h3>
+                <h3 className="font-semibold mb-2 text-gray-800 dark:text-gray-200">Your Existing Cookbooks:</h3>
                 {isLoading ? <div className="flex justify-center py-4"><CustomLoader className="mr-3" size={48} speed="fast" /></div> : (
                     <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
                         {cookbooks.map(cb => (
                             <Link href={`/creator/cookbooks/edit?id=${cb.id}`} key={cb.id} onClick={onClose}
-                                className="flex justify-between items-center p-3 group bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                                className="flex justify-between items-center p-3 group bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
                                 <div>
-                                    <span className="font-medium text-gray-800">{cb.name}</span>
-                                    {cb.is_published ? <span className="block text-xs text-green-700">Published</span> : <span className="block text-xs text-amber-700">Draft</span>}
+                                    <span className="font-medium text-gray-800 dark:text-gray-100">{cb.name}</span>
+                                    {cb.is_published ? <span className="block text-xs text-green-700 dark:text-green-400">Published</span> : <span className="block text-xs text-amber-700 dark:text-amber-400">Draft</span>}
                                 </div>
                                 <button onClick={(e) => handleDeleteCookbook(e, cb.id, cb.name)}
-                                    className="p-2 rounded-full text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-red-100 hover:text-red-600">
+                                    className="p-2 rounded-full text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-red-100 dark:hover:bg-red-900/50 hover:text-red-600 dark:hover:text-red-400">
                                     <Trash2 size={16} />
                                 </button>
                             </Link>
                         ))}
-                        {cookbooks.length === 0 && <p className="text-center text-gray-500 py-4">You haven't created any cookbooks yet.</p>}
+                        {cookbooks.length === 0 && <p className="text-center text-gray-500 dark:text-gray-400 py-4">You haven't created any cookbooks yet.</p>}
                     </div>
                 )}
             </motion.div>
@@ -247,31 +271,52 @@ const Cookbook: React.FC<CookbookProps> = ({
     onPurchase, isPurchasing, onOpenCookingModal, mealRatings, followingList, onRateMeal, isFollowLoading, onAuthorClick, onShareMeal,
     onDataRefresh, isCreator, userBigIntId, onRelationshipAction, globalUserSearchTerm, setGlobalUserSearchTerm, userSearchResults,
     isSearching, savedCookbooks, savedCookbookIds, onSaveCookbook, onUnsaveCookbook, authorPageMeals, viewingAuthor, handleBackToPreviousView, onDeleteRecipe,
+    
+    // --- RECEIVE THE NEW PROP ---
+    featuredCreators,
 }) => {
 
     const [isCookbookManagerOpen, setIsCookbookManagerOpen] = useState(false);
     const [followingSubView, setFollowingSubView] = useState<'people' | 'recipes' | 'requests'>('people');
     const [isCreateRecipeModalOpen, setIsCreateRecipeModalOpen] = useState(false);
-
+    const router = useRouter();
     const filteredMyMeals = myMeals.filter(m => m && m.name.toLowerCase().includes(globalUserSearchTerm.toLowerCase()));
 
     const renderContent = () => {
         switch (activeView) {
             case 'community':
-                const otherUsersCookbooks = communityCookbooks; // Temporarily show all cookbooks
+                const otherUsersCookbooks = communityCookbooks;
                 const communityList = otherUsersCookbooks.filter(cb => !savedCookbookIds.has(cb.id));
                 return (
                     <div className="space-y-12">
+                        
+                        {/* --- ADD THE NEW SECTION --- */}
+                        {featuredCreators.length > 0 && (
+                            <div>
+                                <h3 className="text-2xl font-bold mb-6 text-gray-800 dark:text-white">✨ Spotlight</h3>
+                                <div className="flex gap-6 overflow-x-auto pb-4 -mb-4">
+                                    {featuredCreators.map(creator => (
+                                        <FeaturedCreatorCard 
+                                            key={creator.id} 
+                                            creator={creator} 
+                                            onAuthorClick={onAuthorClick}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        {/* --- END NEW SECTION --- */}
+
                         {savedCookbooks.length > 0 && (
                             <div>
-                                <h3 className="text-2xl font-bold mb-4 text-gray-800">My Saved Cookbooks</h3>
+                                <h3 className="text-2xl font-bold mb-4 text-gray-800 dark:text-white">My Saved Cookbooks</h3>
                                 <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                                     {savedCookbooks.map(cookbook => ( <CommunityCookbookCard key={`saved-${cookbook.id}`} cookbook={cookbook} onSelect={onSelectCookbook} onAuthorClick={onAuthorClick} isSaved={true} onSave={onSaveCookbook} onUnsave={onUnsaveCookbook} /> ))}
                                 </motion.div>
                             </div>
                         )}
                         <div>
-                            <h3 className="text-2xl font-bold mb-4 text-gray-800">Community Cookbooks</h3>
+                            <h3 className="text-2xl font-bold mb-4 text-gray-800 dark:text-white">Community Cookbooks</h3>
                             <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                                 {communityList.map(cookbook => ( <CommunityCookbookCard key={cookbook.id} cookbook={cookbook} onSelect={onSelectCookbook} onAuthorClick={onAuthorClick} isSaved={false} onSave={onSaveCookbook} onUnsave={onUnsaveCookbook} /> ))}
                             </motion.div>
@@ -285,20 +330,20 @@ const Cookbook: React.FC<CookbookProps> = ({
                 return (
                     <div>
                         {selectedCookbook && (
-                            <div className="mb-8 p-6 bg-white rounded-2xl shadow-md">
-                               <h2 className="text-2xl font-bold">{selectedCookbook.name}</h2>
-                               {selectedCookbook.author && (<p className="text-gray-500 mt-1">by {selectedCookbook.author.user_nickname}</p>)}
+                            <div className="mb-8 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-md">
+                               <h2 className="text-2xl font-bold dark:text-white">{selectedCookbook.name}</h2>
+                               {selectedCookbook.author && (<p className="text-gray-500 dark:text-gray-400 mt-1">by {selectedCookbook.author.user_nickname}</p>)}
                                {!isPurchased && ( <motion.button onClick={() => onPurchase(selectedCookbook.id, selectedCookbook.name)} disabled={isPurchasing}
                                     className="mt-4 w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold rounded-lg shadow disabled:opacity-50">
                                     {isPurchasing ? <CustomLoader className="mr-3" size={48} speed="fast" /> : `Unlock for $${selectedCookbook.price}`}
                                 </motion.button>)}
                             </div>
                         )}
-                        {isPurchased ? (
+                    {isPurchased ? (
                            <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                                {selectedCookbookRecipes.map(meal => ( <CookbookCard key={meal.id} meal={meal} onSelectMeal={onOpenCookingModal} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} onAuthorClick={onAuthorClick} isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} isFollowing={false}/> ))}
-                           </motion.div>
-                        ) : ( <div className="text-center py-10 text-gray-500">Purchase this cookbook to view the recipes inside.</div> )}
+                                {selectedCookbookRecipes.map(meal => ( <CookbookCard key={meal.id} meal={meal} onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} onAuthorClick={onAuthorClick} isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} isFollowing={false}/> ))}                          
+                          </motion.div>
+                        ) : ( <div className="text-center py-10 text-gray-500 dark:text-gray-400">Purchase this cookbook to view the recipes inside.</div> )}
                     </div>
                 );
             
@@ -308,34 +353,34 @@ const Cookbook: React.FC<CookbookProps> = ({
                     <div>
                         <div className="relative mb-6">
                             <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input type="text" placeholder="Find any user by name..." value={globalUserSearchTerm} onChange={(e) => setGlobalUserSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-lg text-lg"/>
+                            <input type="text" placeholder="Find any user by name..." value={globalUserSearchTerm} onChange={(e) => setGlobalUserSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 rounded-lg text-lg text-gray-900 dark:text-white"/>
                         </div>
                         {isSearchingUsers ? (
                             <div>
-                                <h3 className="font-bold text-lg mb-4">Search Results</h3>
+                                <h3 className="font-bold text-lg mb-4 dark:text-white">Search Results</h3>
                                 {isSearching ? <div className="flex justify-center py-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div> : (
                                     <div className="space-y-4">
                                         {userSearchResults.map(user => ( <FollowingUserCard key={user.user_id} user={user} onAuthorClick={onAuthorClick} /> ))}
-                                        {userSearchResults.length === 0 && <p className="text-gray-500 text-center py-8">No users found.</p>}
+                                        {userSearchResults.length === 0 && <p className="text-gray-500 dark:text-gray-400 text-center py-8">No users found.</p>}
                                     </div>
                                 )}
                             </div>
                         ) : (
                             <div>
-                                <div className="flex items-center gap-2 mb-6 border-b border-gray-200">
-                                    <button onClick={() => setFollowingSubView('people')} className={`px-4 py-2 text-sm font-medium ${followingSubView === 'people' ? 'border-b-2 border-emerald-500 text-emerald-600' : 'text-gray-500'}`}>Foodies ({followingUsers.length})</button>
-                                    <button onClick={() => setFollowingSubView('recipes')} className={`px-4 py-2 text-sm font-medium ${followingSubView === 'recipes' ? 'border-b-2 border-emerald-500 text-emerald-600' : 'text-gray-500'}`}>Recipes</button>
-                                    <button onClick={() => setFollowingSubView('requests')} className={`px-4 py-2 text-sm font-medium relative ${followingSubView === 'requests' ? 'border-b-2 border-emerald-500 text-emerald-600' : 'text-gray-500'}`}>
+                                <div className="flex items-center gap-2 mb-6 border-b border-gray-200 dark:border-gray-700">
+                                    <button onClick={() => setFollowingSubView('people')} className={`px-4 py-2 text-sm font-medium ${followingSubView === 'people' ? 'border-b-2 border-emerald-500 text-emerald-600' : 'text-gray-500 dark:text-gray-400'}`}>Foodies ({followingUsers.length})</button>
+                                    <button onClick={() => setFollowingSubView('recipes')} className={`px-4 py-2 text-sm font-medium ${followingSubView === 'recipes' ? 'border-b-2 border-emerald-500 text-emerald-600' : 'text-gray-500 dark:text-gray-400'}`}>Recipes</button>
+                                    <button onClick={() => setFollowingSubView('requests')} className={`px-4 py-2 text-sm font-medium relative ${followingSubView === 'requests' ? 'border-b-2 border-emerald-500 text-emerald-600' : 'text-gray-500 dark:text-gray-400'}`}>
                                         Requests {pendingRequests.length > 0 && <span className="absolute top-1 right-0 block h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"></span>}
                                     </button>
                                 </div>
                                 {followingSubView === 'requests' ? (
-                                    <div className="space-y-4">{pendingRequests.length > 0 ? pendingRequests.map(req => ( <RequestCard key={req.request_id} request={req} onAction={onRelationshipAction} /> )) : <p className="text-center text-gray-500 py-8">No pending requests.</p>}</div>
+                                    <div className="space-y-4">{pendingRequests.length > 0 ? pendingRequests.map(req => ( <RequestCard key={req.request_id} request={req} onAction={onRelationshipAction} /> )) : <p className="text-center text-gray-500 dark:text-gray-400 py-8">No pending requests.</p>}</div>
                                 ) : followingSubView === 'people' ? (
                                     <div className="space-y-4">{followingUsers.map(user => (<FollowingUserCard key={user.id} user={user} onAuthorClick={onAuthorClick} />))}</div>
                                 ) : (
                                     <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                                        {followingMeals.map(meal => ( <CookbookCard key={meal.id} meal={meal} onSelectMeal={onOpenCookingModal} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} onAuthorClick={onAuthorClick} isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} isFollowing={true}/> ))}
+                                        {followingMeals.map(meal => ( <CookbookCard key={meal.id} meal={meal} onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} onAuthorClick={onAuthorClick} isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} isFollowing={true}/> ))}
                                     </motion.div>
                                 )}
                             </div>
@@ -347,17 +392,17 @@ const Cookbook: React.FC<CookbookProps> = ({
                 if (!viewingAuthor) return null;
                 return (
                     <div>
-                        <button onClick={handleBackToPreviousView} className="flex items-center gap-2 text-gray-500 hover:text-gray-800 mb-4"><ArrowLeft size={16} /> Back</button>
+                        <button onClick={handleBackToPreviousView} className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white mb-4"><ArrowLeft size={16} /> Back</button>
                         <div className="flex items-center gap-4 mb-6">
                             <img src={viewingAuthor.avatar_url} alt={viewingAuthor.user_nickname} className="w-16 h-16 rounded-full" />
                             <div>
-                                <p className="text-sm text-gray-500">Recipes by</p>
-                                <h2 className="text-3xl font-bold">{viewingAuthor.user_nickname}</h2>
+                                <p className="text-sm text-gray-500 dark:text-gray-400">Recipes by</p>
+                                <h2 className="text-3xl font-bold dark:text-white">{viewingAuthor.user_nickname}</h2>
                             </div>
                         </div>
                         <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                             {authorPageMeals.map(meal => (
-                                <CookbookCard key={meal.id} meal={meal} onSelectMeal={onOpenCookingModal} session={session}
+                                <CookbookCard key={meal.id} meal={meal} onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)} session={session}
                                     rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id}
                                     isFollowing={followingList.includes(meal.author?.id)} onAuthorClick={onAuthorClick}
                                     isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} />
@@ -371,7 +416,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                 return (
                     <div className="space-y-10">
                         <div>
-                            <h3 className="text-2xl font-bold mb-4 text-gray-800">My Created Cookbooks</h3>
+                            <h3 className="text-2xl font-bold mb-4 text-gray-800 dark:text-white">My Created Cookbooks</h3>
                             {myCookbooks.length > 0 ? (
                                 <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                                     {myCookbooks.map(cookbook => (
@@ -379,21 +424,19 @@ const Cookbook: React.FC<CookbookProps> = ({
                                             key={cookbook.id} 
                                             cookbook={cookbook} 
                                             onSelect={onSelectCookbook}
-                                            isPurchased={true} 
                                             onAuthorClick={onAuthorClick}
                                             showEditButton={true}
                                             isSaved={savedCookbookIds.has(cookbook.id)}
                                             onSave={onSaveCookbook}
                                             onUnsave={onUnsaveCookbook}
-                                            onDelete={onDeleteRecipe}
                                         />
                                     ))}
                                 </motion.div>
-                            ) : ( <p className="text-gray-500">You haven't created any cookbooks yet. Click 'My Cookbooks' in the toolbar to start.</p> )}
+                            ) : ( <p className="text-gray-500 dark:text-gray-400">You haven't created any cookbooks yet. Click 'My Cookbooks' in the toolbar to start.</p> )}
                         </div>
                         <div>
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-2xl font-bold text-gray-800">My Saved Recipes</h3>
+                                <h3 className="text-2xl font-bold text-gray-800 dark:text-white">My Saved Recipes</h3>
                                 <motion.button
                                     whileHover={{ scale: 1.05 }}
                                     whileTap={{ scale: 0.95 }}
@@ -409,7 +452,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                                 <CookbookCard 
                                     key={meal.id} 
                                     meal={meal} 
-                                    onSelectMeal={onOpenCookingModal} 
+                                    onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)}
                                     session={session} 
                                     rating={mealRatings[meal.id] || null} 
                                     onRateMeal={onRateMeal} 
@@ -418,14 +461,12 @@ const Cookbook: React.FC<CookbookProps> = ({
                                     isFollowLoading={isFollowLoading} 
                                     onShareMeal={onShareMeal} 
                                     isFollowing={false}
-                                    // Add this line to pass the delete function down
                                     onDelete={onDeleteRecipe} 
                                 />
                                 ))}
                             </motion.div>
                             {filteredMyMeals.length === 0 && (
                             <div className="flex flex-col items-center text-center py-10 px-4">
-                                {/* You can use any relevant SVG icon here */}
                                 <svg 
                                     xmlns="http://www.w3.org/2000/svg" 
                                     className="h-12 w-12 text-gray-400" 
@@ -438,14 +479,12 @@ const Cookbook: React.FC<CookbookProps> = ({
                                     strokeLinejoin="round" 
                                     d="M4 6h16M4 12h16M4 18h7" />
                                 </svg>
-
-                                <h3 className="mt-4 text-lg font-medium text-gray-800">No Recipes Found</h3>
-                                <p className="mt-2 text-sm text-gray-500">
+                                <h3 className="mt-4 text-lg font-medium text-gray-800 dark:text-white">No Recipes Found</h3>
+                                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
                                     Start your culinary journey by creating a new recipe or asking the chat for ideas.
                                 </p>
                                 </div>                         
-
-                                )}
+                            )}
                         </div>
                     </div>
                 );
@@ -453,16 +492,22 @@ const Cookbook: React.FC<CookbookProps> = ({
     };
     
     let currentTitle = "My Cookbook";
-    if (activeView === 'community') currentTitle = "Community Cookbooks";
+    if (activeView === 'community') currentTitle = "Discover"; // Renamed
     if (activeView === 'following') currentTitle = "Following";
     if (activeView === 'cookbookDetail') currentTitle = selectedCookbook?.name || "Cookbook";
+    if (activeView === 'author') currentTitle = viewingAuthor?.user_nickname || "Creator Profile";
 
     return (
         <div className="space-y-8">
             <motion.div key={currentTitle} initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
                 {activeView === 'cookbookDetail' ? (
-                    <button onClick={onBackToCommunity} className="flex items-center gap-2 text-gray-500 hover:text-gray-800 mb-2">
-                        <ArrowLeft size={16} /> Back to Community
+                    <button onClick={onBackToCommunity} className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white mb-2">
+                        <ArrowLeft size={16} /> Back
+                    </button>
+                ) : null}
+                 {activeView === 'author' ? (
+                    <button onClick={handleBackToPreviousView} className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white mb-2">
+                        <ArrowLeft size={16} /> Back
                     </button>
                 ) : null}
                 <h2 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-green-500 to-teal-500 bg-clip-text text-transparent mb-1">
@@ -471,22 +516,22 @@ const Cookbook: React.FC<CookbookProps> = ({
             </motion.div>
 
             {activeView !== 'cookbookDetail' && activeView !== 'author' && (
-                <div className="p-1 bg-gray-100 rounded-2xl flex items-center gap-2 shadow-inner overflow-x-auto">
+                <div className="p-1 bg-gray-100 dark:bg-gray-800 rounded-2xl flex items-center gap-2 shadow-inner overflow-x-auto">
                     <button
                      id="tour-target-personal"
-                     onClick={() => setActiveView('personal')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'personal' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                     onClick={() => setActiveView('personal')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'personal' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
                         <BookOpen size={16} />
                         <span className="hidden sm:inline">My Cookbook</span>
                     </button>
                     <button
                      id="tour-target-community"
-                     onClick={() => setActiveView('community')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'community' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                     onClick={() => setActiveView('community')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'community' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
                         <Users size={16} />
-                        <span className="hidden sm:inline">Community</span>
+                        <span className="hidden sm:inline">Discover</span>
                     </button>
                     <button
                      id="tour-target-following"
-                     onClick={() => setActiveView('following')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'following' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:bg-white/50'}`}>
+                     onClick={() => setActiveView('following')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'following' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
                         <Heart size={16} />
                         <span className="hidden sm:inline">Following</span>
                     </button>
