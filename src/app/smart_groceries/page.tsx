@@ -1,7 +1,7 @@
 // page.tsx
 "use client";
 import moment from "moment";
-import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import React, { Suspense, useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 // --- MODIFIED --- (Added BadgePercent)
@@ -154,7 +154,7 @@ const normalizeName = (name: string | null | undefined): string => {
 };
 
 
-export default function SmartGroceries() {
+function SmartGroceriesClient() {
   const router = useRouter();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
@@ -2503,5 +2503,29 @@ const renderPriceComparisonView = () => {
         )}
       </div>
     </div>
+  );
+}
+
+const PageLoader = () => {
+  return (
+    <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="flex flex-col items-center">
+        {/* We can re-use the CustomLoader component you already imported */}
+        <CustomLoader size={48} speed="fast" />
+        <p className="mt-4 text-lg text-gray-700 dark:text-gray-300">Loading Smart Groceries...</p>
+      </div>
+    </div>
+  );
+};
+
+// 2. This is the new Page component that will be pre-rendered
+export default function SmartGroceriesPage() {
+  // This component is safe to run on the server
+  // It wraps our main client component in a Suspense boundary
+
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <SmartGroceriesClient />
+    </Suspense>
   );
 }
