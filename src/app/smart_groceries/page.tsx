@@ -3,7 +3,7 @@
 import moment from "moment";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 // --- MODIFIED --- (Added BadgePercent)
 import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight, BadgePercent } from "lucide-react";
 import { toast } from 'react-hot-toast';
@@ -116,6 +116,15 @@ const CategoryCard = ({ category, onSelect, theme }: { category: ApiCategory, on
   );
 };
 
+const SearchLoadingState = ({ text, theme }: { text: string; theme: 'light' | 'dark' }) => (
+  <div className={`flex flex-col items-center justify-center text-center py-20 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+    <CustomLoader className="mr-3" size={48} speed="fast" />
+    <h3 className={`text-xl font-semibold mt-6 ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}>
+      {text}
+    </h3>
+    <p className="mt-2 text-sm">Please wait a moment...</p>
+  </div>
+);
 
 // Renders the grid of category cards
 const CategoryBrowseGrid = ({ departments, onCategorySelect, theme }: { departments: ApiCategory[], onCategorySelect: (id: number) => void, theme: string }) => {
@@ -151,7 +160,18 @@ export default function SmartGroceries() {
   const isMobileApp = useIsMobileApp();
   const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
+  const searchParams = useSearchParams();
+// ⭐️ --- START MODIFICATION --- ⭐️
+  // Read initial state from URL search params
+  const initialMainView = (searchParams.get('view') || 'shop') as MainView;
+  const initialShopView = (searchParams.get('tab')) as ShopView | null; // Null for now
 
+  // --- NEW SIMPLIFIED VIEW STATE ---
+  const [mainView, setMainView] = useState<MainView>(initialMainView);
+  
+  // We set 'predicted' as a temporary default, the useEffect below will fix it.
+  const [shopView, setShopView] = useState<ShopView>(initialShopView || 'predicted');
+  // ⭐️ --- END MODIFICATION --- ⭐️
   // ... (useUserData hook) ...
   const {
     isLoading: isUserDataLoading,
@@ -179,9 +199,7 @@ export default function SmartGroceries() {
   } = useCart();
 
 
-  // --- NEW SIMPLIFIED VIEW STATE ---
-  const [mainView, setMainView] = useState<MainView>('shop');
-  const [shopView, setShopView] = useState<ShopView>('predicted');
+
 
   const [error, setError] = useState<string | null>(null);
   const [isSetupLoading, setIsSetupLoading] = useState(true);
@@ -568,17 +586,24 @@ useEffect(() => {
       setInvoiceStatusByStore(statusByStore);
       
       // --- FIX: Set default shop view based on invoice count ---
-      const invoiceCount = invoices.length; // <-- Get count
-      setTotalInvoices(invoiceCount); // <-- Set state
+      const invoiceCount = invoices.length;
+      setTotalInvoices(invoiceCount); 
+      
+      // Check if the URL already specifies a tab
+      const urlTab = searchParams.get('tab');
 
-      if (invoiceCount === 0) {
-        setShopView('browse'); // Default to Browse if no invoices
-        firstTimeShopView.current = true; // Mark this for tutorial logic
+      if (!urlTab) { // ONLY set default if URL is clean
+        if (invoiceCount === 0) {
+          setShopView('browse'); // Default to Browse if no invoices
+          firstTimeShopView.current = true; 
+        } else {
+          setShopView('predicted'); // Default to Predicted if invoices exist
+          firstTimeShopView.current = false;
+        }
       } else {
-        setShopView('predicted'); // Default to Predicted if invoices exist
-        firstTimeShopView.current = false;
+        // If URL has a tab, trust it.
+        setShopView(urlTab as ShopView);
       }
-      // --- END FIX ---
 
       // 2. Process user preferences
       const userData = prefsData.data;
@@ -650,6 +675,22 @@ useEffect(() => {
       setTutorialVideo({ isOpen: false, src: '', title: '' });
     }, []);
 
+useEffect(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('view', mainView);
+
+    if (mainView === 'shop') {
+      params.set('tab', shopView);
+    } else {
+      // Clean up 'tab' param if we are in 'compare' view
+      params.delete('tab');
+    }
+
+    // Use 'replace' to update the URL without adding to browser history
+    // This makes the back button work intuitively.
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+
+  }, [mainView, shopView, pathname, router, searchParams]);
 
 const handleTourComplete = useCallback(async () => {
     setShowGroceriesTour(false);
@@ -949,12 +990,17 @@ useEffect(() => {
 
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=0&store=${shopVendor}`, { headers })
-        .then(res => res.ok ? res.json() : Promise.reject(res))
+        // ⭐️ --- START FIX --- ⭐️
+        .then(res => {
+            if (!res.ok) throw new Error(`Failed to fetch departments: ${res.status}`);
+            return res.json();
+        })
+        // ⭐️ --- END FIX --- ⭐️
         .then(data => {
             if (Array.isArray(data)) setDepartments(data);
         })
-        .catch(err => console.error("Error fetching shop departments:", err));
-  }, [mainView, shopView, shopVendor, session]); // <-- ADDED mainView and shopView
+        .catch(err => console.error("Error fetching shop departments:", err.message)); // Log err.message
+  }, [mainView, shopView, shopVendor, session]);; // <-- ADDED mainView and shopView
 
   // --- FIX: This hook now depends on mainView and shopView ---
   useEffect(() => {
@@ -964,9 +1010,14 @@ useEffect(() => {
     }
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`, { headers })
-        .then(res => res.ok ? res.json() : Promise.reject(res))
+        // ⭐️ --- START FIX --- ⭐️
+        .then(res => {
+            if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`);
+            return res.json();
+        })
+        // ⭐️ --- END FIX --- ⭐️
         .then(data => setCategories(Array.isArray(data) ? data : []))
-        .catch(err => console.error("Error fetching shop categories:", err));
+        .catch(err => console.error("Error fetching shop categories:", err.message)); // Log err.message
   }, [mainView, shopView, selectedDepartmentId, shopVendor, session]); // <-- ADDED mainView and shopView
 
   // --- FIX: This hook now depends on mainView and shopView ---
@@ -977,10 +1028,15 @@ useEffect(() => {
     }
     const headers = { 'Authorization': `Bearer ${session.access_token}` };
     fetch(`${API_URL}/categories?level=2&parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers })
-      .then(res => res.ok ? res.json() : Promise.reject(res))
+      // ⭐️ --- START FIX --- ⭐️
+      .then(res => {
+          if (!res.ok) throw new Error(`Failed to fetch sub-categories: ${res.status}`);
+          return res.json();
+      })
+      // ⭐️ --- END FIX --- ⭐️
       .then(data => setSubCategories(Array.isArray(data) ? data : []))
-      .catch(err => console.error("Error fetching shop sub-categories:", err));
-  }, [mainView, shopView, selectedCategoryId, shopVendor, session]); // <-- ADDED mainView and shopView
+      .catch(err => console.error("Error fetching shop sub-categories:", err.message)); // Log err.message
+  }, [mainView, shopView, selectedCategoryId, shopVendor, session]);
 
   useEffect(() => {
     let activeId = null;
@@ -1173,7 +1229,8 @@ const handleQuantityChange = useCallback((
     else if (level === 2) { setSelectedSubCategoryId(id); }
   }, []);
 
-  const handleSearchSubmit = useCallback((query: string) => {
+const handleSearchSubmit = useCallback((query: string) => {
+    setIsShopLoading(true);
     setSubmittedShopQuery(query);
     setSelectedDepartmentId(null);
     setSelectedCategoryId(null);
@@ -2055,7 +2112,14 @@ if (
 
   // --- MODIFIED --- (Added no results logic)
   const renderSpecialsView = () => {
-    // This is the new logic block
+    if (isSpecialsLoading) {
+      return (
+        <SearchLoadingState
+          text="Searching for the Best specials for you..."
+          theme={theme}
+        />
+      );
+    }
     if (!isSpecialsLoading && specialsProducts.length === 0) {
       return (
         <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
@@ -2390,10 +2454,18 @@ const renderPriceComparisonView = () => {
             </div>
             <div id="main-content-area" className="pb-32">
               
-              {/* --- UPDATED RENDER LOGIC --- */}
               {mainView === 'shop' && shopView === 'predicted' && renderPredictedView()}
               
               {mainView === 'shop' && shopView === 'browse' && (
+                
+                // ⭐️ --- START FIX --- ⭐️
+                // We add a new check for isShopLoading at the very top.
+                isShopLoading ? (
+                  <SearchLoadingState
+                    text="Searching for the Best products for you..."
+                    theme={theme}
+                  />
+                ) : // This was the previous logic, now in the 'else' block
                 (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId)
                 ? (
                   <CategoryBrowseGrid 
@@ -2405,7 +2477,8 @@ const renderPriceComparisonView = () => {
                 : (
                   <ShopProductsSection
                     products={shopProducts}
-                    isLoading={isShopLoading}
+                    // Set isLoading to false, as we are handling it ourselves now
+                    isLoading={false} 
                     theme={theme}
                     selectedItems={selectedItems}
                     onQuantityChange={handleQuantityChange}
@@ -2416,6 +2489,7 @@ const renderPriceComparisonView = () => {
                     onImageClick={handleProductImageClick}
                   />
                 )
+                // ⭐️ --- END FIX --- ⭐️
               )}
               
               {mainView === 'shop' && shopView === 'specials' && renderSpecialsView()}
