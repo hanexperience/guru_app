@@ -6,8 +6,7 @@ import { useSupabase } from '@/app/supabase-provider';
 import CustomLoader from '../../components/CustomLoader';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
-import AnimatedLogo from '@/components/AnimatedLogo';
-import GradientText from '../../components/GradientText';
+// Import toast (it was used in the original but not imported)
 import toast from 'react-hot-toast'; 
 
 export default function CallbackPage() {
@@ -15,7 +14,6 @@ export default function CallbackPage() {
   const { supabase, session } = useSupabase(); 
   const hasRedirected = useRef(false);
   const isMobileApp = useIsMobileApp();
-  // We no longer need pkceError or hasAttemptedExchange
   const [instagramProcessing, setInstagramProcessing] = useState(false); 
 
   // --- Core Instagram Handling ---
@@ -28,8 +26,6 @@ export default function CallbackPage() {
     const authCode = url.searchParams.get('code');
     
     // --- 1. Handle Instagram OAuth Code Exchange ---
-    // This logic is correct and remains. It's for a different flow
-    // (connecting Instagram when *already* logged in).
     if (authCode && session && !instagramProcessing) {
         setInstagramProcessing(true); 
 
@@ -42,8 +38,7 @@ export default function CallbackPage() {
                 if (error) throw error;
                 
                 toast.success('Instagram connected successfully! Sync ready.');
-                // Handle your redirect for Instagram
-                router.replace('/creatortest'); // Or wherever they need to go
+                router.replace('/creatortest'); 
 
             } catch (err: any) {
                 console.error('Instagram Token Exchange Failed:', err);
@@ -56,8 +51,6 @@ export default function CallbackPage() {
         handleTokenExchange();
         return; 
     }
-    
-
     
   }, [supabase, isMobileApp, session, instagramProcessing, router]); 
 
@@ -76,8 +69,32 @@ useEffect(() => {
     hasRedirected.current = true;
 
     const checkOnboardingAndRedirect = async () => {
-      console.log("CallbackPage: Session found. Checking onboarding status...");
+      console.log("CallbackPage: Session found. Checking creator and onboarding status...");
+
+      // --- FIX: Check if user is a creator FIRST ---
+      // This bypasses the race condition from the invite function
+      const { data: creatorData, error: creatorError } = await supabase
+        .from('creators')
+        .select('is_verified')
+        .eq('user_id', session.user.id)
+        .single();
+
+      // Handle errors, but ignore 'No rows found' (PGRST116)
+      if (creatorError && creatorError.code !== 'PGRST116') {
+        console.error("CallbackPage: Error fetching creator status.", creatorError);
+        // Don't block, just log. Proceed to normal onboarding check.
+      }
+
+      // If they are a verified creator, send them to the app!
+      if (creatorData?.is_verified) {
+        console.log("CallbackPage: User is a verified creator. Redirecting to app.");
+        // We know creators are "onboarded"
+        router.replace('/smart_groceries'); // Or '/creator' if you have a hub
+        return; 
+      }
       
+      // --- EXISTING LOGIC (if not a creator) ---
+      console.log("CallbackPage: User is not a creator. Checking regular onboarding.");
       const { data, error } = await supabase
         .from('users')
         .select('onboarding_complete, pillar_choice')
@@ -91,7 +108,7 @@ useEffect(() => {
       }
 
       if (data.onboarding_complete) {
-        console.log("CallbackPage: User is fully onboarded. Redirecting to dashboard.");
+        console.log("CallbackPage: User is fully onboarded. Redirecting to pillar choice.");
         
         let redirectPath = '/smart_groceries'; // Default "Save"
         if (data.pillar_choice === 'Cook') {
@@ -113,7 +130,7 @@ useEffect(() => {
       checkOnboardingAndRedirect();
     }
 
-  }, [session, router, isMobileApp, instagramProcessing, hasRedirected]); // Removed pkceError
+  }, [session, router, isMobileApp, instagramProcessing, hasRedirected]);
 
   // --- RENDER LOGIC ---
 
@@ -127,6 +144,7 @@ useEffect(() => {
       );
   }
 
+  // Default loader for all other auth flows
   return (
     <div className="min-h-screen flex flex-col items-center justify-center">
       <CustomLoader size={48} />
