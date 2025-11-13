@@ -1,7 +1,9 @@
+// /app/auth/callback/page.tsx
+
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
 import CustomLoader from '../../components/CustomLoader';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
@@ -14,31 +16,29 @@ export default function CallbackPage() {
   const hasRedirected = useRef(false);
   const isMobileApp = useIsMobileApp();
   const [instagramProcessing, setInstagramProcessing] = useState(false); 
+  
+  // Hook to read URL parameters
+  const searchParams = useSearchParams();
 
-  // --- THIS IS THE FIX ---
-  // We use state to capture the auth type from the hash.
+  // State to capture auth type from the hash
   const [authType, setAuthType] = useState<string | null>(null);
   const [hasCheckedHash, setHasCheckedHash] = useState(false);
 
-  // This useEffect runs ONCE on client mount to capture the hash
-  // before the Supabase client strips it.
+  // Runs ONCE to capture the hash (for 'invite' links)
   useEffect(() => {
     if (typeof window !== 'undefined' && !hasCheckedHash) {
       if (window.location.hash.includes('type=invite')) {
         console.log('CallbackPage: Hash contains type=invite');
         setAuthType('invite');
       }
-      // Mark as checked so we only run this logic once
       setHasCheckedHash(true);
     }
-  }, [hasCheckedHash]); // Runs once on client mount
-  // --- END OF FIX ---
+  }, [hasCheckedHash]); 
 
-  // --- Core Instagram Handling (No changes) ---
+  // --- Core Instagram Handling ---
   useEffect(() => {
-    if (typeof window === 'undefined' || !supabase) return;
-    const url = new URL(window.location.href);
-    const authCode = url.searchParams.get('code');
+    // Read 'code' from searchParams hook
+    const authCode = searchParams.get('code');
     
     if (authCode && session && !instagramProcessing) {
         setInstagramProcessing(true); 
@@ -60,14 +60,13 @@ export default function CallbackPage() {
         handleTokenExchange();
         return; 
     }
-  }, [supabase, isMobileApp, session, instagramProcessing, router]); 
+  }, [supabase, isMobileApp, session, instagramProcessing, router, searchParams]); 
 
   // --- Deep Link Handler (No changes) ---
   useDeepLinkHandler(); 
 
   // --- Session-Based Redirect Logic (REVISED) ---
   useEffect(() => {
-    // Wait for session, supabase, AND our one-time hash check
     if (isMobileApp === null || instagramProcessing || !session || !supabase || hasRedirected.current || !hasCheckedHash) {
       if (!hasCheckedHash) console.log('CallbackPage: Waiting for hash check...');
       if (!session) console.log('CallbackPage: Waiting for session...');
@@ -79,17 +78,49 @@ export default function CallbackPage() {
 
     const checkAuthAndRedirect = async () => {
       try {
-        // --- USE THE STATEFUL HASH VALUE ---
-        // Now this check will work.
+        // --- NEW: Check for 'source' parameter from Creator Social Login ---
+        const source = searchParams.get('source');
+
+        if (source === 'creator') {
+          console.log("CallbackPage: Social login from 'creator' source. Checking/creating creator profile.");
+          
+          const { data: creatorData, error } = await supabase
+            .from('creators')
+            .select('user_id')
+            .eq('user_id', session.user.id)
+            .single();
+          
+          // If no creator record exists, create one
+          if (error && error.code === 'PGRST116') {
+            console.log("CallbackPage: No creator record, creating one.");
+            const { error: insertError } = await supabase.from('creators').insert({
+              user_id: session.user.id,
+              application_status: 'pending_profile',
+              is_verified: false
+            });
+            if (insertError) throw insertError; // Throw to be caught by catch block
+          }
+          
+          console.log("CallbackPage: Redirecting to creator page.");
+          router.replace('/creator'); // Send them to the creator page
+          return; // <-- CRITICAL: Stop here
+        }
+        // --- END OF NEW CREATOR LOGIC ---
+
+
+        // --- Existing 'invite' logic (UNCHANGED) ---
         if (authType === 'invite') {
           console.log("CallbackPage: Auth type is 'invite'. Redirecting to complete profile.");
           router.replace('/auth/complete-profile');
-          return; // <-- CRITICAL: Stop here
+          return; 
         }
-        // --- END OF FIX ---
+        // --- END OF 'invite' LOGIC ---
 
-        console.log("CallbackPage: Auth type is not 'invite'. Checking creator and onboarding status...");
+        console.log("CallbackPage: Auth type is not 'invite' or 'creator'. Checking regular user status...");
 
+        // --- Existing default/normal user logic (UNCHANGED) ---
+        
+        // 1. Check if they are a verified creator (e.g., an admin)
         const { data: creatorData, error: creatorError } = await supabase
           .from('creators')
           .select('is_verified')
@@ -106,13 +137,13 @@ export default function CallbackPage() {
           return; 
         }
         
-        // --- This is the flow for normal, non-creator users ---
-        console.log("CallbackPage: User is not a creator. Checking regular onboarding.");
+        // 2. Not a creator, check regular onboarding
+        console.log("CallbackPage: User is not a verified creator. Checking regular onboarding.");
         const { data, error } = await supabase
           .from('users')
           .select('onboarding_complete, pillar_choice')
           .eq('user_id', session.user.id)
-          .single(); // <-- SYNTAX FIX HERE
+          .single();
         
         if (error || !data) {
           console.error("CallbackPage: Error fetching user or no profile. Sending to onboarding.", error);
@@ -142,7 +173,7 @@ export default function CallbackPage() {
 
     checkAuthAndRedirect();
 
-  }, [session, supabase, router, isMobileApp, instagramProcessing, hasRedirected, authType, hasCheckedHash]); // <-- Add state dependencies
+  }, [session, supabase, router, isMobileApp, instagramProcessing, hasRedirected, authType, hasCheckedHash, searchParams]); // <-- Added searchParams
 
   // --- RENDER LOGIC (No changes) ---
 
