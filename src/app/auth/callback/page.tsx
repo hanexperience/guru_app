@@ -6,6 +6,8 @@ import { useSupabase } from '@/app/supabase-provider';
 import CustomLoader from '../../components/CustomLoader';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
+import AnimatedLogo from '@/components/AnimatedLogo';
+import GradientText from '../../components/GradientText';
 import toast from 'react-hot-toast'; 
 
 export default function CallbackPage() {
@@ -13,26 +15,36 @@ export default function CallbackPage() {
   const { supabase, session } = useSupabase(); 
   const hasRedirected = useRef(false);
   const isMobileApp = useIsMobileApp();
+  // We no longer need pkceError or hasAttemptedExchange
   const [instagramProcessing, setInstagramProcessing] = useState(false); 
 
-  // --- Core Instagram Handling (No changes needed) ---
+  // --- Core Instagram Handling ---
   useEffect(() => {
     if (typeof window === 'undefined' || !supabase) {
         return;
     }
+
     const url = new URL(window.location.href);
     const authCode = url.searchParams.get('code');
     
+    // --- 1. Handle Instagram OAuth Code Exchange ---
+    // This logic is correct and remains. It's for a different flow
+    // (connecting Instagram when *already* logged in).
     if (authCode && session && !instagramProcessing) {
         setInstagramProcessing(true); 
+
         const handleTokenExchange = async () => {
             try {
                 const { error } = await supabase.functions.invoke('exchange-instagram-code', {
                     body: { authCode: authCode },
                 });
+
                 if (error) throw error;
+                
                 toast.success('Instagram connected successfully! Sync ready.');
-                router.replace('/creatortest'); 
+                // Handle your redirect for Instagram
+                router.replace('/creatortest'); // Or wherever they need to go
+
             } catch (err: any) {
                 console.error('Instagram Token Exchange Failed:', err);
                 setInstagramProcessing(false); 
@@ -40,101 +52,72 @@ export default function CallbackPage() {
                 router.replace('/creatortest');
             }
         };
+        
         handleTokenExchange();
         return; 
     }
+    
+
+    
   }, [supabase, isMobileApp, session, instagramProcessing, router]); 
 
-  // --- Deep Link Handler (No changes needed) ---
+  // --- Deep Link Handler (for native mobile app) ---
   useDeepLinkHandler(); 
 
-  // --- Session-Based Redirect Logic (REVISED) ---
-  useEffect(() => {
-    // Wait for session and supabase client
-    if (isMobileApp === null || instagramProcessing || !session || !supabase || hasRedirected.current) {
+// --- Session-Based Redirect Logic (REVISED) ---
+useEffect(() => {
+    // Wait until platform check is done, not processing Instagram, 
+    // we HAVE a session, and haven't already redirected.
+    if (isMobileApp === null || instagramProcessing || !session || hasRedirected.current) {
       return; 
     }
 
-    // Prevent multiple redirects
+    // Prevent this from running multiple times
     hasRedirected.current = true;
-    console.log('CallbackPage: Session and Supabase client are ready. Checking auth type...');
 
-    const checkAuthAndRedirect = async () => {
-      try {
-        // --- THIS IS THE FIX ---
-        // Parse the URL hash to find the auth type.
-        // The Supabase client puts the auth details in the hash.
-        const hash = window.location.hash.substring(1);
-        const params = new URLSearchParams(hash);
-        const authType = params.get('type');
+    const checkOnboardingAndRedirect = async () => {
+      console.log("CallbackPage: Session found. Checking onboarding status...");
+      
+      const { data, error } = await supabase
+        .from('users')
+        .select('onboarding_complete, pillar_choice')
+        .eq('user_id', session.user.id)
+        .single();
 
-        if (authType === 'invite') {
-          console.log("CallbackPage: Auth type is 'invite'. Redirecting to complete profile.");
-          // This user needs to set a password.
-          router.replace('/auth/complete-profile');
-          return; // <-- CRITICAL: Stop here
-        }
-        // --- END OF FIX ---
+      if (error || !data) {
+        console.error("CallbackPage: Error fetching user or no profile. Sending to onboarding.", error);
+        router.replace('/grocery-onboarding');
+        return;
+      }
 
-        // If not 'invite', proceed with your normal logic
-        console.log("CallbackPage: Auth type is not 'invite'. Checking creator and onboarding status...");
-
-        const { data: creatorData, error: creatorError } = await supabase
-          .from('creators')
-          .select('is_verified')
-          .eq('user_id', session.user.id)
-          .single();
-
-        if (creatorError && creatorError.code !== 'PGRST116') {
-          console.error("CallbackPage: Error fetching creator status.", creatorError);
-        }
-
-        if (creatorData?.is_verified) {
-          console.log("CallbackPage: User is a verified creator. Redirecting to app.");
-          router.replace('/smart_groceries');
-          return; 
-        }
+      if (data.onboarding_complete) {
+        console.log("CallbackPage: User is fully onboarded. Redirecting to dashboard.");
         
-        console.log("CallbackPage: User is not a creator. Checking regular onboarding.");
-        const { data, error } = await supabase
-          .from('users')
-          .select('onboarding_complete, pillar_choice')
-          .eq('user_id', session.user.id)
-          .single();
-
-        if (error || !data) {
-          console.error("CallbackPage: Error fetching user or no profile. Sending to onboarding.", error);
-          router.replace('/grocery-onboarding');
-          return;
+        let redirectPath = '/smart_groceries'; // Default "Save"
+        if (data.pillar_choice === 'Cook') {
+          redirectPath = '/nutrition_dashboard';
+        } else if (data.pillar_choice === 'Share') {
+          redirectPath = '/cookbook';
         }
+        router.replace(redirectPath);
 
-        if (data.onboarding_complete) {
-          console.log("CallbackPage: User is fully onboarded. Redirecting to pillar choice.");
-          let redirectPath = '/smart_groceries';
-          if (data.pillar_choice === 'Cook') {
-            redirectPath = '/nutrition_dashboard';
-          } else if (data.pillar_choice === 'Share') {
-            redirectPath = '/cookbook';
-          }
-          router.replace(redirectPath);
-        } else {
-          console.log("CallbackPage: User is not onboarded. Sending to onboarding.");
-          router.replace('/grocery-onboarding');
-        }
-      } catch (e: any) {
-        console.error("CallbackPage: CRITICAL ERROR in checkOnboardingAndRedirect.", e);
-        toast.error(`Login failed: ${e.message}. Redirecting...`);
-        router.replace('/auth/login'); // Fallback to safety
+      } else {
+        console.log("CallbackPage: User is not onboarded. Sending to onboarding.");
+        router.replace('/grocery-onboarding');
       }
     };
 
-    // Run the check
-    checkAuthAndRedirect();
+    if (isMobileApp) {
+      setTimeout(checkOnboardingAndRedirect, 150);
+    } else {
+      checkOnboardingAndRedirect();
+    }
 
-  }, [session, supabase, router, isMobileApp, instagramProcessing, hasRedirected]); 
+  }, [session, router, isMobileApp, instagramProcessing, hasRedirected]); // Removed pkceError
 
-  // --- RENDER LOGIC (No changes needed) ---
+  // --- RENDER LOGIC ---
 
+  // 1. If we are actively processing the Instagram token exchange
   if (instagramProcessing) {
       return (
         <div className="min-h-screen flex flex-col items-center justify-center">
