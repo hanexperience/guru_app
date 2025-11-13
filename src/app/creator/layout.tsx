@@ -26,20 +26,6 @@ export default function CookbookLayout({
     } = useUserData();
 
 
-  useEffect(() => {
-  if (sessionLoading || isUserDataLoading) {
-    return;
-  }
-
-  if (!userId) {
-    router.replace('/auth/login');
-    return;
-  }
-  
-  // Add onboarding/sub checks if this page needs them
-  // ...
-
-}, [sessionLoading, isUserDataLoading, userId, router]);
 
   if (sessionLoading || isUserDataLoading) {
     return <div className="flex items-center justify-center h-screen"><CustomLoader className="mr-3" size={48} speed="fast" /></div>;
