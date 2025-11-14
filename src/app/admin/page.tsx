@@ -7,100 +7,132 @@ import toast from 'react-hot-toast';
 import { User, CheckCircle, Clock } from 'lucide-react'
 
 interface CreatorApplication {
-  id: string;
+  user_id: string; // Changed from id
   created_at: string;
-  email: string;
+  public_name: string; // Changed from email
   bio: string;
-  social_link: string | null;
-  status: 'pending' | 'approved' | 'rejected';
-  user_id: string | null;
+  instagram_handle: string | null; // Changed from social_link
+  // This just needs to be a string, we only fetch pending ones
+  application_status: string; 
 }
+function CreatorApprovalManager({ session }: { session: Session | null }) {
+// === END FIX 2 ===
 
-function CreatorApplicationsManager({ session }: { session: Session | null }) {
     const [applications, setApplications] = useState<CreatorApplication[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [isProcessing, setIsProcessing] = useState<string | null>(null); // Store ID of processing app
+    const [isProcessing, setIsProcessing] = useState<string | null>(null); // Store user_id
+    
 
     useEffect(() => {
       const fetchAndLogApplications = async () => {
         setIsLoading(true);
-        console.log('--- DEBUG: Attempting to fetch applications... ---');
+        console.log('--- DEBUG: Attempting to fetch pending creators... ---');
 
+        // === FIX 3: Fetch from 'creators' table where status is 'pending_approval' ===
         const { data, error } = await supabase
-          .from('creator_applications')
-          .select('*')
-          .eq('status', 'pending')
+          .from('creators')
+          .select('user_id, created_at, public_name, bio, instagram_handle, application_status')
+          .eq('application_status', 'pending_approval') // Find the ones ready for review
           .order('created_at', { ascending: true });
+        // === END FIX 3 ===
 
-        // This log will now show us the raw result from Supabase.
         console.log('--- DEBUG: Query Result ---', { data, error });
 
         if (error) {
           toast.error(`Fetch failed: ${error.message}`);
           console.error("Supabase fetch error:", error);
-          setApplications([]); // On error, ensure applications is an empty array
+          setApplications([]);
         } else {
-          setApplications(data || []); // If data is null, default to an empty array
+          setApplications(data || []);
         }
 
-        setIsLoading(false); // This will stop the "Loading..." message
+        setIsLoading(false);
       };
 
       fetchAndLogApplications();
     }, []);
 
-    const handleApprove = async (applicationId: string) => {
-        setIsProcessing(applicationId);
+
+const handleApprove = async (userId: string) => {
+        setIsProcessing(userId);
         try {
-            const { error } = await supabase.functions.invoke('approve-creator-application', {
-                body: { application_id: applicationId },
+            // === FIX: Call the new Edge Function ===
+            const { error } = await supabase.functions.invoke('approve-creator-profile', {
+                body: { user_id: userId, approve: true },
             });
+            // === END FIX ===
+
             if (error) throw error;
-            toast.success('Creator approved and invitation sent!');
-            // Refresh list by removing the approved application
-            setApplications(apps => apps.filter(app => app.id !== applicationId));
+            toast.success('Creator approved!');
+            setApplications(apps => apps.filter(app => app.user_id !== userId));
         } catch (e: any) {
             toast.error(`Approval failed: ${e.message}`);
         } finally {
             setIsProcessing(null);
         }
     };
+    
+    const handleReject = async (userId: string) => {
+        if (!confirm("Are you sure you want to reject this creator? This cannot be undone.")) {
+            return;
+        }
+        setIsProcessing(userId);
+        try {
+            // === FIX: Call the new Edge Function ===
+            const { error } = await supabase.functions.invoke('approve-creator-profile', {
+                body: { user_id: userId, approve: false },
+            });
+            // === END FIX ===
+
+            if (error) throw error;
+            toast.success('Creator rejected.');
+            setApplications(apps => apps.filter(app => app.user_id !== userId));
+        } catch (e: any) {
+            toast.error(`Rejection failed: ${e.message}`);
+        } finally {
+            setIsProcessing(null);
+        }
+    }
+
+    // ... the rest of your component's return...
+    // (Your render logic is correct from the last step)
     return (
         <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
-            <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 px-6 py-4">
-                <h3 className="text-xl font-semibold text-white flex items-center">
-                    <User className="w-5 h-5 mr-2" />
-                    Creator Applications
-                </h3>
-                <p className="text-emerald-100 text-sm mt-1">Review and approve new creator requests</p>
-            </div>
+            {/* ... header ... */}
             <div className="p-6">
                 {isLoading ? (
                     <div className="text-center py-8">Loading applications...</div>
                 ) : applications.length === 0 ? (
                     <div className="text-center py-12 text-gray-500">
-                        <CheckCircle className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                        <h4 className="font-semibold">All caught up!</h4>
-                        <p>There are no pending applications.</p>
+                        {/* ... empty state ... */}
                     </div>
                 ) : (
                     <div className="space-y-4">
                         {applications.map(app => (
-                            <div key={app.id} className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                            <div key={app.user_id} className="bg-gray-50 p-4 rounded-lg border border-gray-200">
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="font-bold text-gray-800">{app.email}</p>
+                                        <p className="font-bold text-gray-800">{app.public_name}</p>
                                         <p className="text-sm text-gray-600 mt-2"><strong>Bio:</strong> {app.bio}</p>
-                                        {app.social_link && <p className="text-sm text-gray-600 mt-1"><strong>Social:</strong> <a href={app.social_link} target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline">{app.social_link}</a></p>}
+                                        {app.instagram_handle && <p className="text-sm text-gray-600 mt-1"><strong>Instagram:</strong> <span className="text-emerald-600">@{app.instagram_handle}</span></p>}
                                         <p className="text-xs text-gray-400 mt-2 flex items-center"><Clock size={12} className="mr-1"/>Submitted: {new Date(app.created_at).toLocaleString()}</p>
                                     </div>
-                                    <button
-                                        onClick={() => handleApprove(app.id)}
-                                        disabled={isProcessing === app.id}
-                                        className="px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-wait transition-colors"
-                                    >
-                                        {isProcessing === app.id ? 'Approving...' : 'Approve'}
-                                    </button>
+                                    <div className="flex flex-col space-y-2">
+                                        <button
+                                            onClick={() => handleApprove(app.user_id)}
+                                            disabled={isProcessing === app.user_id}
+                                            className="px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-wait transition-colors"
+                                        >
+                                            {isProcessing === app.user_id ? '...' : 'Approve'}
+                                        </button>
+                                        <button
+                                            onClick={() => handleReject(app.user_id)}
+                                            disabled={isProcessing === app.user_id}
+                                            className="px-4 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-wait transition-colors"
+                                        >
+                                            {isProcessing === app.user_id ? '...' : 'Reject'}
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         ))}
@@ -110,7 +142,6 @@ function CreatorApplicationsManager({ session }: { session: Session | null }) {
         </div>
     );
 }
-
 // --- NEW COMPONENT: CookbookAdminCard ---
 function CookbookAdminCard({ session }: { session: Session | null }) {
 
@@ -890,7 +921,7 @@ export default function AdminPage() {
           <p className="mt-2 text-sm text-gray-400">Welcome, {session?.user?.email}.</p>
         </header>
         <main className="space-y-8">
-          <CreatorApplicationsManager session={session} />
+          <CreatorApprovalManager session={session} />
           <SocialPostManager session={session} />
           <CookbookAdminCard session={session} />
           <CategoryModerator onBlacklistSuccess={handleRefresh} />
