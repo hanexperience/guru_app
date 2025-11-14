@@ -283,26 +283,25 @@ const CreatorProfileSetup = ({ profile, onProfileComplete }: { profile: CreatorP
         .update(creatorPayload)
         .eq('user_id', profile.user_id);
         
-const { error: userError } = await supabase
-      .from('users')
-      .update({
-        user_nickname: publicName,
-        bio: bio,
-        social_links: { instagram: instagram }
-      })
-      .eq('uuid', profile.user_id);
-
-      // 4. Run both updates concurrently
+      // 4. THIS IS THE FIX:
+      // We are correctly defining `updateUserPromise` and
+      // using 'uuid' (which we saw in your error) as the column name.
+      const updateUserPromise = supabase
+        .from('users')
+        .update(userPayload)
+        .eq('uuid', profile.user_id); // <-- Use 'uuid' to match your table
+        
+      // 5. Run both updates concurrently
       const [creatorResult, userResult] = await Promise.all([
         updateCreatorPromise,
         updateUserPromise
       ]);
 
-      // 5. Check for errors from either update
+      // 6. Check for errors from either update
       if (creatorResult.error) throw creatorResult.error;
       if (userResult.error) throw userResult.error;
 
-      // 6. If both succeed:
+      // 7. If both succeed:
       toast.success("Profile submitted for review!");
       onProfileComplete();
 
@@ -346,7 +345,6 @@ const { error: userError } = await supabase
     </motion.div>
   );
 };
-
 // =========================================================================
 // PENDING APPROVAL COMPONENT (From our flow)
 // =========================================================================
