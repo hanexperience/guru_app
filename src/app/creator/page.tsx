@@ -289,7 +289,7 @@ const CreatorProfileSetup = ({ profile, onProfileComplete }: { profile: CreatorP
       const updateUserPromise = supabase
         .from('users')
         .update(userPayload)
-        .eq('uuid', profile.user_id); // <-- Use 'uuid' to match your table
+        .eq('user_id', profile.user_id); // <-- Use 'uuid' to match your table
         
       // 5. Run both updates concurrently
       const [creatorResult, userResult] = await Promise.all([
