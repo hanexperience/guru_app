@@ -2,46 +2,396 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/lib/supabaseClient';
+import React, { useState, useEffect, useCallback, FormEvent } from 'react';
+import { useSupabase } from '@/app/supabase-provider'; // USE THIS
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from "framer-motion";
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AuthError, SupabaseClient, Session } from '@supabase/supabase-js';
 
-import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2 } from 'lucide-react';
+// --- NEW --- Import Instagram icon
+import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2, LogIn, Instagram } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
-// Recommended: Import these from their own files
+// --- Imports from your login/signup components ---
+import { useIsMobileApp } from '@/hooks/useIsMobileApp';
+import { Browser } from '@capacitor/browser'; 
+
+// --- Imports from your "old" file ---
 import CreateRecipeModal from '../components/CreateRecipeModal'; 
 import BulkRecipeUpload from '../components/BulkRecipeUpload';
-import ApplicationForm from '../components/ApplicationForm'; 
 import RecipeCard from '../components/RecipeCard';
-import CommunityCookbookCard from '../components/CommunityCookbookCard'; // ADD THIS IMPORT
-import ProfileEditor from '../components/ProfileEditor'; // ADD THIS IMPORT
+import CommunityCookbookCard from '../components/CommunityCookbookCard';
+import ProfileEditor from '../components/ProfileEditor'; 
+import AnimatedLogo from '../components/AnimatedLogo';
+
+// --- NEW --- Import the feed tab from your test file
+import { CreatorFeedTab } from '../components/CreatorFeedTab'; // Make sure this path is correct
+
+// --- Type for Social Logins ---
+type Provider = 'google' | 'facebook' | 'apple';
 
 // --- Interfaces ---
-interface CreatorProfile { payout_account_id: string | null; is_verified: boolean; }
+interface CreatorProfile {
+  id: string;
+  user_id: string;
+  payout_account_id: string | null;
+  is_verified: boolean;
+  application_status: 'pending_profile' | 'pending_approval' | 'verified' | 'rejected';
+  public_name?: string;
+  bio?: string;
+  instagram_handle?: string;
+  payouts_enabled?: boolean; 
+  instagram_connected?: boolean; // --- NEW --- Added from creatortest.tsx
+}
 interface CookbookType { id: string; name: string; is_published: boolean; created_at: string; recipe_count?: number; }
 interface Meal { id: string; name: string; image?: string; }
 
-    const ProfileTab = () => {
-    return (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            {/* The Stripe section can live here on the profile page */}
-            <OverviewTab creator={{ payout_account_id: 'dummy' }} /> 
-            <ProfileEditor />
-        </motion.div>
-    );
+// =========================================================================
+// CREATOR AUTH COMPONENT (From our flow)
+// =========================================================================
+const CreatorAuth = ({ onAuthSuccess }: { onAuthSuccess: () => void }) => {
+  const { supabase } = useSupabase(); // Use hook
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(false);
+  
+  const isMobileApp = useIsMobileApp();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const error = searchParams.get('error');
+    if (error === 'invalid_link') {
+      setMessage("That verification link has expired or is invalid. Please log in.");
+    }
+  }, [searchParams]);
+
+  const handleAuth = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setMessage(null);
+    setLoading(true);
+    if (!supabase) return; // Guard clause
+
+    try {
+      if (isSignUp) {
+        // --- SIGN UP LOGIC ---
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback?source=creator`,
+          },
+        });
+        if (signUpError) throw signUpError;
+        
+        if (signUpData.user) {
+          await supabase.from('creators').insert({
+            user_id: signUpData.user.id,
+            application_status: 'pending_profile',
+            is_verified: false,
+            public_name: '',
+            bio: '',
+            instagram_handle: ''
+          });
+        }
+        setMessage('Check your email for a confirmation link. After verifying, please log in.');
+
+      } else {
+        // --- LOG IN LOGIC ---
+        const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({ email, password });
+        if (loginError) throw loginError;
+
+        if (loginData.user) {
+          const { data: creatorData, error: creatorError } = await supabase
+            .from('creators')
+            .select('user_id')
+            .eq('user_id', loginData.user.id)
+            .limit(1)
+            .maybeSingle();
+
+          if (creatorError) {
+            console.error("Error checking creator on login:", creatorError);
+          }
+
+          if (!creatorData && !creatorError) {
+             await supabase.from('creators').insert({
+              user_id: loginData.user.id,
+              application_status: 'pending_profile',
+              is_verified: false,
+              public_name: '',
+              bio: '',
+              instagram_handle: ''
+            });
+          }
+          onAuthSuccess();
+        }
+      }
+    } catch (err) {
+      const authError = err as AuthError;
+      console.error("Auth error:", err);
+      setMessage(authError.message || 'Authentication failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  const handleSocialLogin = async (provider: Provider) => {
+    setLoading(true);
+    setMessage(null);
+    if (!supabase) return; // Guard clause
+
+    const redirectUrl = isMobileApp
+        ? 'com.covered.app://auth/callback?source=creator' 
+        : `${window.location.origin}/auth/callback?source=creator`; 
+
+    try {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+            provider,
+            options: {
+                redirectTo: redirectUrl,
+                skipBrowserRedirect: isMobileApp,
+            },
+        });
+
+        if (error) throw error;
+
+        if (isMobileApp && data.url) {
+            await Browser.open({ url: data.url, windowName: '_self' });
+            setLoading(false); 
+        
+        } else if (!isMobileApp && data.url) {
+            // Web redirect is handled by Supabase
+        } else {
+            throw new Error("Could not get OAuth URL");
+        }
+
+    } catch (err) {
+        console.error("Social login error:", err);
+        setMessage("Could not start social login. Please try again.");
+        setLoading(false);
+    }
+  };
+
+  return (
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }} 
+      animate={{ opacity: 1, y: 0 }}
+      className="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border w-full max-w-md"
+    >
+      <h2 className="text-2xl font-bold text-center text-gray-800 mb-6">
+        {isSignUp ? 'Create Your Account' : 'Welcome Back'}
+      </h2>
+      
+      <form onSubmit={handleAuth} className="space-y-4">
+        <div>
+          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+          <input id="email" type="email" required placeholder="Your email address" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={email} onChange={e => setEmail(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <input id="password" type="password" required minLength={6} placeholder="Your password" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={password} onChange={e => setPassword(e.target.value)} />
+        </div>
+        <button type="submit" disabled={loading} className="w-full py-3 bg-[#24de75] text-white rounded-lg hover:bg-[#169e52] transition shadow-md font-medium mt-2 disabled:opacity-50">
+          {loading ? (isSignUp ? 'Creating...' : 'Logging in...') : (isSignUp ? 'Create Account' : 'Log In')}
+        </button>
+        {message && (
+          <div className={`mt-4 p-4 rounded-lg text-center font-medium ${message.includes('Check') ? 'bg-blue-50 text-blue-800' : 'bg-red-100 text-red-800'}`}>
+            <p>{message}</p>
+          </div>
+        )}
+      </form>
+      
+      <div className="relative my-4">
+        <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-300" /></div>
+        <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-gray-500">Or</span></div>
+      </div>
+
+      <div className="space-y-3">
+        <button type="button" onClick={() => handleSocialLogin('google')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm">
+            {/* Google SVG */}
+            <div className="w-5 h-5">
+              <svg viewBox="0 0 24 24" className="w-full h-full">
+                  <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#fbbc05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                  <path fill="#ea4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+            </div>
+            {isSignUp ? 'Sign up with Google' : 'Log in with Google'}
+        </button>
+        <button type="button" onClick={() => handleSocialLogin('apple')} className="w-full flex items-center justify-center gap-3 py-2.5 border border-gray-900 bg-black text-white rounded-lg hover:bg-gray-800 transition text-sm font-medium">
+            {/* Apple SVG */}
+            <div className="w-5 h-5">
+              <svg viewBox="0 0 24 24" className="w-full h-full fill-white">
+                <path d="M12.01 18.23c-.76 0-1.5-.2-2.19-.61-.68-.42-1.22-.98-1.59-1.66-.37-.69-.56-1.46-.56-2.31 0-.84.2-1.6.59-2.28.39-.68.93-1.22 1.6-1.61.69-.39 1.45-.59 2.28-.59.2 0 .4.01.6.04.18.02.36.05.52.1.17.05.32.11.47.19.14.08.28.17.42.28.12.1.24.21.36.33-.14.11-.28.23-.42.36-.14.13-.28.27-.42.42-.14.15-.28.3-.42.45-.14.15-.27.3-.4.43-.15.15-.28.29-.4.42-.13.13-.24.26-.35.39-.11.13-.2.26-.29.39-.09.13-.17.26-.23.38-.07.13-.12.26-.16.39-.04.13-.07.26-.09.39-.02.13-.03.26-.03.39 0 .15.02.3.05.45.03.15.08.3.14.45.06.15.14.3.23.44.09.14.2.28.32.41.12.13.26.25.42.36.16.11.33.21.52.29.19.08.39.15.61.19.22.04.45.07.69.07.76 0 1.5-.2 2.19-.61.68-.42 1.22-.98 1.59-1.66.37-.69.56-1.46.56-2.31 0-.04 0-.09-.01-.13-.01-.04-.01-.09-.02-.13-.01-.04-.02-.09-.04-.13-.02-.04-.04-.09-.06-.13-.18-1.2-.56-2.22-1.14-3.08-.58-.86-1.32-1.52-2.2-1.99-.44-.23-.9-.4-1.38-.51-.48-.11-.98-.16-1.48-.16-.92 0-1.78.16-2.58.48-.8.32-1.49.79-2.07 1.41-.58.62-1.03 1.36-1.33 2.21-.3.85-.45 1.77-.45 2.76 0 1.13.25 2.16.74 3.08.49.92 1.16 1.7 2 2.33.84.63 1.8 1.1 2.86 1.4.29.08.58.15.88.19.3.04.6.06.9.06.26 0 .52-.02.78-.05.26-.03.51-.08.75-.14.24-.06.48-.14.7-.22.23-.08.44-.18.65-.29.21-.11.4-.24.58-.38.18-.14.35-.29-.5-.45-.15-.16-.28-.33-.4-.51.12-.18.22-.37.31-.57.09-.2.16-.4.21-.61.05-.21-.08-.42-.08-.63 0-.3-.04-.59-.11-.87-.07-.28-.18-.54-.31-.79-.13-.25-.29-.48-.48-.69-.19-.21-.4-.4-.64-.56-.24-.16-.49-.3-.76-.41-.27-.11-.55-.19-.84-.24-.29-.05-.58-.08-.88-.08-.26 0-.52.02-.78.05-.26.03-.51-.08-.75-.14-.24-.06-.48-.14-.7.22-.23-.08-.44.18-.65.29-.21-.11-.4-.24.58-.38-.18-.14.35-.29-.5-.45-.15-.16-.28-.33-.4-.51-.12-.18-.22-.37-.31-.57-.09-.2-.16-.4-.21-.61-.05-.21-.08-.42-.08-.63 0-.32.05-.62.14-.91.09-.29.23-.56.4-.81.17-.25.38-.47.61-.67.23-.2.48-.38.75-.52.27-.14.56-.25.86-.33.3-.08.6-.14.92-.17.32-.03.63-.05.95-.05.78 0 1.5.19 2.16.56.66.37 1.2.9 1.62 1.57.42.67.63 1.45.63 2.34 0 .8-.19 1.54-.56 2.22-.37.68-.9 1.23-1.58 1.64-.68.41-1.44.61-2.28.61zM14.9 4.31c.02.09.04.18.04.28 0 .46-.16.88-.47 1.25-.31.37-.7.56-1.15.56-.09 0-.18-.01-.28-.04-.42-.11-.77-.32-1.05-.64-.28-.32-.42-.7-.42-1.15 0-.44.16-.84.48-1.21.32-.37.7-.56 1.15-.56.09 0 .18.01.28.04.1.02.19.05.28.09.1.04.18.08.26.14.08.06.15.12.21.19.06.07.11.14.16.22z"/>
+              </svg>
+          </div>
+          {isSignUp ? 'Sign up with Apple' : 'Log in with Apple'}
+        </button>
+      </div>
+
+      <div className="mt-6 text-center text-sm">
+        <button onClick={() => { setIsSignUp(!isSignUp); setMessage(null); }} className="text-gray-600">
+          {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
+          <span className="text-[#10b981] font-medium hover:text-[#0e9c6f]">
+            {isSignUp ? 'Log in' : 'Sign up'}
+          </span>
+        </button>
+      </div>
+    </motion.div>
+  );
 };
+
+
+// =========================================================================
+// CREATOR PROFILE SETUP COMPONENT (From our flow)
+// =========================================================================
+const CreatorProfileSetup = ({ profile, onProfileComplete }: { profile: CreatorProfile, onProfileComplete: () => void }) => {
+  const { supabase } = useSupabase(); // Use hook
+  const [publicName, setPublicName] = useState(profile.public_name || '');
+  const [bio, setBio] = useState(profile.bio || '');
+  const [instagram, setInstagram] = useState(profile.instagram_handle || '');
+  const [loading, setLoading] = useState(false);
+  
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    if (!supabase) return; // Guard clause
     
+    // 1. Define the payload for the 'creators' table
+    const creatorPayload = {
+      public_name: publicName,
+      bio: bio,
+      instagram_handle: instagram,
+      application_status: 'pending_approval'
+    };
+    
+    // 2. Define the payload for the 'users' table
+    const userPayload = {
+      user_nickname: publicName,
+      bio: bio,
+      social_links: { instagram: instagram || null } 
+    };
+
+    try {
+      // 3. Create promises for both updates
+      const updateCreatorPromise = supabase
+        .from('creators')
+        .update(creatorPayload)
+        .eq('user_id', profile.user_id);
+        
+      const updateUserPromise = supabase
+        .from('users')
+        .update(userPayload)
+        .eq('user_id', profile.user_id);
+
+      // 4. Run both updates concurrently
+      const [creatorResult, userResult] = await Promise.all([
+        updateCreatorPromise,
+        updateUserPromise
+      ]);
+
+      // 5. Check for errors from either update
+      if (creatorResult.error) throw creatorResult.error;
+      if (userResult.error) throw userResult.error;
+
+      // 6. If both succeed:
+      toast.success("Profile submitted for review!");
+      onProfileComplete();
+
+    } catch (error: any) {
+      console.error("Error submitting profile:", error);
+      toast.error(`Error submitting profile: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  return (
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }} 
+      animate={{ opacity: 1, y: 0 }}
+      className="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border w-full max-w-2xl"
+    >
+      <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-2">Almost there!</h2>
+      <p className="text-gray-600 mb-6">Tell us a bit about yourself. This info will be used for your public creator profile once you're approved.</p>
+      
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="publicName" className="block text-sm font-medium text-gray-700 mb-1">Public Name</label>
+          <input id="publicName" type="text" required placeholder="e.g., Chef John" className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={publicName} onChange={e => setPublicName(e.target.value)} />
+        </div>
+         <div>
+          <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-1">Your Bio</label>
+          <textarea id="bio" rows={4} placeholder="A short bio about your cooking style..." className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#10b981]" value={bio} onChange={e => setBio(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="instagram" className="block text-sm font-medium text-gray-700 mb-1">Instagram Handle (Optional)</label>
+          <div className="flex items-center">
+            <span className="p-3 border border-r-0 border-gray-300 bg-gray-50 rounded-l-lg">@</span>
+            <input id="instagram" type="text" placeholder="chefjohn" className="w-full p-3 border border-gray-300 rounded-r-lg focus:ring-2 focus:ring-[#10b981] focus:z-10" value={instagram} onChange={e => setInstagram(e.target.value)} />
+          </div>
+        </div>
+        <button type="submit" disabled={loading} className="w-full py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition shadow-md font-medium mt-2 disabled:opacity-50">
+          {loading ? 'Submitting...' : 'Submit for Review'}
+        </button>
+      </form>
+    </motion.div>
+  );
+};
+
+// =========================================================================
+// PENDING APPROVAL COMPONENT (From our flow)
+// =========================================================================
+const PendingApproval = ({ supabase }: { supabase: SupabaseClient | null }) => (
+  <motion.div 
+    initial={{ opacity: 0, y: 10 }} 
+    animate={{ opacity: 1, y: 0 }}
+    className="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border w-full max-w-2xl text-center"
+  >
+    <CheckCircle className="text-emerald-500 w-16 h-16 mx-auto mb-4" />
+    <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-2">Application Submitted!</h2>
+    <p className="text-gray-600 text-lg">
+      Thanks for applying. Our team will review your profile and you'll get an email once it's approved.
+    </p>
+    
+    <div className="mt-6 border-t pt-6 text-left">
+      <h3 className="text-lg font-semibold text-gray-700 text-center">What's next?</h3>
+      <p className="text-gray-600 mt-2 text-center">
+        You can wait for your approval, or you can start exploring the app as a standard user right now.
+        It takes less than a minute!
+      </p>
+      <Link href="/grocery-onboarding">
+        <span className="mt-4 w-full block py-3 text-center bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition shadow-md font-medium cursor-pointer">
+          Continue to App Onboarding
+        </span>
+      </Link>
+      <button 
+        onClick={async () => { if (supabase) await supabase.auth.signOut(); }}
+        className="mt-2 w-full py-2 text-gray-600 font-medium hover:text-emerald-600 transition"
+      >
+        Or log out for now
+      </button>
+    </div>
+  </motion.div>
+);
+
 // =========================================================================
 // TAB CONTENT COMPONENTS
 // =========================================================================
 
-const OverviewTab = ({ creator }) => {
+// --- OverviewTab (from page.tsx) ---
+const OverviewTab = ({ creator }: { creator: CreatorProfile }) => {
+    const { supabase } = useSupabase(); // Use hook
     const [isConnecting, setIsConnecting] = useState(false);
-        const handleConnectStripe = async () => {
+    
+    const handleConnectStripe = async () => {
         setIsConnecting(true);
+        if (!supabase) return; // Guard clause
+
         try {
             const { data, error } = await supabase.functions.invoke('create-stripe-connect-link');
             if (error) throw error;
@@ -57,69 +407,85 @@ const OverviewTab = ({ creator }) => {
         }
     };
 
-
     return (
-                <motion.div 
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="bg-white p-6 rounded-2xl shadow-lg border"
-                >
-                    <h2 className="text-xl font-bold text-gray-800 mb-4">Monetization</h2>
-                    {creator.payouts_enabled ? (
-                        <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
-                            <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
-                            <div>
-                                <h3 className="font-bold">Payouts Active!</h3>
-                                <p>Your Stripe account is connected and ready to receive payments.</p>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                          <p className="text-gray-600">
-                              {creator.payout_account_id 
-                                  ? "Your Stripe account is almost ready. Complete the onboarding process to activate payouts."
-                                  : "Connect with Stripe to start earning from your premium recipes."
-                              }
-                          </p>
-                            <button 
-                                onClick={handleConnectStripe} 
-                                disabled={isConnecting}
-                                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
-                            >
-                                {creator.payout_account_id ? 'Continue Onboarding' : 'Connect with Stripe'}
-
-                            </button>
-                        </div>
-                    )}
-                </motion.div>
+        <motion.div 
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="bg-white p-6 rounded-2xl shadow-lg border"
+        >
+            <h2 className="text-xl font-bold text-gray-800 mb-4">Monetization</h2>
+            {creator.payouts_enabled ? (
+                <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                    <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
+                    <div>
+                        <h3 className="font-bold">Payouts Active!</h3>
+                        <p>Your Stripe account is connected and ready to receive payments.</p>
+                    </div>
+                </div>
+            ) : (
+                <div className="space-y-3">
+                    <p className="text-gray-600">
+                        {creator.payout_account_id 
+                            ? "Your Stripe account is almost ready. Complete the onboarding process to activate payouts."
+                            : "Connect with Stripe to start earning from your premium recipes."
+                        }
+                    </p>
+                    <button 
+                        onClick={handleConnectStripe} 
+                        disabled={isConnecting}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                        {creator.payout_account_id ? 'Continue Onboarding' : 'Connect with Stripe'}
+                    </button>
+                </div>
+            )}
+        </motion.div>
     );
 };
 
+// --- ProfileTab (from page.tsx) ---
+const ProfileTab = ({ creator }: { creator: CreatorProfile }) => {
+    return (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+            <div className="flex justify-end">
+                <Link href={`/creator/${creator.id}`} passHref>
+                    <span className="bg-gray-200 text-gray-800 hover:bg-gray-300 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer">
+                        View Public Profile
+                    </span>
+                </Link>
+            </div>
+            <OverviewTab creator={creator} /> 
+            <ProfileEditor />
+        </motion.div>
+    );
+};
 
+// --- CookbooksTab (from page.tsx) ---
 const CookbooksTab = () => {
+    const { supabase } = useSupabase(); // Use hook
+    const router = useRouter(); // Use hook
     const [cookbooks, setCookbooks] = useState<CookbookType[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const router = useRouter();
     
-    // State for the create modal
     const [newCookbookName, setNewCookbookName] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     
     const fetchCookbooks = useCallback(async () => {
         setIsLoading(true);
+        if (!supabase) return; // Guard clause
+
         const { data, error } = await supabase.rpc('get_my_created_cookbooks');
         if (error) { toast.error("Could not load your cookbooks."); } 
         else { setCookbooks(data || []); }
         setIsLoading(false);
-    }, []);
+    }, [supabase]);
 
     useEffect(() => { fetchCookbooks(); }, [fetchCookbooks]);
 
-    // THIS IS THE MISSING FUNCTION
     const handleCreateCookbook = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newCookbookName.trim()) return;
+        if (!newCookbookName.trim() || !supabase) return;
         setIsSaving(true);
 
         const { data, error } = await supabase.functions.invoke('create-cookbook', {
@@ -188,18 +554,22 @@ const CookbooksTab = () => {
     );
 };
 
-const RecipesTab = ({ session, refreshData }) => {
+// --- RecipesTab (from page.tsx) ---
+const RecipesTab = ({ session, refreshData }: { session: Session | null, refreshData: () => void }) => {
+    const { supabase } = useSupabase(); // Use hook
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [recipes, setRecipes] = useState<Meal[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     const fetchRecipes = useCallback(async () => {
         setIsLoading(true);
+        if (!supabase) return; // Guard clause
+
         const { data, error } = await supabase.rpc('get_my_created_recipes');
         if (error) { toast.error("Could not load your recipes."); }
         else { setRecipes(data || []); }
         setIsLoading(false);
-    }, []);
+    }, [supabase]);
 
     useEffect(() => { fetchRecipes(); }, [fetchRecipes]);
 
@@ -212,7 +582,7 @@ const RecipesTab = ({ session, refreshData }) => {
                 </button>
             </div>
             
-            {isLoading ? <Loader2 className="animate-spin" /> : (
+            {isLoading ? <div className="flex justify-center"><Loader2 className="animate-spin" /></div> : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {recipes.map(meal => (
                         <RecipeCard key={meal.id} meal={meal} onSelectMeal={() => { /* Open edit modal? */}} />
@@ -230,86 +600,249 @@ const RecipesTab = ({ session, refreshData }) => {
     );
 };
 
+// --- NEW --- SyncTab (from creatortest.tsx) ---
+const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfile, checkUserAndCreatorStatus: () => void }) => {
+    const [isConnecting, setIsConnecting] = useState(false); 
+    
+    const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || 'YOUR_APP_ID';    
+    const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/callback'; 
+    const scopes = 'instagram_basic,pages_show_list,instagram_manage_insights,instagram_content_publish,pages_manage_metadata,pages_read_engagement,business_management'; 
+    const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
+                     `client_id=${FACEBOOK_APP_ID}&` + 
+                     `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
+                     `scope=${scopes}&` +
+                    `response_type=code&` +
+                     `auth_type=reauthenticate`;
+
+    return (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+            <h2 className="text-2xl font-bold text-gray-800">Sync & Automation</h2>
+
+            {/* Status Card */}
+            <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
+                <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
+                    <Instagram size={24} className="text-pink-500"/> Instagram Connection Status
+                </h3>
+                
+                {creator.instagram_connected ? (
+                    <div className="space-y-4">
+              _         <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                            <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
+                            <div>
+    _                           <h3 className="font-bold">Account Connected!</h3>
+                                <p className="text-sm">We have the necessary permissions to read your content.</p>
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        <p className="text-gray-600">
+                            Connect your Instagram Business Account to sync your posts.
+                  _     </p>
+                        <Link 
+                            href={oauthUrl} 
+                            target="_blank"
+                            className="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2"
+                           onClick={() => setIsConnecting(true)}
+                       >
+                            {'Connect Instagram via Facebook'}
+                        </Link>
+                      _ {isConnecting && (
+                            <p className="text-center text-sm text-gray-500 mt-2">
+                                Please complete the login in the new window.
+                            </p>
+                        )}
+                    </div>
+                )}
+        _   </div>
+
+            {/* Manual Import Section (from creatortest.tsx) */}
+             <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
+                <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
+                    Manual Import
+             _   </h3>
+                 <p className="text-gray-600 mb-4">
+                    Use this tool to import old posts or quickly analyze a single recipe.
+    _           </p>
+                 <Link href="/creator/import" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2">
+                    <ArrowRight size={20} /> Go to Import Tool
+                 </Link>
+            </div>
+
+        </motion.div>
+    );
+};
+// --- END NEW SyncTab Component ---
+
+
 // =========================================================================
-// MAIN PAGE COMPONENT
+// MAIN PAGE COMPONENT (The new, combined version)
 // =========================================================================
 export default function CreatorPage() {
-    const [theme, setTheme] = useState<"light" | "dark">("light");
+    const { supabase } = useSupabase();
     const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [session, setSession] = useState<any>(null);
-    const [activeTab, setActiveTab] = useState('cookbooks');
+    const [session, setSession] = useState<Session | null>(null);
+    // --- NEW --- Default to 'feed'
+    const [activeTab, setActiveTab] = useState('feed');
 
+    // This function is the robust one from our working page.tsx
     const checkUserAndCreatorStatus = useCallback(async () => {
-        const { data: { session: currentSession } } = await supabase.auth.getSession();
-        if (currentSession) {
-            setSession(currentSession);
-            const { data } = await supabase.from('creators').select('payout_account_id, is_verified').eq('user_id', currentSession.user.id).single();
-            if (data?.is_verified) {
-                setCreatorProfile(data);
-            } else {
-                setCreatorProfile(null);
+        setIsLoading(true);
+        if (!supabase) {
+            setIsLoading(false);
+            return;
+        }
+
+        const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
+        
+        if (!currentSession) {
+            setSession(null);
+            setCreatorProfile(null);
+            setIsLoading(false);
+            return;
+        }
+
+        setSession(currentSession);
+        
+        // This select('*') will automatically get 'instagram_connected'
+        const { data, error } = await supabase
+            .from('creators')
+            .select('*') 
+            .eq('user_id', currentSession.user.id)
+            .limit(1)
+            .maybeSingle();
+
+        if (error) {
+            console.error("Error fetching creator profile:", error);
+            toast.error("Could not load your creator profile.");
+        } else if (data) {
+            setCreatorProfile(data);
+        } else {
+            // No creator profile exists, create the initial one
+            try {
+                const { data: newProfile, error: insertError } = await supabase
+                    .from('creators')
+                    .insert({ 
+                        user_id: currentSession.user.id, 
+                        application_status: 'pending_profile',
+                        is_verified: false,
+                        public_name: '',
+                        bio: '',
+                        instagram_handle: ''
+                        // instagram_connected will default to false in the DB
+                    })
+                    .select()
+                    .single();
+                
+                if (insertError) {
+                  console.error("Error during insert:", insertError);
+                  throw insertError;
+                }
+                setCreatorProfile(newProfile);
+            } catch (e) {
+                console.error("Error creating creator profile:", e);
+                toast.error("Could not initialize your creator profile.");
             }
         }
+        
         setIsLoading(false);
-    }, []);
+    }, [supabase]);
     
-    useEffect(() => { checkUserAndCreatorStatus(); }, [checkUserAndCreatorStatus]);
+    useEffect(() => { 
+        checkUserAndCreatorStatus(); 
+    }, [checkUserAndCreatorStatus]);
     
     const renderContent = () => {
         if (isLoading) {
-            return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-500" size={32} /></div>;
+            return (
+              <div className="flex justify-center py-20">
+                <Loader2 className="animate-spin text-emerald-500" size={32} />
+              </div>
+            );
         }
 
+        if (!session) {
+             return (
+                <div className="flex flex-col items-center w-full">
+                    <div className="w-40 h-40 mb-4">
+                        <AnimatedLogo />
+                    </div>
+                    <CreatorAuth onAuthSuccess={checkUserAndCreatorStatus} />
+                </div>
+            );
+        }
+        
         if (!creatorProfile) {
-            return <div className="max-w-2xl"><ApplicationForm session={session} /></div>;
+            return (
+              <div className="flex justify-center py-20">
+                <Loader2 className="animate-spin text-emerald-500" size={32} />
+              </div>
+            );
         }
 
-        switch(activeTab) {
-            case 'profile': // 4. ADD THIS CASE
-                return <ProfileTab />;
-            case 'cookbooks':
-                return <CookbooksTab />;
-            case 'recipes':
-                return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
-            case 'stripe':
+        // This is our robust auth flow
+        switch(creatorProfile.application_status) {
+            case 'pending_profile':
+                return <CreatorProfileSetup profile={creatorProfile} onProfileComplete={checkUserAndCreatorStatus} />;
+            case 'pending_approval':
+                return <PendingApproval supabase={supabase} />;
+            case 'verified':
+                // This is the full tabbed UI
+                return (
+                    <div className="max-w-7xl mx-auto w-full">
+                        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full mb-8">
+                            <h1 className="text-4xl font-bold text-emerald-600">
+                                Creator Hub
+                            </h1>
+                            <p className="text-lg text-gray-600 mt-2">
+                                Manage your recipes, cookbooks, and earnings.
+                            </p>
+                        </motion.div>
+                        
+                        {/* --- NEW --- Tab navigation updated */}
+                        <div className="w-full mb-8 border-b border-gray-200">
+                            <nav className="-mb-px flex space-x-6 overflow-x-auto" aria-label="Tabs">
+                                <button onClick={() => setActiveTab('feed')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'feed' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Synced Feed</button>
+                            <button onClick={() => setActiveTab('sync')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Sync Settings</button>
+                                <button onClick={() => setActiveTab('profile')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Profile</button>
+                                <button onClick={() => setActiveTab('cookbooks')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Cookbooks</button>
+                                <button onClick={() => setActiveTab('recipes')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Recipes</button>
+                            </nav>
+                        </div>
+                        
+                        {/* --- NEW --- Tab content rendering updated */}
+                        {
+                          (() => {
+                            switch(activeTab) {
+                              case 'feed':
+                                return <CreatorFeedTab userId={session.user.id} />;
+                              case 'sync':
+                                return <SyncTab creator={creatorProfile} checkUserAndCreatorStatus={checkUserAndCreatorStatus} />;
+                              case 'profile':
+                                return <ProfileTab creator={creatorProfile} />;
+                              case 'cookbooks':
+                                return <CookbooksTab />;
+                              case 'recipes':
+                                return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
+                              default:
+                                return <CreatorFeedTab userId={session.user.id} />;
+                            }
+                          })()
+                        }
+                    </div>
+                );
+            case 'rejected':
+                return <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border w-full max-w-2xl text-center">Your application was not approved.</div>;
             default:
-                return <OverviewTab creator={creatorProfile} />;
+                return <div>An unknown error occurred.</div>;
         }
     };
-
-    if (isLoading) { return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin" size={48} /></div>; }
-
+    
+    // This return works with our layout.tsx file
     return (
-        <div className="min-h-screen bg-gray-50">
-            {/* The NavBar and Sidebar can be part of your main layout.tsx if you prefer */}
-            <main className="max-w-7xl mx-auto p-6 lg:p-10">
-                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-                    <h1 className="text-4xl font-bold text-emerald-600">
-                        {creatorProfile ? "Creator Hub" : "Become a Creator"}
-                    </h1>
-                    <p className="text-lg text-gray-600 mt-2">
-                        {creatorProfile 
-                            ? "Manage your recipes, cookbooks, and earnings."
-                            : "Join our community of elite chefs and start earning today."
-                        }
-                    </p>
-                </motion.div>
-                
-                {creatorProfile && (
-                    <div className="mb-8 border-b border-gray-200">
-                        <nav className="-mb-px flex space-x-6" aria-label="Tabs">
-                            <button onClick={() => setActiveTab('profile')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Profile</button>
-                            <button onClick={() => setActiveTab('cookbooks')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Cookbooks</button>
-                            <button onClick={() => setActiveTab('recipes')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Recipes</button>
-
-                        </nav>
-                    </div>
-                )}
-                
-                
-                {renderContent()}
-            </main>
-        </div>
+        <>
+           {renderContent()}
+        </>
     );
 }
