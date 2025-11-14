@@ -1,58 +1,79 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from 'react';
-// --- FIX: Import the 'useSupabase' hook ---
 import { useSupabase } from '@/app/supabase-provider'; 
-import { Loader2, AlertTriangle, ChefHat, Sparkles, Save, X } from 'lucide-react';
+// --- UPDATED IMPORTS ---
+import { Loader2, AlertTriangle, ChefHat, Sparkles, Save, X, ArrowRight, Instagram } from 'lucide-react'; 
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
-
-// --- REMOVED fetchInstagramGraphMedia function. We do this on the server now. ---
+import { useRouter } from 'next/navigation'; 
 
 // Main component for the "My Synced Feed" tab
 export const CreatorFeedTab = ({ userId }) => {
   const [media, setMedia] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isTokenMissing, setIsTokenMissing] = useState(false);
   const [selectedPost, setSelectedPost] = useState<any>(null);
   
-  // --- FIX: Get the supabase client from the hook ---
   const { supabase } = useSupabase();
+  const router = useRouter();
 
   useEffect(() => {
     const loadMedia = async () => {
-      if (!userId || !supabase) return; // Wait for client
+      if (!userId || !supabase) return;
 
       setLoading(true);
       setError(null);
+      setIsTokenMissing(false);
       
       try {
-        // --- FIX: Call our new Edge Function ---
-        // This is now one simple, secure call.
         const { data: mediaPosts, error: funcError } = await supabase.functions.invoke(
           'get-instagram-feed'
         );
 
+        // --- CORRECTED LOGIC: Check for any function error (non-2xx status) ---
         if (funcError) {
-          throw funcError; // This will be caught by the try/catch
+           setIsTokenMissing(true); 
+           setError("Edge Function failed (Likely missing Instagram token).");
+           setLoading(false); // Stop loading here so the prompt can display immediately
+           return; 
         }
-        // --- END FIX ---
         
         setMedia(mediaPosts);
       } catch (error: any) {
-        // The error message from our function will be shown
+        // Handle unexpected network errors
         setError(error.message);
       }
       setLoading(false);
     };
 
     loadMedia();
-  }, [userId, supabase]); // Add supabase to dependency array
+  }, [userId, supabase, router]); // Added router to dependencies
 
   if (loading) {
     return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-500" size={32} /></div>;
   }
   
+  // --- FRIENDLY PROMPT RENDER ---
+  if (isTokenMissing) {
+     return (
+        <motion.div 
+            initial={{ opacity: 0, y: 10 }} 
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-pink-50 border-2 border-pink-200 text-pink-800 p-8 rounded-xl shadow-lg space-y-4 max-w-lg mx-auto text-center"
+        >
+          <Instagram size={32} className="text-pink-600 mx-auto" />
+          <h3 className="text-xl font-bold">Connect Your Instagram Feed!</h3>
+          <p className="text-gray-600">
+             To automatically import and convert your latest recipe posts, please connect your Instagram Business Account in the **Sync Settings** tab.
+          </p>
+        </motion.div>
+     );
+  }
+  // --- END FRIENDLY PROMPT RENDER ---
+  
+  // General error handling (for non-token errors)
   if (error) {
      return (
         <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg flex items-center gap-3">
