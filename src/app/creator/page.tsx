@@ -604,8 +604,8 @@ const RecipesTab = ({ session, refreshData }: { session: Session | null, refresh
 const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfile, checkUserAndCreatorStatus: () => void }) => {
     const [isConnecting, setIsConnecting] = useState(false); 
     
-    const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || 'YOUR_APP_ID';    
-    const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/callback'; 
+    const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || ''; 
+    const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/facebook/callback'; 
     const scopes = 'instagram_basic,pages_show_list,instagram_manage_insights,instagram_content_publish,pages_manage_metadata,pages_read_engagement,business_management'; 
     const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
                      `client_id=${FACEBOOK_APP_ID}&` + 
@@ -626,10 +626,10 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                 
                 {creator.instagram_connected ? (
                     <div className="space-y-4">
-              _         <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                       <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
                             <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
                             <div>
-    _                           <h3 className="font-bold">Account Connected!</h3>
+                               <h3 className="font-bold">Account Connected!</h3>
                                 <p className="text-sm">We have the necessary permissions to read your content.</p>
                             </div>
                         </div>
@@ -638,7 +638,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                     <div className="space-y-3">
                         <p className="text-gray-600">
                             Connect your Instagram Business Account to sync your posts.
-                  _     </p>
+                       </p>
                         <Link 
                             href={oauthUrl} 
                             target="_blank"
@@ -647,23 +647,22 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                        >
                             {'Connect Instagram via Facebook'}
                         </Link>
-                      _ {isConnecting && (
+                       {isConnecting && (
                             <p className="text-center text-sm text-gray-500 mt-2">
                                 Please complete the login in the new window.
                             </p>
                         )}
                     </div>
                 )}
-        _   </div>
-
-            {/* Manual Import Section (from creatortest.tsx) */}
+           </div>
+           {/* Manual Import Section (from creatortest.tsx) */}
              <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
                 <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
                     Manual Import
-             _   </h3>
+                </h3>
                  <p className="text-gray-600 mb-4">
                     Use this tool to import old posts or quickly analyze a single recipe.
-    _           </p>
+               </p>
                  <Link href="/creator/import" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2">
                     <ArrowRight size={20} /> Go to Import Tool
                  </Link>
