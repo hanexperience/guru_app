@@ -2,27 +2,20 @@
 
 'use client';
 
-import { useEffect, useState, useRef, Suspense } from 'react'; // Import Suspense
+import { useEffect, useState, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
 import { Loader2 } from 'lucide-react';
 
-// 1. Create a simple loader component to be the Suspense fallback.
-// This component CANNOT use any hooks like useSearchParams.
-const CallbackLoader = () => {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
-      <Loader2 className="w-12 h-12 text-emerald-500 animate-spin" />
-      <p className="mt-4 text-lg text-gray-700">
-        Loading...
-      </p>
-    </div>
-  );
-};
+// Your CallbackLoader component is correct
+const CallbackLoader = () => (
+  <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
+    <Loader2 className="w-12 h-12 text-emerald-500 animate-spin" />
+    <p className="mt-4 text-lg text-gray-700">Loading...</p>
+  </div>
+);
 
-// 2. Move ALL of your original page logic into this new component.
-// This is the part that uses useSearchParams() and will be loaded
-// on the client side.
+// This component has the updated logic
 const CallbackLogic = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,26 +27,45 @@ const CallbackLogic = () => {
     const code = searchParams.get('code');
     const errorMsg = searchParams.get('error_description');
 
+    // 1. Immediately handle a Facebook error.
     if (errorMsg) {
       setError(errorMsg);
-      return;
+      return; // Stop
     }
 
-    // Wait for session, code, and supabase client
-    if (supabase && session && !isSessionLoading && code && !hasInvoked.current) {
-      hasInvoked.current = true; // Prevent double-invoking
+    // 2. We must have a code to do anything.
+    if (!code) {
+      // Only show this error if we're not loading the session.
+      if (!isSessionLoading) { 
+        setError("Invalid callback: No authorization code provided.");
+      }
+      return; // Stop
+    }
 
+    // 3. We have a code.
+    //    If we are loading, or have no session, just wait.
+    //    Don't do anything.
+    if (isSessionLoading || !session || !supabase) {
+      return; // Wait for the session to be ready
+    }
+
+    // 4. At this point:
+    //    - isSessionLoading is false.
+    //    - session EXISTS.
+    //    - supabase EXISTS.
+    //    - code EXISTS.
+    //    - We have no errorMsg.
+    //    - Now we can run, but only once.
+
+    if (!hasInvoked.current) {
+      hasInvoked.current = true;
       const exchangeToken = async () => {
         try {
-          // This call now includes the user's auth token
           const { error: funcError } = await supabase.functions.invoke(
             'exchange-facebook-token',
             { body: { code } }
           );
-          if (funcError) {
-            throw new Error(funcError.message);
-          }
-          // Success! Send them back
+          if (funcError) throw new Error(funcError.message);
           router.replace('/creator');
         } catch (e: any) {
           setError(e.message || 'An unknown error occurred.');
@@ -61,12 +73,7 @@ const CallbackLogic = () => {
       };
       exchangeToken();
     }
-    
-    // Handle cases where the session isn't loaded
-    if (!isSessionLoading && !session) {
-        setError("User session not found. Please log in to your creator account and try again.");
-    }
-    
+
   }, [searchParams, supabase, session, isSessionLoading, router]);
 
   // Render the error UI if something went wrong
@@ -88,6 +95,7 @@ const CallbackLogic = () => {
   }
 
   // Render the loading UI while we are working
+  // This will now "wait" until the session is loaded
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
       <Loader2 className="w-12 h-12 text-emerald-500 animate-spin" />
@@ -98,8 +106,8 @@ const CallbackLogic = () => {
   );
 };
 
-// 3. Your default exported page now wraps the logic in <Suspense>
-//    and provides the simple loader as a fallback.
+
+// Your default export is correct
 export default function FacebookCallbackPage() {
   return (
     <Suspense fallback={<CallbackLoader />}>

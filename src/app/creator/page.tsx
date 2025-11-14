@@ -283,10 +283,14 @@ const CreatorProfileSetup = ({ profile, onProfileComplete }: { profile: CreatorP
         .update(creatorPayload)
         .eq('user_id', profile.user_id);
         
-      const updateUserPromise = supabase
-        .from('users')
-        .update(userPayload)
-        .eq('user_id', profile.user_id);
+const { error: userError } = await supabase
+      .from('users')
+      .update({
+        user_nickname: publicName,
+        bio: bio,
+        social_links: { instagram: instagram }
+      })
+      .eq('uuid', profile.user_id);
 
       // 4. Run both updates concurrently
       const [creatorResult, userResult] = await Promise.all([
@@ -764,9 +768,6 @@ export default function CreatorPage() {
         if (!session) {
              return (
                 <div className="flex flex-col items-center w-full">
-                    <div className="w-40 h-40 mb-4">
-                        <AnimatedLogo />
-                    </div>
                     <CreatorAuth onAuthSuccess={checkUserAndCreatorStatus} />
                 </div>
             );
