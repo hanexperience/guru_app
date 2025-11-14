@@ -283,9 +283,7 @@ const CreatorProfileSetup = ({ profile, onProfileComplete }: { profile: CreatorP
         .update(creatorPayload)
         .eq('user_id', profile.user_id);
         
-      // 4. THIS IS THE FIX:
-      // We are correctly defining `updateUserPromise` and
-      // using 'uuid' (which we saw in your error) as the column name.
+
       const updateUserPromise = supabase
         .from('users')
         .update(userPayload)
@@ -608,7 +606,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
     
     const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || ''; 
     const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/facebook/callback'; 
-    const scopes = 'instagram_basic,pages_show_list,instagram_manage_insights,instagram_content_publish,pages_manage_metadata,pages_read_engagement,business_management'; 
+    const scopes = 'instagram_basic,pages_show_list,pages_read_engagement';
     const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
                      `client_id=${FACEBOOK_APP_ID}&` + 
                      `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
