@@ -2,14 +2,16 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+// 1. Import Suspense
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
 import { Loader2 } from 'lucide-react';
 
-export default function FacebookCallbackPage() {
+// 2. Rename your original component
+function FacebookCallbackLogic() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParams = useSearchParams(); // This hook causes suspension
   const { supabase } = useSupabase();
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +41,6 @@ export default function FacebookCallbackPage() {
           // The `checkUserAndCreatorStatus` function will re-run
           // and see `instagram_connected = true`.
           router.replace('/creator');
-
         } catch (e: any) {
           setError(e.message || 'An unknown error occurred.');
         }
@@ -53,7 +54,9 @@ export default function FacebookCallbackPage() {
     <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
       {error ? (
         <div className="text-center p-8 bg-white shadow-lg rounded-lg">
-          <h2 className="text-2xl font-bold text-red-600 mb-4">Connection Failed</h2>
+          <h2 className="text-2xl font-bold text-red-600 mb-4">
+            Connection Failed
+          </h2>
           <p className="text-gray-700 mb-6">{error}</p>
           <button
             onClick={() => router.replace('/creator')}
@@ -71,5 +74,26 @@ export default function FacebookCallbackPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// 3. Create a new default export that wraps your component in Suspense
+export default function FacebookCallbackPage() {
+  return (
+    <Suspense
+      // 4. Use your existing loader as the fallback
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
+          <div className="flex flex-col items-center">
+            <Loader2 className="w-12 h-12 text-emerald-500 animate-spin" />
+            <p className="mt-4 text-lg text-gray-700">
+              Connecting your account... Please wait.
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <FacebookCallbackLogic />
+    </Suspense>
   );
 }
