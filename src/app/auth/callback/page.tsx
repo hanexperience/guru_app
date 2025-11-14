@@ -18,7 +18,7 @@ export default function CallbackPage() {
   
   const searchParams = useSearchParams();
   const [authType, setAuthType] = useState<string | null>(null);
-  const [hasCheckedHash, setHasCheckedHash] = new useState(false);
+  const [hasCheckedHash, setHasCheckedHash] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !hasCheckedHash) {
@@ -47,14 +47,15 @@ export default function CallbackPage() {
         if (source === 'creator') {
           console.log("CallbackPage: Social login from 'creator' source.");
           
+          // --- ROBUSTNESS FIX ---
           const { data: creatorData, error } = await supabase
             .from('creators')
             .select('user_id')
             .eq('user_id', session.user.id)
-            .limit(1) // <-- Robustness fix
-            .maybeSingle(); // <-- Robustness fix
+            .limit(1)
+            .maybeSingle(); // <-- This is the fix
           
-          if (error) throw error; // Throw any real DB errors
+          if (error) throw error; 
 
           if (!creatorData) {
             console.log("CallbackPage: No creator record, creating one.");
@@ -84,17 +85,15 @@ export default function CallbackPage() {
         // --- 3. Handle ALL OTHER Logins ---
         console.log("CallbackPage: Checking for existing creator status...");
 
-        // --- THIS IS THE KEY FIX ---
-        // We change .single() to .limit(1).maybeSingle()
+        // --- THIS IS THE FIX FOR THE 406 ERROR ---
         const { data: creatorData, error: creatorError } = await supabase
           .from('creators')
           .select('user_id, is_verified')
           .eq('user_id', session.user.id)
-          .limit(1) // <-- Grab only the first one, if many exist
+          .limit(1) // <-- Grab only the first one
           .maybeSingle(); // <-- Return that one, or null. DO NOT ERROR.
 
         if (creatorError) {
-          // This will now only catch real database errors, not 406s
           console.error("CallbackPage: Error selecting creator status.", creatorError);
           throw creatorError;
         }
@@ -113,7 +112,7 @@ export default function CallbackPage() {
           .from('users')
           .select('onboarding_complete, pillar_choice')
           .eq('user_id', session.user.id)
-          .single(); // .single() is fine here, users table should be clean
+          .single(); // .single() is fine here
         
         if (error || !data) {
           console.error("CallbackPage: Error fetching user or no profile. Sending to onboarding.", error);
