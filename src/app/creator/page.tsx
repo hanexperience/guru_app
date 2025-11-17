@@ -23,7 +23,7 @@ import RecipeCard from '../components/RecipeCard';
 import CommunityCookbookCard from '../components/CommunityCookbookCard';
 import ProfileEditor from '../components/ProfileEditor'; 
 import AnimatedLogo from '../components/AnimatedLogo';
-import SharePreviewModal from '../components/SharePreviewModal';
+import SharePreviewModal from '../components/sharePreviewModal';
 // --- NEW --- Import the feed tab from your test file
 import { CreatorFeedTab } from '../components/CreatorFeedTab'; // Make sure this path is correct
 
@@ -564,7 +564,7 @@ const RecipesTab = ({ session, refreshData }: { session: Session | null, refresh
     const [mealToShare, setMealToShare] = useState<Meal | null>(null);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const router = useRouter();
-    
+
     const fetchRecipes = useCallback(async () => {
             setIsLoading(true);
             if (!supabase) return; // Guard clause
