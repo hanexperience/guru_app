@@ -159,7 +159,7 @@ export default function CreateRecipeModal({ isOpen, onClose, session, onRecipeCr
             const formattedIngredients = linkedIngredients.map(ing => ({
               name: ing.name,
               amount: ing.amount,
-              woolworths_product_id: ing.woolworths_product!.db_id, // Add ! assertion
+              woolworths_product_id: ing.woolworths_product!.db_id, 
               coles_product_id: ing.coles_product!.db_id, // Add ! assertion
               woolworths_product_name: ing.woolworths_product!.product_name,
               coles_product_name: ing.coles_product!.product_name,
