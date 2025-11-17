@@ -187,8 +187,8 @@ export default function CreateRecipeModal({ isOpen, onClose, session, onRecipeCr
             if (functionError) throw new Error(`Failed to save recipe: ${functionError.message}`);
             
             toast.success('Recipe published!', { id: toastId });
-            resetForm(); // This will reset step, clear form
-            onClose(); // Explicitly close
+            resetForm(); 
+            onClose(); 
             onRecipeCreated();
             
         } catch (error: any) {
