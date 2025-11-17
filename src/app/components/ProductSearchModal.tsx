@@ -73,7 +73,8 @@ export default function ProductSearchModal({ isOpen, onClose, onProductSelect, s
         if (!response.ok) throw new Error(`Search failed: ${response.statusText}`);
         
         const data = await response.json();
-        setSearchResults(data.results || []);
+        const validResults = (data.results || []).filter(p => p.price && p.price > 0);
+        setSearchResults(validResults);
       } catch (err: any) {
         setError(err.message);
         setSearchResults([]);

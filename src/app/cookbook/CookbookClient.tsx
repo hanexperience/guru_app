@@ -26,8 +26,8 @@ const cookbookTourSteps: TourStep[] = [
 ];
 
 // Interfaces
-interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; author: { id: string; user_id: string; nickname: string; avatar_url: string; isVerified?: boolean; }; }
-interface Meal { id: string; name: string; image?: string; calories: number; protein: number; author?: { id: string; user_nickname: string; avatar_url: string; }; }
+interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; author: { id: string; user_id: string; nickname: string; avatar_url: string; isVerified?: boolean; };  }
+interface Meal { id: string; name: string; image?: string; calories: number; protein: number; author?: { id: string; user_nickname: string; avatar_url: string; }; is_public?: boolean; }
 
 export default function CookbookPage() {
   const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
@@ -149,6 +149,12 @@ const fetchAllCookbookData = useCallback(async () => {
       if (myMealsResult.status === 'fulfilled' && !myMealsResult.value.error) setMyMeals(myMealsResult.value.data || []);
       if (communityCookbooksResult.status === 'fulfilled' && !communityCookbooksResult.value.error) setCommunityCookbooks(communityCookbooksResult.value.data || []);
       if (myCreatedCookbooksResult.status === 'fulfilled' && !myCreatedCookbooksResult.value.error) setMyCookbooks(myCreatedCookbooksResult.value.data || []);
+      if (foodieRecipesResult.status === 'fulfilled' && !foodieRecipesResult.value.error) {
+        const publicFoodieRecipes = (foodieRecipesResult.value.data || []).filter(
+          (m: Meal) => m.is_public !== false // Default to public
+        );
+        setFollowingMeals(publicFoodieRecipes);
+      }
       if (foodieRecipesResult.status === 'fulfilled' && !foodieRecipesResult.value.error) setFollowingMeals(foodieRecipesResult.value.data || []);
       if (myFoodiesResult.status === 'fulfilled' && !myFoodiesResult.value.error) {
         const foodiesData = myFoodiesResult.value.data || [];
@@ -495,7 +501,9 @@ const fetchAllCookbookData = useCallback(async () => {
 
             // Handle the 'text' type and array result
             const rawInstagramUrl = socialLinksResult.data?.[0]?.social_links || null;
-                
+            const publicAuthorMeals = (mealsResult.data || []).filter(
+              (m: Meal) => m.is_public !== false // Default to public
+            );    
             const completeUser = { 
                 ...author, 
                 ...statsResult.data,
@@ -504,7 +512,7 @@ const fetchAllCookbookData = useCallback(async () => {
                 user_id: authorUserId 
             };
             // --- END UPDATE ---
-
+            setAuthorMeals(publicAuthorMeals);
             setSelectedUser(completeUser);
             setAuthorMeals(mealsResult.data || []);
             setAuthorCookbooks(cookbooksResult.data || []);

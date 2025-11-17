@@ -6,7 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
 import toast from 'react-hot-toast';
-import { Loader2, Save, X, Trash2, Plus, ChefHat, Clock, Users, ArrowLeft } from 'lucide-react';
+import { Loader2, Save, X, Trash2, Plus, ChefHat, Clock, Users, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { v4 as uuidv4 } from 'uuid';
 import { Session } from '@supabase/supabase-js';
@@ -40,7 +40,7 @@ export function RecipeEditForm() {
   const [isSaving, setIsSaving] = useState(false);
   const [isStep2Loading, setIsStep2Loading] = useState(false); 
   const recipeId = searchParams.get('id');
-
+  const [isPublic, setIsPublic] = useState(true);
   // --- Form State ---
   // Step 1 fields
   const [recipeName, setRecipeName] = useState('');
@@ -84,6 +84,7 @@ export function RecipeEditForm() {
       setServings(data.servings || null);
       setDifficulty(data.difficulty || 'easy');
       setInstructions(Array.isArray(data.instructions) ? data.instructions.filter(Boolean) : []);
+      setIsPublic(data.is_public ?? true);
 
       // 3. Hydrate Ingredients
       const rawIngredients = (Array.isArray(data.ingredients) ? data.ingredients : []) as RawDbIngredient[];
@@ -257,6 +258,7 @@ const handleSaveRecipe = async () => {
         difficulty: difficulty,
         ingredients: formattedIngredients,
         instructions: instructions.filter(i => i),
+        is_public: isPublic,
       })
       .eq('id', recipeId)
       .eq('user_id', session.user.id)
@@ -291,7 +293,7 @@ const handleSaveRecipe = async () => {
       toast.error('Save Failed: 0 rows updated. Check RLS policies.', { id: toastId, duration: 6000 });
     }
   };
-  
+
   // --- Render Logic ---
 
   if (isLoading || !linkedIngredients) {
@@ -373,6 +375,25 @@ const handleSaveRecipe = async () => {
                         <option value="hard">Hard</option>
                       </select>
                     </div>
+                  </div>
+                  <div 
+                      onClick={() => setIsPublic(!isPublic)}
+                      className="flex items-center justify-between space-x-4 p-4 border rounded-lg bg-gray-50 cursor-pointer"
+                  >
+                      <div className="flex items-center gap-3">
+                          {isPublic ? <Eye size={20} className="text-blue-600" /> : <EyeOff size={20} className="text-gray-500" />}
+                          <div>
+                              <label htmlFor="isPublicEdit" className="font-semibold text-gray-700">Public Recipe</label>
+                              <p className="text-xs text-gray-500">{isPublic ? "Visible to everyone." : "Only visible to you."}</p>
+                          </div>
+                      </div>
+                      <input 
+                          type="checkbox" 
+                          id="isPublicEdit" 
+                          checked={isPublic} 
+                          onChange={e => setIsPublic(e.target.checked)} 
+                          className="h-5 w-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500" 
+                      />
                   </div>
                 </div>
 

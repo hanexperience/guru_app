@@ -12,7 +12,7 @@ import CustomLoader from '../components/CustomLoader';
 
 // --- INTERFACES & PROPS ---
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; is_published?: boolean; author: { id: string; user_id: string; user_nickname: string; avatar_url: string; isVerified?: boolean; }; }
-interface Meal { id: string; name: string; image?: string; calories: number; protein: number; author?: { id: string; user_nickname: string; avatar_url: string; }; }
+interface Meal { id: string; name: string; image?: string; calories: number; protein: number; author?: { id: string; user_nickname: string; avatar_url: string; }; is_public?: boolean; }
 interface CookbookProps {
     myMeals: Meal[]; myCookbooks: CookbookType[]; communityCookbooks: CookbookType[]; followingMeals: Meal[]; followingUsers: any[];
     pendingRequests: any[]; session: any; activeView: 'personal' | 'community' | 'following' | 'author' | 'cookbookDetail';
@@ -44,6 +44,11 @@ const CookbookCard: React.FC<CookbookCardProps> = ({ meal, onSelectMeal, session
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelectMeal(meal)}
             className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
             <div className="relative h-48 overflow-hidden">
+                {meal.is_public === false && (
+                    <div className="absolute top-3 left-3 px-2 py-1 bg-gray-800/70 backdrop-blur-sm rounded-full text-white text-xs font-semibold z-10">
+                        Private
+                    </div>
+                )}
                 {meal.image ? (
                     <img src={meal.image} alt={meal.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
                 ) : (
@@ -325,8 +330,17 @@ const Cookbook: React.FC<CookbookProps> = ({
                 );
 
             case 'cookbookDetail':
-                if (isCookbookDetailLoading) { return <div className="flex justify-center items-center py-20"><CustomLoader className="mr-3" size={48} speed="fast" /></div>; }
+                if (isCookbookDetailLoading) { /* ... (loading) */ }
                 const isPurchased = selectedCookbook ? purchasedCookbookIds.includes(selectedCookbook.id) || selectedCookbook.price === 0 : false;
+                
+                // --- 3. ADD FILTERING LOGIC ---
+                const isMyCookbook = myCookbooks.some(cb => cb.id === selectedCookbook?.id);
+                const recipesToShow = isPurchased 
+                    ? (isMyCookbook 
+                        ? selectedCookbookRecipes // Show all if it's mine
+                        : selectedCookbookRecipes.filter(r => r.is_public !== false)) // Filter if it's not
+                    : [];
+                    
                 return (
                     <div>
                         {selectedCookbook && (
@@ -341,7 +355,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                         )}
                     {isPurchased ? (
                            <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                                {selectedCookbookRecipes.map(meal => ( <CookbookCard key={meal.id} meal={meal} onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} onAuthorClick={onAuthorClick} isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} isFollowing={false}/> ))}                          
+                                {recipesToShow.map(meal => ( <CookbookCard key={meal.id} meal={meal} onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)} session={session} rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id} onAuthorClick={onAuthorClick} isFollowLoading={isFollowLoading} onShareMeal={onShareMeal} isFollowing={false}/> ))}                          
                           </motion.div>
                         ) : ( <div className="text-center py-10 text-gray-500 dark:text-gray-400">Purchase this cookbook to view the recipes inside.</div> )}
                     </div>
@@ -401,7 +415,7 @@ const Cookbook: React.FC<CookbookProps> = ({
                             </div>
                         </div>
                         <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                            {authorPageMeals.map(meal => (
+                            {authorPageMeals.filter(meal => meal.is_public !== false).map(meal => (
                                 <CookbookCard key={meal.id} meal={meal} onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)} session={session}
                                     rating={mealRatings[meal.id] || null} onRateMeal={onRateMeal} currentUserId={session?.user?.id}
                                     isFollowing={followingList.includes(meal.author?.id)} onAuthorClick={onAuthorClick}

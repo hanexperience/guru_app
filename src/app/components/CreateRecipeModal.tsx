@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Trash2, UploadCloud, ChefHat, Clock, Users, Loader2, FileText, ArrowLeft } from 'lucide-react'; 
+import { X, Plus, Trash2, UploadCloud, ChefHat, Clock, Users, Loader2, FileText, ArrowLeft, Eye, EyeOff  } from 'lucide-react'; 
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
 import BulkRecipeUpload from '../components/BulkRecipeUpload'; 
@@ -35,7 +35,7 @@ export default function CreateRecipeModal({ isOpen, onClose, session, onRecipeCr
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [price, setPrice] = useState('');
     const [isPremium, setIsPremium] = useState(false);
-    
+    const [isPublic, setIsPublic] = useState(true);
     // --- LINKED DATA STATE (for Step 2) ---
     const [linkedIngredients, setLinkedIngredients] = useState<LinkedIngredient[]>([]);
 
@@ -58,6 +58,7 @@ export default function CreateRecipeModal({ isOpen, onClose, session, onRecipeCr
         setLinkedIngredients([]);
         setStep(1); // Reset to step 1
         setIsStep2Loading(false); // Reset loader
+        setIsPublic(true);
     };
 
     const handleModalClose = () => {
@@ -176,6 +177,7 @@ export default function CreateRecipeModal({ isOpen, onClose, session, onRecipeCr
                 image: imageUrl,
                 isPremium: isCreator && isPremium,
                 price: isCreator && isPremium ? parseFloat(price) : null,
+                is_public: isPublic,
             };
 
             // 3. Call Supabase Edge Function
@@ -269,6 +271,20 @@ export default function CreateRecipeModal({ isOpen, onClose, session, onRecipeCr
                                                         {imagePreview ? (<img src={imagePreview} alt="Recipe preview" className="w-full h-full object-cover rounded-md" />) : (<div className="text-gray-500"><UploadCloud size={32} className="mx-auto mb-2" /><p>Click to upload an image</p><p className="text-xs">PNG, JPG up to 5MB</p></div>)}
                                                     </div>
                                                     <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/png, image/jpeg" className="hidden" />
+                                                    <div className="flex items-center gap-3">
+                                                            {isPublic ? <Eye size={20} className="text-blue-600" /> : <EyeOff size={20} className="text-gray-500" />}
+                                                            <div>
+                                                                <label htmlFor="isPublic" className="font-semibold text-gray-700">Public Recipe</label>
+                                                                <p className="text-xs text-gray-500">{isPublic ? "Visible to everyone." : "Only visible to you."}</p>
+                                                            </div>
+                                                        </div>
+                                                        <input 
+                                                            type="checkbox" 
+                                                            id="isPublic" 
+                                                            checked={isPublic} 
+                                                            onChange={e => setIsPublic(e.target.checked)} 
+                                                            className="h-5 w-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500" 
+                                                        />
                                                 </div>
                                                 {isCreator && (
                                                   <div className="flex items-center space-x-4 p-4 border rounded-lg bg-gray-50">

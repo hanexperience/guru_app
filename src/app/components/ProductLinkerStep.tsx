@@ -26,22 +26,22 @@ interface ProductLinkerStepProps {
   onIngredientsUpdate: (linkedIngredients: LinkedIngredient[]) => void;
   theme: 'light' | 'dark';
   session: Session | null;
-  setIsLoading: (isLoading: boolean) => void; // <-- 1. ADD NEW PROP
+  setIsLoading: (isLoading: boolean) => void;
 }
 
-// Helper function to clean name
+// Helper function to clean name (This is no longer needed here,
+// as the server-side function does it. But we keep it for the manual search modal)
 const cleanIngredientName = (name: string): string => {
   if (!name) return '';
   return name
     .toLowerCase()
     .replace(/\d+/g, '') // Remove numbers
-    .replace(/(cup|tbsp|tsp|\bg\b|\bkg\b|ml|\bl\b|oz|ounce|pound|each|of)s?\b/g, '') // Remove units
     .replace(/[()]/g, '') // Remove parentheses
     .replace(/\s\s+/g, ' ') // Collapse multiple spaces
     .trim();
 };
 
-export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, theme, session, setIsLoading }: ProductLinkerStepProps) { // <-- 2. GET NEW PROP
+export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, theme, session, setIsLoading }: ProductLinkerStepProps) { 
   
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [searchTarget, setSearchTarget] = useState<{ id: string; store: 'woolworths' | 'coles' } | null>(null);
@@ -50,6 +50,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
   // We use a local state for the banner, but the prop for the button
   const [isBatchSearching, setIsBatchSearching] = useState(false);
 
+  // --- START: THIS IS THE NEW, STREAMING SEARCH LOGIC ---
   useEffect(() => {
     const autoSearchAll = async () => {
       
@@ -57,68 +58,86 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
         return;
       }
 
-      const needsSearch = ingredients.some(ing => ing.ww_status === 'idle' || ing.coles_status === 'idle');
-      if (!needsSearch) {
+      const ingredientsToSearch = ingredients.filter(
+        ing => ing.ww_status === 'idle' || ing.coles_status === 'idle'
+      );
+      
+      if (ingredientsToSearch.length === 0) {
         hasAutoSearched.current = true;
         return;
       }
       
       hasAutoSearched.current = true;
       setIsBatchSearching(true); // For the blue banner spinner
-      setIsLoading(true); // <-- 3. TELL PARENT WE ARE LOADING
-      console.log("Starting auto-search for products...");
+      setIsLoading(true); // Tell parent we are loading
+      console.log(`Starting parallel auto-search for ${ingredientsToSearch.length} products...`);
 
-      const ingredientsToSearch = ingredients.map(ing => ({
-        ...ing,
-        ww_status: ing.ww_status === 'idle' ? 'searching' : ing.ww_status,
-        coles_status: ing.coles_status === 'idle' ? 'searching' : ing.coles_status,
-      }));
-      onIngredientsUpdate(ingredientsToSearch); 
+      // 1. Set all 'idle' ingredients to 'searching' in one update
+      const searchingIngredients = ingredients.map(ing => 
+        (ing.ww_status === 'idle' || ing.coles_status === 'idle')
+          ? { ...ing, ww_status: 'searching', coles_status: 'searching' }
+          : ing
+      );
+      onIngredientsUpdate(searchingIngredients); 
 
-      try {
-        const ingredientNames = ingredientsToSearch.map(ing => ing.name);
-        const { data, error } = await supabase.functions.invoke('batch-find-products', {
-          body: { ingredientNames },
+      // 2. Create an array of promises, one for each ingredient
+      const searchPromises = ingredientsToSearch.map(ing => {
+        return supabase.functions.invoke('find-single-product', {
+          body: { ingredientName: ing.name },
+        })
+        .then(response => {
+          const { data, error } = response;
+          if (error) throw new Error(error.message); // Let the .catch handle it
+          
+          // --- SUCCESS: Update this ONE ingredient ---
+          onIngredientsUpdate(prevIngredients => 
+            prevIngredients.map(item =>
+              item.id === ing.id
+                ? {
+                    ...item,
+                    woolworths_product: data.woolworths_product || null,
+                    coles_product: data.coles_product || null,
+                    ww_status: data.woolworths_product ? 'found' : 'not_found',
+                    coles_status: data.coles_product ? 'found' : 'not_found',
+                  }
+                : item
+            )
+          );
+        })
+        .catch(error => {
+          // --- FAILURE: Update this ONE ingredient to 'not_found' ---
+          console.error(`Failed to search for ${ing.name}:`, error);
+          onIngredientsUpdate(prevIngredients =>
+            prevIngredients.map(item =>
+              item.id === ing.id
+                ? { ...item, ww_status: 'not_found', coles_status: 'not_found' }
+                : item
+            )
+          );
         });
-
-        if (error) throw error;
-        
-        const results = data.results;
-        if (!results || results.length !== ingredients.length) {
-          throw new Error("Batch search returned mismatched results.");
-        }
-
-        const updatedIngredients = ingredientsToSearch.map((ing, index) => {
-          const result = results[index];
-          return {
-            ...ing,
-            woolworths_product: result.woolworths_product || null,
-            coles_product: result.coles_product || null,
-            ww_status: result.woolworths_product ? 'found' : 'not_found',
-            coles_status: result.coles_product ? 'found' : 'not_found',
-          };
-        });
+      });
       
-        onIngredientsUpdate(updatedIngredients); 
+      try {
+        // 3. Wait for all parallel searches to finish (or fail)
+        await Promise.allSettled(searchPromises);
         
-      } catch (error: any) {
-        console.error("Auto-search failed:", error);
+        console.log("All parallel searches complete.");
+        
+      } catch (error) {
+        // This catch is mainly for "Promise.allSettled" itself failing, which is rare.
+        // Individual errors are handled in the .catch() above.
+        console.error("Auto-search wrapper failed:", error);
         toast.error(`Auto-search failed: ${error.message}`);
-        const failedIngredients = ingredientsToSearch.map(ing => ({
-          ...ing,
-          ww_status: ing.ww_status === 'searching' ? 'not_found' : ing.ww_status,
-          coles_status: ing.coles_status === 'searching' ? 'not_found' : ing.coles_status,
-        }));
-        onIngredientsUpdate(failedIngredients);
       } finally {
         setIsBatchSearching(false); // For the blue banner spinner
-        setIsLoading(false); // <-- 4. TELL PARENT WE ARE DONE
+        setIsLoading(false); // Tell parent we are done
       }
     };
     
     autoSearchAll();
     
-  }, [session, ingredients, onIngredientsUpdate, setIsLoading]); // <-- 5. ADD setIsLoading
+  }, [session, ingredients, onIngredientsUpdate, setIsLoading]);
+  // --- END: NEW SEARCH LOGIC ---
 
 
   const handleOpenSearch = (id: string, store: 'woolworths' | 'coles') => {
@@ -148,6 +167,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
 
   const getTargetIngredientName = () => {
     const rawName = ingredients.find(ing => ing.id === searchTarget?.id)?.name || '';
+    // Use the gentler cleaner for the manual search
     return cleanIngredientName(rawName);
   };
 
@@ -229,7 +249,10 @@ const ProductSlot = ({ product, status, store, onClick }: {
         <Image src={product.image_url} alt={product.product_name} width={40} height={40} className="rounded object-contain bg-white flex-shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-semibold text-green-800 truncate">{product.product_name}</p>
-          <p className="text-xs text-gray-500">${product.price?.toFixed(2)}</p>
+          {/* Add a check for price, just in case */}
+          {product.price && product.price > 0 && (
+            <p className="text-xs text-gray-500">${product.price.toFixed(2)}</p>
+          )}
         </div>
         <button
           onClick={onClick}
