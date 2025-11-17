@@ -6,9 +6,8 @@ import React, { useState, useEffect, useCallback, FormEvent } from 'react';
 import { useSupabase } from '@/app/supabase-provider'; // USE THIS
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from "framer-motion";
-import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthError, SupabaseClient, Session } from '@supabase/supabase-js';
-
+import { useRouter, useSearchParams } from 'next/navigation'; // Make sure useRouter is imported
 // --- NEW --- Import Instagram icon
 import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2, LogIn, Instagram } from 'lucide-react';
 import Link from 'next/link';
@@ -24,14 +23,13 @@ import RecipeCard from '../components/RecipeCard';
 import CommunityCookbookCard from '../components/CommunityCookbookCard';
 import ProfileEditor from '../components/ProfileEditor'; 
 import AnimatedLogo from '../components/AnimatedLogo';
-
+import SharePreviewModal from '../components/SharePreviewModal';
 // --- NEW --- Import the feed tab from your test file
 import { CreatorFeedTab } from '../components/CreatorFeedTab'; // Make sure this path is correct
 
 // --- Type for Social Logins ---
 type Provider = 'google' | 'facebook' | 'apple';
 
-// --- Interfaces ---
 interface CreatorProfile {
   id: string;
   user_id: string;
@@ -287,7 +285,7 @@ const CreatorProfileSetup = ({ profile, onProfileComplete }: { profile: CreatorP
       const updateUserPromise = supabase
         .from('users')
         .update(userPayload)
-        .eq('user_id', profile.user_id); // <-- Use 'uuid' to match your table
+        .eq('user_id', profile.user_id); 
         
       // 5. Run both updates concurrently
       const [creatorResult, userResult] = await Promise.all([
@@ -383,8 +381,8 @@ const PendingApproval = ({ supabase }: { supabase: SupabaseClient | null }) => (
 // TAB CONTENT COMPONENTS
 // =========================================================================
 
-// --- OverviewTab (from page.tsx) ---
-const OverviewTab = ({ creator }: { creator: CreatorProfile }) => {
+
+const MonetizationTab = ({ creator }: { creator: CreatorProfile }) => {
     const { supabase } = useSupabase(); // Use hook
     const [isConnecting, setIsConnecting] = useState(false);
     
@@ -413,7 +411,7 @@ const OverviewTab = ({ creator }: { creator: CreatorProfile }) => {
             animate={{ opacity: 1, x: 0 }}
             className="bg-white p-6 rounded-2xl shadow-lg border"
         >
-            <h2 className="text-xl font-bold text-gray-800 mb-4">Monetization</h2>
+            <h2 className="text-xl font-bold text-gray-800 mb-4">Payout Settings</h2>
             {creator.payouts_enabled ? (
                 <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
                     <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
@@ -435,8 +433,11 @@ const OverviewTab = ({ creator }: { creator: CreatorProfile }) => {
                         disabled={isConnecting}
                         className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
                     >
-                        {creator.payout_account_id ? 'Continue Onboarding' : 'Connect with Stripe'}
+                        {creator.payout_account_id ? 'Continue Stripe Onboarding' : 'Connect with Stripe'}
                     </button>
+                    <p className="text-xs text-gray-500 mt-2">
+                        We use Stripe Connect for secure and reliable payment processing.
+                    </p>
                 </div>
             )}
         </motion.div>
@@ -448,13 +449,13 @@ const ProfileTab = ({ creator }: { creator: CreatorProfile }) => {
     return (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
             <div className="flex justify-end">
-                <Link href={`/creator/${creator.id}`} passHref>
+
+                <Link href={`/user?id=${creator.user_id}`} passHref>
                     <span className="bg-gray-200 text-gray-800 hover:bg-gray-300 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer">
                         View Public Profile
                     </span>
                 </Link>
             </div>
-            <OverviewTab creator={creator} /> 
             <ProfileEditor />
         </motion.div>
     );
@@ -560,20 +561,53 @@ const RecipesTab = ({ session, refreshData }: { session: Session | null, refresh
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [recipes, setRecipes] = useState<Meal[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-
+    const [mealToShare, setMealToShare] = useState<Meal | null>(null);
+    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+    const router = useRouter();
+    
     const fetchRecipes = useCallback(async () => {
-        setIsLoading(true);
-        if (!supabase) return; // Guard clause
+            setIsLoading(true);
+            if (!supabase) return; // Guard clause
 
-        const { data, error } = await supabase.rpc('get_my_created_recipes');
-        if (error) { toast.error("Could not load your recipes."); }
-        else { setRecipes(data || []); }
-        setIsLoading(false);
-    }, [supabase]);
+            const { data, error } = await supabase.rpc('get_my_created_recipes');
+            if (error) { toast.error("Could not load your recipes."); }
+            else { setRecipes(data || []); }
+            setIsLoading(false);
+        }, [supabase]);
+        useEffect(() => { fetchRecipes(); }, [fetchRecipes]);
 
-    useEffect(() => { fetchRecipes(); }, [fetchRecipes]);
+    const handleShareMeal = (meal: Meal) => {
+        setMealToShare(meal);
+        setIsShareModalOpen(true);
+    };
 
-    return(
+    const handleEditMeal = (meal: Meal) => {
+        // This will redirect to a (future) edit page for your recipe
+        router.push(`/creator/recipes/edit?id=${meal.id}`);
+    };
+
+    const handleDeleteMeal = async (mealId: string, mealName: string) => {
+        if (!supabase) return;
+        
+        // Use window.confirm for a simple confirmation dialog
+        if (confirm(`Are you sure you want to permanently delete "${mealName}"? This cannot be undone.`)) {
+            const toastId = toast.loading(`Deleting ${mealName}...`);
+            
+            // Call the Edge Function to delete the recipe
+            const { error } = await supabase.functions.invoke('delete-recipe', {
+                body: { meal_id: mealId },
+            });
+
+            if (error) {
+                toast.error(`Failed to delete: ${error.message}`, { id: toastId });
+            } else {
+                toast.success(`"${mealName}" was deleted.`, { id: toastId });
+                // Optimistically remove the recipe from the state to update the UI
+                setRecipes(prevRecipes => prevRecipes.filter(recipe => recipe.id !== mealId));
+            }
+        }
+    };
+return(
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
             <div className="flex justify-between items-center">
                 <h2 className="text-2xl font-bold text-gray-800">My Recipes</h2>
@@ -585,7 +619,16 @@ const RecipesTab = ({ session, refreshData }: { session: Session | null, refresh
             {isLoading ? <div className="flex justify-center"><Loader2 className="animate-spin" /></div> : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {recipes.map(meal => (
-                        <RecipeCard key={meal.id} meal={meal} onSelectMeal={() => { /* Open edit modal? */}} />
+                        <RecipeCard 
+                            key={meal.id} 
+                            meal={meal}
+                            // --- PASS NEW PROPS ---
+                            isOwner={true}
+                            onSelectMeal={handleEditMeal} // Main card click will also edit
+                            onEditMeal={handleEditMeal}
+                            onDeleteMeal={handleDeleteMeal}
+                            onShareMeal={handleShareMeal}
+                        />
                     ))}
                 </div>
             )}
@@ -594,8 +637,20 @@ const RecipesTab = ({ session, refreshData }: { session: Session | null, refresh
                 <p className="text-gray-500 text-center py-8">You haven't created any recipes yet.</p>
             )}
 
-            <BulkRecipeUpload session={session} onUploadComplete={fetchRecipes} />
-            <CreateRecipeModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} session={session} onRecipeCreated={fetchRecipes} isCreator={true}/>
+            {/* --- ADD MODALS AT THE END --- */}
+            <CreateRecipeModal 
+              isOpen={isModalOpen} 
+              onClose={() => setIsModalOpen(false)} 
+              session={session} 
+              onRecipeCreated={fetchRecipes} 
+              isCreator={true}
+            />
+            
+            <SharePreviewModal
+                isOpen={isShareModalOpen}
+                onClose={() => setIsShareModalOpen(false)}
+                meal={mealToShare}
+            />
         </motion.div>
     );
 };
@@ -655,19 +710,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                     </div>
                 )}
            </div>
-           {/* Manual Import Section (from creatortest.tsx) */}
-             <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
-                <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
-                    Manual Import
-                </h3>
-                 <p className="text-gray-600 mb-4">
-                    Use this tool to import old posts or quickly analyze a single recipe.
-               </p>
-                 <Link href="/creator/import" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2">
-                    <ArrowRight size={20} /> Go to Import Tool
-                 </Link>
-            </div>
-
+        <MonetizationTab creator={creator} />
         </motion.div>
     );
 };
@@ -800,13 +843,13 @@ export default function CreatorPage() {
                         <div className="w-full mb-8 border-b border-gray-200">
                             <nav className="-mb-px flex space-x-6 overflow-x-auto" aria-label="Tabs">
                                 <button onClick={() => setActiveTab('feed')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'feed' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Synced Feed</button>
-                            <button onClick={() => setActiveTab('sync')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Sync Settings</button>
-                                <button onClick={() => setActiveTab('profile')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Profile</button>
                                 <button onClick={() => setActiveTab('cookbooks')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Cookbooks</button>
                                 <button onClick={() => setActiveTab('recipes')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Recipes</button>
+                            <button onClick={() => setActiveTab('sync')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Sync Settings</button>
+                                <button onClick={() => setActiveTab('profile')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Profile</button>
                             </nav>
                         </div>
-                        
+                                
                         {/* --- NEW --- Tab content rendering updated */}
                         {
                           (() => {

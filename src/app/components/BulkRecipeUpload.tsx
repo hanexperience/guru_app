@@ -17,7 +17,8 @@ interface RecipeCsvRow {
     price?: string;
 }
 
-export default function BulkRecipeUpload({ session, onUploadComplete }) {
+// Refactored to be a clean functional component for embedding
+export default function BulkRecipeUpload({ session, onUploadComplete, isModal = false }) {
     const [isLoading, setIsLoading] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -33,26 +34,72 @@ export default function BulkRecipeUpload({ session, onUploadComplete }) {
         const toastId = toast.loading('Processing CSV...');
 
         Papa.parse(file, {
+            // --- START FIX: Add parser configuration ---
             header: true,
             skipEmptyLines: true,
-            complete: async (results) => {
-                const recipesToSave: any[] = results.data.map((row: RecipeCsvRow) => ({
-                    name: row.name,
-                    cookingTime: row.cookingTime ? parseInt(row.cookingTime, 10) : null,
-                    servings: row.servings ? parseInt(row.servings, 10) : null,
-                    difficulty: row.difficulty?.toLowerCase() || 'easy',
-                    ingredients: row.ingredients ? JSON.parse(row.ingredients) : [],
-                    instructions: row.instructions ? JSON.parse(row.instructions) : [],
-                    isPremium: row.isPremium?.toLowerCase() === 'true',
-                    price: row.price ? parseFloat(row.price) : null,
-                }));
+            quoteChar: '"',      // Tell the parser that fields are wrapped in "
+            escapeChar: '\\',     // Tell the parser that " inside a field is escaped with \
+            // --- END FIX ---
 
-                if (recipesToSave.length === 0) {
-                    toast.error('No valid recipes found in the CSV.', { id: toastId });
+            complete: async (results) => {
+                const recipesToSave: any[] = [];
+                let hasError = false;
+
+                // Optional: Log what the parser gives you now. It should be clean.
+                console.log("Papa.parse results:", results.data);
+
+                results.data.forEach((row: RecipeCsvRow, index) => {
+                    let ingredientsData = [];
+                    let instructionsData = [];
+
+                    try {
+                        // --- START FIX: Remove all string cleaning ---
+                        // The parser (with the config above) now gives us a clean JSON string.
+                        // We can parse it directly.
+                        
+                        // 1. Ingredients parsing
+                        if (row.ingredients) {
+                            ingredientsData = JSON.parse(row.ingredients);
+                        }
+
+                        // 2. Instructions parsing
+                        if (row.instructions) {
+                            instructionsData = JSON.parse(row.instructions);
+                        }
+                        // --- END FIX ---
+                        
+                        recipesToSave.push({
+                            name: row.name,
+                            cookingTime: row.cookingTime ? parseInt(row.cookingTime, 10) : null,
+                            servings: row.servings ? parseInt(row.servings, 10) : null,
+                            difficulty: row.difficulty?.toLowerCase() || 'easy',
+                            ingredients: ingredientsData,
+                            instructions: instructionsData,
+                            isPremium: row.isPremium?.toLowerCase() === 'true',
+                            price: row.price ? parseFloat(row.price) : null,
+                        });
+                    } catch (e: any) {
+                        hasError = true;
+                        console.error(`Failed to parse row ${index + 1}:`, {
+                            originalIngredients: row.ingredients,
+                            originalInstructions: row.instructions,
+                            error: e.message
+                        });
+                        toast.error(`Error in Recipe #${index + 1} (${row.name}): Please check JSON format.`, { duration: 6000 });
+                    }
+                });
+
+                if (hasError && recipesToSave.length === 0) {
+                    toast.error('No valid recipes could be parsed from the CSV.', { id: toastId });
                     setIsLoading(false);
                     return;
                 }
-
+                
+                if (recipesToSave.length === 0) {
+                     toast.error('No valid recipes found in the CSV after parsing.', { id: toastId });
+                     setIsLoading(false);
+                     return;
+                }
                 try {
                     // Call the Supabase Edge Function to handle bulk save
                     const { error: functionError } = await supabase.functions.invoke('create-user-recipe', {
@@ -70,7 +117,9 @@ export default function BulkRecipeUpload({ session, onUploadComplete }) {
                     setIsLoading(false);
                 }
             },
-            error: (error) => {
+            // Fix error function signature
+            error: (error, file) => {
+                console.error("Papa.parse error:", error);
                 toast.error('Failed to parse CSV file.', { id: toastId });
                 setIsLoading(false);
             }
@@ -79,7 +128,8 @@ export default function BulkRecipeUpload({ session, onUploadComplete }) {
 
     const downloadCsvTemplate = () => {
         const template = "name,cookingTime,servings,difficulty,ingredients,instructions,isPremium,price\n";
-        const example = "Classic Pizza,60,4,medium,\"[{\\\"name\\\":\\\"Pizza Dough\\\",\\\"amount\\\":\\\"1 ball\\\"},{\\\"name\\\":\\\"Tomato Sauce\\\",\\\"amount\\\":\\\"1 cup\\\"}]\", \"[\\\"Preheat oven to 400F\\\", \\\"Top dough with sauce and cheese\\\"]\",true,9.99";
+        // This template is correct for our new parser config.
+        const example = "Classic Pizza,60,4,medium,\"[{\\\"name\\\":\\\"Pizza Dough\\\",\\\"amount\\\":\\\"1 ball\\\"},{\\\"name\\\":\\\"Tomato Sauce\\\",\\\"amount\\\":\\\"1 cup\\\"}]\",\"[\\\"Preheat oven to 400F\\\", \\\"Top dough with sauce and cheese\\\"]\",true,9.99";
         
         const blob = new Blob([template + example], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement("a");
@@ -94,8 +144,13 @@ export default function BulkRecipeUpload({ session, onUploadComplete }) {
         }
     };
 
+    // ... (rest of the component is unchanged)
+    const containerClasses = isModal 
+        ? "p-6 rounded-xl border border-dashed border-gray-300 flex flex-col items-center justify-center text-center space-y-4 bg-gray-50"
+        : "bg-white p-8 rounded-xl shadow-lg border border-gray-100 flex flex-col items-center justify-center text-center space-y-4";
+    
     return (
-        <div className="bg-white p-8 rounded-xl shadow-lg border border-gray-100 flex flex-col items-center justify-center text-center space-y-4">
+        <div className={containerClasses}>
             <input
                 type="file"
                 ref={fileInputRef}

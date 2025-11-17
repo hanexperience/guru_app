@@ -1,8 +1,6 @@
-// /app/components/RecipeViewer.tsx (NEW FILE)
-
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react'; // <-- 1. useMemo is added
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Flame, Timer, Clock, Users, UserCheck, ChefHat, Share2, ArrowLeft, Send, Loader2, BookOpen } from 'lucide-react';
+import { X, Check, Flame, Timer, Clock, Users, UserCheck, ChefHat, Share2, ArrowLeft, Send, Loader2, BookOpen, ShoppingCart } from 'lucide-react';
 import ImageUploadButton from '../nutrition_dashboard/ImageUploadButton';
 import toast from 'react-hot-toast';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
@@ -12,21 +10,39 @@ import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import Link from 'next/link';
+import Image from 'next/image'; 
+import { supabase } from '@/lib/supabaseClient'; 
+import { useCart } from "@/contexts/CartContext"; 
+import WoolLogo from "@/public/woolworths.svg"; 
+import ColesLogo from "@/public/coles.svg"; 
+import { API_URL } from '@/lib/config';
 
-// Interfaces (Expanded for full page context)
+// --- EXPANDED INTERFACES ---
 interface Author { id: string; user_id: string; user_nickname: string; avatar_url: string; }
+
+// --- THIS INTERFACE MUST BE FLEXIBLE ---
+// It now handles both old and new formats
+interface Ingredient {
+  name: string;
+  amount?: string; // Old format might not have this
+  woolworths_product_id?: number;
+  coles_product_id?: number;
+  woolworths_product_name?: string;
+  coles_product_name?: string;
+  woolworths_image_url?: string;
+  coles_image_url?: string;
+}
 interface Meal {
     id: string;
     name: string;
     image?: string;
-    ingredients: { name: string; amount?: string }[];
+    ingredients: Ingredient[]; // Use new Ingredient interface
     instructions: string[] | { step: number; instruction: string }[];
     cookingTime?: number;
     servings?: number;
     difficulty?: 'Easy' | 'Medium' | 'Hard';
     video?: string;
-    author?: Author; // Added author details
-    // Add other relevant fields (e.g., description, calories, protein)
+    author?: Author; 
     calories?: number;
     protein?: number;
 }
@@ -34,16 +50,17 @@ interface Meal {
 interface RecipeViewerProps {
     meal: Meal;
     session: any;
+    userId: string | null; 
     onMealImageUpdate: (mealId: string, newImageUrl: string) => void;
-    // New props for social/page context
-    isDedicatedPage?: boolean; // True if rendered on /recipe/[id]
-    onClose?: () => void; // Only required if rendered in a modal
+    isDedicatedPage?: boolean; 
+    onClose?: () => void; 
     relationshipStatus?: 'not_friends' | 'pending_them' | 'pending_me' | 'friends' | null;
     onRelationshipAction?: (action: 'request' | 'accept' | 'withdraw' | 'remove', author: Author) => void;
     isFollowLoading?: boolean;
 }
 
 const parseInstructions = (instructions: Meal['instructions']): string[] => {
+    // ... (This function is fine, no changes)
     if (Array.isArray(instructions)) {
         return instructions
             .map((step: any) => {
@@ -69,6 +86,7 @@ const parseInstructions = (instructions: Meal['instructions']): string[] => {
 export default function RecipeViewer({ 
     meal, 
     session, 
+    userId, 
     onMealImageUpdate, 
     isDedicatedPage = false, 
     onClose,
@@ -77,9 +95,12 @@ export default function RecipeViewer({
     isFollowLoading
 }: RecipeViewerProps) {
     
-    // NOTE: This component now relies on external data for relationship status 
-    // when used on the dedicated page. For modal use, these props may be omitted.
+    // --- NEW STATE ---
+    const { setSelectedItems, allProductsForCart, addDynamicProducts } = useCart(); 
+    const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
+    const [isStoreLoading, setIsStoreLoading] = useState(true);
 
+    // --- Existing State ---
     const [activeTab, setActiveTab] = useState('overview');
     const [currentStep, setCurrentStep] = useState(0);
     const [checkedIngredients, setCheckedIngredients] = useState(new Set<number>());
@@ -90,6 +111,49 @@ export default function RecipeViewer({
     const isMobileApp = useIsMobileApp();
     const instructions = parseInstructions(meal.instructions);
     const totalSteps = instructions.length;
+
+    // --- 2. THIS IS THE NEW LOGIC ---
+    // This checks if the recipe has product data (new format) or is just names (old format)
+    const isShoppable = useMemo(() => {
+        if (!meal.ingredients || meal.ingredients.length === 0) {
+            return false;
+        }
+        // Check the *first* ingredient for new-format keys.
+        // This assumes a recipe is either all-new or all-old.
+        const firstIngredient = meal.ingredients[0];
+        return !!(firstIngredient.woolworths_product_id || firstIngredient.coles_product_id || firstIngredient.woolworths_product_name);
+    }, [meal.ingredients]);
+    // --- END OF NEW LOGIC ---
+
+
+    // --- NEW EFFECT: Get user's default store ---
+    useEffect(() => {
+      // --- 3. ONLY FETCH PREFERENCES IF THE RECIPE IS SHOPPABLE ---
+      if (!userId || !isShoppable) {
+        setIsStoreLoading(false);
+        return;
+      }
+      
+      const fetchUserPreferences = async () => {
+        setIsStoreLoading(true);
+        const { data, error } = await supabase
+          .from('users')
+          .select('usual_shops')
+          .eq('user_id', userId)
+          .maybeSingle();
+        
+        if (data?.usual_shops && Array.isArray(data.usual_shops) && data.usual_shops.length > 0) {
+          const defaultShop = data.usual_shops[0].toLowerCase();
+          if (defaultShop === 'coles' || defaultShop === 'woolworths') {
+            setPreferredStore(defaultShop);
+          }
+        }
+        setIsStoreLoading(false);
+      };
+
+      fetchUserPreferences();
+    }, [userId, isShoppable]); // <-- Also depends on isShoppable
+
 
     useEffect(() => {
         let interval: NodeJS.Timeout;
@@ -187,6 +251,145 @@ export default function RecipeViewer({
         }
     };
     const prevStep = () => setCurrentStep(prev => Math.max(0, prev - 1));
+const handleAddSelectedToCart = async () => {
+      const selectedIndexes = Array.from(checkedIngredients);
+      
+      if (selectedIndexes.length === 0) {
+        toast.error("Please select some ingredients to add.");
+        return;
+      }
+
+      const toastId = toast.loading('Adding ingredients to cart...');
+      
+      const itemsToAdd: Record<number, { quantity: number; price: number }> = {};
+      let itemsMissingFromContext: number[] = [];
+      let itemsFound = 0;
+      let itemsNotFound = 0;
+
+      // 1. First pass: Check what we *already* have in the cart context
+      for (const index of selectedIndexes) {
+        const ing = meal.ingredients[index];
+        if (!ing) continue;
+
+        const targetProductId = preferredStore === 'woolworths' 
+          ? ing.woolworths_product_id 
+          : ing.coles_product_id;
+
+        const productData = allProductsForCart.find(p => p.id === targetProductId);
+
+        if (productData) {
+          itemsToAdd[productData.id] = { quantity: 1, price: productData.price };
+          itemsFound++;
+        } else {
+          // If not found, add its ID to a list to fetch
+          itemsMissingFromContext.push(targetProductId);
+        }
+      }
+
+      // 2. Second pass: Fetch any missing products
+      if (itemsMissingFromContext.length > 0) {
+        try {
+          const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}` };
+          const response = await fetch(`${API_URL}/get-products-by-ids`, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify({ product_ids: itemsMissingFromContext }),
+          });
+          
+          if (!response.ok) throw new Error('Failed to fetch product details.');
+
+          const newProducts: SearchResult[] = await response.json();
+
+          // Add these new products to the cart's "memory"
+          addDynamicProducts(newProducts.map(p => ({
+            id: p.db_id, // Use db_id as the primary key
+            db_id: p.db_id,
+            item_name: p.product_name,
+            price: p.price,
+            vendor: p.vendor as 'woolworths' | 'coles',
+            image_url: p.image_url,
+            woolworths_product_id: p.vendor === 'woolworths' ? p.id : undefined,
+            coles_product_id: p.vendor === 'coles' ? p.id : undefined,
+            prices: { woolworths: [], coles: [] },
+            category: p.category_path,
+          })));
+          
+          // Now add them to our `itemsToAdd` list
+          for (const product of newProducts) {
+            itemsToAdd[product.db_id] = { quantity: 1, price: product.price };
+            itemsFound++;
+          }
+
+        } catch (error: any) {
+          console.error("Failed to fetch missing products:", error);
+          itemsNotFound = itemsMissingFromContext.length;
+        }
+      }
+
+      // 3. Final step: Update the cart
+      if (itemsFound > 0) {
+        setSelectedItems(prevItems => ({
+          ...prevItems,
+          ...itemsToAdd
+        }));
+        
+        if (itemsNotFound > 0) {
+          toast.success(`${itemsFound} ingredients added! ${itemsNotFound} were unavailable.`, { id: toastId });
+        } else {
+          toast.success(`${itemsFound} ingredients added to cart!`, { id: toastId });
+        }
+        // Clear the checks
+        setCheckedIngredients(new Set());
+      } else {
+        toast.error('Could not find any of the selected ingredients.', { id: toastId });
+      }
+    };
+    // --- NEW FUNCTION: Add to Cart ---
+    const handleAddAllToCart = () => {
+      const toastId = toast.loading('Adding ingredients to cart...');
+      
+      const itemsToAdd: Record<number, { quantity: number; price: number }> = {};
+      let itemsFound = 0;
+      let itemsMissing = 0;
+      
+      for (const ing of meal.ingredients) {
+        const targetProductId = preferredStore === 'woolworths' 
+          ? ing.woolworths_product_id 
+          : ing.coles_product_id;
+
+        // Find the full product from the cart context
+        // NOTE: This relies on 'allProductsForCart' being populated,
+        // which your smart_groceries page already does. If products
+        // are missing, they may need to be "loaded" first.
+        const productData = allProductsForCart.find(p => p.id === targetProductId);
+
+        if (productData) {
+          // Assume quantity of 1 for each ingredient
+          itemsToAdd[productData.id] = { quantity: 1, price: productData.price };
+          itemsFound++;
+        } else {
+          itemsMissing++;
+          console.warn(`Product ID ${targetProductId} not found in allProductsForCart context.`);
+          // TODO: You could add logic here to fetch missing product details
+          // from the DB if `allProductsForCart` doesn't have it.
+        }
+      }
+
+      if (itemsFound > 0) {
+        setSelectedItems(prevItems => ({
+          ...prevItems,
+          ...itemsToAdd
+        }));
+        
+        if (itemsMissing > 0) {
+          toast.success(`${itemsFound} ingredients added! ${itemsMissing} were unavailable.`, { id: toastId });
+        } else {
+          toast.success('All ingredients added to cart!', { id: toastId });
+        }
+      } else {
+        toast.error('Could not find any of the ingredients.', { id: toastId });
+      }
+    };
 
     const renderFollowButton = () => {
         if (!meal.author) return null;
@@ -253,7 +456,7 @@ export default function RecipeViewer({
     };
 
 
-    const containerClasses = isDedicatedPage
+const containerClasses = isDedicatedPage
         ? "w-full max-w-5xl mx-auto pt-8"
         : "bg-white/95 backdrop-blur-md w-full max-w-2xl max-h-[90vh] rounded-3xl shadow-2xl overflow-hidden border border-white/50 flex flex-col";
     
@@ -336,7 +539,7 @@ export default function RecipeViewer({
                 )}
 
 
-                {/* Tab Navigation */}
+{/* Tab Navigation */}
                 <div className={`${isDedicatedPage ? 'py-4' : 'py-6'} border-b border-slate-100 flex-shrink-0`}>
                     <div className="flex gap-1 bg-slate-50 p-1 rounded-xl">
                     {['overview', 'ingredients', 'cooking'].map((tab) => (
@@ -404,13 +607,145 @@ export default function RecipeViewer({
                             <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => setActiveTab('ingredients')} className="px-8 py-4 bg-slate-800 text-white rounded-2xl font-light hover:bg-slate-700 transition-colors">Let's start cooking</motion.button>
                         </motion.div>
                     )}
-                    {activeTab === 'ingredients' && (
+
+                    {/* --- THIS IS THE UPDATED SECTION --- */}
+{activeTab === 'ingredients' && (
                         <motion.div key="ingredients" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col h-full py-8">
-                        <div className="mb-8"><h3 className="text-2xl font-light text-slate-800 mb-2">Ingredients</h3><p className="text-slate-500 text-sm">Check off items as you gather them</p></div>
-                        <div className="space-y-3 flex-1">{meal.ingredients.map((ing, index) => (<motion.div key={index} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.05 }} className={`flex items-center gap-4 p-4 rounded-xl border transition-all cursor-pointer ${checkedIngredients.has(index) ? 'bg-green-50 border-green-200' : 'bg-white/50 border-slate-200 hover:border-slate-300'}`} onClick={() => toggleIngredient(index)}><div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${checkedIngredients.has(index) ? 'bg-green-500 border-green-500' : 'border-slate-300'}`}>{checkedIngredients.has(index) && <Check size={12} className="text-white" />}</div><div className="flex-1 min-w-0"><span className={`block font-light ${checkedIngredients.has(index) ? 'text-green-700 line-through' : 'text-slate-800'}`}>{ing.name}</span>{ing.amount && <span className="text-sm text-slate-500">{ing.amount}</span>}</div></motion.div>))}</div>
-                        <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => setActiveTab('cooking')} className="w-full py-4 mt-8 bg-slate-800 text-white rounded-2xl font-light hover:bg-slate-700 transition-colors flex-shrink-0">Start cooking</motion.button>
+                          
+                          {/* --- START OF CONDITIONAL RENDER --- */}
+                          {isShoppable ? (
+                            <>
+                              {/* --- A. SHOPPABLE UI (New Format) --- */}
+                              
+                              {/* Store Selector */}
+                              <div className="mb-6">
+                                <h3 className="text-2xl font-light text-slate-800 mb-2">Ingredients</h3>
+                                <p className="text-slate-500 text-sm mb-3">Select your store to see products and add to cart.</p>
+                                
+                                {isStoreLoading ? (
+                                  <div className="h-12 bg-gray-100 rounded-lg animate-pulse"></div>
+                                ) : (
+                                  <div className="flex gap-1 bg-slate-50 p-1 rounded-xl">
+                                    <button
+                                      onClick={() => setPreferredStore('woolworths')}
+                                      className={`flex-1 flex items-center justify-center gap-2 ${isMobileApp ? 'py-2 px-2' : 'py-3 px-4'} rounded-lg text-sm font-medium transition-all ${preferredStore === 'woolworths' ? 'bg-white text-green-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                      <Image src={WoolLogo} alt="Woolworths" width={20} height={20} />
+                                      Woolworths
+                                    </button>
+                                    <button
+                                      onClick={() => setPreferredStore('coles')}
+                                      className={`flex-1 flex items-center justify-center gap-2 ${isMobileApp ? 'py-2 px-2' : 'py-3 px-4'} rounded-lg text-sm font-medium transition-all ${preferredStore === 'coles' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                      <Image src={ColesLogo} alt="Coles" width={20} height={20} />
+                                      Coles
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Ingredient List with Checkboxes */}
+                              <div className="space-y-3 flex-1">
+                                {meal.ingredients.map((ing, index) => {
+                                  // --- ROBUST FALLBACK LOGIC ---
+                                  const product = {
+                                    name: (preferredStore === 'woolworths' 
+                                      ? ing.woolworths_product_name 
+                                      : ing.coles_product_name) || ing.name, // Fallback to ing.name
+                                    image: (preferredStore === 'woolworths' 
+                                      ? ing.woolworths_image_url 
+                                      : ing.coles_image_url) || null
+                                  };
+                                  const displayImage = product.image || "https://placehold.co/50x50/cccccc/ffffff?text=?";
+                                  // --- END FALLBACK LOGIC ---
+
+                                  const isChecked = checkedIngredients.has(index);
+
+                                  return (
+                                    <motion.div 
+                                      key={index} 
+                                      initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.05 }}
+                                      className={`flex items-center gap-4 p-4 rounded-xl border transition-all cursor-pointer ${isChecked ? 'bg-green-50 border-green-200' : 'bg-white/50 border-slate-200 hover:border-slate-300'}`} 
+                                      onClick={() => toggleIngredient(index)}
+                                    >
+                                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${isChecked ? 'bg-green-500 border-green-500' : 'border-slate-300'}`}>
+                                        {isChecked && <Check size={12} className="text-white" />}
+                                      </div>
+                                      
+                                      <Image src={displayImage} alt={product.name} width={40} height={40} className="rounded object-contain bg-white" />
+                                      
+                                      <div className="flex-1 min-w-0">
+                                        <span className={`block font-light ${isChecked ? 'text-green-700 line-through' : 'text-slate-800'}`}>
+                                          {product.name}
+                                        </span>
+                                        <span className="text-sm text-slate-500">
+                                          {ing.amount || ''}
+                                        </span>
+                                      </div>
+                                    </motion.div>
+                                  );
+                                })}
+                              </div>
+                              
+                              {/* Add to Cart Button */}
+                              <motion.button 
+                                whileHover={{ scale: 1.02 }} 
+                                whileTap={{ scale: 0.98 }} 
+                                onClick={handleAddSelectedToCart}
+                                disabled={checkedIngredients.size === 0}
+                                className="w-full py-4 mt-8 bg-blue-600 text-white rounded-2xl font-semibold hover:bg-blue-700 transition-colors flex-shrink-0 flex items-center justify-center gap-2"
+                              >
+                                <ShoppingCart size={18} />
+                                Add {checkedIngredients.size > 0 ? `${checkedIngredients.size} Selected` : 'Selected'} to Cart
+                              </motion.button>
+                            </>
+                          ) : (
+                            <>
+                              {/* --- B. SIMPLE LIST UI (Old Format) --- */}
+
+                              <div className="mb-6">
+                                <h3 className="text-2xl font-light text-slate-800 mb-2">Ingredients</h3>
+                                <p className="text-slate-500 text-sm mb-3">A simple checklist for your recipe.</p>
+                              </div>
+                              
+                              <div className="space-y-3 flex-1">
+                                {meal.ingredients.map((ing, index) => (
+                                  <motion.div 
+                                    key={index} 
+                                    initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.05 }}
+                                    className="flex items-center gap-4 p-4 rounded-xl bg-white/50 border-slate-200"
+                                  >
+                                    {/* Simple circle, no checkbox */}
+                                    <div className="w-5 h-5 rounded-full border-2 border-slate-300 flex-shrink-0"></div>
+                                    
+                                    <div className="flex-1 min-w-0">
+                                      <span className="block font-light text-slate-800">
+                                        {ing.name}
+                                      </span>
+                                      <span className="text-sm text-slate-500">
+                                        {ing.amount || ''} {/* Show amount if it exists */}
+                                      </span>
+                                    </div>
+                                  </motion.div>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                          {/* --- END OF CONDITIONAL RENDER --- */}
+
+                          {/* "Start Cooking" button is universal */}
+                          <motion.button 
+                            whileHover={{ scale: 1.02 }} 
+                            whileTap={{ scale: 0.98 }} 
+                            onClick={() => setActiveTab('cooking')} 
+                            className="w-full py-3 mt-3 bg-slate-800 text-white rounded-2xl font-light hover:bg-slate-700 transition-colors flex-shrink-0"
+                          >
+                            Start cooking
+                          </motion.button>
                         </motion.div>
                     )}
+                    {/* --- END OF REVISED SECTION --- */}
+
                     {activeTab === 'cooking' && (
                         <motion.div key="cooking" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col h-full py-8">
                         <div className="flex-1 flex flex-col"><div className="text-center mb-8"><div className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 rounded-full text-sm text-slate-600 mb-6">Step {currentStep + 1} of {totalSteps}</div><motion.div key={currentStep} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto"><p className="text-xl font-light text-slate-800 leading-relaxed px-2">{instructions[currentStep]}</p></motion.div></div><div className="text-center mb-8">{cookingTimer > 0 ? (<div className="inline-flex items-center gap-3 px-6 py-3 bg-orange-50 border border-orange-200 rounded-2xl"><Timer size={18} className="text-orange-600" /><span className="text-xl font-light text-orange-700">{formatTime(cookingTimer)}</span><button onClick={() => { setIsTimerRunning(false); setCookingTimer(0); }} className="text-orange-600 hover:text-orange-700"><X size={16} /></button></div>) : (<div className="flex justify-center gap-3 flex-wrap">{[5, 10, 15, 20].map((minutes) => (<button key={minutes} onClick={() => startTimer(minutes)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-sm transition-colors">{minutes} min</button>))}</div>)}</div></div>
