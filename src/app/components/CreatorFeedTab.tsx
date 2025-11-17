@@ -15,7 +15,7 @@ export const CreatorFeedTab = ({ userId }) => {
   const [error, setError] = useState<string | null>(null);
   const [isTokenMissing, setIsTokenMissing] = useState(false);
   const [selectedPost, setSelectedPost] = useState<any>(null);
-  
+  const [isSyncing, setIsSyncing] = useState(false);
   const { supabase } = useSupabase();
   const router = useRouter();
 
@@ -50,6 +50,32 @@ export const CreatorFeedTab = ({ userId }) => {
 
     loadMedia();
   }, [userId, supabase, router]); // Added router to dependencies
+
+
+const handleManualSync = async () => {
+    if (!supabase) return;
+    setIsSyncing(true);
+    toast.loading("Starting manual sync...", { id: 'manualSync' });
+
+    try {
+        // Call the new dedicated manual sync function
+        const { data, error } = await supabase.functions.invoke(
+          'manual-instagram-sync'
+        );
+
+        if (error) throw error;
+        
+        // After sync, re-fetch the raw media feed to show the user the latest status
+        await loadMedia(); 
+
+        toast.success("Sync complete! Recipes created in the background.", { id: 'manualSync' });
+        
+    } catch (e: any) {
+        toast.error(`Sync Failed: ${e.message || "Could not connect to sync service."}`, { id: 'manualSync' });
+    } finally {
+        setIsSyncing(false);
+    }
+  };
 
   if (loading) {
     return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-500" size={32} /></div>;
@@ -90,6 +116,14 @@ export const CreatorFeedTab = ({ userId }) => {
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-gray-800 dark:text-white">My Synced Feed</h2>
+      <button 
+          onClick={handleManualSync}
+          disabled={loading || isSyncing || isTokenMissing}
+          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+        >
+          {isSyncing ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} 
+          {isSyncing ? 'Syncing...' : 'Sync New Posts'}
+        </button>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {media.map((post) => (
           <div key={post.id} className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-md overflow-hidden flex flex-col">
