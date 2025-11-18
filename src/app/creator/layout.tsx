@@ -16,6 +16,7 @@ export default function CreatorLayout({
 }: {
   children: React.ReactNode
 }) {
+
   // Use the session from the hook, not the one from context yet
   const { session, isLoading: sessionLoading } = useSupabase();
   const { 
@@ -59,18 +60,19 @@ export default function CreatorLayout({
     );
   }
 
-  return (
+  
+return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"} min-h-screen`}>
       <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
       <div className="flex h-screen pt-12">
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userNickname} onboardingComplete={onboardingComplete} stats={{}} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
         </div>
-        <main className="flex-1 overflow-y-auto p-6 lg:p-10">
-          {/* The max-w-7xl was in your cookbook layout, 
-            but the creator page itself has it. Removing from here 
-            to avoid double-width constraints. The page itself will handle it.
-          */}
+        {/* FIX: Added pb-28 (padding-bottom) here.
+          This adds space at the bottom of the scrollable area, 
+          preventing content from hiding under your fixed bottom nav bar.
+        */}
+        <main className="flex-1 overflow-y-auto p-6 lg:p-10 pb-28">
           {children}
         </main>
       </div>

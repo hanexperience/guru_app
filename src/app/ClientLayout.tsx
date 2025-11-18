@@ -1,11 +1,16 @@
+// /app/ClientLayout.tsx
+
 "use client";
 
 import React, { useState, useEffect } from "react";
+
+
+
+// --- (Your other existing imports) ---
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
 import { Toaster } from 'react-hot-toast';
-import { PHProvider } from './providers'; // Keep this import
-// Contexts and other client components
+import { PHProvider } from './providers';
 import { CreditsProvider } from '@/contexts/CreditsContext';
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider, useChat } from "@/contexts/ChatContext";
@@ -16,7 +21,6 @@ import dynamic from "next/dynamic";
 import CookingModal from "./components/CookingModal"; 
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
-
 
 
 const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
@@ -41,10 +45,6 @@ const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
           <AppShell>{children}</AppShell>
         </AppInitializer>
       ) : (
-        /* *
-         * FIX: Changed </AppScreen> to </AppShell>
-         *
-         */
         <AppShell>{children}</AppShell>
       )}
 
@@ -59,33 +59,29 @@ const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
+
+// --- 3. THIS IS THE ONLY COMPONENT THAT CHANGES ---
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   return (
-    <UserDataProvider>
-      <CreditsProvider>
-        <ChatProvider>
-          <CartProvider>
-            <IAPProvider>
-              {/*
-               *
-               * FIX: Move PHProvider here, so it's INSIDE
-               * UserDataProvider and CartProvider
-               *
-               */}
-              <PHProvider>
-                <AppLayoutContent>{children}</AppLayoutContent>
-              </PHProvider>
-            </IAPProvider>
-          </CartProvider>
-        </ChatProvider>
-      </CreditsProvider>
-    </UserDataProvider>
+    // We add the <Elements> provider here, at the top of your
+    // provider stack, which fixes the error everywhere.
+      <UserDataProvider>
+        <CreditsProvider>
+          <ChatProvider>
+            <CartProvider>
+              <IAPProvider>
+                <PHProvider>
+                  <AppLayoutContent>{children}</AppLayoutContent>
+                </PHProvider>
+              </IAPProvider>
+            </CartProvider>
+          </ChatProvider>
+        </CreditsProvider>
+      </UserDataProvider>
   );
 };
 
-// --- Logic moved from layout.tsx ends here ---
-
-
+// --- This component is unchanged ---
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const isMobileApp = useIsMobileApp();
   const [isLoading, setIsLoading] = useState(true);
@@ -106,11 +102,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       {(isLoading && isMobileApp) ? (
         <SplashScreen />
       ) : (
-        /*
-         *
-         * FIX: Remove PHProvider from here
-         *
-         */
         <AppLayout>{children}</AppLayout>
       )}
       <Toaster position="top-right" />

@@ -3,16 +3,14 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, FormEvent } from 'react';
-import { useSupabase } from '@/app/supabase-provider'; // USE THIS
+import { useSupabase } from '@/app/supabase-provider'; 
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from "framer-motion";
 import { AuthError, SupabaseClient, Session } from '@supabase/supabase-js';
-import { useRouter, useSearchParams } from 'next/navigation'; // Make sure useRouter is imported
-// --- NEW --- Import Instagram icon
-import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2, LogIn, Instagram } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation'; 
+import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2, LogIn, Instagram, Rss, Settings2, User } from 'lucide-react';
 import Link from 'next/link';
 
-// --- Imports from your login/signup components ---
 import { useIsMobileApp } from '@/hooks/useIsMobileApp';
 import { Browser } from '@capacitor/browser'; 
 
@@ -40,7 +38,8 @@ interface CreatorProfile {
   bio?: string;
   instagram_handle?: string;
   payouts_enabled?: boolean; 
-  instagram_connected?: boolean; // --- NEW --- Added from creatortest.tsx
+  instagram_connected?: boolean;
+  referral_code?: string | null;
 }
 interface CookbookType { id: string; name: string; is_published: boolean; created_at: string; recipe_count?: number; }
 interface Meal { id: string; name: string; image?: string; }
@@ -382,9 +381,15 @@ const PendingApproval = ({ supabase }: { supabase: SupabaseClient | null }) => (
 // =========================================================================
 
 
-const MonetizationTab = ({ creator }: { creator: CreatorProfile }) => {
+const MonetizationTab = ({ creator, checkUserAndCreatorStatus }: { 
+    creator: CreatorProfile, 
+    checkUserAndCreatorStatus: () => void // <-- 1. PASS DOWN THE REFRESH FUNCTION
+}) => {
     const { supabase } = useSupabase(); // Use hook
     const [isConnecting, setIsConnecting] = useState(false);
+    
+    // --- 2. ADD A NEW LOADING STATE FOR THE CHECK ---
+    const [isCheckingStatus, setIsCheckingStatus] = useState(false);
     
     const handleConnectStripe = async () => {
         setIsConnecting(true);
@@ -405,6 +410,34 @@ const MonetizationTab = ({ creator }: { creator: CreatorProfile }) => {
         }
     };
 
+const handleCheckStatus = async () => {
+        setIsCheckingStatus(true);
+        if (!supabase) return;
+        
+        try {
+
+            const { data, error } = await supabase.functions.invoke(
+              'check-stripe-account-status'
+            );
+            
+            if (error) throw error;
+            
+            if (data.status === 'enabled') {
+                toast.success("Account verified! Payouts are now active.");
+        
+                checkUserAndCreatorStatus(); 
+            } else {
+                toast("Still pending...", { icon: "⏳" });
+          
+            }
+
+        } catch (error: any) {
+            toast.error(error.message || "Could not check status.");
+        } finally {
+            setIsCheckingStatus(false);
+        }
+    };
+
     return (
         <motion.div 
             initial={{ opacity: 0, x: -20 }}
@@ -420,12 +453,13 @@ const MonetizationTab = ({ creator }: { creator: CreatorProfile }) => {
                         <p>Your Stripe account is connected and ready to receive payments.</p>
                     </div>
                 </div>
-            ) : (
+                    ) : (
+                // --- THIS IS THE "PENDING" STATE (Modified) ---
                 <div className="space-y-3">
                     <p className="text-gray-600">
                         {creator.payout_account_id 
                             ? "Your Stripe account is almost ready. Complete the onboarding process to activate payouts."
-                            : "Connect with Stripe to start earning from your premium recipes."
+                            : "Connect with Stripe to start earning from subscriptions and premium recipes."
                         }
                     </p>
                     <button 
@@ -433,8 +467,25 @@ const MonetizationTab = ({ creator }: { creator: CreatorProfile }) => {
                         disabled={isConnecting}
                         className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
                     >
-                        {creator.payout_account_id ? 'Continue Stripe Onboarding' : 'Connect with Stripe'}
+                        {isConnecting ? <Loader2 className="animate-spin" /> : 
+                          (creator.payout_account_id ? 'Continue Stripe Onboarding' : 'Connect with Stripe')
+                        }
                     </button>
+                    
+                    {/* --- 4. ADD THE NEW BUTTON --- */}
+                    {/* Only show this button if they are in the "stuck" state */}
+                    {creator.payout_account_id && (
+                        <button
+                            onClick={handleCheckStatus}
+                            disabled={isCheckingStatus}
+                            className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                            {isCheckingStatus ? <Loader2 className="animate-spin" /> : 
+                              'Check Account Status'
+                            }
+                        </button>
+                    )}
+                    
                     <p className="text-xs text-gray-500 mt-2">
                         We use Stripe Connect for secure and reliable payment processing.
                     </p>
@@ -443,7 +494,6 @@ const MonetizationTab = ({ creator }: { creator: CreatorProfile }) => {
         </motion.div>
     );
 };
-
 // --- ProfileTab (from page.tsx) ---
 const ProfileTab = ({ creator }: { creator: CreatorProfile }) => {
     return (
@@ -534,26 +584,36 @@ const CookbooksTab = () => {
                 </div>
             )}
 
-            <AnimatePresence>
-                {isModalOpen && (
-                    <motion.div className="fixed inset-0 bg-black/50 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsModalOpen(false)}></motion.div>
-                )}
-                {isModalOpen && (
-                    <motion.div initial={{y: 50, opacity: 0}} animate={{y: 0, opacity: 1}} exit={{y: 50, opacity: 0}}
-                    className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white p-6 rounded-lg shadow-xl z-50 w-full max-w-md">
-                        <h3 className="font-bold text-lg mb-2">Create New Cookbook</h3>
-                        <form onSubmit={handleCreateCookbook} className="flex gap-2">
-                           <input type="text" value={newCookbookName} onChange={(e) => setNewCookbookName(e.target.value)} placeholder="My Awesome Cookbook..." className="flex-grow rounded-md border-gray-300" />
-                           <button type="submit" disabled={isSaving || !newCookbookName} className="bg-emerald-600 text-white py-2 px-4 rounded-lg font-semibold disabled:opacity-50">
-                               {isSaving ? <Loader2 className="animate-spin" /> : "Create"}
-                           </button>
-                        </form>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </motion.div>
-    );
-};
+                <AnimatePresence>
+                    {isModalOpen && (
+                        <motion.div 
+                            className="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4" 
+                            initial={{ opacity: 0 }} 
+                            animate={{ opacity: 1 }} 
+                            exit={{ opacity: 0 }} 
+                            onClick={() => setIsModalOpen(false)}
+                        >
+                            <motion.div 
+                                initial={{y: 50, opacity: 0}} 
+                                animate={{y: 0, opacity: 1}} 
+                                exit={{y: 50, opacity: 0}}
+                                onClick={(e) => e.stopPropagation()} // Prevents click from closing modal
+                                className="bg-white p-6 rounded-lg shadow-xl z-50 w-full max-w-md"
+                            >
+                                <h3 className="font-bold text-lg mb-2">Create New Cookbook</h3>
+                                <form onSubmit={handleCreateCookbook} className="flex gap-2">
+                                <input type="text" value={newCookbookName} onChange={(e) => setNewCookbookName(e.target.value)} placeholder="My Awesome Cookbook..." className="flex-grow rounded-md border-gray-300" />
+                                <button type="submit" disabled={isSaving || !newCookbookName} className="bg-emerald-600 text-white py-2 px-4 rounded-lg font-semibold disabled:opacity-50">
+                                    {isSaving ? <Loader2 className="animate-spin" /> : "Create"}
+                                </button>
+                                </form>
+                            </motion.div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </motion.div>
+        );
+    };
 
 // --- RecipesTab (from page.tsx) ---
 const RecipesTab = ({ session, refreshData }: { session: Session | null, refreshData: () => void }) => {
@@ -655,7 +715,6 @@ return(
     );
 };
 
-// --- NEW --- SyncTab (from creatortest.tsx) ---
 const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfile, checkUserAndCreatorStatus: () => void }) => {
     const [isConnecting, setIsConnecting] = useState(false); 
     
@@ -710,25 +769,28 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                     </div>
                 )}
            </div>
-        <MonetizationTab creator={creator} />
+        <MonetizationTab 
+              creator={creator} 
+              checkUserAndCreatorStatus={checkUserAndCreatorStatus} 
+           />
         </motion.div>
     );
 };
-// --- END NEW SyncTab Component ---
 
 
-// =========================================================================
-// MAIN PAGE COMPONENT (The new, combined version)
-// =========================================================================
 export default function CreatorPage() {
     const { supabase } = useSupabase();
     const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [session, setSession] = useState<Session | null>(null);
     // --- NEW --- Default to 'feed'
-    const [activeTab, setActiveTab] = useState('feed');
+    const router = useRouter();
+    const searchParams = useSearchParams();
 
-    // This function is the robust one from our working page.tsx
+    const [activeTab, setActiveTab] = useState(() => {
+        return searchParams.get('tab') || 'recipes';
+    });
+
     const checkUserAndCreatorStatus = useCallback(async () => {
         setIsLoading(true);
         if (!supabase) {
@@ -747,7 +809,6 @@ export default function CreatorPage() {
 
         setSession(currentSession);
         
-        // This select('*') will automatically get 'instagram_connected'
         const { data, error } = await supabase
             .from('creators')
             .select('*') 
@@ -761,7 +822,6 @@ export default function CreatorPage() {
         } else if (data) {
             setCreatorProfile(data);
         } else {
-            // No creator profile exists, create the initial one
             try {
                 const { data: newProfile, error: insertError } = await supabase
                     .from('creators')
@@ -772,7 +832,6 @@ export default function CreatorPage() {
                         public_name: '',
                         bio: '',
                         instagram_handle: ''
-                        // instagram_connected will default to false in the DB
                     })
                     .select()
                     .single();
@@ -794,7 +853,13 @@ export default function CreatorPage() {
     useEffect(() => { 
         checkUserAndCreatorStatus(); 
     }, [checkUserAndCreatorStatus]);
-    
+ 
+    const handleTabChange = (tabName: string) => {
+      setActiveTab(tabName);
+      // Use 'replace' so it doesn't flood the browser history
+      router.replace(`/creator?tab=${tabName}`, { scroll: false });
+    };
+
     const renderContent = () => {
         if (isLoading) {
             return (
@@ -820,8 +885,7 @@ export default function CreatorPage() {
             );
         }
 
-        // This is our robust auth flow
-        switch(creatorProfile.application_status) {
+switch(creatorProfile.application_status) {
             case 'pending_profile':
                 return <CreatorProfileSetup profile={creatorProfile} onProfileComplete={checkUserAndCreatorStatus} />;
             case 'pending_approval':
@@ -837,20 +901,104 @@ export default function CreatorPage() {
                             <p className="text-lg text-gray-600 mt-2">
                                 Manage your recipes, cookbooks, and earnings.
                             </p>
+                            
+                                {/* --- ADD THIS NEW SECTION HERE --- */}
+                                    {creatorProfile.referral_code && (
+                                    <div className="mt-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                                        <h4 className="text-sm font-semibold text-purple-700">
+                                        Your Referral Code Link
+                                        </h4>
+
+                                        <div className="mt-1 p-2 bg-white rounded-md border border-purple-300 overflow-x-auto">
+                                        <code className="text-sm font-medium text-purple-900 whitespace-nowrap">
+                                            http://enjoycovered.com/auth/signup?ref=${creatorProfile.referral_code}
+                                        </code>
+                                        </div>
+
+                                        <p className="mt-2 text-xs text-purple-600">
+                                        Share this link! You'll receive **20% of their monthly subscription fee** for every user who signs up.
+                                        </p>
+                                    </div>
+                                    )}
+                            {/* --- END NEW SECTION --- */}
                         </motion.div>
                         
-                        {/* --- NEW --- Tab navigation updated */}
-                        <div className="w-full mb-8 border-b border-gray-200">
-                            <nav className="-mb-px flex space-x-6 overflow-x-auto" aria-label="Tabs">
-                                <button onClick={() => setActiveTab('feed')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'feed' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Synced Feed</button>
-                                <button onClick={() => setActiveTab('cookbooks')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Cookbooks</button>
-                                <button onClick={() => setActiveTab('recipes')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>My Recipes</button>
-                            <button onClick={() => setActiveTab('sync')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Sync Settings</button>
-                                <button onClick={() => setActiveTab('profile')} className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm ${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>Profile</button>
-                            </nav>
+                        <div className="w-full mb-6">
+                            <div className="grid grid-cols-3 gap-3 lg:flex lg:justify-around lg:gap-0 lg:border-b lg:border-gray-200 lg:-mb-px">
+                                
+                                {/* 1. My Recipes */}
+                                <button 
+                                    onClick={() => handleTabChange('recipes')} 
+                                    className={`
+                                      ${activeTab === 'recipes' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
+                                      flex flex-col items-center justify-center p-3 rounded-lg border 
+                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
+                                      lg:${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
+                                    `}
+                                >
+                                    <ChefHat size={20} className="lg:hidden" />
+                                    <span className="text-sm font-medium mt-1 whitespace-nowrap">My Recipes</span>
+                                </button>
+                                
+                                {/* 2. My Cookbooks */}
+                                <button 
+                                    onClick={() => handleTabChange('cookbooks')} 
+                                    className={`
+                                      ${activeTab === 'cookbooks' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
+                                      flex flex-col items-center justify-center p-3 rounded-lg border 
+                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
+                                      lg:${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
+                                    `}
+                                >
+                                    <Book size={20} className="lg:hidden" />
+                                    <span className="text-sm font-medium mt-1 whitespace-nowrap">My Cookbooks</span>
+                                </button>
+
+                                {/* 3. My Synced Feed */}
+                                <button 
+                                    onClick={() => handleTabChange('feed')} 
+                                    className={`
+                                      ${activeTab === 'feed' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
+                                      flex flex-col items-center justify-center p-3 rounded-lg border 
+                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
+                                      lg:${activeTab === 'feed' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
+                                    `}
+                                >
+                                    <Rss size={20} className="lg:hidden" />
+                                    <span className="text-sm font-medium mt-1 whitespace-nowrap">My Synced Feed</span>
+                                </button>
+
+                                {/* 4. Sync Settings */}
+                                <button 
+                                    onClick={() => handleTabChange('sync')} 
+                                    className={`
+                                      ${activeTab === 'sync' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
+                                      flex flex-col items-center justify-center p-3 rounded-lg border 
+                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
+                                      lg:${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
+                                    `}
+                                >
+                                    <Settings2 size={20} className="lg:hidden" />
+                                    <span className="text-sm font-medium mt-1 whitespace-nowrap">Sync Settings</span>
+                                </button>
+
+                                {/* 5. Profile */}
+                                <button 
+                                    onClick={() => handleTabChange('profile')} 
+                                    className={`
+                                      ${activeTab === 'profile' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
+                                      flex flex-col items-center justify-center p-3 rounded-lg border 
+                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
+                                      lg:${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
+                                    `}
+                                >
+                                    <User size={20} className="lg:hidden" />
+                                    <span className="text-sm font-medium mt-1 whitespace-nowrap">Profile</span>
+                                </button>
+                            </div>
                         </div>
                                 
-                        {/* --- NEW --- Tab content rendering updated */}
+                        {/* --- Tab content rendering (no change needed here) --- */}
                         {
                           (() => {
                             switch(activeTab) {
@@ -865,20 +1013,19 @@ export default function CreatorPage() {
                               case 'recipes':
                                 return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
                               default:
-                                return <CreatorFeedTab userId={session.user.id} />;
+                                // FIX: Default to recipes to match our default state
+                                return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
                             }
                           })()
                         }
                     </div>
                 );
-            case 'rejected':
                 return <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border w-full max-w-2xl text-center">Your application was not approved.</div>;
             default:
                 return <div>An unknown error occurred.</div>;
         }
     };
     
-    // This return works with our layout.tsx file
     return (
         <>
            {renderContent()}

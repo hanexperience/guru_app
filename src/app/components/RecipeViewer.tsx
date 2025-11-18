@@ -56,6 +56,7 @@ interface RecipeViewerProps {
     relationshipStatus?: 'not_friends' | 'pending_them' | 'pending_me' | 'friends' | null;
     onRelationshipAction?: (action: 'request' | 'accept' | 'withdraw' | 'remove', author: Author) => void;
     isFollowLoading?: boolean;
+    cookbookId?: string | null;
 }
 
 // --- PARSE FUNCTION (Unchanged) ---
@@ -91,7 +92,8 @@ export default function RecipeViewer({
     onClose,
     relationshipStatus,
     onRelationshipAction,
-    isFollowLoading
+    isFollowLoading,
+    cookbookId
 }: RecipeViewerProps) {
     
     // --- STATE FOR SHOPPING/INGREDIENTS ---
@@ -356,7 +358,17 @@ export default function RecipeViewer({
                     {/* Back Button */}
                     <motion.button 
                         whileTap={{ scale: 0.95 }}
-                        onClick={() => window.history.back()} 
+                        onClick={() => {
+                        // This is the new "smart" back button logic
+                        if (cookbookId) {
+                            // If we know which cookbook we came from,
+                            // navigate there directly to rebuild the state.
+                            router.push(`/cookbook?view=cookbookDetail&id=${cookbookId}`);
+                        } else {
+                            // Otherwise, just go back one page.
+                            router.back();
+                        }
+                        }} 
                         className="flex items-center gap-2 text-gray-500 hover:text-gray-800 mb-6"
                     >
                         <ArrowLeft size={16} /> Back to Cookbook

@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import Cookbook from '../components/Cookbook';
 import UserProfileModal from '../components/UserProfileModal';
 import CookingModal from '../components/CookingModal';
+import CookbookPaymentModal from '@/app/components/CookbookPaymentModal';
 import SharePreviewModal from '../components/sharePreviewModal';
 import { useUserData } from "@/contexts/UserDataContext";
 import CustomLoader from '../components/CustomLoader';
@@ -14,7 +15,12 @@ import { Session } from '@supabase/supabase-js';
 import { useRouter, usePathname } from "next/navigation"; 
 import moment from "moment";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
+import { Elements } from '@stripe/react-stripe-js';
+import { loadStripe } from '@stripe/stripe-js';
 
+const stripePromise = loadStripe(
+  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
+);
 // Tour steps
 const cookbookTourSteps: TourStep[] = [
   { emoji: "👋", title: "Share!", description: "This is your central hub for all recipes, personal and social." },
@@ -47,7 +53,10 @@ export default function CookbookPage() {
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [followingList, setFollowingList] = useState<string[]>([]);
   const [mealRatings, setMealRatings] = useState<Record<string, 'liked' | 'disliked'>>({});
-  
+  const [isPurchasing, setIsPurchasing] = useState(false);
+  const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null);
+  const [cookbookToBuy, setCookbookToBuy] = useState<any | null>(null);
+
   // --- SESSIONSTORAGE STATE FOR NAVIGATION ---
   const [activeView, setActiveView] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -80,7 +89,6 @@ export default function CookbookPage() {
   const [isCookbookDetailLoading, setIsCookbookDetailLoading] = useState(false);
   const [userBigIntId, setUserBigIntId] = useState<number | null>(null);
   const [purchasedCookbookIds, setPurchasedCookbookIds] = useState<string[]>([]);
-  const [isPurchasing, setIsPurchasing] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [mealToShare, setMealToShare] = useState<Meal | null>(null);
@@ -139,7 +147,7 @@ const fetchAllCookbookData = useCallback(async () => {
         supabase.rpc('get_foodie_recipes'),
         supabase.rpc('get_my_foodies'),
         supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId),
-        supabase.from('cookbook_purchases').select('cookbook_id').eq('user_id', bigIntId),
+        supabase.from('cookbook_purchases').select('cookbook_id').eq('user_id', userId),
         supabase.from('creators').select('id').eq('user_id', userId).eq('is_verified', true).single(),
         supabase.rpc('get_pending_foodie_requests'),
         supabase.rpc('get_my_saved_cookbooks'),
@@ -308,22 +316,40 @@ const fetchAllCookbookData = useCallback(async () => {
       setSelectedCookbookRecipes([]);
   };
 
-  const handlePurchase = async (cookbookId: string, cookbookName: string) => {
-    if (!session) return toast.error("You must be logged in to make a purchase.");
-    setIsPurchasing(true);
-    const toastId = toast.loading(`Proceeding to checkout...`);
+
+  
+const handlePurchase = async (cookbookId: string, cookbookName: string) => {
+    setIsPurchasing(true); // This will show the loader on the "Unlock" button
+    setCookbookToBuy({ id: cookbookId, name: cookbookName });
+
     try {
-      const { data, error } = await supabase.functions.invoke('create-cookbook', { body: { cookbook_id: cookbookId } });
+      const { data, error } = await supabase.functions.invoke(
+        'create-cookbook-payment-intent',
+        {
+          body: { cookbook_id: cookbookId },
+        }
+      );
+
       if (error) throw error;
-      if (data.url) { window.location.href = data.url; } 
-      else { throw new Error("Could not retrieve checkout session."); }
-    } catch (error) {
-      toast.error(error.message || "Could not start checkout.", { id: toastId });
+
+      setPaymentClientSecret(data.clientSecret);
+      // The modal will open automatically because clientSecret is set
+
+    } catch (error: any) {
+      console.error("Error creating payment intent:", error);
+      toast.error(error.message || "Could not start purchase. Please try again.");
+      setCookbookToBuy(null); // Clear on error
     } finally {
-      setIsPurchasing(false);
+      setIsPurchasing(false); // Hide loader on button
     }
   };
-  
+
+  // --- NEW FUNCTION FOR AFTER PAYMENT ---
+  const handlePaymentSuccess = () => {
+    // Payment was successful, refresh the data to show the new cookbook
+    fetchData();
+  };
+
   const handleRateMeal = async (mealId: string, mealName: string, newRating: 'liked' | 'disliked' | null) => {
     if (!userId) {
         toast.error("You must be logged in to rate meals.");
@@ -567,8 +593,12 @@ const fetchAllCookbookData = useCallback(async () => {
     );
   }
 
-  return (
-    <div className={`${theme === "dark" ? "bg-gray-900" : "bg-gray-50"} min-h-screen`}>
+  const stripeOptions = {
+    clientSecret: paymentClientSecret || undefined,
+    appearance: { theme: 'stripe' as const },
+  };
+return (
+    <>
       <GuidedTour
         steps={cookbookTourSteps}
         isOpen={showCookbookTour}
@@ -589,12 +619,7 @@ const fetchAllCookbookData = useCallback(async () => {
                 pendingRequests={pendingRequests}
                 session={session}
                 activeView={activeView}
-                
-                // --- THIS IS THE FIX ---
-                // We pass the wrapper function `handleSetView`
                 setActiveView={handleSetView}
-                // --- END FIX ---
-                
                 selectedCookbook={selectedCookbook}
                 selectedCookbookRecipes={selectedCookbookRecipes}
                 isCookbookDetailLoading={isCookbookDetailLoading}
@@ -626,10 +651,8 @@ const fetchAllCookbookData = useCallback(async () => {
                 viewingAuthor={viewingAuthor}
                 handleBackToPreviousView={handleBackToPreviousView}
                 onDeleteRecipe={handleDeleteRecipe}
-                
-                // --- ADDED THIS PROP ---
                 featuredCreators={featuredCreators}
-            />
+              />
           )}
         </Suspense> 
       </main>
@@ -638,7 +661,7 @@ const fetchAllCookbookData = useCallback(async () => {
         isOpen={isCookingModalOpen} 
         meal={selectedMeal} 
         onClose={handleCloseCookingModal} 
-        session={session}   
+        session={session}   
         onMealImageUpdate={(mealId, newImageUrl) => handleCookbookMealImageUpdate(mealId, newImageUrl, session)} 
       />
       <SharePreviewModal
@@ -658,6 +681,41 @@ const fetchAllCookbookData = useCallback(async () => {
         onRelationshipAction={(action) => handleRelationshipAction(action, selectedUser)}
         isFollowLoading={isAuthorDetailsLoading || isFollowLoading} 
       />
-    </div>
+
+      {/* --- THIS IS THE CORRECTED PAYMENT MODAL LOGIC --- */}
+      {paymentClientSecret && (
+        <Elements options={stripeOptions} stripe={stripePromise}>
+          <CookbookPaymentModal
+            isOpen={!!paymentClientSecret}
+            onClose={() => {
+              setPaymentClientSecret(null);
+              setCookbookToBuy(null);
+            }}
+            cookbookName={cookbookToBuy?.name || 'Cookbook'}
+            onPaymentSuccess={() => {
+              
+              // --- THIS IS THE FIX ---
+              // We know the purchase succeeded, so update the UI
+              // immediately without waiting for the database.
+              if (cookbookToBuy) {
+                setPurchasedCookbookIds(prevIds => [
+                  ...prevIds, 
+                  cookbookToBuy.id
+                ]);
+              }
+              
+              // Now, close the modal and clear the item
+              setPaymentClientSecret(null);
+              setCookbookToBuy(null);
+
+              // We can still re-fetch in the background to be sure,
+              // but the UI is already updated.
+              fetchAllCookbookData(); 
+            }}
+          />
+        </Elements>
+      )}
+
+    </>
   );
 }

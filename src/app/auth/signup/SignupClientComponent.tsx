@@ -1,6 +1,10 @@
 'use client'
 
-import React, { useState, FormEvent } from 'react';
+// --- ADDED THESE IMPORTS ---
+import React, { useState, FormEvent, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+// ----------------------------
+
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import AnimatedLogo from '@/components/AnimatedLogo';
@@ -8,7 +12,7 @@ import Link from 'next/link';
 import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import GradientText from '../../components/GradientText';
 import { AuthError } from '@supabase/supabase-js';
-import { Browser } from '@capacitor/browser'; // <-- IMPORT FOR IN-APP BROWSER
+import { Browser } from '@capacitor/browser';
 
 type Provider = 'google' | 'facebook' | 'apple';
 
@@ -19,6 +23,20 @@ export default function SignupClientComponent() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // --- NEW: HOOK TO READ URL PARAMS ---
+  const searchParams = useSearchParams();
+
+  // --- NEW: EFFECT TO CAPTURE REFERRAL CODE ---
+  useEffect(() => {
+    // Check if the URL has a `ref` parameter
+    const refCode = searchParams.get('ref');
+    if (refCode) {
+      // Save it to localStorage so we can use it after signup
+      localStorage.setItem('referral_code', refCode);
+      console.log('Referral code captured:', refCode);
+    }
+  }, [searchParams]);
 
   // --- REVISED handleSocialLogin ---
   const handleSocialLogin = async (provider: Provider) => {
@@ -66,7 +84,7 @@ export default function SignupClientComponent() {
     }
   };
 
-  const handleSignUp = async (event: FormEvent<HTMLFormElement>) => {
+const handleSignUp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMessage(null);
     setLoading(true);
@@ -76,7 +94,8 @@ export default function SignupClientComponent() {
       : `${window.location.origin}/auth/callback`;
 
     try {
-      const { error } = await supabase.auth.signUp({
+      // 1. Sign up the user
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -84,8 +103,29 @@ export default function SignupClientComponent() {
         },
       });
 
-      if (error) throw error;
+      if (signUpError) throw signUpError;
+      
+      // 2. CHECK FOR REFERRAL (This is the new part)
+      const refCode = localStorage.getItem('referral_code');
+      if (signUpData.user && refCode) {
+        // We have a new user and a referral code. Link them.
+        console.log(`Linking user ${signUpData.user.id} with ref code ${refCode}`);
+        
+        const { error: linkError } = await supabase.rpc('link_user_on_signup', {
+          user_id_to_link: signUpData.user.id,
+          referral_code_to_check: refCode
+        });
 
+        if (linkError) {
+          // This isn't critical, so just log it and continue
+          console.error('Failed to link referral:', linkError.message);
+        } else {
+          // Success! Clear the code so it's not used again
+          localStorage.removeItem('referral_code');
+        }
+      }
+
+      // 3. Show success message
       setMessage('Check your email for a confirmation link.');
 
     } catch (err) {
@@ -93,11 +133,10 @@ export default function SignupClientComponent() {
       console.error("Signup error:", err);
       setMessage(authError.message || 'Signup failed. Please try again.');
     } finally {
-      // Ensure loading is always set to false after attempt
       setLoading(false);
     }
   };
-
+  
   // --- NATIVE MOBILE APP LAYOUT ---
   if (isMobileApp === true) {
     return (

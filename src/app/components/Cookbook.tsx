@@ -466,7 +466,14 @@ const Cookbook: React.FC<CookbookProps> = ({
                                 <CookbookCard 
                                     key={meal.id} 
                                     meal={meal} 
-                                    onSelectMeal={(meal) => router.push(`/recipe?id=${meal.id}`)}
+                                    onSelectMeal={(meal) => {
+                                    if (selectedCookbook) {
+                                        router.push(`/recipe?id=${meal.id}&cookbookId=${selectedCookbook.id}`);
+                                    } else {
+                                        // Fallback just in case
+                                        router.push(`/recipe?id=${meal.id}`);
+                                    }
+                                    }}
                                     session={session} 
                                     rating={mealRatings[meal.id] || null} 
                                     onRateMeal={onRateMeal} 

@@ -10,7 +10,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import NavBar from '@/app/components/Header';
 import CustomLoader from '../components/CustomLoader';
-
+import { supabase } from '@/lib/supabaseClient';
 
 export default function CookbookLayout({
   children,
@@ -27,6 +27,7 @@ useEffect(() => {
     // This effect determines if the user is a creator to show the correct nav items
     const checkCreatorStatus = async () => {
       if (userId) {
+        // This logic will now work because 'supabase' is imported
         const { data } = await supabase
           .from('creators')
           .select('is_verified')
@@ -36,7 +37,7 @@ useEffect(() => {
       }
     };
     checkCreatorStatus();
-  }, [userId]);
+  }, [userId, supabase]);
 
   useEffect(() => {
     // This effect finds the current page title from the nav items

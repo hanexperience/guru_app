@@ -1,5 +1,3 @@
-// /app/creator/components/CookbookEditorForm.tsx
-
 "use client";
 
 import React, { useState, useEffect, FormEvent } from 'react';
@@ -7,14 +5,14 @@ import { supabase } from '@/lib/supabaseClient';
 import { useRouter } from 'next/navigation';
 import { Loader2, UploadCloud, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from 'uuidv4';
 import RecipeManager from './RecipeManager';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 
 // Define the props for our form component
 interface CookbookEditorFormProps {
   cookbookId?: string;
-  onDelete?: (cookbookId: string) => void; // ADD THIS LINE
+  onDelete?: (cookbookId: string) => void;
 }
 // Reusable custom toggle switch component
 const ToggleSwitch = ({ enabled, setEnabled }: { enabled: boolean, setEnabled: (enabled: boolean) => void }) => (
@@ -36,7 +34,11 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
   const [is_published, setIsPublished] = useState(false);
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
-  const [isCreator, setIsCreator] = useState(false);
+  
+  // --- FIX 1: Store the creator's *primary key* ID, not just a boolean
+  const [creatorId, setCreatorId] = useState<string | null>(null); 
+  const isCreator = !!creatorId; // We can still derive the boolean for the UI
+
   const [isLoading, setIsLoading] = useState(!!cookbookId); // Load if in edit mode
   const [isSaving, setIsSaving] = useState(false);
 
@@ -44,13 +46,19 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
   useEffect(() => {
     const checkCreatorStatus = async () => {
       if (!userId) return;
+      
+      // --- FIX 2: Select the creator's 'id' (primary key), not just check for verification ---
+      // We need this ID to link the cookbook
       const { data } = await supabase
         .from('creators')
-        .select('id')
+        .select('id') // Get the 'id' (UUID) from the 'creators' table
         .eq('user_id', userId)
         .eq('is_verified', true)
         .single();
-      setIsCreator(!!data);
+        
+      if (data) {
+        setCreatorId(data.id); // Store the creator's actual ID
+      }
     };
     checkCreatorStatus();
   }, [userId]);
@@ -75,6 +83,8 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
           setPrice(data.price.toFixed(2));
           setIsPublished(data.is_published);
           setCoverImageUrl(data.cover_image_url);
+          // Note: We don't need to set creator_id here, 
+          // as it's already set by the checkCreatorStatus hook.
         }
         setIsLoading(false);
       };
@@ -92,15 +102,21 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    
+    // --- FIX 3: Add a check to ensure we have the creator ID before saving ---
+    if (!creatorId) {
+        toast.error("Creator profile not found. Cannot save.");
+        return;
+    }
+    
     setIsSaving(true);
-
     let finalImageUrl = coverImageUrl;
 
     // 1. Handle Image Upload (if a new file was selected)
     if (coverImageFile) {
       const fileName = `${uuidv4()}-${coverImageFile.name}`;
       const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('cookbook-covers') // IMPORTANT: Create this bucket in Supabase Storage
+        .from('cookbook-covers')
         .upload(fileName, coverImageFile, {
           cacheControl: '3600',
           upsert: false,
@@ -112,7 +128,6 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
         return;
       }
 
-      // Get the public URL for the uploaded image
       const { data: urlData } = supabase.storage
         .from('cookbook-covers')
         .getPublicUrl(uploadData.path);
@@ -126,25 +141,27 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
       price: isCreator ? parseFloat(price) : 0,
       is_published,
       cover_image_url: finalImageUrl,
+      // --- FIX 4: Add the creator_id to the data being saved ---
+      creator_id: creatorId 
     };
     
     // 3. Upsert (Update or Insert) data
     if (cookbookId) {
-    // Update existing cookbook
-    const { error } = await supabase
-        .from('cookbooks')
-        .update(cookbookData)
-        .eq('id', cookbookId);
-        
-    if (error) {
-        toast.error(`Failed to update: ${error.message}`);
-    } else {
-        toast.success("Cookbook updated successfully!");
-        // THIS IS THE FIX: Navigate back to the main page after saving
-        router.push('/cookbook'); 
-    }
+      // Update existing cookbook
+      const { error } = await supabase
+          .from('cookbooks')
+          .update(cookbookData)
+          .eq('id', cookbookId);
+          
+      if (error) {
+          toast.error(`Failed to update: ${error.message}`);
+      } else {
+          toast.success("Cookbook updated successfully!");
+          router.push('/cookbook'); 
+      }
     } else {
       // Create new cookbook
+      // We can be sure creator_id is included here now
       const { data, error } = await supabase
         .from('cookbooks')
         .insert(cookbookData)
@@ -154,7 +171,6 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
         toast.error(`Failed to create: ${error.message}`);
       } else {
         toast.success("Cookbook created! Now add some recipes.");
-        // Redirect to the editor for the new cookbook to add recipes
         router.push(`/creator/cookbooks/edit?id=${data.id}`);
       }
     }

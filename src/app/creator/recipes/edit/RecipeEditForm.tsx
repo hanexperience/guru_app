@@ -1,4 +1,4 @@
-// /app/creator/recipes/edit/RecipeEditForm.tsx (FIXED)
+// /app/creator/recipes/edit/RecipeEditForm.tsx (UPDATED)
 
 "use client";
 
@@ -15,9 +15,9 @@ import { Session } from '@supabase/supabase-js';
 import ProductLinkerStep, { LinkedIngredient } from '@/app/components/ProductLinkerStep';
 import { SearchResult } from '@/app/components/groceries/GrocerySearch';
 import { useUserData } from '@/contexts/UserDataContext';
-import { API_URL } from '@/lib/config'; // Make sure this path is correct
+import { API_URL } from '@/lib/config'; 
 
-// Type for the raw ingredient data we expect from the DB
+// (Interfaces and other functions remain the same)
 interface RawDbIngredient {
   name: string;
   amount: string;
@@ -41,18 +41,15 @@ export function RecipeEditForm() {
   const [isStep2Loading, setIsStep2Loading] = useState(false); 
   const recipeId = searchParams.get('id');
   const [isPublic, setIsPublic] = useState(true);
-  // --- Form State ---
-  // Step 1 fields
+  
   const [recipeName, setRecipeName] = useState('');
   const [cookingTime, setCookingTime] = useState<number | null>(null);
   const [servings, setServings] = useState<number | null>(null);
   const [difficulty, setDifficulty] = useState('easy');
   const [instructions, setInstructions] = useState<string[]>([]);
-  
-  // Step 1 & 2 "Single Source of Truth" for ingredients
   const [linkedIngredients, setLinkedIngredients] = useState<LinkedIngredient[] | null>(null);
 
-  // Fetch and "re-hydrate" the recipe data
+  // (useEffect fetchAndHydrateRecipe remains the same)
   useEffect(() => {
     if (!recipeId || !supabase || !session) {
       if (!session) toast.error('Not authenticated.');
@@ -64,7 +61,6 @@ export function RecipeEditForm() {
     const fetchAndHydrateRecipe = async () => {
       setIsLoading(true);
       
-      // 1. Fetch the core recipe data
       const { data, error } = await supabase
         .from('meals')
         .select('*')
@@ -78,7 +74,6 @@ export function RecipeEditForm() {
         return;
       }
 
-      // 2. Set simple fields
       setRecipeName(data.name || '');
       setCookingTime(data.cookingTime || null);
       setServings(data.servings || null);
@@ -86,7 +81,6 @@ export function RecipeEditForm() {
       setInstructions(Array.isArray(data.instructions) ? data.instructions.filter(Boolean) : []);
       setIsPublic(data.is_public ?? true);
 
-      // 3. Hydrate Ingredients
       const rawIngredients = (Array.isArray(data.ingredients) ? data.ingredients : []) as RawDbIngredient[];
       const productIds = rawIngredients
         .flatMap(ing => [ing.woolworths_product_id, ing.coles_product_id])
@@ -95,15 +89,12 @@ export function RecipeEditForm() {
       let priceMap = new Map<number, number>();
 
       if (productIds.length > 0) {
-        // 4. Fetch current prices for all linked products
         try {
-            
-          // --- FIX #2: Use the session.access_token, not ANON_KEY ---
           const headers = { 
             'Content-Type': 'application/json', 
-            'Authorization': `Bearer ${session.access_token}` // <-- THE FIX
+            'Authorization': `Bearer ${session.access_token}`
           };
-          const response = await fetch(`${API_URL}/get-products-by-ids`, { // <-- Correct URL
+          const response = await fetch(`${API_URL}/get-products-by-ids`, {
             method: 'POST',
             headers: headers,
             body: JSON.stringify({ product_ids: productIds }),
@@ -112,8 +103,7 @@ export function RecipeEditForm() {
              const err = await response.json();
              throw new Error(err.error || 'Failed to fetch product prices.');
           }
-          const priceData: SearchResult[] = await response.json(); // <-- Use SearchResult type
-          // Use db_id as the key for the price map
+          const priceData: SearchResult[] = await response.json();
           priceMap = new Map(priceData.map(p => [p.db_id, p.price]));
           } catch (priceError: any) {
           console.error("Failed to fetch current prices, will default to 0:", priceError);
@@ -121,7 +111,6 @@ export function RecipeEditForm() {
         }
       }
 
-      // 5. Build the final LinkedIngredient[] state
       const hydratedIngredients: LinkedIngredient[] = rawIngredients.map(ing => {
         const wwProduct: SearchResult | null = ing.woolworths_product_id ? {
           db_id: ing.woolworths_product_id,
@@ -144,7 +133,7 @@ export function RecipeEditForm() {
         } : null;
         
         return {
-          id: uuidv4(), // Give it a new React key
+          id: uuidv4(),
           name: ing.name,
           amount: ing.amount,
           woolworths_product: wwProduct,
@@ -159,16 +148,11 @@ export function RecipeEditForm() {
     };
 
     fetchAndHydrateRecipe();
-    
-    // --- FIX #1: Remove API_URL from the dependency array ---
-  }, [recipeId, supabase, router, session]); // <-- THE FIX
+  }, [recipeId, supabase, router, session]); 
 
-  // --- Handlers for Step 1 ---
-
+  // (All step 1 handlers remain the same)
   const handleAddIngredient = () => {
     if (!linkedIngredients) return;
-    
-    // --- THIS IS THE FIX ---
     setLinkedIngredients([
       ...linkedIngredients,
       {
@@ -177,54 +161,45 @@ export function RecipeEditForm() {
         amount: '',
         woolworths_product: null,
         coles_product: null,
-        ww_status: 'idle', // <-- FIX
-        coles_status: 'idle' // <-- FIX
+        ww_status: 'idle',
+        coles_status: 'idle' 
       }
     ]);
   };
-
   const handleIngredientChange = (id: string, field: 'name' | 'amount', value: string) => {
     if (!linkedIngredients) return;
     setLinkedIngredients(
       linkedIngredients.map(ing => ing.id === id ? { ...ing, [field]: value } : ing)
     );
   };
-
   const handleRemoveIngredient = (id: string) => {
     if (!linkedIngredients) return;
     setLinkedIngredients(linkedIngredients.filter(ing => ing.id !== id));
   };
-
   const handleAddInstruction = () => {
     setInstructions([...instructions, '']);
   };
-
   const handleInstructionChange = (index: number, value: string) => {
     const newInstructions = [...instructions];
     newInstructions[index] = value;
     setInstructions(newInstructions);
   };
-
   const handleRemoveInstruction = (index: number) => {
     const newInstructions = [...instructions];
     newInstructions.splice(index, 1);
     setInstructions(newInstructions);
   };
-
-  // --- Wizard Navigation ---
-
   const handleGoToStep2 = () => {
     if (!recipeName) return toast.error("Please enter a recipe name.");
     if (!linkedIngredients || linkedIngredients.length === 0) return toast.error("Please add at least one ingredient.");
     setStep(2);
   };
 
-  // --- Save Handler ---
-const handleSaveRecipe = async () => {
+  // --- /!\ THIS IS THE UPDATED FUNCTION ---
+  const handleSaveRecipe = async () => {
     if (!linkedIngredients || !recipeId || !supabase || !session) return;
 
-    console.log("Checking ingredients before save:", JSON.stringify(linkedIngredients, null, 2));
-
+    // 1. Validation (unchanged)
     const allIngredientsLinked = linkedIngredients.every(
       ing => ing.ww_status === 'found' && ing.coles_status === 'found'
     );
@@ -235,6 +210,7 @@ const handleSaveRecipe = async () => {
     setIsSaving(true);
     const toastId = toast.loading('Saving changes...');
 
+    // 2. Format Ingredients (unchanged)
     const formattedIngredients = linkedIngredients.map(ing => ({
       name: ing.name,
       amount: ing.amount,
@@ -246,56 +222,43 @@ const handleSaveRecipe = async () => {
       coles_image_url: ing.coles_product!.image_url,
     }));
 
-    // --- START OF MODIFIED DEBUG CODE ---
+    // 3. Define the recipeData payload (just like in create modal)
+    const recipeData = {
+      name: recipeName,
+      cookingTime: cookingTime,
+      servings: servings,
+      difficulty: difficulty,
+      ingredients: formattedIngredients,
+      instructions: instructions.filter(i => i),
+      is_public: isPublic,
+    };
 
-    // We will now capture 'data' and 'error' from the update
-    const { data, error } = await supabase
-      .from('meals')
-      .update({
-        name: recipeName,
-        cookingTime: cookingTime,
-        servings: servings,
-        difficulty: difficulty,
-        ingredients: formattedIngredients,
-        instructions: instructions.filter(i => i),
-        is_public: isPublic,
-      })
-      .eq('id', recipeId)
-      .eq('user_id', session.user.id)
-      .select(); // <-- This returns the updated row(s)
+    try {
+      // 4. Call the new Edge Function
+      const { error: functionError } = await supabase.functions.invoke('update-user-recipe', {
+          body: { 
+            recipeId,  // Pass the ID of the recipe to update
+            recipeData // Pass the new data
+          },
+      });
 
-    // --- END OF MODIFIED DEBUG CODE ---
+      if (functionError) {
+        throw new Error(`Failed to save: ${functionError.message}`);
+      }
 
-    setIsSaving(false);
-    
-    if (error) {
-      // This is a real database/network error
-      toast.error(`Failed to save: ${error.message}`, { id: toastId });
-      console.error("Supabase update error:", error); // <-- Add this
-    
-    } else if (data && data.length > 0) {
-      // THIS IS A TRUE SUCCESS!
-      // The update worked AND returned the new data.
-      console.log("Supabase update successful. Rows updated:", data.length);
-      console.log("Data returned from Supabase:", data);
-      
+      // 5. Success! (Replaces all the old .update() logic)
       toast.success('Recipe updated!', { id: toastId });
       router.refresh(); // Invalidate cache
       router.push('/creator?tab=recipes'); // Then navigate
-    
-    } else {
-      // THIS IS THE SILENT FAIL!
-      // error is null, but data is an empty array [].
-      // This means 0 rows were updated.
-      console.warn("Supabase update reported success but 0 rows were changed.");
-      console.warn("This is likely an RLS (Row Level Security) policy issue.");
-      console.warn("The 'UPDATE' policy on your 'meals' table might be blocking the query.");
-      toast.error('Save Failed: 0 rows updated. Check RLS policies.', { id: toastId, duration: 6000 });
+
+    } catch (error: any) {
+      toast.error(error.message, { id: toastId });
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  // --- Render Logic ---
-
+  // (All rendering logic remains the same)
   if (isLoading || !linkedIngredients) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -322,7 +285,6 @@ const handleSaveRecipe = async () => {
         </button>
       </div>
 
-      {/* --- WIZARD CONTENT --- */}
       <div className="flex-1 overflow-y-auto">
         <AnimatePresence mode="wait">
           {step === 1 ? (
@@ -466,7 +428,6 @@ const handleSaveRecipe = async () => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -50 }}
             >
-              {/* --- 2. PASS THE SETTER PROP --- */}
               <ProductLinkerStep
                 ingredients={linkedIngredients}
                 onIngredientsUpdate={setLinkedIngredients}
@@ -498,7 +459,6 @@ const handleSaveRecipe = async () => {
         ) : (
           <button
             onClick={handleSaveRecipe}
-            // --- 3. DISABLE BUTTON WHEN LOADING ---
             disabled={isSaving || isStep2Loading}
             className="px-6 py-3 rounded-lg text-white bg-green-600 hover:bg-green-700 font-semibold flex items-center justify-center gap-2 w-48 disabled:opacity-50 disabled:cursor-wait"
           >
