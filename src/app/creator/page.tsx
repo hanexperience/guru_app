@@ -2,7 +2,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback, FormEvent } from 'react';
+import React, { useState, useEffect, useCallback, FormEvent, Suspense } from 'react';
 import { useSupabase } from '@/app/supabase-provider'; 
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from "framer-motion";
@@ -778,7 +778,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
 };
 
 
-export default function CreatorPage() {
+function CreatorPageContent() {
     const { supabase } = useSupabase();
     const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -1031,4 +1031,16 @@ switch(creatorProfile.application_status) {
            {renderContent()}
         </>
     );
+}
+
+export default function CreatorPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex justify-center items-center w-full min-h-screen">
+        <Loader2 className="animate-spin text-emerald-500" size={32} />
+      </div>
+    }>
+      <CreatorPageContent />
+    </Suspense>
+  );
 }
