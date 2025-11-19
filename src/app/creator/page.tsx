@@ -741,16 +741,15 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                      `scope=${scope}&` +
                      `response_type=code`;
 
-    // 5. THE MISSING LISTENER (useEffect)
-    // This watches the URL. When you come back with a "?code=...", this fires.
     useEffect(() => {
         const code = searchParams.get('code');
-        
-        // Only run if we have a code AND we aren't already connected
+        // Add this log:
+        console.log("SyncTab mounted. Code:", code);
+
         if (code && !creator.instagram_connected) {
             handleExchangeCode(code);
         }
-    }, [searchParams]); // Re-run when URL params change
+    }, [searchParams]);
 
     const handleExchangeCode = async (code: string) => {
         setIsConnecting(true);
