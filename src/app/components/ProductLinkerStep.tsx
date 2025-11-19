@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SimpleIngredient } from './CreateRecipeModal'; 
 import { SearchResult } from '@/app/components/groceries/GrocerySearch'; 
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react'; 
+import { AlertTriangle, Ban, Loader2, RefreshCw } from 'lucide-react'; 
 import Image from 'next/image';
 import ProductSearchModal from './ProductSearchModal'; 
 import { Session } from '@supabase/supabase-js';
@@ -159,6 +159,21 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
     setIsSearchModalOpen(true);
   };
 
+const handleIgnore = (id: string, store: 'woolworths' | 'coles') => {
+    const newIngredients = ingredients.map(ing => {
+        if (ing.id === id) {
+            return {
+                ...ing,
+                // Keep status as 'skipped' to match your validation logic in other files
+                [store === 'woolworths' ? 'ww_status' : 'coles_status']: 'skipped' as LinkStatus,
+                [store === 'woolworths' ? 'woolworths_product' : 'coles_product']: null
+            }
+        }
+        return ing;
+    });
+    onIngredientsUpdate(newIngredients);
+  };
+
   const handleProductSelect = (product: SearchResult) => {
     if (!searchTarget) return;
 
@@ -177,6 +192,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
     setIsSearchModalOpen(false);
     setSearchTarget(null);
   };
+
 
   const getTargetIngredientName = () => {
     const rawName = ingredients?.find(ing => ing.id === searchTarget?.id)?.name || '';
@@ -249,6 +265,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
                 status={ing.ww_status} 
                 store="woolworths"
                 onClick={() => handleOpenSearch(ing.id, 'woolworths')}
+                onIgnore={() => handleIgnore(ing.id, 'woolworths')}
               />
             </div>
             
@@ -261,6 +278,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
                 status={ing.coles_status}
                 store="coles"
                 onClick={() => handleOpenSearch(ing.id, 'coles')}
+                onIgnore={() => handleIgnore(ing.id, 'coles')}
               />
             </div>
           </div>
@@ -282,11 +300,12 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
 }
 
 // --- ProductSlot Component (Updated for better text fitting) ---
-const ProductSlot = ({ product, status, store, onClick }: {
+const ProductSlot = ({ product, status, store, onClick, onIgnore }: {
   product: SearchResult | null;
   status: LinkStatus;
   store: 'woolworths' | 'coles';
   onClick: () => void;
+  onIgnore: () => void;
 }) => {
   
   if (status === 'searching') {
@@ -298,6 +317,20 @@ const ProductSlot = ({ product, status, store, onClick }: {
     );
   }
 
+  if (status === 'skipped') {
+    return (
+      <div className="flex items-center justify-between w-full p-2 h-[50px] md:h-[60px] bg-gray-100 border border-gray-200 rounded-lg">
+         <div className="flex items-center gap-1.5 text-gray-400">
+            <Ban size={14} />
+            <span className="text-[10px] font-medium italic">Ignored</span>
+         </div>
+         <button onClick={onClick} className="text-[10px] text-blue-600 hover:underline px-1">
+            Link
+         </button>
+      </div>
+    )
+  }
+  
   if (status === 'found' && product) {
     return (
       <div 
@@ -321,23 +354,34 @@ const ProductSlot = ({ product, status, store, onClick }: {
           )}
         </div>
         
-        {/* Hover overlay hint */}
-        <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-lg">
-             <RefreshCw size={16} className="text-green-700" />
-        </div>
+<button 
+            onClick={(e) => { e.stopPropagation(); onIgnore(); }}
+            className="p-1 rounded-full bg-white/50 hover:bg-white text-gray-400 hover:text-red-500 flex-shrink-0"
+            title="Ignore / Remove Product"
+        >
+            <Ban size={14} />
+        </button>
       </div>
     );
   }
 
+  // Not Found / Idle State
   return (
-    <button
-      onClick={onClick}
-      className="flex items-center justify-center gap-1 w-full p-2 h-[50px] md:h-[60px] bg-red-50 border-2 border-dashed border-red-200 rounded-lg text-red-600 hover:bg-red-100 transition-colors"
-    >
-      <AlertTriangle size={14} />
-      <span className="text-[10px] md:text-xs font-semibold leading-tight text-center">
-        {status === 'not_found' ? 'Manual' : 'Link'}
-      </span>
-    </button>
+    <div className="flex gap-1 w-full h-[50px] md:h-[60px]">
+        <button
+            onClick={onClick}
+            className="flex-1 flex flex-col items-center justify-center p-1 bg-white border-2 border-dashed border-orange-300 rounded-lg text-orange-600 hover:bg-orange-50 transition-colors"
+        >
+            <AlertTriangle size={14} className="mb-0.5" />
+            <span className="text-[10px] font-bold leading-tight text-center">Link Manual</span>
+        </button>
+        <button 
+            onClick={onIgnore}
+            className="w-8 flex items-center justify-center bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg text-gray-400 hover:text-gray-600"
+            title="Ignore this product"
+        >
+            <Ban size={14} />
+        </button>
+    </div>
   );
 };
