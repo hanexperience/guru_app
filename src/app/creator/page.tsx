@@ -809,7 +809,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                         </Link>
 
                         <p className="text-xs text-gray-500 text-center mt-2">
-                            No Facebook Page required.
+                            Connecting your Instagram ONLY allows us to sync your posts and display them on your creator profile.
                         </p>
                     </div>
                 )}
