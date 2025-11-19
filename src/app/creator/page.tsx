@@ -718,43 +718,46 @@ return(
 
 const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfile, checkUserAndCreatorStatus: () => void }) => {
     const [isConnecting, setIsConnecting] = useState(false); 
-    const searchParams = useSearchParams();
+    const searchParams = useSearchParams(); // <--- NEEDED TO READ URL
     const router = useRouter();
-    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-    console.log("Current Origin:", currentOrigin);
+    const { supabase } = useSupabase();
+
     // 1. CONFIGURATION
+    // We use the Instagram App ID (from the Instagram Product in Meta Dashboard)
     const INSTAGRAM_APP_ID = process.env.NEXT_PUBLIC_INSTAGRAM_APP_ID || ''; 
-    // This URI must be added to "Valid OAuth Redirect URIs" in the Instagram settings in Meta Dashboard
-    const REDIRECT_URI = typeof window !== 'undefined' 
-   ? `${window.location.origin}/creator/` // Adds the slash, removes params
-   : '';
-    console.log("Redirect URI:", REDIRECT_URI);
     
-    // 2. NEW SCOPE (As per docs)
+    // 2. REDIRECT URI
+    // Must match "Valid OAuth Redirect URIs" in the Instagram Settings exactly
+    const REDIRECT_URI = typeof window !== 'undefined' ? `${window.location.origin}/creator/` : ''; 
+    
+    // 3. SCOPE
+    // The specific scope for Instagram Login for Business (No FB Page needed)
     const scope = 'instagram_business_basic';
 
-    // 3. NEW ENDPOINT (As per docs)
+    // 4. AUTH URL
     const oauthUrl = `https://www.instagram.com/oauth/authorize?` +
                      `client_id=${INSTAGRAM_APP_ID}&` + 
                      `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
                      `scope=${scope}&` +
                      `response_type=code`;
 
-    // 4. HANDLE THE CODE WHEN USER RETURNS
+    // 5. THE MISSING LISTENER (useEffect)
+    // This watches the URL. When you come back with a "?code=...", this fires.
     useEffect(() => {
         const code = searchParams.get('code');
-        // Only run if we are on the sync tab and have a code
+        
+        // Only run if we have a code AND we aren't already connected
         if (code && !creator.instagram_connected) {
             handleExchangeCode(code);
         }
-    }, [searchParams]);
+    }, [searchParams]); // Re-run when URL params change
 
     const handleExchangeCode = async (code: string) => {
         setIsConnecting(true);
-        const { supabase } = useSupabase();
+        const toastId = toast.loading("Finalizing connection...");
 
         try {
-            // Call our NEW Edge Function
+            // Call the Edge Function to swap the code for a token
             const { data, error } = await supabase.functions.invoke('exchange-instagram-token', {
                 body: { 
                     code, 
@@ -764,15 +767,17 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
 
             if (error) throw error;
 
-            toast.success("Instagram connected successfully!");
+            toast.success("Instagram connected!", { id: toastId });
             
-            // Clean URL
+            // Clear the code from the URL so it doesn't try to run again
             router.replace('/creator?tab=sync');
+            
+            // Refresh the profile to update the UI (show green checkmark)
             checkUserAndCreatorStatus();
 
         } catch (error: any) {
             console.error("Exchange Error:", error);
-            toast.error(error.message || "Failed to connect Instagram");
+            toast.error("Failed to connect. Please try again.", { id: toastId });
         } finally {
             setIsConnecting(false);
         }
@@ -801,6 +806,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                             Connect your Instagram account to display your posts.
                         </p>
                         
+                        {/* We use a standard <a> tag or Next/Link for external navigation */}
                         <Link 
                             href={oauthUrl} 
                             className="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2"
@@ -809,8 +815,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
                         </Link>
 
                         <p className="text-xs text-gray-500 text-center mt-2">
-                            Connecting your Instagram ONLY allows us to sync your posts and display them on your creator profile.
-                        </p>
+                                Connecting your Instagram ONLYallows us to sync your posts and display them on your creator profile. We do not post on your behalf.                        </p>
                     </div>
                 )}
             </div>
