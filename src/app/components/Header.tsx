@@ -543,7 +543,7 @@ const handleRestorePurchases = async () => {
         </div>
       </nav>
       
-      <UpgradePopup
+<UpgradePopup
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}
         onUpgradeClick={handleUpgradeNowClick}
@@ -553,6 +553,7 @@ const handleRestorePurchases = async () => {
         isIOS={isIOS}
         isIAPReady={isIAPReady}
         isUserIdentified={isUserIdentified}
+        isPremiumUser={isSubscribed} 
       />
 
       <FeedbackPopup
