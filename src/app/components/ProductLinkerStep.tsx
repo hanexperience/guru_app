@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SimpleIngredient } from './CreateRecipeModal'; 
 import { SearchResult } from '@/app/components/groceries/GrocerySearch'; 
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react'; //
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react'; 
 import Image from 'next/image';
 import ProductSearchModal from './ProductSearchModal'; 
 import { Session } from '@supabase/supabase-js';
@@ -45,8 +45,6 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
   const [progress, setProgress] = useState({ current: 0, total: 0 });
 
   // We use a Ref to track the "latest" ingredients state during the async burst.
-  // This prevents race conditions where one search result overwrites another 
-  // because they both used a stale version of the 'ingredients' array.
   const latestIngredientsRef = useRef<LinkedIngredient[]>(ingredients);
 
   // Sync ref with props whenever props change (from parent updates)
@@ -79,7 +77,6 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
 
       // 2. Set initial "searching" status for UI immediately
       const initialSearchingState = ingredients.map(ing => {
-        // If it needs searching, mark it as searching
         const needsSearch = ingredientsToSearch.some(searchItem => searchItem.id === ing.id);
         if (needsSearch) {
            return {
@@ -91,12 +88,10 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
         return ing;
       });
       
-      // Update parent (and our Ref) immediately so user sees spinners
       onIngredientsUpdate(initialSearchingState);
       latestIngredientsRef.current = initialSearchingState;
 
-      // 3. Fire off requests. We do NOT use Promise.all to wait for the end.
-      // We attach a .then() handler to each request to update state individually.
+      // 3. Fire off requests.
       const promises = ingredientsToSearch.map(async (ing) => {
         try {
           const response = await supabase.functions.invoke('find-single-product', {
@@ -105,7 +100,6 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
 
           const { data, error } = response;
 
-          // UPDATE LOGIC: Update the Ref's current state, then push to parent
           const currentList = [...latestIngredientsRef.current];
           const index = currentList.findIndex(i => i.id === ing.id);
           
@@ -128,14 +122,12 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
                };
             }
             
-            // Update Ref and Parent immediately
             latestIngredientsRef.current = currentList;
             onIngredientsUpdate(currentList);
           }
 
         } catch (err) {
           console.error(`Search failed for ${ing.name}`, err);
-          // Fail safe update
           const currentList = [...latestIngredientsRef.current];
           const index = currentList.findIndex(i => i.id === ing.id);
           if (index !== -1) {
@@ -148,12 +140,10 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
              onIngredientsUpdate(currentList);
           }
         } finally {
-          // Update progress bar regardless of success/failure
           setProgress(prev => ({ ...prev, current: prev.current + 1 }));
         }
       });
 
-      // 4. We still await all promises to know when to turn off the "Global Loading" state
       await Promise.all(promises);
 
       setIsBatchSearching(false); 
@@ -162,7 +152,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
     
     autoSearchAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
- }, []);// Remove dependencies that cause loops, rely on Ref for data
+ }, []); // Dependencies kept empty to preserve your working logic
 
   const handleOpenSearch = (id: string, store: 'woolworths' | 'coles') => {
     setSearchTarget({ id, store });
@@ -193,7 +183,6 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
     return cleanIngredientName(rawName);
   };
 
-  // Calculate percentage for progress bar
   const progressPercent = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
 
   return (
@@ -224,7 +213,9 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
           </div>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-4 px-4 pb-1">
+
+      {/* --- HEADERS (Hidden on Mobile) --- */}
+      <div className="hidden md:grid grid-cols-3 gap-4 px-4 pb-1">
         <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">
             Ingredient
         </div>
@@ -235,18 +226,24 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
             Coles
         </div>
       </div>
+
       {/* List Area */}
       <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
         {(ingredients || []).map((ing) => (
-          <div key={ing.id} className="grid grid-cols-3 gap-4 p-4 border rounded-lg items-center bg-white shadow-sm">
-            {/* Ingredient Info */}
-            <div className="col-span-1">
-              <h4 className="font-semibold text-gray-800 line-clamp-2">{ing.name}</h4>
-              <p className="text-sm text-gray-500">{ing.amount}</p>
+          <div 
+            key={ing.id} 
+            className="grid grid-cols-2 md:grid-cols-3 gap-3 p-3 md:p-4 border rounded-lg items-center bg-white shadow-sm"
+          >
+            {/* Ingredient Info - Full width on mobile (col-span-2), 1 col on desktop */}
+            <div className="col-span-2 md:col-span-1 mb-1 md:mb-0">
+              <h4 className="font-semibold text-gray-800 line-clamp-2 text-sm md:text-base">{ing.name}</h4>
+              <p className="text-xs text-gray-500">{ing.amount}</p>
             </div>
             
-            {/* Woolworths Link */}
+            {/* Woolworths Link - 1 col everywhere */}
             <div className="col-span-1">
+              {/* Mobile Label */}
+              <div className="md:hidden text-[10px] font-bold text-emerald-600 mb-1">WOOLWORTHS</div>
               <ProductSlot
                 product={ing.woolworths_product}
                 status={ing.ww_status} 
@@ -255,8 +252,10 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
               />
             </div>
             
-            {/* Coles Link */}
+            {/* Coles Link - 1 col everywhere */}
             <div className="col-span-1">
+              {/* Mobile Label */}
+              <div className="md:hidden text-[10px] font-bold text-red-600 mb-1">COLES</div>
               <ProductSlot
                 product={ing.coles_product}
                 status={ing.coles_status}
@@ -282,7 +281,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
   );
 }
 
-// --- ProductSlot Component ---
+// --- ProductSlot Component (Updated for better text fitting) ---
 const ProductSlot = ({ product, status, store, onClick }: {
   product: SearchResult | null;
   status: LinkStatus;
@@ -292,9 +291,9 @@ const ProductSlot = ({ product, status, store, onClick }: {
   
   if (status === 'searching') {
     return (
-      <div className="flex items-center justify-center gap-2 w-full p-2 h-[60px] bg-gray-50 border-2 border-dashed border-gray-200 rounded-lg text-gray-500">
-        <Loader2 size={16} className="animate-spin text-blue-500" />
-        <span className="text-xs font-semibold animate-pulse">Searching...</span>
+      <div className="flex items-center justify-center gap-1 w-full p-2 h-[50px] md:h-[60px] bg-gray-50 border-2 border-dashed border-gray-200 rounded-lg text-gray-500">
+        <Loader2 size={14} className="animate-spin text-blue-500" />
+        <span className="text-[10px] md:text-xs font-semibold animate-pulse">Searching...</span>
       </div>
     );
   }
@@ -302,16 +301,26 @@ const ProductSlot = ({ product, status, store, onClick }: {
   if (status === 'found' && product) {
     return (
       <div 
-        className="flex items-center gap-2 p-2 h-[60px] bg-green-50 border border-green-200 rounded-lg cursor-pointer hover:bg-green-100 transition-colors group relative"
+        className="flex items-center gap-2 p-2 h-[50px] md:h-[60px] bg-green-50 border border-green-200 rounded-lg cursor-pointer hover:bg-green-100 transition-colors group relative"
         onClick={onClick}
       >
-        <Image src={product.image_url} alt={product.product_name} width={40} height={40} className="rounded object-contain bg-white flex-shrink-0" />
+        {/* Image with fixed width so it doesn't shrink */}
+        <div className="flex-shrink-0 w-8 h-8 md:w-10 md:h-10 relative bg-white rounded">
+             <Image src={product.image_url} alt={product.product_name} fill className="object-contain p-0.5" />
+        </div>
+
+        {/* Text container with min-w-0 to enable truncation */}
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-green-800 truncate">{product.product_name}</p>
+          <p className="text-[10px] md:text-xs font-semibold text-green-800 truncate">
+            {product.product_name}
+          </p>
           {product.price && product.price > 0 && (
-            <p className="text-xs text-gray-500">${product.price.toFixed(2)}</p>
+            <p className="text-[10px] md:text-xs text-gray-500">
+                ${product.price.toFixed(2)}
+            </p>
           )}
         </div>
+        
         {/* Hover overlay hint */}
         <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-lg">
              <RefreshCw size={16} className="text-green-700" />
@@ -323,11 +332,11 @@ const ProductSlot = ({ product, status, store, onClick }: {
   return (
     <button
       onClick={onClick}
-      className="flex items-center justify-center gap-2 w-full p-2 h-[60px] bg-red-50 border-2 border-dashed border-red-200 rounded-lg text-red-600 hover:bg-red-100 transition-colors"
+      className="flex items-center justify-center gap-1 w-full p-2 h-[50px] md:h-[60px] bg-red-50 border-2 border-dashed border-red-200 rounded-lg text-red-600 hover:bg-red-100 transition-colors"
     >
-      <AlertTriangle size={16} />
-      <span className="text-xs font-semibold">
-        {status === 'not_found' ? 'Manual Link' : 'Link'}
+      <AlertTriangle size={14} />
+      <span className="text-[10px] md:text-xs font-semibold leading-tight text-center">
+        {status === 'not_found' ? 'Manual' : 'Link'}
       </span>
     </button>
   );
