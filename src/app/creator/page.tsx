@@ -718,72 +718,99 @@ return(
 
 const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfile, checkUserAndCreatorStatus: () => void }) => {
     const [isConnecting, setIsConnecting] = useState(false); 
+    const searchParams = useSearchParams();
+    const router = useRouter();
+
+    // 1. CONFIGURATION
+    const INSTAGRAM_APP_ID = process.env.NEXT_PUBLIC_INSTAGRAM_APP_ID || ''; 
+    // This URI must be added to "Valid OAuth Redirect URIs" in the Instagram settings in Meta Dashboard
+    const REDIRECT_URI = typeof window !== 'undefined' ? `${window.location.origin}/creator` : ''; 
     
-    const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || ''; 
-    // Ensure this URI exactly matches "Valid OAuth Redirect URIs" in Facebook Developer Dashboard
-    const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/facebook/callback'; 
-    
-    // --- THE FIX ---
-    // 1. Removed: 'business_management' (Too controlling)
-    // 2. Removed: 'pages_manage_metadata' (Too controlling)
-    // 3. Added: 'pages_read_user_content' (The key to seeing Business Pages in read-only mode)
-    const scopes = 'instagram_basic,pages_show_list,instagram_manage_insights,pages_read_engagement,pages_read_user_content';
-    
-    const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
-                     `client_id=${FACEBOOK_APP_ID}&` + 
+    // 2. NEW SCOPE (As per docs)
+    const scope = 'instagram_business_basic';
+
+    // 3. NEW ENDPOINT (As per docs)
+    const oauthUrl = `https://www.instagram.com/oauth/authorize?` +
+                     `client_id=${INSTAGRAM_APP_ID}&` + 
                      `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
-                     `scope=${scopes}&` +
-                     `response_type=code&` +
-                     `auth_type=reauthenticate`; // Forces the popup to show again
+                     `scope=${scope}&` +
+                     `response_type=code`;
+
+    // 4. HANDLE THE CODE WHEN USER RETURNS
+    useEffect(() => {
+        const code = searchParams.get('code');
+        // Only run if we are on the sync tab and have a code
+        if (code && !creator.instagram_connected) {
+            handleExchangeCode(code);
+        }
+    }, [searchParams]);
+
+    const handleExchangeCode = async (code: string) => {
+        setIsConnecting(true);
+        const { supabase } = useSupabase();
+
+        try {
+            // Call our NEW Edge Function
+            const { data, error } = await supabase.functions.invoke('exchange-instagram-token', {
+                body: { 
+                    code, 
+                    redirect_uri: REDIRECT_URI 
+                }
+            });
+
+            if (error) throw error;
+
+            toast.success("Instagram connected successfully!");
+            
+            // Clean URL
+            router.replace('/creator?tab=sync');
+            checkUserAndCreatorStatus();
+
+        } catch (error: any) {
+            console.error("Exchange Error:", error);
+            toast.error(error.message || "Failed to connect Instagram");
+        } finally {
+            setIsConnecting(false);
+        }
+    };
 
     return (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
             <h2 className="text-2xl font-bold text-gray-800">Sync & Automation</h2>
 
-            {/* Status Card */}
             <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
                 <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
-                    <Instagram size={24} className="text-pink-500"/> Instagram Connection Status
+                    <Instagram size={24} className="text-pink-500"/> Instagram Connection
                 </h3>
                 
                 {creator.instagram_connected ? (
-                    <div className="space-y-4">
-                        <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
-                            <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
-                            <div>
-                                <h3 className="font-bold">Account Connected!</h3>
-                                <p className="text-sm">We have the necessary permissions to read your content.</p>
-                            </div>
+                    <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                        <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
+                        <div>
+                            <h3 className="font-bold">Account Connected!</h3>
+                            <p className="text-sm">Your Instagram feed is syncing.</p>
                         </div>
                     </div>
                 ) : (
                     <div className="space-y-3">
                         <p className="text-gray-600">
-                            Connect your Instagram Business Account to sync your posts.
+                            Connect your Instagram account to display your posts.
                         </p>
                         
-                        {/* We open the manually constructed URL here */}
                         <Link 
                             href={oauthUrl} 
-                            // 'target="_self"' is usually better for mobile auth flows to avoid popup blockers, 
-                            // but '_blank' is fine if you prefer a new tab.
-                            target="_self" 
                             className="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2"
-                            onClick={() => setIsConnecting(true)}
                         >
-                            {isConnecting ? <Loader2 className="animate-spin" /> : 'Connect Instagram via Facebook'}
+                            {isConnecting ? <Loader2 className="animate-spin" /> : 'Connect Instagram'}
                         </Link>
 
                         <p className="text-xs text-gray-500 text-center mt-2">
-                            We only request <b>read-only</b> access. We will never post on your behalf.
+                            No Facebook Page required.
                         </p>
                     </div>
                 )}
             </div>
-            <MonetizationTab 
-                creator={creator} 
-                checkUserAndCreatorStatus={checkUserAndCreatorStatus} 
-            />
+            <MonetizationTab creator={creator} checkUserAndCreatorStatus={checkUserAndCreatorStatus} />
         </motion.div>
     );
 };
