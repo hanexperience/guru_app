@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from "framer-motion";
 import { AuthError, SupabaseClient, Session } from '@supabase/supabase-js';
 import { useRouter, useSearchParams } from 'next/navigation'; 
+
 import { Loader2, CheckCircle, ArrowRight, ChefHat, Plus, BookCopy, Book, Star, DollarSign, Pencil, Trash2, LogIn, Instagram, Rss, Settings2, User } from 'lucide-react';
 import Link from 'next/link';
 
@@ -783,13 +784,17 @@ function CreatorPageContent() {
     const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [session, setSession] = useState<Session | null>(null);
-    // --- NEW --- Default to 'feed'
+    const [refreshFeedKey, setRefreshFeedKey] = useState(0);
     const router = useRouter();
     const searchParams = useSearchParams();
 
     const [activeTab, setActiveTab] = useState(() => {
         return searchParams.get('tab') || 'recipes';
     });
+
+    const triggerFeedRefresh = () => {
+    setRefreshFeedKey(prevKey => prevKey + 1);
+};
 
     const checkUserAndCreatorStatus = useCallback(async () => {
         setIsLoading(true);
@@ -1003,9 +1008,9 @@ switch(creatorProfile.application_status) {
                           (() => {
                             switch(activeTab) {
                               case 'feed':
-                                return <CreatorFeedTab userId={session.user.id} />;
+                                return <CreatorFeedTab userId={session.user.id} refreshKey={refreshFeedKey} />;
                               case 'sync':
-                                return <SyncTab creator={creatorProfile} checkUserAndCreatorStatus={checkUserAndCreatorStatus} />;
+                                return <SyncTab creator={creatorProfile} checkUserAndCreatorStatus={checkUserAndCreatorStatus} onSyncComplete={triggerFeedRefresh} />;
                               case 'profile':
                                 return <ProfileTab creator={creatorProfile} />;
                               case 'cookbooks':

@@ -594,7 +594,7 @@ const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(t
       );
   }
 
-  return (
+return (
     <div className={`min-h-screen ${theme === 'light' ? 'bg-gradient-to-br from-gray-50 to-gray-100' : 'bg-gradient-to-br from-gray-900 to-gray-800'}`}>
       <NavBar 
         theme={theme} 
@@ -609,7 +609,12 @@ const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(t
           <Sidebar theme={theme} userName={userName} />
         </div>
 
-        <main className="flex-1 px-6 lg:px-10 overflow-y-auto main-content-padding">
+        {/* 1. Cleaned up Main tag: removed 'main-content-padding', kept overflow */}
+        <main className="flex-1 px-6 lg:px-10 overflow-y-auto bg-transparent">
+          
+          {/* 2. ADDED SPACER DIV: Pushes content below the fixed header */}
+          <div className="w-full h-24 lg:h-28"></div>
+
           <div className="max-w-7xl mx-auto">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -617,10 +622,10 @@ const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(t
               transition={{ duration: 0.6 }}
             >
               <div className="mb-12">
-                <h1 className="text-5xl font-bold mb-4 text-gray-200 dark:text-gray-600">
+                <h1 className="text-5xl font-bold mb-4 text-gray-700 dark:text-gray-600">
                   My Journey
                 </h1>
-                <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl">
+              <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl">
                   Discover insights from your generated wrap-ups and track your spending patterns over time.
                 </p>
               </div>

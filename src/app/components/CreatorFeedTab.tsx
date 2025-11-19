@@ -3,13 +3,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSupabase } from '@/app/supabase-provider'; 
 // --- UPDATED IMPORTS ---
-import { Loader2, AlertTriangle, ChefHat, Sparkles, Save, X, ArrowRight, Instagram } from 'lucide-react'; 
+import { Loader2, AlertTriangle, ChefHat, Sparkles, Save, X, ArrowRight, Instagram } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation'; 
 
 // Main component for the "My Synced Feed" tab
-export const CreatorFeedTab = ({ userId }) => {
+export const CreatorFeedTab = ({ userId, refreshKey }) => {
   const [media, setMedia] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,24 +32,23 @@ export const CreatorFeedTab = ({ userId }) => {
           'get-instagram-feed'
         );
 
-        // --- CORRECTED LOGIC: Check for any function error (non-2xx status) ---
         if (funcError) {
            setIsTokenMissing(true); 
            setError("Edge Function failed (Likely missing Instagram token).");
-           setLoading(false); // Stop loading here so the prompt can display immediately
+           setLoading(false); 
            return; 
         }
         
         setMedia(mediaPosts);
       } catch (error: any) {
-        // Handle unexpected network errors
         setError(error.message);
       }
       setLoading(false);
     };
 
     loadMedia();
-  }, [userId, supabase, router]); // Added router to dependencies
+  // --- MODIFIED --- Add 'refreshKey' to the dependency array
+  }, [userId, supabase, router, refreshKey]);
 
 
 const handleManualSync = async () => {
@@ -215,7 +214,7 @@ const CreateRecipeFromPostModal = ({ post, onClose }) => {
     handleAnalyze();
   }, [handleAnalyze]);
 
-  const handleSave = async () => {
+const handleSave = async () => {
     if (!recipeData) {
       toast.error("Please analyze the post first.");
       return;
@@ -223,14 +222,15 @@ const CreateRecipeFromPostModal = ({ post, onClose }) => {
 
     setIsSaving(true);
     try {
-      // This function call is correct
       const { data, error } = await supabase.functions.invoke('create-recipe-from-import', {
         body: {
           recipeData: recipeData,
           postDetails: {
             imageUrl: post.media_type === 'VIDEO' ? post.thumbnail_url : post.media_url,
             caption: post.caption,
-            authorUsername: "YourUsername",
+            // --- REMOVE THIS LINE ---
+            // authorUsername: "YourUsername", 
+            // --- END REMOVAL ---
           },
           originalUrl: post.permalink,
           hasLicenseGrant: true
@@ -240,13 +240,12 @@ const CreateRecipeFromPostModal = ({ post, onClose }) => {
       if (error) throw error;
       toast.success("Recipe saved successfully!");
       onClose();
-    } catch (err: any)  {
+    } catch (err: any)  {
       toast.error(err.message || "Failed to save recipe.");
     } finally {
       setIsSaving(false);
     }
   };
-
   // --- Return logic for modal is unchanged ---
   return (
     <motion.div

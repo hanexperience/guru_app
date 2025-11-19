@@ -1,15 +1,14 @@
-// /app/creator/recipes/edit/RecipeEditForm.tsx (UPDATED)
+// /app/creator/recipes/edit/RecipeEditForm.tsx
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react'; // Added useRef
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSupabase } from '@/app/supabase-provider';
 import toast from 'react-hot-toast';
-import { Loader2, Save, X, Trash2, Plus, ChefHat, Clock, Users, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { Loader2, X, Trash2, Plus, ChefHat, Clock, Users, ArrowLeft, Eye, EyeOff, UploadCloud } from 'lucide-react'; // Added UploadCloud
 import { motion, AnimatePresence } from 'framer-motion';
 import { v4 as uuidv4 } from 'uuid';
-import { Session } from '@supabase/supabase-js';
 
 // --- Import the new components and types ---
 import ProductLinkerStep, { LinkedIngredient } from '@/app/components/ProductLinkerStep';
@@ -17,7 +16,6 @@ import { SearchResult } from '@/app/components/groceries/GrocerySearch';
 import { useUserData } from '@/contexts/UserDataContext';
 import { API_URL } from '@/lib/config'; 
 
-// (Interfaces and other functions remain the same)
 interface RawDbIngredient {
   name: string;
   amount: string;
@@ -34,22 +32,31 @@ export function RecipeEditForm() {
   const searchParams = useSearchParams();
   const { supabase, session } = useSupabase();
   const { theme } = useUserData();
+  
+  // --- REFS ---
+  const hasLoaded = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement>(null); // Added Ref for file input
 
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isStep2Loading, setIsStep2Loading] = useState(false); 
   const recipeId = searchParams.get('id');
-  const [isPublic, setIsPublic] = useState(true);
   
+  // --- FORM STATE ---
   const [recipeName, setRecipeName] = useState('');
   const [cookingTime, setCookingTime] = useState<number | null>(null);
   const [servings, setServings] = useState<number | null>(null);
   const [difficulty, setDifficulty] = useState('easy');
+  const [isPublic, setIsPublic] = useState(true);
   const [instructions, setInstructions] = useState<string[]>([]);
+  
+  // --- IMAGE STATE ---
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
   const [linkedIngredients, setLinkedIngredients] = useState<LinkedIngredient[] | null>(null);
 
-  // (useEffect fetchAndHydrateRecipe remains the same)
   useEffect(() => {
     if (!recipeId || !supabase || !session) {
       if (!session) toast.error('Not authenticated.');
@@ -57,6 +64,8 @@ export function RecipeEditForm() {
       router.push('/creator?tab=recipes');
       return;
     }
+
+    if (hasLoaded.current) return; 
 
     const fetchAndHydrateRecipe = async () => {
       setIsLoading(true);
@@ -80,6 +89,9 @@ export function RecipeEditForm() {
       setDifficulty(data.difficulty || 'easy');
       setInstructions(Array.isArray(data.instructions) ? data.instructions.filter(Boolean) : []);
       setIsPublic(data.is_public ?? true);
+      
+      // --- SET EXISTING IMAGE ---
+      setImagePreview(data.image || null);
 
       const rawIngredients = (Array.isArray(data.ingredients) ? data.ingredients : []) as RawDbIngredient[];
       const productIds = rawIngredients
@@ -99,15 +111,11 @@ export function RecipeEditForm() {
             headers: headers,
             body: JSON.stringify({ product_ids: productIds }),
           });
-          if (!response.ok) {
-             const err = await response.json();
-             throw new Error(err.error || 'Failed to fetch product prices.');
-          }
+          if (!response.ok) throw new Error('Failed to fetch prices');
           const priceData: SearchResult[] = await response.json();
           priceMap = new Map(priceData.map(p => [p.db_id, p.price]));
-          } catch (priceError: any) {
-          console.error("Failed to fetch current prices, will default to 0:", priceError);
-          toast.error("Could not fetch current prices for linked items.");
+        } catch (priceError: any) {
+          console.error("Failed to fetch current prices:", priceError);
         }
       }
 
@@ -145,12 +153,21 @@ export function RecipeEditForm() {
       
       setLinkedIngredients(hydratedIngredients);
       setIsLoading(false);
+      hasLoaded.current = true;
     };
 
     fetchAndHydrateRecipe();
   }, [recipeId, supabase, router, session]); 
 
-  // (All step 1 handlers remain the same)
+  // --- IMAGE HANDLER ---
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+        const file = event.target.files[0];
+        setImageFile(file);
+        setImagePreview(URL.createObjectURL(file));
+    }
+  };
+
   const handleAddIngredient = () => {
     if (!linkedIngredients) return;
     setLinkedIngredients([
@@ -166,90 +183,107 @@ export function RecipeEditForm() {
       }
     ]);
   };
+  
   const handleIngredientChange = (id: string, field: 'name' | 'amount', value: string) => {
     if (!linkedIngredients) return;
     setLinkedIngredients(
       linkedIngredients.map(ing => ing.id === id ? { ...ing, [field]: value } : ing)
     );
   };
+
   const handleRemoveIngredient = (id: string) => {
     if (!linkedIngredients) return;
     setLinkedIngredients(linkedIngredients.filter(ing => ing.id !== id));
   };
+
   const handleAddInstruction = () => {
     setInstructions([...instructions, '']);
   };
+
   const handleInstructionChange = (index: number, value: string) => {
     const newInstructions = [...instructions];
     newInstructions[index] = value;
     setInstructions(newInstructions);
   };
+
   const handleRemoveInstruction = (index: number) => {
     const newInstructions = [...instructions];
     newInstructions.splice(index, 1);
     setInstructions(newInstructions);
   };
+
   const handleGoToStep2 = () => {
     if (!recipeName) return toast.error("Please enter a recipe name.");
     if (!linkedIngredients || linkedIngredients.length === 0) return toast.error("Please add at least one ingredient.");
     setStep(2);
   };
 
-  // --- /!\ THIS IS THE UPDATED FUNCTION ---
   const handleSaveRecipe = async () => {
     if (!linkedIngredients || !recipeId || !supabase || !session) return;
 
-    // 1. Validation (unchanged)
-    const allIngredientsLinked = linkedIngredients.every(
-      ing => ing.ww_status === 'found' && ing.coles_status === 'found'
+    const allIngredientsResolved = linkedIngredients.every(
+      ing => 
+        (ing.ww_status === 'found' || ing.ww_status === 'skipped') && 
+        (ing.coles_status === 'found' || ing.coles_status === 'skipped')
     );
-    if (!allIngredientsLinked) {
-      return toast.error("Please make sure all ingredients are linked ('Found').");
+
+    if (!allIngredientsResolved) {
+      return toast.error("Please either Link or Skip all ingredients.");
     }
 
     setIsSaving(true);
     const toastId = toast.loading('Saving changes...');
-
-    // 2. Format Ingredients (unchanged)
-    const formattedIngredients = linkedIngredients.map(ing => ({
-      name: ing.name,
-      amount: ing.amount,
-      woolworths_product_id: ing.woolworths_product!.db_id,
-      coles_product_id: ing.coles_product!.db_id,
-      woolworths_product_name: ing.woolworths_product!.product_name,
-      coles_product_name: ing.coles_product!.product_name,
-      woolworths_image_url: ing.woolworths_product!.image_url,
-      coles_image_url: ing.coles_product!.image_url,
-    }));
-
-    // 3. Define the recipeData payload (just like in create modal)
-    const recipeData = {
-      name: recipeName,
-      cookingTime: cookingTime,
-      servings: servings,
-      difficulty: difficulty,
-      ingredients: formattedIngredients,
-      instructions: instructions.filter(i => i),
-      is_public: isPublic,
-    };
+    let finalImageUrl = imagePreview;
 
     try {
-      // 4. Call the new Edge Function
-      const { error: functionError } = await supabase.functions.invoke('update-user-recipe', {
-          body: { 
-            recipeId,  // Pass the ID of the recipe to update
-            recipeData // Pass the new data
-          },
-      });
-
-      if (functionError) {
-        throw new Error(`Failed to save: ${functionError.message}`);
+      // --- 1. HANDLE IMAGE UPLOAD ---
+      if (imageFile) {
+         const cleanFileName = imageFile.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
+         const filePath = `${session.user.id}/${Date.now()}-${cleanFileName}`;
+         
+         const { error: uploadError } = await supabase.storage
+             .from('recipe-images')
+             .upload(filePath, imageFile);
+         
+         if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+         
+         const { data } = supabase.storage.from('recipe-images').getPublicUrl(filePath);
+         finalImageUrl = data.publicUrl;
       }
 
-      // 5. Success! (Replaces all the old .update() logic)
+      // --- 2. PREPARE DATA ---
+      const formattedIngredients = linkedIngredients.map(ing => ({
+        name: ing.name,
+        amount: ing.amount,
+        woolworths_product_id: ing.woolworths_product?.db_id || null,
+        coles_product_id: ing.coles_product?.db_id || null,
+        woolworths_product_name: ing.woolworths_product?.product_name || null,
+        coles_product_name: ing.coles_product?.product_name || null,
+        woolworths_image_url: ing.woolworths_product?.image_url || null,
+        coles_image_url: ing.coles_product?.image_url || null,
+      }));
+
+      const recipeData = {
+        name: recipeName,
+        cookingTime: cookingTime,
+        servings: servings,
+        difficulty: difficulty,
+        ingredients: formattedIngredients,
+        instructions: instructions.filter(i => i),
+        image: finalImageUrl, // <--- Send the new (or existing) URL
+        is_public: isPublic,
+      };
+
+      // --- 3. SAVE TO DB ---
+      const { error: functionError } = await supabase.functions.invoke('update-user-recipe', {
+          body: { recipeId, recipeData },
+      });
+
+      if (functionError) throw new Error(`Failed to save: ${functionError.message}`);
+
       toast.success('Recipe updated!', { id: toastId });
-      router.refresh(); // Invalidate cache
-      router.push('/creator?tab=recipes'); // Then navigate
+      router.refresh();
+      router.push('/creator?tab=recipes');
 
     } catch (error: any) {
       toast.error(error.message, { id: toastId });
@@ -258,7 +292,6 @@ export function RecipeEditForm() {
     }
   };
 
-  // (All rendering logic remains the same)
   if (isLoading || !linkedIngredients) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -338,6 +371,40 @@ export function RecipeEditForm() {
                       </select>
                     </div>
                   </div>
+
+                  {/* --- IMAGE UPLOAD SECTION --- */}
+                  <div>
+                    <label className="text-sm font-semibold text-gray-600">Recipe Image</label>
+                    <div 
+                        onClick={() => fileInputRef.current?.click()} 
+                        className="mt-1 w-full h-48 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center text-center cursor-pointer hover:border-green-500 hover:bg-green-50 transition-colors overflow-hidden relative"
+                    >
+                        {imagePreview ? (
+                            <>
+                                <img src={imagePreview} alt="Recipe preview" className="w-full h-full object-cover" />
+                                <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                                    <span className="text-white font-semibold flex items-center gap-2">
+                                        <UploadCloud size={20} /> Change Image
+                                    </span>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="text-gray-500">
+                                <UploadCloud size={32} className="mx-auto mb-2" />
+                                <p>Click to upload an image</p>
+                                <p className="text-xs">PNG, JPG up to 5MB</p>
+                            </div>
+                        )}
+                    </div>
+                    <input 
+                        type="file" 
+                        ref={fileInputRef} 
+                        onChange={handleImageChange} 
+                        accept="image/png, image/jpeg" 
+                        className="hidden" 
+                    />
+                  </div>
+
                   <div 
                       onClick={() => setIsPublic(!isPublic)}
                       className="flex items-center justify-between space-x-4 p-4 border rounded-lg bg-gray-50 cursor-pointer"
@@ -361,6 +428,7 @@ export function RecipeEditForm() {
 
                 {/* Right Column: Ingredients & Instructions */}
                 <div className="space-y-6">
+                  {/* Ingredients List (unchanged) */}
                   <div>
                     <h3 className="text-lg font-semibold text-gray-700 mb-2">Ingredients</h3>
                     <div className="space-y-2">
@@ -395,6 +463,8 @@ export function RecipeEditForm() {
                       </button>
                     </div>
                   </div>
+                  
+                  {/* Instructions (unchanged) */}
                   <div>
                     <h3 className="text-lg font-semibold text-gray-700 mb-2">Instructions</h3>
                     <div className="space-y-2">

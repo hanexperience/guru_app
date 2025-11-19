@@ -9,7 +9,7 @@ import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
   ListChecks, Salad, Backpack, User, BookOpenText, Crown,
-  Megaphone
+  Megaphone, Users, Heart, BookOpen // <--- Added Imports
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -183,122 +183,122 @@ useEffect(() => {
   };
 
 const handleUpgradeNowClick = async () => {
-    setIsShowingCheckoutLoader(true);
-    setShowUpgradePopup(false);
-    setIsRedirecting(true);
+    setIsShowingCheckoutLoader(true);
+    setShowUpgradePopup(false);
+    setIsRedirecting(true);
 
-    // --- NOTE: returnUrl is now defined *inside* each platform's logic ---
+    // --- NOTE: returnUrl is now defined *inside* each platform's logic ---
 
-    try {
-        if (isIOS) {
-            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
-            const purchaseSuccess = await purchasePremium();
-            if (!purchaseSuccess) {
-                localStorage.removeItem('isCheckingPayment');
-                throw new Error("Purchase was cancelled or failed.");
-            }
-            // If successful, the IAP listener will handle toasts/redirects.
-            setIsShowingCheckoutLoader(false);
-            setIsRedirecting(false);
+    try {
+        if (isIOS) {
+            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
+            const purchaseSuccess = await purchasePremium();
+            if (!purchaseSuccess) {
+                localStorage.removeItem('isCheckingPayment');
+                throw new Error("Purchase was cancelled or failed.");
+            }
+            // If successful, the IAP listener will handle toasts/redirects.
+            setIsShowingCheckoutLoader(false);
+            setIsRedirecting(false);
 
-        } else if (isAndroid) {
-            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
-            
-            // ✅ Set Android-specific returnUrl
-            const returnUrl = `https://enjoycovered.com/payment-return`;
+        } else if (isAndroid) {
+            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
+            
+            // ✅ Set Android-specific returnUrl
+            const returnUrl = `https://enjoycovered.com/payment-return`;
 
-            let pageLoadedListener: any = null;
-            let finishedListener: any = null;
+            let pageLoadedListener: any = null;
+            let finishedListener: any = null;
 
-            const cleanupListeners = () => {
-                if (pageLoadedListener) pageLoadedListener.remove();
-                if (finishedListener) finishedListener.remove();
-            };
-            
-            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
-                console.log('In-app browser loaded URL:', info.url);
+            const cleanupListeners = () => {
+                if (pageLoadedListener) pageLoadedListener.remove();
+                if (finishedListener) finishedListener.remove();
+            };
+            
+            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
+                console.log('In-app browser loaded URL:', info.url);
 
-                if (info.url.startsWith(returnUrl)) {
-                    cleanupListeners(); 
-                
-                    const url = new URL(info.url);
-                    if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
-                        toast.success('Purchase successful! Verifying...');
-                        localStorage.setItem('isCheckingPayment', 'true');
-                    } else {
-                        toast.error('Purchase was cancelled.');
-                        localStorage.removeItem('isCheckingPayment');
-                    }
-                    Browser.close();
-                }
-            });
+                if (info.url.startsWith(returnUrl)) {
+                    cleanupListeners(); 
+                
+                    const url = new URL(info.url);
+                    if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
+                        toast.success('Purchase successful! Verifying...');
+                        localStorage.setItem('isCheckingPayment', 'true');
+                    } else {
+                        toast.error('Purchase was cancelled.');
+                        localStorage.removeItem('isCheckingPayment');
+                    }
+                    Browser.close();
+                }
+            });
 
-            finishedListener = await Browser.addListener('browserFinished', () => {
-                // User closed the browser manually
-                cleanupListeners();
-                localStorage.removeItem('isCheckingPayment');
-               setIsShowingCheckoutLoader(false);
-                setIsRedirecting(false);
-            });
+            finishedListener = await Browser.addListener('browserFinished', () => {
+                // User closed the browser manually
+                cleanupListeners();
+                localStorage.removeItem('isCheckingPayment');
+               setIsShowingCheckoutLoader(false);
+                setIsRedirecting(false);
+            });
 
-            // Now, get the Stripe session
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-            if (sessionError || !session) throw new Error("User not authenticated.");
+            // Now, get the Stripe session
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) throw new Error("User not authenticated.");
 
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /payment-return URL
-            });
-            
-            const data = await response.json();
-            if (response.ok && data.url) {
-                await Browser.open({ url: data.url });
-                // The listeners will handle closing the loader
-            } else {
-                // If this fails, clean up listeners and throw
-               cleanupListeners();
-                throw new Error(data.error || 'Failed to create a checkout session.');
-            }
-        
-        } else {
-            // --- 3. WEB FLOW (Stripe Redirect) ---
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /payment-return URL
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.url) {
+                await Browser.open({ url: data.url });
+                // The listeners will handle closing the loader
+            } else {
+                // If this fails, clean up listeners and throw
+               cleanupListeners();
+                throw new Error(data.error || 'Failed to create a checkout session.');
+            }
+        
+        } else {
+            // --- 3. WEB FLOW (Stripe Redirect) ---
 
-           // ✅ Set Web-specific returnUrl
-            const returnUrl = `https://enjoycovered.com/dashboard`;
+           // ✅ Set Web-specific returnUrl
+            const returnUrl = `https://enjoycovered.com/dashboard`;
 
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-             if (sessionError || !session) throw new Error("User not authenticated.");
+            const stripe = await getStripe();
+            if (!stripe) throw new Error("Payment service failed to load.");
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+             if (sessionError || !session) throw new Error("User not authenticated.");
 
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-               method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /dashboard URL
-            });
-            
-             const data = await response.json();
-           if (response.ok && data.url) {
-                // Web redirect will trigger UserDataContext to reload on the dashboard
-                window.location.href = data.url;
-           } else {
-                throw new Error(data.error || 'Failed to create a checkout session.');
-         }
-        }
-    } catch (error: any) {
-        // This is the safety net for all flows
-        localStorage.removeItem('isCheckingPayment');
-        console.error("handleUpgradeClick Error:", error.message);
-        if (!error.message.includes("cancelled")) {
-          toast.error(`Failed to start subscription: ${error.message}`);
-       }
-        // If an error happens, hide the loader and reset state
-        setIsShowingCheckoutLoader(false);
-        setIsRedirecting(false);
-    }
+            const response = await fetch(`${API_URL}/create-checkout-session`, {
+               method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /dashboard URL
+            });
+            
+             const data = await response.json();
+           if (response.ok && data.url) {
+                // Web redirect will trigger UserDataContext to reload on the dashboard
+                window.location.href = data.url;
+           } else {
+                throw new Error(data.error || 'Failed to create a checkout session.');
+         }
+        }
+    } catch (error: any) {
+        // This is the safety net for all flows
+        localStorage.removeItem('isCheckingPayment');
+        console.error("handleUpgradeClick Error:", error.message);
+        if (!error.message.includes("cancelled")) {
+          toast.error(`Failed to start subscription: ${error.message}`);
+       }
+        // If an error happens, hide the loader and reset state
+        setIsShowingCheckoutLoader(false);
+        setIsRedirecting(false);
+    }
 };
 
 const handleRestorePurchases = async () => {
@@ -324,11 +324,12 @@ const handleRestorePurchases = async () => {
   }
 };
 
+  // --- UPDATED MOBILE NAV ITEMS ---
   const mobileNavItems = [
+    { href: "/cookbook", label: "Cook", icon: BookOpen },
+    { href: "/cookbook/community", label: "Discover", icon: Users },
+    { href: "/cookbook/following", label: "Following", icon: Heart },
     { href: "/smart_groceries", label: "Save", icon: ShoppingBasket },
-    { href: "/nutrition_dashboard", label: "Cook", icon: Salad },
-    { href: "/cookbook", label: "Share", icon: BookOpenText }
-    
   ];
 
   return (
@@ -399,17 +400,7 @@ const handleRestorePurchases = async () => {
                       <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/dashboard")} title="Dashboard">
                           <Home size={20} className="text-white drop-shadow-sm" />
                       </motion.button>
-            <motion.button 
-              whileHover={{ scale: 1.05 }} 
-              className="p-2 rounded-full hover:bg-white/20" 
-              onClick={() => setShowFeedbackPopup(true)} 
-              title="Submit Feedback"
-            >
-              <Megaphone size={20} className="text-white drop-shadow-sm" />
-            </motion.button>
-
-
-
+         
               {!isMobileApp && (
                   <>
 

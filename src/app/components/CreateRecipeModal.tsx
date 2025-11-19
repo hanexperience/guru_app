@@ -108,34 +108,46 @@ export default function CreateRecipeModal({ isOpen, onClose, session, onRecipeCr
     };
 
     // --- Go to Step 2 ---
-    const handleGoToStep2 = () => {
+const handleGoToStep2 = () => {
       if (!recipeName) return toast.error("Please enter a recipe name.");
       if (simpleIngredients.length === 0) return toast.error("Please add at least one ingredient.");
       
-      // Initialize the linkedIngredients state from the simpleIngredients
-      setLinkedIngredients(
-        simpleIngredients.map(ing => ({
-          ...ing,
-          woolworths_product: null,
-          coles_product: null,
-          ww_status: 'idle', // <-- Add idle status
-          coles_status: 'idle' // <-- Add idle status
-        }))
-      );
+      // Merge logic: Preserve existing links if the simple ingredient ID matches
+      setLinkedIngredients(prevLinked => {
+          return simpleIngredients.map(simpleIng => {
+              // Check if we already have this ingredient linked from a previous visit to Step 2
+              const existing = prevLinked.find(p => p.id === simpleIng.id);
+              
+              if (existing) {
+                  // Update name/amount if they changed in Step 1, but keep the links
+                  return { ...existing, name: simpleIng.name, amount: simpleIng.amount };
+              }
+              
+              // Otherwise, create a new idle entry
+              return {
+                ...simpleIng,
+                woolworths_product: null,
+                coles_product: null,
+                ww_status: 'idle',
+                coles_status: 'idle'
+              };
+          });
+      });
+
       setStep(2);
     };
 
     // --- FINAL SAVE (from Step 2) ---
     const handleSaveRecipe = async () => {
-        // --- DEBUGGING LOG ---
-        console.log("Checking ingredients before save:", JSON.stringify(linkedIngredients, null, 2));
-
-        // Final validation
-        const allIngredientsLinked = linkedIngredients.every(
-          ing => ing.ww_status === 'found' && ing.coles_status === 'found'
+        // Updated validation: Allow 'found' OR 'skipped'
+        const allIngredientsResolved = linkedIngredients.every(
+          ing => 
+            (ing.ww_status === 'found' || ing.ww_status === 'skipped') && 
+            (ing.coles_status === 'found' || ing.coles_status === 'skipped')
         );
-        if (!allIngredientsLinked) {
-          return toast.error("Please make sure all ingredients are linked ('Found').");
+
+        if (!allIngredientsResolved) {
+          return toast.error("Please either Link or Skip all ingredients.");
         }
         
         setIsSaving(true);

@@ -415,7 +415,7 @@ export default function GroceryWrapUp() {
         const navCards = [
           { title: "My Grocery Hub",  href: "/smart_groceries",    icon: Salad,           color: "from-green-400 to-emerald-500" },
           { title: "Dashboard",       href: "/dashboard",          icon: LayoutDashboard, color: "from-blue-400 to-cyan-500" },
-          { title: "Prep and Plate",  href: "/nutrition_dashboard",icon: BookOpenCheck,   color: "from-orange-400 to-amber-500" },
+          //{ title: "Prep and Plate",  href: "/nutrition_dashboard",icon: BookOpenCheck,   color: "from-orange-400 to-amber-500" },
           { title: "Rewards",         href: "/dashboard#rewards",  icon: Gift,            color: "from-purple-400 to-pink-500" },
         ];
         

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useRouter } from "next/navigation";
 import { X, Check, Flame, Timer, Clock, Users, UserCheck, ChefHat, Share2, ArrowLeft, Send, Loader2, BookOpen, ShoppingCart, Play } from 'lucide-react'; // Added Play
 import ImageUploadButton from '../nutrition_dashboard/ImageUploadButton';
 import toast from 'react-hot-toast';
@@ -106,7 +107,7 @@ export default function RecipeViewer({
     // 'overview' and 'recipe' for modal, dedicated page doesn't use this for layout
     const [activeTab, setActiveTab] = useState(isDedicatedPage ? 'recipe' : 'overview');
     const [isCookingMode, setIsCookingMode] = useState(false); // NEW: Controls overlay
-
+    const router = useRouter();
     // --- Existing State ---
     const [isUploading, setIsUploading] = useState(false); // For completion screen
     const shareCardRef = useRef(null);
