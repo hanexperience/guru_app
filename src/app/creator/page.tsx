@@ -720,11 +720,15 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
     const [isConnecting, setIsConnecting] = useState(false); 
     const searchParams = useSearchParams();
     const router = useRouter();
-
+    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    console.log("Current Origin:", currentOrigin);
     // 1. CONFIGURATION
     const INSTAGRAM_APP_ID = process.env.NEXT_PUBLIC_INSTAGRAM_APP_ID || ''; 
     // This URI must be added to "Valid OAuth Redirect URIs" in the Instagram settings in Meta Dashboard
-    const REDIRECT_URI = typeof window !== 'undefined' ? `${window.location.origin}/creator` : ''; 
+    const REDIRECT_URI = typeof window !== 'undefined' 
+   ? `${window.location.origin}/creator/` // Adds the slash, removes params
+   : '';
+    console.log("Redirect URI:", REDIRECT_URI);
     
     // 2. NEW SCOPE (As per docs)
     const scope = 'instagram_business_basic';
