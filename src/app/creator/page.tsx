@@ -721,7 +721,7 @@ const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfi
     
     const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || ''; 
     const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/facebook/callback'; 
-    const scopes = 'instagram_basic,pages_show_list, business_management';
+    const scopes = 'instagram_basic,pages_show_list,pages_read_engagement';
     const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
                      `client_id=${FACEBOOK_APP_ID}&` + 
                      `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
