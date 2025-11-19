@@ -716,68 +716,77 @@ return(
     );
 };
 
-const SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfile, checkUserAndCreatorStatus: () => void }) => {
-    const [isConnecting, setIsConnecting] = useState(false); 
-    
-    const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || ''; 
-    const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/facebook/callback'; 
-    const scopes = 'instagram_basic,pages_show_list,pages_read_engagement,pages_read_user_content';
-    const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
-                     `client_id=${FACEBOOK_APP_ID}&` + 
-                     `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
-                     `scope=${scopes}&` +
-                    `response_type=code&` +
-                     `auth_type=reauthenticate`;
+onst SyncTab = ({ creator, checkUserAndCreatorStatus }: { creator: CreatorProfile, checkUserAndCreatorStatus: () => void }) => {
+    const [isConnecting, setIsConnecting] = useState(false); 
+    
+    const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || ''; 
+    // Ensure this URI exactly matches "Valid OAuth Redirect URIs" in Facebook Developer Dashboard
+    const REDIRECT_URI = process.env.NEXT_PUBLIC_FACEBOOK_REDIRECT_URI || 'http://127.0.0.1:3000/auth/facebook/callback'; 
+    
+    // --- THE FIX ---
+    // 1. Removed: 'business_management' (Too controlling)
+    // 2. Removed: 'pages_manage_metadata' (Too controlling)
+    // 3. Added: 'pages_read_user_content' (The key to seeing Business Pages in read-only mode)
+    const scopes = 'instagram_basic,pages_show_list,instagram_manage_insights,pages_read_engagement,pages_read_user_content';
+    
+    const oauthUrl = `https://www.facebook.com/v20.0/dialog/oauth?` +
+                     `client_id=${FACEBOOK_APP_ID}&` + 
+                     `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
+                     `scope=${scopes}&` +
+                     `response_type=code&` +
+                     `auth_type=reauthenticate`; // Forces the popup to show again
 
-    return (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
-            <h2 className="text-2xl font-bold text-gray-800">Sync & Automation</h2>
+    return (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+            <h2 className="text-2xl font-bold text-gray-800">Sync & Automation</h2>
 
-            {/* Status Card */}
-            <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
-                <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
-                    <Instagram size={24} className="text-pink-500"/> Instagram Connection Status
-                </h3>
-                
-                {creator.instagram_connected ? (
-                    <div className="space-y-4">
-                       <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
-                            <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
-                            <div>
-                               <h3 className="font-bold">Account Connected!</h3>
-                                <p className="text-sm">We have the necessary permissions to read your content.</p>
-                            </div>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="space-y-3">
-                        <p className="text-gray-600">
-                            Connect your Instagram Business Account to sync your posts.
-                       </p>
-                        <Link 
-                            href={oauthUrl} 
-                            target="_blank"
-                            className="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2"
-                           onClick={() => setIsConnecting(true)}
-                       >
-                            {'Connect Instagram via Facebook'}
-                        </Link>
-                       {isConnecting && (
-                            <p className="text-center text-sm text-gray-500 mt-2">
-                                Please complete the login in the new window.
-                            </p>
-                        )}
-                    </div>
-                )}
-           </div>
-        <MonetizationTab 
-              creator={creator} 
-              checkUserAndCreatorStatus={checkUserAndCreatorStatus} 
-           />
-        </motion.div>
-    );
+            {/* Status Card */}
+            <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
+                <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
+                    <Instagram size={24} className="text-pink-500"/> Instagram Connection Status
+                </h3>
+                
+                {creator.instagram_connected ? (
+                    <div className="space-y-4">
+                        <div className="flex items-start gap-3 text-emerald-700 bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                            <CheckCircle size={24} className="text-emerald-500 flex-shrink-0 mt-1" />
+                            <div>
+                                <h3 className="font-bold">Account Connected!</h3>
+                                <p className="text-sm">We have the necessary permissions to read your content.</p>
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        <p className="text-gray-600">
+                            Connect your Instagram Business Account to sync your posts.
+                        </p>
+                        
+                        {/* We open the manually constructed URL here */}
+                        <Link 
+                            href={oauthUrl} 
+                            // 'target="_self"' is usually better for mobile auth flows to avoid popup blockers, 
+                            // but '_blank' is fine if you prefer a new tab.
+                            target="_self" 
+                            className="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2"
+                            onClick={() => setIsConnecting(true)}
+                        >
+                            {isConnecting ? <Loader2 className="animate-spin" /> : 'Connect Instagram via Facebook'}
+                        </Link>
+
+                        <p className="text-xs text-gray-500 text-center mt-2">
+                            We only request <b>read-only</b> access. We will never post on your behalf.
+                        </p>
+                    </div>
+                )}
+            </div>
+            <MonetizationTab 
+                creator={creator} 
+                checkUserAndCreatorStatus={checkUserAndCreatorStatus} 
+            />
+        </motion.div>
+    );
 };
-
 
 function CreatorPageContent() {
     const { supabase } = useSupabase();
