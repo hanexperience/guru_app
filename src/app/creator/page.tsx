@@ -833,13 +833,24 @@ function CreatorPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
 
+    // --- THE FIX IS HERE ---
+    // Check if 'code' exists in the URL. If so, force the 'sync' tab to open.
     const [activeTab, setActiveTab] = useState(() => {
-        return searchParams.get('tab') || 'recipes';
+        if (searchParams.get('code')) return 'sync'; // Priority #1: OAuth Callback
+        return searchParams.get('tab') || 'recipes'; // Priority #2: Tab param or Default
     });
+    // -----------------------
+
+    // Ensure we stay on the sync tab if the code update happens after hydration
+    useEffect(() => {
+        if (searchParams.get('code')) {
+            setActiveTab('sync');
+        }
+    }, [searchParams]);
 
     const triggerFeedRefresh = () => {
-    setRefreshFeedKey(prevKey => prevKey + 1);
-};
+        setRefreshFeedKey(prevKey => prevKey + 1);
+    };
 
     const checkUserAndCreatorStatus = useCallback(async () => {
         setIsLoading(true);
@@ -886,10 +897,7 @@ function CreatorPageContent() {
                     .select()
                     .single();
                 
-                if (insertError) {
-                  console.error("Error during insert:", insertError);
-                  throw insertError;
-                }
+                if (insertError) throw insertError;
                 setCreatorProfile(newProfile);
             } catch (e) {
                 console.error("Error creating creator profile:", e);
@@ -906,7 +914,6 @@ function CreatorPageContent() {
  
     const handleTabChange = (tabName: string) => {
       setActiveTab(tabName);
-      // Use 'replace' so it doesn't flood the browser history
       router.replace(`/creator?tab=${tabName}`, { scroll: false });
     };
 
@@ -935,13 +942,12 @@ function CreatorPageContent() {
             );
         }
 
-switch(creatorProfile.application_status) {
+        switch(creatorProfile.application_status) {
             case 'pending_profile':
                 return <CreatorProfileSetup profile={creatorProfile} onProfileComplete={checkUserAndCreatorStatus} />;
             case 'pending_approval':
                 return <PendingApproval supabase={supabase} />;
             case 'verified':
-                // This is the full tabbed UI
                 return (
                     <div className="max-w-7xl mx-auto w-full">
                         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full mb-8">
@@ -951,136 +957,64 @@ switch(creatorProfile.application_status) {
                             <p className="text-lg text-gray-600 mt-2">
                                 Manage your recipes, cookbooks, and earnings.
                             </p>
-                            
-                                {/* --- ADD THIS NEW SECTION HERE --- */}
-                                    {creatorProfile.referral_code && (
-                                    <div className="mt-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                                        <h4 className="text-sm font-semibold text-purple-700">
-                                        Your Referral Code Link
-                                        </h4>
-
-                                        <div className="mt-1 p-2 bg-white rounded-md border border-purple-300 overflow-x-auto">
+                            {creatorProfile.referral_code && (
+                                <div className="mt-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                                    <h4 className="text-sm font-semibold text-purple-700">Your Referral Code Link</h4>
+                                    <div className="mt-1 p-2 bg-white rounded-md border border-purple-300 overflow-x-auto">
                                         <code className="text-sm font-medium text-purple-900 whitespace-nowrap">
                                             http://enjoycovered.com/auth/signup?ref=${creatorProfile.referral_code}
                                         </code>
-                                        </div>
-
-                                        <p className="mt-2 text-xs text-purple-600">
-                                        Share this link! You'll receive **20% of their monthly subscription fee** for every user who signs up.
-                                        </p>
                                     </div>
-                                    )}
-                            {/* --- END NEW SECTION --- */}
+                                    <p className="mt-2 text-xs text-purple-600">
+                                        Share this link! You'll receive **20% of their monthly subscription fee** for every user who signs up.
+                                    </p>
+                                </div>
+                            )}
                         </motion.div>
                         
                         <div className="w-full mb-6">
                             <div className="grid grid-cols-3 gap-3 lg:flex lg:justify-around lg:gap-0 lg:border-b lg:border-gray-200 lg:-mb-px">
-                                
-                                {/* 1. My Recipes */}
-                                <button 
-                                    onClick={() => handleTabChange('recipes')} 
-                                    className={`
-                                      ${activeTab === 'recipes' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
-                                      flex flex-col items-center justify-center p-3 rounded-lg border 
-                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
-                                      lg:${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
-                                    `}
-                                >
+                                <button onClick={() => handleTabChange('recipes')} className={`${activeTab === 'recipes' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'} flex flex-col items-center justify-center p-3 rounded-lg border lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1 lg:${activeTab === 'recipes' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>
                                     <ChefHat size={20} className="lg:hidden" />
                                     <span className="text-sm font-medium mt-1 whitespace-nowrap">My Recipes</span>
                                 </button>
-                                
-                                {/* 2. My Cookbooks */}
-                                <button 
-                                    onClick={() => handleTabChange('cookbooks')} 
-                                    className={`
-                                      ${activeTab === 'cookbooks' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
-                                      flex flex-col items-center justify-center p-3 rounded-lg border 
-                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
-                                      lg:${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
-                                    `}
-                                >
+                                <button onClick={() => handleTabChange('cookbooks')} className={`${activeTab === 'cookbooks' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'} flex flex-col items-center justify-center p-3 rounded-lg border lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1 lg:${activeTab === 'cookbooks' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>
                                     <Book size={20} className="lg:hidden" />
                                     <span className="text-sm font-medium mt-1 whitespace-nowrap">My Cookbooks</span>
                                 </button>
-
-                                {/* 3. My Synced Feed */}
-                                <button 
-                                    onClick={() => handleTabChange('feed')} 
-                                    className={`
-                                      ${activeTab === 'feed' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
-                                      flex flex-col items-center justify-center p-3 rounded-lg border 
-                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
-                                      lg:${activeTab === 'feed' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
-                                    `}
-                                >
+                                <button onClick={() => handleTabChange('feed')} className={`${activeTab === 'feed' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'} flex flex-col items-center justify-center p-3 rounded-lg border lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1 lg:${activeTab === 'feed' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>
                                     <Rss size={20} className="lg:hidden" />
                                     <span className="text-sm font-medium mt-1 whitespace-nowrap">My Synced Feed</span>
                                 </button>
-
-                                {/* 4. Sync Settings */}
-                                <button 
-                                    onClick={() => handleTabChange('sync')} 
-                                    className={`
-                                      ${activeTab === 'sync' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
-                                      flex flex-col items-center justify-center p-3 rounded-lg border 
-                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
-                                      lg:${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
-                                    `}
-                                >
+                                <button onClick={() => handleTabChange('sync')} className={`${activeTab === 'sync' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'} flex flex-col items-center justify-center p-3 rounded-lg border lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1 lg:${activeTab === 'sync' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>
                                     <Settings2 size={20} className="lg:hidden" />
                                     <span className="text-sm font-medium mt-1 whitespace-nowrap">Sync Settings</span>
                                 </button>
-
-                                {/* 5. Profile */}
-                                <button 
-                                    onClick={() => handleTabChange('profile')} 
-                                    className={`
-                                      ${activeTab === 'profile' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'}
-                                      flex flex-col items-center justify-center p-3 rounded-lg border 
-                                      lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1
-                                      lg:${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}
-                                    `}
-                                >
+                                <button onClick={() => handleTabChange('profile')} className={`${activeTab === 'profile' ? 'bg-emerald-100 border-emerald-500 text-emerald-700' : 'bg-white border-gray-200 text-gray-600'} flex flex-col items-center justify-center p-3 rounded-lg border lg:border-b-2 lg:bg-transparent lg:rounded-none lg:p-0 lg:border-transparent lg:py-4 lg:px-1 lg:${activeTab === 'profile' ? 'border-emerald-500 text-emerald-600' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}>
                                     <User size={20} className="lg:hidden" />
                                     <span className="text-sm font-medium mt-1 whitespace-nowrap">Profile</span>
                                 </button>
                             </div>
                         </div>
-                                
-                        {/* --- Tab content rendering (no change needed here) --- */}
                         {
                           (() => {
                             switch(activeTab) {
-                              case 'feed':
-                                return <CreatorFeedTab userId={session.user.id} refreshKey={refreshFeedKey} />;
-                              case 'sync':
-                                return <SyncTab creator={creatorProfile} checkUserAndCreatorStatus={checkUserAndCreatorStatus} onSyncComplete={triggerFeedRefresh} />;
-                              case 'profile':
-                                return <ProfileTab creator={creatorProfile} />;
-                              case 'cookbooks':
-                                return <CookbooksTab />;
-                              case 'recipes':
-                                return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
-                              default:
-                                // FIX: Default to recipes to match our default state
-                                return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
+                              case 'feed': return <CreatorFeedTab userId={session.user.id} refreshKey={refreshFeedKey} />;
+                              case 'sync': return <SyncTab creator={creatorProfile} checkUserAndCreatorStatus={checkUserAndCreatorStatus} />;
+                              case 'profile': return <ProfileTab creator={creatorProfile} />;
+                              case 'cookbooks': return <CookbooksTab />;
+                              case 'recipes': return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
+                              default: return <RecipesTab session={session} refreshData={checkUserAndCreatorStatus} />;
                             }
                           })()
                         }
                     </div>
                 );
-                return <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border w-full max-w-2xl text-center">Your application was not approved.</div>;
-            default:
-                return <div>An unknown error occurred.</div>;
+            default: return <div>An unknown error occurred.</div>;
         }
     };
     
-    return (
-        <>
-           {renderContent()}
-        </>
-    );
+    return renderContent();
 }
 
 export default function CreatorPage() {
