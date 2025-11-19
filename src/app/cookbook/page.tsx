@@ -98,7 +98,7 @@ export default function PersonalCookbookPage() {
                                 isSaved={true}
                                 onUnsave={handleUnsaveCookbook}
                                 onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
-                                onAuthorClick={(author: any) => router.push(`/user?id=${author.id}`)}
+                                onAuthorClick={(author: any) => router.push(`/user?id=${author.user_id || author.id}`)}
                             />
                         ))}
                     </div>

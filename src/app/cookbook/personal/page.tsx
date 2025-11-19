@@ -1,60 +1,111 @@
-// /app/cookbook/personal/page.tsx (NEW FILE)
-
 "use client";
 
-import React, { useState } from 'react';
-import { useCookbookData } from '../CookbookContext'; 
-import Cookbook, { CreateRecipeModal } from '../Cookbook'; // Assuming CreateRecipeModal is exported from Cookbook
-import GuidedTour from "../../components/GuidedTour";
-import { TourStep } from "../../components/GuidedTour"; // Assuming TourStep is exported
-import { Plus } from 'lucide-react';
-import { motion } from 'framer-motion';
-
-// Tour steps (copied from CookbookClient.tsx)
-const cookbookTourSteps: TourStep[] = [
-  { emoji: "👋", title: "Share!", description: "This is your central hub for all recipes, personal and social." },
-  { emoji: "📖", title: "My Cookbook", description: "This is your personal space. All your saved recipes and custom cookbooks live here.", targetId: "tour-target-personal" },
-  { emoji: "🌍", title: "Community", description: "Explore cookbooks published by other creators and users in the community.", targetId: "tour-target-community" },
-  { emoji: "❤️", title: "Following (Foodies)", description: "Follow friends, family, and creators to see their recipes and share your own.", targetId: "tour-target-following" },
-  { emoji: "➕", title: "Manage Cookbooks", description: "Click here to create a new cookbook or manage the ones you've already made.", targetId: "tour-target-create-cookbook" },
-  { emoji: "🎉", title: "Start Exploring!", description: "Enjoy exploring! We'll be adding more features and inviting your favorite creators soon." }
-];
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabaseClient';
+import useSupabaseSession from '@/lib/useSupabaseSession';
+import { CookbookCard, CommunityCookbookCard, Meal, CookbookType } from '../components/CookbookCards';
+import CreateRecipeModal from '../../components/CreateRecipeModal'; // Ensure path is correct
+import CustomLoader from '../../components/CustomLoader';
+import { Plus, Trash2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 
 export default function PersonalCookbookPage() {
-  const { 
-    myMeals, myCookbooks, mealRatings, session, fetchAllCookbookData, isCreator, handleDeleteRecipe,
-    handleRateMeal, userBigIntId, onAuthorClick, onShareMeal, handleSaveCookbook, handleUnsaveCookbook,
-    showCookbookTour, handleTourComplete
-  } = useCookbookData();
-  
-  const [isCreateRecipeModalOpen, setIsCreateRecipeModalOpen] = useState(false);
+    const { userId } = useSupabaseSession('/auth/login');
+    const router = useRouter();
+    
+    const [myMeals, setMyMeals] = useState<Meal[]>([]);
+    const [myCookbooks, setMyCookbooks] = useState<CookbookType[]>([]);
+    const [savedCookbooks, setSavedCookbooks] = useState<CookbookType[]>([]);
+    const [savedCookbookIds, setSavedCookbookIds] = useState(new Set<string>());
+    const [isLoading, setIsLoading] = useState(true);
+    const [isCreateRecipeModalOpen, setIsCreateRecipeModalOpen] = useState(false);
 
-  // The personal view only needs a subset of the full Cookbook props
-  return (
-    <>
-        <GuidedTour
-            steps={cookbookTourSteps}
-            isOpen={showCookbookTour}
-            onClose={handleTourComplete}
-            onComplete={handleTourComplete}
-        />
-        
-        {/* Render the View Title and Navigation Tabs/Buttons */}
-        <Cookbook.Header currentTitle="My Cookbook" activeView="personal" />
+    const fetchData = async () => {
+        if (!userId) return;
+        setIsLoading(true);
+        try {
+            const [mealsRes, booksRes, savedRes] = await Promise.all([
+                supabase.rpc('get_my_cookbook', { p_user_id: userId }),
+                supabase.rpc('get_my_created_cookbooks'),
+                supabase.rpc('get_my_saved_cookbooks')
+            ]);
 
+            setMyMeals(mealsRes.data || []);
+            setMyCookbooks(booksRes.data || []);
+            setSavedCookbooks(savedRes.data || []);
+            setSavedCookbookIds(new Set((savedRes.data || []).map((cb: any) => cb.id)));
+        } catch (error) {
+            console.error("Error fetching personal data", error);
+            toast.error("Failed to load your cookbook.");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => { fetchData(); }, [userId]);
+
+    const handleDeleteRecipe = async (mealId: string, mealName: string) => {
+        if (confirm(`Delete "${mealName}" permanently?`)) {
+            const { error } = await supabase.functions.invoke('delete-recipe', { body: { meal_id: mealId } });
+            if (!error) {
+                toast.success("Recipe deleted");
+                setMyMeals(prev => prev.filter(m => m.id !== mealId));
+            } else {
+                toast.error("Failed to delete.");
+            }
+        }
+    };
+
+    // Handlers for Saved Cookbooks (Unsave only on this page essentially)
+    const handleUnsaveCookbook = async (cookbookId: string) => {
+        await supabase.from('saved_cookbooks').delete().eq('user_id', userId).eq('cookbook_id', cookbookId);
+        fetchData(); 
+    };
+
+    if (isLoading) return <div className="flex justify-center py-10"><CustomLoader size={48} /></div>;
+
+    return (
         <div className="space-y-10">
+
             <div>
                 <h3 className="text-2xl font-bold mb-4 text-gray-800 dark:text-white">My Created Cookbooks</h3>
-                {/* My Cookbooks List (Pass relevant props) */}
-                <Cookbook.CookbookList 
-                    cookbooks={myCookbooks} 
-                    onAuthorClick={onAuthorClick} 
-                    onSaveCookbook={handleSaveCookbook} 
-                    onUnsaveCookbook={handleUnsaveCookbook}
-                    showEditButton={true} // Only show edit on personal view
-                />
+                {myCookbooks.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                        {myCookbooks.map(cookbook => (
+                            <CommunityCookbookCard 
+                                key={cookbook.id} 
+                                cookbook={cookbook} 
+                                showEditButton={true}
+                                onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
+                                onAuthorClick={() => {}}
+                            />
+                        ))}
+                    </div>
+                ) : ( <p className="text-gray-500">You haven't created any cookbooks yet.</p> )}
             </div>
             
+            {/* Saved Cookbooks from others */}
+            {savedCookbooks.length > 0 && (
+                <div>
+                    <h3 className="text-2xl font-bold mb-4 text-gray-800 dark:text-white">Saved Cookbooks</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                        {savedCookbooks.map(cookbook => (
+                            <CommunityCookbookCard 
+                                key={cookbook.id} 
+                                cookbook={cookbook} 
+                                isSaved={true}
+                                onUnsave={handleUnsaveCookbook}
+                                onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
+                                onAuthorClick={(author: any) => router.push(`/user?id=${author.user_id || author.id}`)}
+                            />
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* My Saved Recipes */}
             <div>
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-2xl font-bold text-gray-800 dark:text-white">My Saved Recipes</h3>
@@ -64,29 +115,35 @@ export default function PersonalCookbookPage() {
                         onClick={() => setIsCreateRecipeModalOpen(true)}
                         className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition-colors flex items-center gap-2"
                     >
-                        <Plus size={16} />
-                        Create Recipe
+                        <Plus size={16} /> Create Recipe
                     </motion.button>
                 </div>
-                {/* My Saved Recipes List (Pass relevant props) */}
-                <Cookbook.RecipeList 
-                    meals={myMeals} 
-                    mealRatings={mealRatings} 
-                    onRateMeal={handleRateMeal} 
-                    onShareMeal={onShareMeal}
-                    session={session}
-                    onDeleteRecipe={handleDeleteRecipe}
-                />
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                    {myMeals.map(meal => (
+                        <CookbookCard 
+                            key={meal.id} 
+                            meal={meal} 
+                            onSelectMeal={() => router.push(`/recipe?id=${meal.id}`)} 
+                            session={{ user: { id: userId } }} // Mock session for card
+                            onDelete={handleDeleteRecipe}
+                            onShareMeal={() => {}} // Implement share if needed
+                            onAuthorClick={() => {}}
+                        />
+                    ))}
+                </div>
+                {myMeals.length === 0 && <p className="text-center text-gray-500 py-8">No recipes found.</p>}
             </div>
+
+            <AnimatePresence>
+                {isCreateRecipeModalOpen && (
+                    <CreateRecipeModal 
+                        isOpen={isCreateRecipeModalOpen}
+                        onClose={() => setIsCreateRecipeModalOpen(false)}
+                        onRecipeCreated={fetchData}
+                    />
+                )}
+            </AnimatePresence>
         </div>
-        
-        <CreateRecipeModal 
-            isOpen={isCreateRecipeModalOpen}
-            onClose={() => setIsCreateRecipeModalOpen(false)}
-            session={session}
-            onRecipeCreated={fetchAllCookbookData}
-            isCreator={isCreator}
-        />
-    </>
-  );
+    );
 }

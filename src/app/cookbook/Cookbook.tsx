@@ -195,8 +195,9 @@ const RecipeList = ({ meals, mealRatings, onRateMeal, onShareMeal, session, onDe
     );
 };
 
-// 3. CookbookList component
+// FIND THIS COMPONENT: CookbookList
 const CookbookList = ({ cookbooks, showEditButton }: any) => {
+    const router = useRouter(); // <--- 1. Initialize Router
     const { savedCookbookIds, handleSaveCookbook, handleUnsaveCookbook, onAuthorClick } = useCookbookData();
     
     if (cookbooks.length === 0) {
@@ -206,22 +207,25 @@ const CookbookList = ({ cookbooks, showEditButton }: any) => {
     return (
         <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             {cookbooks.map((cookbook: CookbookType) => (
-                <Link key={cookbook.id} href={`/cookbook/detail/${cookbook.id}`} legacyBehavior passHref>
-                    <CommunityCookbookCard 
-                        cookbook={cookbook} 
-                        onSelect={() => {}} // Link handles navigation
-                        onAuthorClick={onAuthorClick} 
-                        showEditButton={showEditButton}
-                        isSaved={savedCookbookIds.has(cookbook.id)}
-                        onSave={handleSaveCookbook}
-                        onUnsave={handleUnsaveCookbook}
-                    />
-                </Link>
+                // 2. REMOVED THE <Link> WRAPPER COMPLETELY
+                <CommunityCookbookCard 
+                    key={cookbook.id}
+                    cookbook={cookbook} 
+                    // 3. Handle Navigation manually here
+                    onSelect={() => router.push(`/cookbook/detail/${cookbook.id}`)} 
+                    
+                    // 4. FIX THE AUTHOR CLICK (Use user_id, fallback to id if needed)
+                    onAuthorClick={() => router.push(`/user?id=${cookbook.author.user_id || cookbook.author.id}`)} 
+                    
+                    showEditButton={showEditButton}
+                    isSaved={savedCookbookIds.has(cookbook.id)}
+                    onSave={handleSaveCookbook}
+                    onUnsave={handleUnsaveCookbook}
+                />
             ))}
         </motion.div>
     );
 };
-
 
 const Cookbook = {
     Header: CookbookHeader,

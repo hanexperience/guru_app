@@ -6,12 +6,61 @@ import { Sparkles, Flame, Heart, Trash2, Share2, ThumbsUp, ThumbsDown, BookOpen,
 import Link from 'next/link';
 
 // --- Interfaces ---
-export interface Meal { id: string; name: string; image?: string; calories: number; protein: number; author?: { id: string; user_nickname: string; avatar_url: string; }; is_public?: boolean; }
-export interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; is_published?: boolean; author?: { id: string; user_id: string; user_nickname: string; avatar_url: string; isVerified?: boolean; }; }
+// Updated Meal interface to include user_id in author
+export interface Meal { 
+    id: string; 
+    name: string; 
+    image?: string; 
+    calories: number; 
+    protein: number; 
+    author?: { 
+        id: string; 
+        user_id?: string; // Added this
+        user_nickname: string; 
+        avatar_url: string; 
+    }; 
+    is_public?: boolean; 
+}
+
+export interface CookbookType { 
+    id: string; 
+    name: string; 
+    description: string; 
+    cover_image_url?: string; 
+    price: number; 
+    recipe_count: number; 
+    is_published?: boolean; 
+    author?: { 
+        id: string; 
+        user_id: string; 
+        user_nickname: string; 
+        avatar_url: string; 
+        isVerified?: boolean; 
+    }; 
+}
+
+// --- Helper for Safe Author Click ---
+// This ensures we pass the UUID (user_id) as the 'id' to the parent handler
+const prepareAuthorForClick = (author: any) => {
+    if (!author) return null;
+    return {
+        ...author,
+        // OVERWRITE 'id' with 'user_id' if it exists. 
+        // This tricks the parent router into using the correct UUID.
+        id: author.user_id || author.id 
+    };
+};
 
 // --- Components ---
 
 export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, onAuthorClick, isFollowLoading, onShareMeal, onDelete }: any) => {
+    
+    const handleAuthorClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        const safeAuthor = prepareAuthorForClick(meal.author);
+        if (safeAuthor) onAuthorClick(safeAuthor);
+    };
+
     return (
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelectMeal(meal)}
             className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
@@ -34,7 +83,8 @@ export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, 
             <div className="p-4 space-y-3 flex-grow flex flex-col">
                 {meal.author && (
                     <div className="flex items-center justify-between border-b dark:border-gray-700 pb-3 mb-2">
-                        <div className="flex items-center gap-3 cursor-pointer group/author" onClick={(e) => { e.stopPropagation(); onAuthorClick(meal.author); }}>
+                        {/* UPDATED CLICK HANDLER HERE */}
+                        <div className="flex items-center gap-3 cursor-pointer group/author" onClick={handleAuthorClick}>
                             <div className="relative">
                                 <img src={meal.author.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={meal.author.user_nickname} className="w-10 h-10 rounded-full object-cover" />
                             </div>
@@ -61,7 +111,13 @@ export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, 
 
 export const CommunityCookbookCard = ({ cookbook, onSelect, onAuthorClick, showEditButton = false, isSaved, onSave, onUnsave }: any) => {
     const handleSaveToggle = (e: React.MouseEvent) => { e.stopPropagation(); isSaved ? onUnsave(cookbook.id) : onSave(cookbook); };
-    const handleAuthorAreaClick = (e: React.MouseEvent) => { e.stopPropagation(); if (cookbook.author) onAuthorClick(cookbook.author); };
+    
+    // UPDATED CLICK HANDLER HERE
+    const handleAuthorAreaClick = (e: React.MouseEvent) => { 
+        e.stopPropagation(); 
+        const safeAuthor = prepareAuthorForClick(cookbook.author);
+        if (safeAuthor) onAuthorClick(safeAuthor); 
+    };
 
     return (
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelect(cookbook)}

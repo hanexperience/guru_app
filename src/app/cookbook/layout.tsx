@@ -12,6 +12,8 @@ import { AnimatePresence } from "framer-motion";
 import CookbookTabs from "./components/CookbookTabs";
 import CookbookManagerModal from "./components/CookbookManagerModal";
 import GuidedTour, { type TourStep } from "../components/GuidedTour";
+// 1. ADD THIS IMPORT
+import CookbookDataProvider from "./CookbookContext";
 
 // Tour steps
 const cookbookTourSteps: TourStep[] = [
@@ -93,27 +95,29 @@ return (
           <Sidebar theme={theme} userName={userNickname} onboardingComplete={onboardingComplete} stats={{}} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} />
         </div>
         
-        {/* 1. Keep flex-1 and overflow here, but remove padding from this container */}
         <main className="flex-1 overflow-y-auto bg-transparent">
-          
-          {/* 2. ADD THIS SPACER DIV: This pushes content below the fixed header */}
-          <div className="w-full h-12 lg:h-12"></div>
+           
+           {/* This Provider will now work because the import is fixed */}
+           <CookbookDataProvider> 
+              
+              <div className="w-full h-12 lg:h-12"></div>
 
-          {/* 3. Wrap your actual content in a constrained div */}
-          <div className="px-4 max-w-7xl mx-auto main-content-padding">
-            <CookbookTabs onOpenManager={() => setIsCookbookManagerOpen(true)} />
-            {children}
-          </div>
+              <div className="px-4 max-w-7xl mx-auto main-content-padding">
+                <CookbookTabs onOpenManager={() => setIsCookbookManagerOpen(true)} />
+                {children}
+              </div>
 
-          <AnimatePresence>
-              {isCookbookManagerOpen && (
-                <CookbookManagerModal
-                    isOpen={isCookbookManagerOpen}
-                    onClose={() => setIsCookbookManagerOpen(false)}
-                    onDataRefresh={() => window.location.reload()} // Simple reload for now, or use Context
-                />
-              )}
-            </AnimatePresence>
+              <AnimatePresence>
+                  {isCookbookManagerOpen && (
+                    <CookbookManagerModal
+                        isOpen={isCookbookManagerOpen}
+                        onClose={() => setIsCookbookManagerOpen(false)}
+                        onDataRefresh={() => window.location.reload()} 
+                    />
+                  )}
+                </AnimatePresence>
+                
+          </CookbookDataProvider>
         </main>
       </div>
     </div>
