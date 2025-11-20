@@ -1,7 +1,7 @@
 // components/Sidebar.tsx
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -16,7 +16,12 @@ import {
   Users,
   Heart,
   BookOpen,
-  CornerDownRight
+  CornerDownRight,
+  // --- NEW ICONS ---
+  Search,
+  Sparkles,
+  Scale,
+  BadgePercent
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
@@ -55,15 +60,29 @@ export const creatorNavItem = {
 export const navItems = [
   { 
     icon: <BookOpen size={24} />, 
-    label: 'My Cookbook', 
+    label: 'Cook', 
     href: '/cookbook', 
     description: 'Your personal recipes',
     children: [
+      // ⭐️ CHANGED: href points to /personal to match tabs, aliases handles the root /cookbook
+      { icon: <BookOpenText size={18} />, label: 'Cookbook', href: '/cookbook/personal', aliases: ['/cookbook'] },
       { icon: <Users size={18} />, label: 'Discover', href: '/cookbook/community' },
       { icon: <Heart size={18} />, label: 'Following', href: '/cookbook/following' },
     ]
   }, 
-  { icon: <ShoppingCart size={24} />, label: 'Save', href: '/smart_groceries', description: 'Smart shopping lists' },
+  { 
+    icon: <ShoppingCart size={24} />, 
+    label: 'Save', 
+    href: '/smart_groceries', 
+    description: 'Smart shopping lists',
+    // --- NEW CHILDREN ADDED HERE ---
+    children: [
+        { icon: <Sparkles size={18} />, label: 'For You', href: '/smart_groceries?view=predicted' },
+        { icon: <Search size={18} />, label: 'Browse', href: '/smart_groceries?view=browse' },
+        { icon: <BadgePercent size={18} />, label: 'Specials', href: '/smart_groceries?view=specials' },
+        { icon: <Scale size={18} />, label: 'Compare', href: '/smart_groceries?view=compare' },
+    ]
+  },
   //{ icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
 ];
 
@@ -102,6 +121,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams(); // --- NEW: To detect active view ---
   const { totalLifetimeSavings } = useCart();
 
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(propsSubscriptionStatus || null);
@@ -168,6 +188,8 @@ export default function Sidebar({
 
   const isFeatureLocked = (href: string) => {
     if (href === '/dashboard') return false; 
+    // Check base path for locks, ignore query params
+    const [baseHref] = href.split('?');
     const isSubscribed = (subscriptionStatus === 'active') || (subscriptionStatus === 'trialing' && (daysLeft || 0) > 0);
     return !onboardingComplete || !isSubscribed;
   };
@@ -184,7 +206,35 @@ export default function Sidebar({
 
   // --- Helper Component for Navigation Item ---
   const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boolean }) => {
-      const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+      
+      // --- MODIFIED ACTIVE CHECK ---
+      // Checks if the current URL query param matches the item's href query param
+      const isActive = (() => {
+          const [path, query] = item.href.split('?');
+          
+          // 1. Check aliases for exact matches (e.g. /cookbook mapping to /cookbook/personal)
+          if (item.aliases && item.aliases.includes(pathname)) {
+            return true;
+          }
+
+          if (query) {
+             const params = new URLSearchParams(query);
+             const targetView = params.get('view');
+             const currentView = searchParams?.get('view');
+             
+             // Must match path AND the specific view param
+             return pathname === path && currentView === targetView;
+          }
+
+          // 2. Handle exact matches (e.g. for /cookbook root vs /cookbook/community)
+          if (item.exact) {
+             return pathname === item.href;
+          }
+
+          // 3. Default check for items without params
+          return pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+      })();
+
       const disabled = isFeatureLocked(item.href);
       
       return (

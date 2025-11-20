@@ -17,7 +17,16 @@ interface Author { id: string; user_id: string; user_nickname: string; avatar_ur
 interface Meal { 
     id: string; 
     name: string; 
-    ingredients: any[]; 
+    ingredients: {
+      name: string;
+      amount: string;
+      woolworths_product_id: number;
+      coles_product_id: number;
+      woolworths_product_name: string;
+      coles_product_name: string;
+      woolworths_image_url: string;
+      coles_image_url: string;
+    }[];
     instructions: any[]; 
     author: Author; 
     image?: string; 
@@ -37,7 +46,7 @@ function RecipeClientPageContent() {
   // Get the recipe ID from the URL query
   const searchParams = useSearchParams();
   const recipeId = searchParams.get('id');
-
+  const cookbookId = searchParams.get('cookbookId');
   const [mealData, setMealData] = useState<Meal | null>(null);
   const [relationshipStatus, setRelationshipStatus] = useState<'not_friends' | 'pending_them' | 'pending_me' | 'friends' | null>(null);
   const [isFollowLoading, setIsFollowLoading] = useState(false);
@@ -167,11 +176,13 @@ function RecipeClientPageContent() {
     <RecipeViewer
         meal={mealData}
         session={session}
+        userId={userId}
         onMealImageUpdate={handleMealImageUpdate}
         isDedicatedPage={true}
         relationshipStatus={relationshipStatus}
         onRelationshipAction={handleRelationshipAction}
         isFollowLoading={isFollowLoading}
+        cookbookId={cookbookId}
     />
   );
 }

@@ -106,17 +106,19 @@ const RecipeIngredients: React.FC<RecipeIngredientsProps> = ({
                         })}
                     </div>
                     
-                    {/* Add to Cart Button */}
-                    <motion.button 
-                        whileHover={{ scale: 1.02 }} 
-                        whileTap={{ scale: 0.98 }} 
-                        onClick={onAddSelectedToCart}
-                        disabled={checkedIngredients.size === 0}
-                        className="w-full py-4 mt-8 bg-blue-600 text-white rounded-2xl font-semibold hover:bg-blue-700 transition-colors flex-shrink-0 flex items-center justify-center gap-2 disabled:opacity-50"
-                    >
-                        <ShoppingCart size={18} />
-                        Add {checkedIngredients.size > 0 ? `${checkedIngredients.size} Selected` : 'Selected'} to Cart
-                    </motion.button>
+                    <div className="mt-8 w-full"> 
+                        <motion.button 
+                            whileHover={{ scale: 1.02 }} 
+                            whileTap={{ scale: 0.98 }} 
+                            id="tour-recipe-cart-button"
+                            onClick={onAddSelectedToCart}
+                            disabled={checkedIngredients.size === 0}
+                            className="w-full py-4 bg-blue-600 text-white rounded-2xl font-semibold hover:bg-blue-700 transition-colors flex-shrink-0 flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                            <ShoppingCart size={18} />
+                            Add {checkedIngredients.size > 0 ? `${checkedIngredients.size} Selected` : 'Selected'} to Cart
+                        </motion.button>
+                    </div>
                 </>
             ) : (
                 <>

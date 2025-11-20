@@ -1,14 +1,13 @@
 // components/GuidedTour.tsx
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 
-// Define the structure for a single tour step
 export interface TourStep {
   emoji: string;
   title: string;
   description: string;
-  targetId?: string; // The ID of the element to highlight
+  targetId?: string;
 }
 
 interface GuidedTourProps {
@@ -16,146 +15,133 @@ interface GuidedTourProps {
   isOpen: boolean;
   onClose: () => void;
   onComplete: () => void;
+  // NEW: Callback to trigger view changes
+  onStepChange?: (stepIndex: number) => void; 
 }
 
-const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onComplete }) => {
-  const [currentStep, setCurrentStep] = React.useState(0);
+const GuidedTour: React.FC<GuidedTourProps> = ({ steps, isOpen, onClose, onComplete, onStepChange }) => {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
 
-  // Function to go to the next step or complete the tour
   const handleNext = () => {
     if (currentStep < steps.length - 1) {
-      setCurrentStep(currentStep + 1);
+      const nextStep = currentStep + 1;
+      setCurrentStep(nextStep);
+      // Notify parent to change the view
+      if (onStepChange) onStepChange(nextStep);
     } else {
       onComplete();
     }
   };
-  
-  // This effect handles scrolling the target element into view
+
+  // Reset when tour opens
   useEffect(() => {
     if (isOpen) {
-      const step = steps[currentStep];
-      const targetElement = step.targetId ? document.getElementById(step.targetId) : null;
-      
-      if (targetElement) {
-        // Smoothly scroll the element to the center of the screen
-        targetElement.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-          inline: 'center',
-        });
-      }
+        setCurrentStep(0);
+        if (onStepChange) onStepChange(0);
     }
-  }, [currentStep, isOpen, steps]);
+  }, [isOpen]);
 
-
-  // Get the current step's data
   const step = steps[currentStep];
-  const targetElement = step.targetId ? document.getElementById(step.targetId) : null;
-  // We use a state for the rect to ensure it updates after the scroll
-  const [targetRect, setTargetRect] = React.useState<DOMRect | null>(null);
+  
+  // Effect to find the target element safely
+useEffect(() => {
+    if (!isOpen || !step) return;
 
-  useEffect(() => {
-     if (targetElement) {
-        // Give a brief moment for the scroll to finish before getting the position
-        const timer = setTimeout(() => {
-             setTargetRect(targetElement.getBoundingClientRect());
-        }, 300); // 300ms matches the typical smooth scroll duration
-        return () => clearTimeout(timer);
-     }
-     setTargetRect(null);
-  }, [targetElement, currentStep, isOpen]);
+    // Helper to find and highlight
+    const tryFindElement = () => {
+      const el = step.targetId ? document.getElementById(step.targetId) : null;
+      
+      if (el && el.offsetParent !== null) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+        // Update the highlight box
+        const rect = el.getBoundingClientRect();
+        setTargetRect(rect);
+        return true; // Found it!
+      }
+      setTargetRect(null);
+      return false; // Not found yet
+    };
 
+    // 1. Try immediately
+    const found = tryFindElement();
 
-  // Variants for animations with Framer Motion
-  const backdropVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1 },
-  };
+    // 2. If not found, poll for it (fixes async data loading issues)
+    let intervalId: NodeJS.Timeout;
+    if (!found && step.targetId) {
+      intervalId = setInterval(() => {
+         const success = tryFindElement();
+         if (success) clearInterval(intervalId); // Stop looking once found
+      }, 500); // Check every 500ms
+    }
 
-  const cardVariants = {
-    hidden: { opacity: 0, scale: 0.9, y: 20 },
-    visible: { opacity: 1, scale: 1, y: 0 },
-  };
+    // Cleanup
+    const resizeListener = () => tryFindElement();
+    window.addEventListener('resize', resizeListener);
+    
+    return () => {
+      window.removeEventListener('resize', resizeListener);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [currentStep, isOpen, step]);
 
-  if (!isOpen) {
-    return null;
-  }
+  
+  if (!isOpen || !step) return null;
 
   return (
     <AnimatePresence>
-      {isOpen && (
+      <motion.div
+        key="tour-backdrop"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70"
+        onClick={onClose}
+      >
+        {/* Spotlight (Only shows if we found the target) */}
+        {targetRect && (
+          <div
+            className="absolute rounded-xl transition-all duration-300 ease-in-out pointer-events-none"
+            style={{
+              left: targetRect.left - 8,
+              top: targetRect.top - 8,
+              width: targetRect.width + 16,
+              height: targetRect.height + 16,
+              boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.7)',
+              zIndex: 101
+            }}
+          />
+        )}
+
         <motion.div
-          key="tour-backdrop"
-          variants={backdropVariants}
-          initial="hidden"
-          animate="visible"
-          exit="hidden"
-          className="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center"
-          onClick={onClose} // Allow closing by clicking the backdrop
+          key="tour-card"
+          initial={{ opacity: 0, scale: 0.9, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          className="relative max-w-sm w-full m-4 z-[102]" 
+          onClick={(e) => e.stopPropagation()}
         >
-          {/* Highlighted area */}
-          {targetRect && (
-            <div
-              className="absolute rounded-lg transition-all duration-300 ease-in-out"
-              style={{
-                left: targetRect.left - 8,
-                top: targetRect.top - 8,
-                width: targetRect.width + 16,
-                height: targetRect.height + 16,
-                // This creates the "hole" in the overlay
-                boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.7)',
-              }}
-            />
-          )}
+          <div className="bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white rounded-2xl p-6 text-center shadow-2xl border border-white/20">
+            <button onClick={onClose} className="absolute top-3 right-3 text-white/70 hover:text-white">
+              <X size={20} />
+            </button>
 
-          <motion.div
-            key="tour-card"
-            variants={cardVariants}
-            initial="hidden"
-            animate="visible"
-            exit="hidden"
-            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-            className="relative max-w-sm w-full m-4"
-            onClick={(e) => e.stopPropagation()} // Prevent card click from closing the tour
-          >
-            <div
-              className="bg-gradient-to-br from-[#ff332b] to-[#f1b341] text-white rounded-2xl p-6 text-center shadow-2xl border border-white/20"
-            >
-              <button
-                onClick={onClose}
-                className="absolute top-3 right-3 text-white/70 hover:text-white transition-colors"
-              >
-                <X size={20} />
-              </button>
+            <div className="text-6xl mb-4">{step.emoji}</div>
+            <h2 className="text-2xl font-bold mb-2">{step.title}</h2>
+            <p className="text-yellow-100/90 mb-6">{step.description}</p>
 
-              <div className="text-6xl mb-4">{step.emoji}</div>
-
-              <h2 className="text-2xl font-bold mb-2">{step.title}</h2>
-              <p className="text-yellow-100/90 mb-6">{step.description}</p>
-
-              <div className="flex justify-between items-center">
-                 {/* Progress Dots */}
-                <div className="flex gap-1.5">
-                    {steps.map((_, index) => (
-                        <div
-                        key={index}
-                        className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                            index === currentStep ? 'bg-white scale-125' : 'bg-white/40'
-                        }`}
-                        />
-                    ))}
-                </div>
-                <button
-                  onClick={handleNext}
-                  className="bg-white text-red-600 font-bold py-2 px-6 rounded-lg hover:bg-gray-100 transition-all duration-300 transform hover:scale-105"
-                >
-                  {currentStep < steps.length - 1 ? 'Next' : 'Finish'}
-                </button>
+            <div className="flex justify-between items-center mt-4">
+              <div className="flex gap-1.5">
+                {steps.map((_, index) => (
+                  <div key={index} className={`w-2 h-2 rounded-full transition-all ${index === currentStep ? 'bg-white scale-125' : 'bg-white/40'}`} />
+                ))}
               </div>
+              <button onClick={handleNext} className="bg-white text-red-600 font-bold py-2 px-6 rounded-lg hover:bg-gray-100 transform hover:scale-105 shadow-lg">
+                {currentStep < steps.length - 1 ? 'Next' : 'Finish'}
+              </button>
             </div>
-          </motion.div>
+          </div>
         </motion.div>
-      )}
+      </motion.div>
     </AnimatePresence>
   );
 };

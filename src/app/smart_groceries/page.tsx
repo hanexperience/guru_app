@@ -1,10 +1,9 @@
-// page.tsx
 "use client";
 import moment from "moment";
 import React, { Suspense, useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-// --- MODIFIED --- (Removed useSearchParams)
-import { useRouter, usePathname } from "next/navigation";
+// --- MODIFIED --- Re-introduced useSearchParams to sync with Header
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight, BadgePercent } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext";
@@ -154,15 +153,36 @@ const normalizeName = (name: string | null | undefined): string => {
 
 function SmartGroceriesClient() {
   const router = useRouter();
+  // --- NEW --- Hook into search params
+  const searchParams = useSearchParams();
+
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
   const isMobileApp = useIsMobileApp();
   const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
 
-  // --- MODIFIED --- Removed all useSearchParams logic
   const [mainView, setMainView] = useState<MainView>('shop');
   const [shopView, setShopView] = useState<ShopView>('predicted');
   
+  // --- NEW --- Effect to sync state with URL params from Header
+  useEffect(() => {
+    const viewParam = searchParams.get('view');
+    if (viewParam) {
+        if (viewParam === 'compare') {
+            setMainView('compare');
+        } else if (viewParam === 'browse') {
+            setMainView('shop');
+            setShopView('browse');
+        } else if (viewParam === 'predicted') {
+            setMainView('shop');
+            setShopView('predicted');
+        } else if (viewParam === 'specials') {
+            setMainView('shop');
+            setShopView('specials');
+        }
+    }
+  }, [searchParams]);
+
   const {
     isLoading: isUserDataLoading,
     onboardingComplete: onboardingCompleteFromContext,
@@ -336,53 +356,70 @@ const tutorialVideoLinks = {
   } = useInvoiceSync({ onSuccess: handleSyncSuccess });
 
 const smartGroceriesTourSteps = useMemo(() => {
-    const allSteps: TourStep[] = [
+    return [
       {
         emoji: "🛒",
         title: "Save",
         description: "In this section we provide the tools to shop smarter. Let's explore the main features.",
       },
       {
-        emoji: "🛍️",
-        title: "Shop",
-        description: "This is your main shopping section, where you can get predictions, browse both Coles and Woolworths and see all Specials",
-        targetId: "tour-tab-shop",
-      },
-      {
         emoji: "🔮",
         title: "For You",
-        description: "This is the special sauce. Our aim is to help you get the best deals and shop according to your needs. You'll need to sync your invoices (it's easy!) to use this section.",
+        description: "This is the special sauce. Our aim is to help you get the best deals and shop according to your needs.",
         targetId: "tour-tab-predicted",
       },
       {
         emoji: "🛍️",
         title: "Browse Store",
-        description: "Want to browse for something specific? Use this tab to search and explore products from different stores. You can also check a products price history here too!",
+        description: "Want to browse for something specific? Use this tab to search and explore products from different stores.",
         targetId: "tour-tab-browse",
       },
       {
         emoji: "✨",
         title: "Specials",
-        description: "Find the best deals here! We gather all the current specials, including half-price items and personalized offers.",
+        description: "Find the best deals here! We gather all the current specials, including half-price items.",
         targetId: "tour-tab-specials",
       },
       {
         emoji: "💸",
         title: "Compare Prices",
-        description: "After adding items to your cart, come here to see a side-by-side price comparison and  get smart recommendations. Over time this is going to save you lots!.",
+        description: "After adding items to your cart, come here to see a side-by-side price comparison and get smart recommendations.",
         targetId: "tour-tab-compare",
       },
-      // --- FIX: Removed "Download our Free Extension" step ---
       {
         emoji: "✅",
         title: "You're Ready!",
-        description: "Take your time to explore, our aim is to provide you with all the necessary tools to streamline and improve your experience",
+        description: "Take your time to explore, our aim is to provide you with all the necessary tools.",
+        // No target ID means it will just center the modal
       },
     ];
+  }, []);
 
-    // --- FIX: Removed isMobileApp filter logic ---
-    return allSteps;
-  }, []); // --- FIX: Removed isMobileApp from dependencies ---
+  // 2. NEW: Handle Step Changes (Auto-Navigate)
+  const handleTourStepChange = useCallback((stepIndex: number) => {
+    // Step 0: Intro
+    if (stepIndex === 1) {
+        setMainView('shop');
+        setShopView('predicted'); // Go to "For You"
+    }
+    else if (stepIndex === 2) {
+        setMainView('shop');
+        setShopView('browse');    // Go to "Browse"
+    }
+    else if (stepIndex === 3) {
+        setMainView('shop');
+        setShopView('specials');  // Go to "Specials"
+    }
+    else if (stepIndex === 4) {
+        setMainView('compare');   // Go to "Compare"
+    }
+    // Step 5 is "You're Ready" (The one AFTER Compare)
+    else if (stepIndex === 5) {
+        setMainView('shop');
+        setShopView('browse');    // <--- ⭐️ SWITCH TO BROWSE HERE
+    }
+  }, []);
+  
 
   useEffect(() => {
     const checkPendingStatus = async () => {
@@ -2150,6 +2187,35 @@ if (
 };
 
 const renderPriceComparisonView = () => {
+    // --- NEW CHECK: If no items in comparison list, show empty state ---
+    if (itemsToDisplayInComparison.length === 0) {
+      return (
+        <div className={`flex flex-col items-center justify-center text-center py-20 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
+          <ShoppingCart size={64} className={`mx-auto mb-6 ${theme === 'dark' ? 'text-gray-600' : 'text-gray-300'}`} />
+          <h3 className={`text-2xl font-bold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+            Your Cart is Empty
+          </h3>
+          <p className="mt-3 text-lg max-w-md mx-auto">
+            Add items to your cart to unlock Price Comparisons and Smart Recommendations.
+          </p>
+          <p className={`mt-2 text-sm ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}>
+            We need items to analyze before we can find you better deals!
+          </p>
+          
+          <button
+            onClick={() => {
+                setMainView('shop');
+                setShopView('browse'); // Or 'browse' if you prefer
+            }}
+            className="mt-8 px-8 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-semibold shadow-lg transition-all transform hover:scale-105"
+          >
+            Start Shopping
+          </button>
+        </div>
+      );
+    }
+
+    // --- Existing logic for when items exist ---
     return (
       <GlobalPriceComparisonView
         // --- ⭐️ FIX: Pass the correct item list ---
@@ -2164,7 +2230,7 @@ const renderPriceComparisonView = () => {
         
         // --- NEW Lifted Props ---
         compareView={compareView}
-        setCompareView={setCompareView} // You need to add state for this
+        setCompareView={setCompareView} 
         analysis={analysis}
         analysisLoading={analysisLoading}
         analysisError={analysisError}
@@ -2182,10 +2248,10 @@ const renderPriceComparisonView = () => {
       />
     );
   };
-  // --- Main component rendering ---
+    // --- Main component rendering ---
  return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
-      <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} />
+      <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} onStepChange={handleTourStepChange} />
       <GuidedTour 
         steps={postSyncTourSteps} 
         isOpen={showPostSyncTour} 

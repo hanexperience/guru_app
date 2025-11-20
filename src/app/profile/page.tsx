@@ -314,25 +314,42 @@ const handleManageSubscription = async () => {
     setShowDeleteConfirm(true);
   };
 
-  const confirmDeleteAccount = async () => {
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase.functions.invoke('delete-user');
-  
-      if (error) throw error;
-  
-      alert('Your account and all associated data have been successfully deleted.');
-      await supabase.auth.signOut();
-      router.replace('/auth/login');
-  
-    } catch (error: any) {
-      console.error("Account deletion failed:", error);
-      alert(`Error: ${error.message}`);
-    } finally {
-      setIsDeleting(false);
-      setShowDeleteConfirm(false);
+const confirmDeleteAccount = async () => {
+  setIsDeleting(true);
+  try {
+    // 1. Call the function
+    const { data, error } = await supabase.functions.invoke('delete-user');
+
+    // 2. Supabase invoke returns an error object if the status is not 2xx
+    if (error) {
+        // Try to parse the error message sent from the Edge Function
+        // The error object often contains the response context
+        let errorMessage = error.message;
+        
+        // If the function sent a custom JSON body (like your function does), 
+        // checking the context might reveal the specific "error" string you sent.
+        if (error instanceof FunctionsHttpError) {
+             const body = await error.context.json();
+             if (body && body.error) {
+                 errorMessage = body.error;
+             }
+        }
+        throw new Error(errorMessage);
     }
-  };
+
+    alert('Your account and all associated data have been successfully deleted.');
+    await supabase.auth.signOut();
+    router.replace('/auth/login');
+
+  } catch (error: any) {
+    console.error("Account deletion failed:", error);
+    // Now this alert will show the REAL reason (e.g., "Service Role Key missing")
+    alert(`Error: ${error.message}`);
+  } finally {
+    setIsDeleting(false);
+    setShowDeleteConfirm(false);
+  }
+};
 
 if (loading) {
     return (

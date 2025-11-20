@@ -98,7 +98,7 @@ export default function CommunityPage() {
                             isSaved={savedCookbookIds.has(cookbook.id)}
                             onSave={handleSaveToggle}
                             onUnsave={handleSaveToggle}
-                            onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
+                            onSelect={(cb: any) => router.push(`/cookbook/view?id=${cb.id}`)} 
                             onAuthorClick={(author: any) => router.push(`/user?id=${author.id}`)}
                         />
                     ))}

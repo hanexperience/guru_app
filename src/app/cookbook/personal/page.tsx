@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import useSupabaseSession from '@/lib/useSupabaseSession';
-import { CookbookCard, CommunityCookbookCard, Meal, CookbookType } from '../components/CookbookCards';
+import { CookbookCard, CommunityCookbookCard } from '../components/CookbookCards';
+import type { Meal, CookbookType } from '../components/CookbookCards';
 import CreateRecipeModal from '../../components/CreateRecipeModal'; // Ensure path is correct
 import CustomLoader from '../../components/CustomLoader';
 import { Plus, Trash2 } from 'lucide-react';
@@ -78,7 +79,7 @@ export default function PersonalCookbookPage() {
                                 key={cookbook.id} 
                                 cookbook={cookbook} 
                                 showEditButton={true}
-                                onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
+                                onSelect={(cb: any) => router.push(`/cookbook/view?id=${cb.id}`)} 
                                 onAuthorClick={() => {}}
                             />
                         ))}
@@ -97,7 +98,7 @@ export default function PersonalCookbookPage() {
                                 cookbook={cookbook} 
                                 isSaved={true}
                                 onUnsave={handleUnsaveCookbook}
-                                onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
+                                onSelect={(cb: any) => router.push(`/cookbook/view?id=${cb.id}`)} 
                                 onAuthorClick={(author: any) => router.push(`/user?id=${author.user_id || author.id}`)}
                             />
                         ))}

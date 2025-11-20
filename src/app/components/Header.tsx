@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
 import { useIAP } from '@/contexts/IAPContext';
@@ -9,7 +9,8 @@ import {
   Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
   ListChecks, Salad, Backpack, User, BookOpenText, Crown,
-  Megaphone, Users, Heart, BookOpen // <--- Added Imports
+  Megaphone, Users, Heart, BookOpen, Search, TrendingUp, Sparkles,
+  ArrowRightLeft
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -25,8 +26,6 @@ import FeedbackPopup from './FeedbackPopup';
 import { purchasePremium, restorePurchases } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
-
-
 interface NavBarProps {
   theme: "light" | "dark";
   toggleTheme: () => void;
@@ -38,6 +37,7 @@ interface NavBarProps {
 export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt, title }: NavBarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { toggleCart, selectedItems, currentSessionSavings } = useCart();
   const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
   const isMobileApp = isIOS || isAndroid;
@@ -56,6 +56,16 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const isTrialing = subscriptionStatus === 'trialing';
   const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
   const isSubscriptionActive = isSubscribed || (isTrialing && !isTrialEnded);
+
+  // --- NEW LOGIC: Determine current "Main Section" ---
+  const isCookSection = pathname.startsWith('/cookbook');
+  const isSaveSection = pathname.startsWith('/smart_groceries');
+  
+  // Default to 'Save' if on home/dashboard, or specific logic
+  const currentSection = isCookSection ? 'cook' : 'save';
+  
+  // For Save Section, we check the URL param to see which tab is active
+  const currentSaveView = searchParams.get('view') || 'predicted'; 
 
   const getPremiumTooltip = () => {
     if (isSubscribed) {
@@ -163,16 +173,11 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     }
   };
 
-useEffect(() => {
+  useEffect(() => {
     const handleOpenPopup = () => {
-      // This will work because setShowUpgradePopup *does* exist in this file
       setShowUpgradePopup(true);
     };
-    
-    // Add the listener
     window.addEventListener('openUpgradePopup', handleOpenPopup);
-    
-    // Return a cleanup function
     return () => {
       window.removeEventListener('openUpgradePopup', handleOpenPopup);
     };
@@ -182,47 +187,35 @@ useEffect(() => {
       setShowUpgradePopup(true);
   };
 
-const handleUpgradeNowClick = async () => {
+  const handleUpgradeNowClick = async () => {
     setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
     setIsRedirecting(true);
 
-    // --- NOTE: returnUrl is now defined *inside* each platform's logic ---
-
     try {
         if (isIOS) {
-            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
             const purchaseSuccess = await purchasePremium();
             if (!purchaseSuccess) {
                 localStorage.removeItem('isCheckingPayment');
                 throw new Error("Purchase was cancelled or failed.");
             }
-            // If successful, the IAP listener will handle toasts/redirects.
             setIsShowingCheckoutLoader(false);
             setIsRedirecting(false);
 
         } else if (isAndroid) {
-            // --- 2. NATIVE ANDROID FLOW (Stripe + In-App Browser) ---
-            
-            // ✅ Set Android-specific returnUrl
             const returnUrl = `https://enjoycovered.com/payment-return`;
-
             let pageLoadedListener: any = null;
             let finishedListener: any = null;
-
             const cleanupListeners = () => {
                 if (pageLoadedListener) pageLoadedListener.remove();
                 if (finishedListener) finishedListener.remove();
             };
             
             pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
-                console.log('In-app browser loaded URL:', info.url);
-
                 if (info.url.startsWith(returnUrl)) {
                     cleanupListeners(); 
-                
                     const url = new URL(info.url);
-                    if (url.searchParams.get('session_id')) { // Stripe adds session_id on success
+                    if (url.searchParams.get('session_id')) { 
                         toast.success('Purchase successful! Verifying...');
                         localStorage.setItem('isCheckingPayment', 'true');
                     } else {
@@ -234,14 +227,12 @@ const handleUpgradeNowClick = async () => {
             });
 
             finishedListener = await Browser.addListener('browserFinished', () => {
-                // User closed the browser manually
                 cleanupListeners();
                 localStorage.removeItem('isCheckingPayment');
                setIsShowingCheckoutLoader(false);
                 setIsRedirecting(false);
             });
 
-            // Now, get the Stripe session
             const stripe = await getStripe();
             if (!stripe) throw new Error("Payment service failed to load.");
             const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -250,25 +241,19 @@ const handleUpgradeNowClick = async () => {
             const response = await fetch(`${API_URL}/create-checkout-session`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /payment-return URL
+                body: JSON.stringify({ returnUrl: returnUrl }),
             });
             
             const data = await response.json();
             if (response.ok && data.url) {
                 await Browser.open({ url: data.url });
-                // The listeners will handle closing the loader
             } else {
-                // If this fails, clean up listeners and throw
                cleanupListeners();
                 throw new Error(data.error || 'Failed to create a checkout session.');
             }
         
         } else {
-            // --- 3. WEB FLOW (Stripe Redirect) ---
-
-           // ✅ Set Web-specific returnUrl
             const returnUrl = `https://enjoycovered.com/dashboard`;
-
             const stripe = await getStripe();
             if (!stripe) throw new Error("Payment service failed to load.");
             const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -277,60 +262,66 @@ const handleUpgradeNowClick = async () => {
             const response = await fetch(`${API_URL}/create-checkout-session`, {
                method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }), // Sends the /dashboard URL
+                body: JSON.stringify({ returnUrl: returnUrl }),
             });
             
              const data = await response.json();
            if (response.ok && data.url) {
-                // Web redirect will trigger UserDataContext to reload on the dashboard
                 window.location.href = data.url;
            } else {
                 throw new Error(data.error || 'Failed to create a checkout session.');
          }
         }
     } catch (error: any) {
-        // This is the safety net for all flows
         localStorage.removeItem('isCheckingPayment');
         console.error("handleUpgradeClick Error:", error.message);
         if (!error.message.includes("cancelled")) {
           toast.error(`Failed to start subscription: ${error.message}`);
        }
-        // If an error happens, hide the loader and reset state
         setIsShowingCheckoutLoader(false);
         setIsRedirecting(false);
     }
-};
+  };
 
-const handleRestorePurchases = async () => {
-  // Only run this on iOS
-  if (!isIOS) return;
-
-  // Use isRedirecting to disable buttons and prevent double-clicks
-  setIsRedirecting(true);
-  try {
-    const success = await restorePurchases();
-    if (success) {
-      // The iapService shows a success toast
-      // We can also close the popup
-      setShowUpgradePopup(false);
+  const handleRestorePurchases = async () => {
+    if (!isIOS) return;
+    setIsRedirecting(true);
+    try {
+      const success = await restorePurchases();
+      if (success) {
+        setShowUpgradePopup(false);
+      }
+    } catch (error: any) {
+      console.error("Restore failed:", error);
+      toast.error(error.message || "Failed to restore purchases.");
+    } finally {
+      setIsRedirecting(false);
     }
-    // The iapService already shows an error toast if it fails
-  } catch (error: any) {
-    console.error("Restore failed:", error);
-    toast.error(error.message || "Failed to restore purchases.");
-  } finally {
-    // Re-enable buttons
-    setIsRedirecting(false);
-  }
-};
+  };
 
-  // --- UPDATED MOBILE NAV ITEMS ---
-  const mobileNavItems = [
-    { href: "/cookbook", label: "Cook", icon: BookOpen },
+  // --- DYNAMIC NAV ITEMS ---
+  
+  // Definition for Cook Section Items
+  const cookNavItems = [
+    { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
     { href: "/cookbook/community", label: "Discover", icon: Users },
     { href: "/cookbook/following", label: "Following", icon: Heart },
-    { href: "/smart_groceries", label: "Save", icon: ShoppingBasket },
   ];
+
+  // Definition for Save Section Items (Uses Query Params for internal state)
+  const saveNavItems = [
+    { href: "/smart_groceries?view=browse", view: "browse", label: "Browse", icon: Search },
+    { href: "/smart_groceries?view=compare", view: "compare", label: "Compare", icon: BarChart2 },
+    { href: "/smart_groceries?view=predicted", view: "predicted", label: "For You", icon: TrendingUp },
+  ];
+
+  // Determine which set to show based on current section
+  const activeNavItems = isCookSection ? cookNavItems : saveNavItems;
+
+  // Determine the "Switch" button logic
+  const switchButton = isCookSection 
+    ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
+    : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
 
   return (
     <>
@@ -353,7 +344,10 @@ const handleRestorePurchases = async () => {
       <nav 
         className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding-top"
         style={{
-          background: 'linear-gradient(to right, rgba(251, 146, 60, 0.6), rgba(239, 68, 68, 0.6))', // Soft orange to red gradient
+          // Dynamic Gradient based on section
+          background: isCookSection 
+            ? 'linear-gradient(to right, rgba(251, 146, 60, 0.6), rgba(239, 68, 68, 0.6))' // Orange/Red for Cook
+            : 'linear-gradient(to right, rgba(16, 185, 129, 0.6), rgba(59, 130, 246, 0.6))', // Green/Blue for Save
           borderBottom: `1px solid rgba(255, 255, 255, 0.1)`
         }}>
         <div className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3">
@@ -361,7 +355,7 @@ const handleRestorePurchases = async () => {
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             className="hidden lg:block text-xl font-bold"
-            style={{ color: '#2bff88' }}
+            style={{ color: '#fff', textShadow: '0px 1px 2px rgba(0,0,0,0.2)' }}
           >
             {title || 'Dashboard'}
           </motion.div>
@@ -374,7 +368,7 @@ const handleRestorePurchases = async () => {
                 className={`relative flex items-center justify-center p-2 px-3 transition-colors group rounded-full ${
                   isSubscribed 
                   ? "bg-purple-600 hover:bg-purple-700"
-                  : "bg-emerald-500 hover:bg-emerald-600"
+                  : "bg-white/20 hover:bg-white/30 backdrop-blur-md"
                 }`}
                 title={getPremiumTooltip()}
               >
@@ -393,9 +387,6 @@ const handleRestorePurchases = async () => {
                 <span className="hidden sm:inline ml-1.5 text-sm font-bold text-white whitespace-nowrap">
                   {isSubscribed ? "Premium" : "Go Premium"}
                 </span>
-                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                  {getPremiumTooltip()}
-                </div>
               </motion.button>
                       <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/dashboard")} title="Dashboard">
                           <Home size={20} className="text-white drop-shadow-sm" />
@@ -403,7 +394,6 @@ const handleRestorePurchases = async () => {
          
               {!isMobileApp && (
                   <>
-
                       <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-white/20" title="Toggle theme">
                           {theme === "dark" ? <Sun size={20} className="text-yellow-300 drop-shadow-sm" /> : <Moon size={20} className="text-white drop-shadow-sm" />}
                       </button>
@@ -421,36 +411,6 @@ const handleRestorePurchases = async () => {
                 onClick={() => router.push("/profile")}
               >
                 <User size={20} className="text-white drop-shadow-sm" />
-              </motion.button>
-            )}
-            {isMobileApp && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/20"
-                onClick={() => router.push("/journeypage")}
-              >
-                <Backpack size={20} className="text-white drop-shadow-sm" />
-              </motion.button>
-            )}
-
-            {isMobileApp && isCreator && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/20"
-                onClick={() => router.push("/creator")}
-                title="Creator Hub"
-              >
-                <Crown size={20} className="text-yellow-300 drop-shadow-sm" />
-              </motion.button>
-            )}
-
-                        {isMobileApp && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/20"
-                onClick={() => router.push("/shopping-lists")}
-              >
-                <ListChecks size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
 
@@ -485,7 +445,7 @@ const handleRestorePurchases = async () => {
                 </motion.span>
               )}
             </motion.button>
-
+            
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={handleSignOut} title="Sign Out">
               <LogOut size={20} className="text-white drop-shadow-sm" />
             </motion.button>
@@ -493,57 +453,71 @@ const handleRestorePurchases = async () => {
         </div>
       </nav>
 
+      {/* --- NEW DYNAMIC MOBILE BOTTOM BAR --- */}
       <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom"
         style={{
           backgroundColor: theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(255, 255, 255)',
           borderColor: theme === 'dark' ? 'rgb(55, 65, 81)' : 'rgb(229, 231, 235)',
         }}
       >
-        <div className="flex justify-around items-center h-16">
-          {mobileNavItems.map((item) => {
-            const isActive = pathname === item.href;
-            const isListsIcon = item.href === '/shopping-lists';
-            const isDisabled = !isSubscriptionActive;
-            return (
-              <button
-                key={item.label}
-                onClick={() => {
-                  if (isDisabled) {
-                    toast.error("Your subscription is inactive. Please go to your dashboard.");
-                  } else {
-                    router.push(item.href);
-                  }
-                }}
-                className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
-                  isActive
-                    ? 'text-emerald-500'
-                    : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
-                } ${
-                  isDisabled
-                    ? 'opacity-50 cursor-not-allowed'
-                    : (theme === 'dark' ? 'hover:text-white' : 'hover:text-black')
-                }`}
-              >
-                <item.icon size={24} strokeWidth={isActive ? 2.5 : 2} />
-                <span className="text-xs font-medium mt-1">{item.label}</span>
-                
-                {isListsIcon && listCount > 0 && (
-                  <motion.div
-                    key={listCount}
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="absolute top-2 right-4 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full"
+        <div className="flex h-16">
+          {/* LEFT SECTION: Children Tabs (75% width) */}
+          <div className="flex-grow flex justify-around items-center border-r border-gray-200 dark:border-gray-700 pr-1">
+             {activeNavItems.map((item: any) => {
+                // Check active state: 
+                // For Cook: precise path match
+                // For Save: check query param 'view'
+                let isActive = false;
+                if (isCookSection) {
+                    isActive = pathname === item.href;
+                } else if (isSaveSection) {
+                    isActive = currentSaveView === item.view;
+                }
+
+                const isDisabled = !isSubscriptionActive && item.view !== 'browse'; // Example restriction if needed
+
+                return (
+                  <button
+                    key={item.label}
+                    onClick={() => {
+                      if (isDisabled && isSaveSection && item.view !== 'browse') { 
+                           // Relaxed restriction logic for nav, keeping specific checks for buttons
+                      }
+                      // Navigation Logic
+                      router.push(item.href);
+                    }}
+                    className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
+                      isActive
+                        ? (isCookSection ? 'text-orange-500' : 'text-emerald-500')
+                        : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
+                    } ${
+                      theme === 'dark' ? 'hover:text-white' : 'hover:text-black'
+                    }`}
                   >
-                    {listCount}
-                  </motion.div>
-                )}
+                    <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                    <span className="text-[0.65rem] font-medium mt-1">{item.label}</span>
+                  </button>
+                );
+             })}
+          </div>
+
+          {/* RIGHT SECTION: Switch Main Section (25% width) */}
+          <div className="w-1/4 flex items-center justify-center bg-gray-50/50 dark:bg-gray-800/50">
+              <button
+                onClick={() => router.push(switchButton.href)}
+                className={`flex flex-col items-center justify-center w-full h-full ${switchButton.colorClass} font-bold`}
+              >
+                 <div className={`p-2 rounded-full ${isCookSection ? 'bg-emerald-100 dark:bg-emerald-900/30' : 'bg-orange-100 dark:bg-orange-900/30'}`}>
+                    <switchButton.icon size={20} />
+                 </div>
+                 <span className="text-[0.65rem] mt-1">{switchButton.label}</span>
+                 <ArrowRightLeft size={10} className="mt-0.5 opacity-50" />
               </button>
-            );
-          })}
+          </div>
         </div>
       </nav>
       
-<UpgradePopup
+      <UpgradePopup
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}
         onUpgradeClick={handleUpgradeNowClick}

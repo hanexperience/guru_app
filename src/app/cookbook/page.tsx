@@ -78,7 +78,7 @@ export default function PersonalCookbookPage() {
                                 key={cookbook.id} 
                                 cookbook={cookbook} 
                                 showEditButton={true}
-                                onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
+                                onSelect={(cb: any) => router.push(`/cookbook/view?id=${cb.id}`)}
                                 onAuthorClick={() => {}}
                             />
                         ))}
@@ -97,7 +97,7 @@ export default function PersonalCookbookPage() {
                                 cookbook={cookbook} 
                                 isSaved={true}
                                 onUnsave={handleUnsaveCookbook}
-                                onSelect={(cb: any) => router.push(`/cookbook/view/${cb.id}`)} 
+                                onSelect={(cb: any) => router.push(`/cookbook/view?id=${cb.id}`)}
                                 onAuthorClick={(author: any) => router.push(`/user?id=${author.user_id || author.id}`)}
                             />
                         ))}
