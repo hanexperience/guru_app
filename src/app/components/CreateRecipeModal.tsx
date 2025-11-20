@@ -24,6 +24,7 @@ interface CreateRecipeModalProps {
     session: Session | null;
     onRecipeCreated: () => void;
     isCreator?: boolean;
+    recipeToEdit?: any;
 }
 
 export default function CreateRecipeModal({ 
@@ -31,7 +32,8 @@ export default function CreateRecipeModal({
     onClose, 
     session: propSession, // Rename prop to distinguish from state
     onRecipeCreated, 
-    isCreator = false 
+    isCreator = false,
+    recipeToEdit = null
 }: CreateRecipeModalProps) {
     
     // --- ROBUST SESSION HANDLING ---
@@ -81,6 +83,75 @@ export default function CreateRecipeModal({
     const [isBulkUpload, setIsBulkUpload] = useState(false); 
     const { theme } = useUserData();
 
+useEffect(() => {
+        if (recipeToEdit) {
+            console.log("Populating Edit Form:", recipeToEdit);
+            
+            // 1. Basic Fields
+            setRecipeName(recipeToEdit.name || '');
+            setCookingTime(recipeToEdit.cooking_time ? String(recipeToEdit.cooking_time) : '');
+            setServings(recipeToEdit.servings ? String(recipeToEdit.servings) : '');
+            setDifficulty(recipeToEdit.difficulty || 'easy');
+            setInstructions(recipeToEdit.instructions || ['']);
+            setImagePreview(recipeToEdit.image_url || null); // Use image_url from DB
+            setIsPublic(recipeToEdit.is_public !== false); 
+            
+            if(isCreator && (recipeToEdit.is_premium || recipeToEdit.isPremium)) {
+                setIsPremium(true);
+                setPrice(String(recipeToEdit.price || ''));
+            }
+
+            // 2. Map Ingredients for "Step 1" (Simple Text View)
+            const loadedIngredients = (recipeToEdit.ingredients || []).map((ing: any) => ({
+                id: ing.id || uuidv4(), 
+                name: ing.name,
+                amount: ing.amount
+            }));
+            setSimpleIngredients(loadedIngredients);
+
+            // 3. Map Ingredients for "Step 2" (Product Linker View)
+            // CRITICAL FIX: Check for IDs to determine status
+            const loadedLinked = (recipeToEdit.ingredients || []).map((ing: any) => {
+                const newId = ing.id || uuidv4(); 
+                
+                // Does Woolworths data exist?
+                const hasWw = !!(ing.woolworths_product_id || ing.woolworths_product?.db_id);
+                // Does Coles data exist?
+                const hasColes = !!(ing.coles_product_id || ing.coles_product?.db_id);
+
+                return {
+                    id: newId,
+                    name: ing.name,
+                    amount: ing.amount,
+                    
+                    // --- RESTORE WOOLWORTHS ---
+                    // If we have an ID, build the product object so UI shows "Green/Found"
+                    // We use || null to ensure we don't pass empty strings which break images
+                    woolworths_product: hasWw ? {
+                        db_id: ing.woolworths_product_id,
+                        product_name: ing.woolworths_product_name || ing.name, 
+                        image_url: ing.woolworths_image_url || null, // <--- Fixes the broken image box
+                        price: ing.woolworths_price || 0
+                    } : null,
+                    // If ID exists, mark as 'found'. If not, mark as 'idle' (which triggers search)
+                    ww_status: hasWw ? 'found' : 'idle',
+
+                    // --- RESTORE COLES ---
+                    coles_product: hasColes ? {
+                        db_id: ing.coles_product_id,
+                        product_name: ing.coles_product_name || ing.name,
+                        image_url: ing.coles_image_url || null, // <--- Fixes the broken image box
+                        price: ing.coles_price || 0
+                    } : null,
+                    coles_status: hasColes ? 'found' : 'idle',
+                };
+            });
+            
+            setLinkedIngredients(loadedLinked);
+        }
+    }, [recipeToEdit, isCreator]);
+
+    
     const resetForm = () => {
         setRecipeName('');
         setCookingTime('');
@@ -133,74 +204,94 @@ export default function CreateRecipeModal({
       setStep(2);
     };
 
-    const handleSaveRecipe = async () => {
-        // USE currentSession HERE, NOT propSession
-        if (!currentSession) {
-            console.error("Save failed: Session is null");
-            return toast.error("You must be logged in to save recipes.");
-        }
-
-        const allIngredientsResolved = linkedIngredients.every(
-          ing => (ing.ww_status === 'found' || ing.ww_status === 'skipped') && (ing.coles_status === 'found' || ing.coles_status === 'skipped')
-        );
-
-        if (!allIngredientsResolved) return toast.error("Please either Link or Skip all ingredients.");
-        
-        setIsSaving(true);
-        const toastId = toast.loading('Saving your masterpiece...');
-        let imageUrl = null;
-
-        try {
-            if (imageFile) {
-                const cleanFileName = imageFile.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
-                const filePath = `${currentSession.user.id}/${Date.now()}-${cleanFileName}`;
-                const { error: uploadError } = await supabase.storage.from('recipe-images').upload(filePath, imageFile);
-                if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
-                const { data } = supabase.storage.from('recipe-images').getPublicUrl(filePath);
-                imageUrl = data.publicUrl;
-            }
-
-            const formattedIngredients = linkedIngredients.map(ing => ({
-              name: ing.name,
-              amount: ing.amount,
-              woolworths_product_id: ing.woolworths_product?.db_id || null, 
-              coles_product_id: ing.coles_product?.db_id || null,
-              woolworths_product_name: ing.woolworths_product?.product_name || null,
-              coles_product_name: ing.coles_product?.product_name || null,
-              woolworths_image_url: ing.woolworths_product?.image_url || null,
-              coles_image_url: ing.coles_product?.image_url || null,
-            }));
-
-            const recipeData = {
-                name: recipeName,
-                cookingTime: parseInt(cookingTime) || null,
-                servings: parseInt(servings) || null,
-                difficulty,
-                ingredients: formattedIngredients,
-                instructions: instructions.filter(i => i),
-                image: imageUrl,
-                isPremium: isCreator && isPremium,
-                price: isCreator && isPremium ? parseFloat(price) : null,
-                is_public: isPublic,
-            };
-
-            const { error: functionError } = await supabase.functions.invoke('create-user-recipe', {
-                body: { recipeData },
-            });
-            if (functionError) throw new Error(`Failed to save recipe: ${functionError.message}`);
-            
-            toast.success('Recipe published!', { id: toastId });
-            resetForm(); 
-            onClose(); 
-            onRecipeCreated();
-            
-        } catch (error: any) {
-            toast.error(error.message, { id: toastId });
-        } finally {
-            setIsSaving(false);
-        }
-    };
+const handleSaveRecipe = async () => {
+    if (!currentSession) return toast.error("You must be logged in.");
     
+    // 1. Validate
+    const allIngredientsResolved = linkedIngredients.every(
+      ing => (ing.ww_status === 'found' || ing.ww_status === 'skipped') && 
+             (ing.coles_status === 'found' || ing.coles_status === 'skipped')
+    );
+    if (!allIngredientsResolved) return toast.error("Please either Link or Skip all ingredients.");
+    
+    setIsSaving(true);
+    const toastId = toast.loading(recipeToEdit ? 'Updating recipe...' : 'Publishing recipe...');
+    
+    try {
+        let imageUrl = imagePreview; 
+
+        // 2. Upload Image (Only if new file)
+        if (imageFile) {
+            const cleanFileName = imageFile.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
+            const filePath = `${currentSession.user.id}/${Date.now()}-${cleanFileName}`;
+            const { error: uploadError } = await supabase.storage.from('recipe-images').upload(filePath, imageFile);
+            if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+            const { data } = supabase.storage.from('recipe-images').getPublicUrl(filePath);
+            imageUrl = data.publicUrl;
+        }
+
+        // 3. Format Ingredients
+        const formattedIngredients = linkedIngredients.map(ing => ({
+          id: ing.id, 
+          name: ing.name,
+          amount: ing.amount,
+          // Store Links
+          woolworths_product_id: ing.woolworths_product?.db_id || null, 
+          coles_product_id: ing.coles_product?.db_id || null,
+          // Store Cache (Fixes the "0" price issue next time you load)
+          woolworths_product_name: ing.woolworths_product?.product_name || null,
+          coles_product_name: ing.coles_product?.product_name || null,
+          woolworths_image_url: ing.woolworths_product?.image_url || null,
+          coles_image_url: ing.coles_product?.image_url || null,
+          woolworths_price: ing.woolworths_product?.price || 0,
+          coles_price: ing.coles_product?.price || 0,
+        }));
+
+        // 4. Prepare Data
+        const recipePayload = {
+            name: recipeName,
+            cookingTime: parseInt(cookingTime) || null,
+            servings: parseInt(servings) || null,
+            difficulty,
+            ingredients: formattedIngredients,
+            instructions: instructions.filter(i => i),
+            image: imageUrl,
+            is_premium: isCreator && isPremium,
+            price: isCreator && isPremium ? parseFloat(price) : null,
+            is_public: isPublic,
+            user_id: currentSession.user.id,
+        };
+
+        // 5. SPLIT LOGIC: Update (Direct) vs Create (Edge Function)
+        if (recipeToEdit) {
+            // DIRECT UPDATE (Fixes 500 error)
+            const { error: updateError } = await supabase
+                .from('meals')
+                .update(recipePayload)
+                .eq('id', recipeToEdit.id);
+
+            if (updateError) throw updateError;
+        } else {
+            // CREATE (Edge Function)
+            const { error: functionError } = await supabase.functions.invoke('create-user-recipe', {
+                body: { recipeData: recipePayload },
+            });
+            if (functionError) throw new Error(`Error: ${functionError.message}`);
+        }
+        
+        toast.success(recipeToEdit ? 'Recipe updated!' : 'Recipe published!', { id: toastId });
+        resetForm(); 
+        onClose(); 
+        onRecipeCreated(); 
+        
+    } catch (error: any) {
+        console.error("Save Error:", error);
+        toast.error("Failed to save recipe.", { id: toastId });
+    } finally {
+        setIsSaving(false);
+    }
+};
+
     const handleBulkUploadComplete = () => { onRecipeCreated(); setIsBulkUpload(false); onClose(); }
 
     return (

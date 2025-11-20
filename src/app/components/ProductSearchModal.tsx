@@ -39,38 +39,38 @@ export default function ProductSearchModal({ isOpen, onClose, onProductSelect, s
       setSubmittedQuery(ingredientName);
     }
   }, [isOpen, ingredientName]);
-
 useEffect(() => {
-    if (!isOpen) return;
-    if (!submittedQuery) {
-      setSearchResults([]);
-      return;
-    }
-
-    const fetchFullResults = async () => {
-      setIsLoading(true);
-      setError(null);
-      
-      // We still check for session, but we don't need the token for the URL anymore
-      if (!session) {
-        setError("Please log in to search.");
-        setIsLoading(false);
-        return;
-      }
-      
-      try {
-        // 🔴 UPDATED: Call the Edge Function (Proxy) instead of API_URL directly
-        const { data, error } = await supabase.functions.invoke('find-groceries', {
-            body: { 
-                query: submittedQuery, 
-                store: store, 
-                limit: '20',
-                search_type: 'best_match' 
-            }
-        });
-
-        if (error) throw new Error(error.message);
+        if (!isOpen) return;
         
+        // FIX 1: Guard clause - Don't search if empty!
+        if (!submittedQuery || !submittedQuery.trim()) {
+          setSearchResults([]);
+          return; 
+        }
+
+        const fetchFullResults = async () => {
+          setIsLoading(true);
+          setError(null);
+          
+          if (!session) {
+            setError("Please log in to search.");
+            setIsLoading(false);
+            return;
+          }
+          
+          try {
+            // FIX 2: Ensure limit is a number, not a string '20'
+            const { data, error } = await supabase.functions.invoke('find-groceries', {
+                body: { 
+                    query: submittedQuery, 
+                    store: store, 
+                    limit: 20, // Changed from '20' to 20
+                    search_type: 'best_match' 
+                }
+            });
+    
+            if (error) throw new Error(error.message);
+
         // The Edge Function returns the data directly
         const validResults = (data.results || []).filter((p: any) => p.price && p.price > 0);
         setSearchResults(validResults);

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SimpleIngredient } from './CreateRecipeModal'; 
 import { SearchResult } from '@/app/components/groceries/GrocerySearch'; 
-import { AlertTriangle, Ban, Loader2, RefreshCw } from 'lucide-react'; 
+import { AlertTriangle, Ban, Loader2, RefreshCw, Image as ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import ProductSearchModal from './ProductSearchModal'; 
 import { Session } from '@supabase/supabase-js';
@@ -337,30 +337,38 @@ const ProductSlot = ({ product, status, store, onClick, onIgnore }: {
     )
   }
   
-  if (status === 'found' && product) {
+if (status === 'found' && product) {
     return (
       <div 
         className="flex items-center gap-2 p-2 h-[50px] md:h-[60px] bg-green-50 border border-green-200 rounded-lg cursor-pointer hover:bg-green-100 transition-colors group relative"
         onClick={onClick}
       >
-        {/* Image with fixed width so it doesn't shrink */}
-        <div className="flex-shrink-0 w-8 h-8 md:w-10 md:h-10 relative bg-white rounded">
-             <Image src={product.image_url} alt={product.product_name} fill className="object-contain p-0.5" />
-        </div>
+        {/* IMAGE FIX: Safe Render */}
+<div className="flex-shrink-0 w-8 h-8 md:w-10 md:h-10 relative bg-white rounded flex items-center justify-center overflow-hidden">
+     {product.image_url ? (
+         <Image 
+            src={product.image_url} 
+            alt={product.product_name} 
+            fill 
+            className="object-contain p-0.5" 
+         />
+     ) : (
+         // Shows a nice icon instead of a broken image
+         <ImageIcon size={16} className="text-gray-300" />
+     )}
+</div>
 
-        {/* Text container with min-w-0 to enable truncation */}
         <div className="flex-1 min-w-0">
           <p className="text-[10px] md:text-xs font-semibold text-green-800 truncate">
-            {product.product_name}
+            {product.product_name || "Unknown Product"}
           </p>
-          {product.price && product.price > 0 && (
-            <p className="text-[10px] md:text-xs text-gray-500">
-                ${product.price.toFixed(2)}
-            </p>
-          )}
+          {/* Handle Price 0 or missing */}
+          <p className="text-[10px] md:text-xs text-gray-500">
+             {product.price && product.price > 0 ? `$${product.price.toFixed(2)}` : '-'}
+          </p>
         </div>
         
-<button 
+        <button 
             onClick={(e) => { e.stopPropagation(); onIgnore(); }}
             className="p-1 rounded-full bg-white/50 hover:bg-white text-gray-400 hover:text-red-500 flex-shrink-0"
             title="Ignore / Remove Product"
@@ -371,6 +379,7 @@ const ProductSlot = ({ product, status, store, onClick, onIgnore }: {
     );
   }
 
+  
   // Not Found / Idle State
   return (
     <div className="flex gap-1 w-full h-[50px] md:h-[60px]">

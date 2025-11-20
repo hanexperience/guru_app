@@ -6,7 +6,6 @@ import { Sparkles, Flame, Heart, Trash2, Share2, ThumbsUp, ThumbsDown, BookOpen,
 import Link from 'next/link';
 
 // --- Interfaces ---
-// Updated Meal interface to include user_id in author
 export interface Meal { 
     id: string; 
     name: string; 
@@ -15,7 +14,7 @@ export interface Meal {
     protein: number; 
     author?: { 
         id: string; 
-        user_id?: string; // Added this
+        user_id?: string; 
         user_nickname: string; 
         avatar_url: string; 
     }; 
@@ -39,21 +38,18 @@ export interface CookbookType {
     }; 
 }
 
-// --- Helper for Safe Author Click ---
-// This ensures we pass the UUID (user_id) as the 'id' to the parent handler
 const prepareAuthorForClick = (author: any) => {
     if (!author) return null;
     return {
         ...author,
-        // OVERWRITE 'id' with 'user_id' if it exists. 
-        // This tricks the parent router into using the correct UUID.
         id: author.user_id || author.id 
     };
 };
 
 // --- Components ---
 
-export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, onAuthorClick, isFollowLoading, onShareMeal, onDelete }: any) => {
+// 1. ADD onEditMeal to the destructured props here
+export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, onAuthorClick, isFollowLoading, onShareMeal, onDelete, onEditMeal }: any) => {
     
     const handleAuthorClick = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -83,7 +79,6 @@ export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, 
             <div className="p-4 space-y-3 flex-grow flex flex-col">
                 {meal.author && (
                     <div className="flex items-center justify-between border-b dark:border-gray-700 pb-3 mb-2">
-                        {/* UPDATED CLICK HANDLER HERE */}
                         <div className="flex items-center gap-3 cursor-pointer group/author" onClick={handleAuthorClick}>
                             <div className="relative">
                                 <img src={meal.author.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={meal.author.user_nickname} className="w-10 h-10 rounded-full object-cover" />
@@ -97,6 +92,20 @@ export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, 
                     <div className="flex items-center gap-2"><Heart size={16} className="text-red-500" /> <span className="font-semibold dark:text-gray-300">{meal.protein}g</span><span className="text-xs">protein</span></div>
                 </div>
                 <div className="border-t border-gray-100 dark:border-gray-700 pt-3 flex justify-end items-center gap-2">
+                    
+                    {/* --- NEW EDIT BUTTON --- */}
+                    {onEditMeal && (
+                         <motion.button 
+                            whileTap={{ scale: 0.9 }} 
+                            whileHover={{ scale: 1.1 }} 
+                            onClick={(e) => { e.stopPropagation(); onEditMeal(meal); }} 
+                            className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-amber-100 dark:hover:bg-amber-900/50 hover:text-amber-600 dark:hover:text-amber-400 transition-all"
+                            title="Edit Recipe"
+                        >
+                            <Pencil size={16} />
+                        </motion.button>
+                    )}
+
                     {onDelete && (
                          <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onDelete(meal.id, meal.name); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-red-100 dark:hover:bg-red-900/50 hover:text-red-600 dark:hover:text-red-400 transition-all"><Trash2 size={16} /></motion.button>
                     )}
@@ -109,15 +118,10 @@ export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, 
     );
 };
 
+// ... [Keep CommunityCookbookCard, FollowingUserCard, RequestCard, FeaturedCreatorCard unchanged] ...
 export const CommunityCookbookCard = ({ cookbook, onSelect, onAuthorClick, showEditButton = false, isSaved, onSave, onUnsave }: any) => {
     const handleSaveToggle = (e: React.MouseEvent) => { e.stopPropagation(); isSaved ? onUnsave(cookbook.id) : onSave(cookbook); };
-    
-    // UPDATED CLICK HANDLER HERE
-    const handleAuthorAreaClick = (e: React.MouseEvent) => { 
-        e.stopPropagation(); 
-        const safeAuthor = prepareAuthorForClick(cookbook.author);
-        if (safeAuthor) onAuthorClick(safeAuthor); 
-    };
+    const handleAuthorAreaClick = (e: React.MouseEvent) => { e.stopPropagation(); const safeAuthor = prepareAuthorForClick(cookbook.author); if (safeAuthor) onAuthorClick(safeAuthor); };
 
     return (
         <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelect(cookbook)}
@@ -133,7 +137,16 @@ export const CommunityCookbookCard = ({ cookbook, onSelect, onAuthorClick, showE
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                 <div className="absolute bottom-0 left-0 right-0 p-4"><h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg mb-1">{cookbook.name}</h3></div>
                 {!showEditButton && (<button onClick={handleSaveToggle} className="absolute top-3 right-3 p-2 bg-black/40 backdrop-blur-sm rounded-full text-white hover:bg-black/60 transition-colors" aria-label="Save cookbook"><Bookmark size={18} fill={isSaved ? 'currentColor' : 'none'} /></button>)}
-                {showEditButton && (<Link href={`/cookbook/edit?id=${cookbook.id}`} onClick={(e) => e.stopPropagation()} className="absolute top-3 left-3 bg-white/80 backdrop-blur-sm text-gray-800 p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white" aria-label="Edit Cookbook"><Pencil size={16} /></Link>)}
+                {showEditButton && (
+                    <Link 
+                        href={`/cookbook/edit?id=${cookbook.id}`} 
+                        onClick={(e) => e.stopPropagation()} 
+                        className="absolute top-3 left-3 bg-white/80 backdrop-blur-sm text-gray-800 p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white" 
+                        aria-label="Edit Cookbook"
+                    >
+                        <Pencil size={16} />
+                    </Link>
+                )}           
             </div>
             <div className="p-4 space-y-3 flex-grow flex flex-col">
                 {cookbook.author && (
