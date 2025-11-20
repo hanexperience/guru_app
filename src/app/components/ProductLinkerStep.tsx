@@ -52,12 +52,16 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
     latestIngredientsRef.current = ingredients;
   }, [ingredients]);
 
-  useEffect(() => {
+useEffect(() => {
     const autoSearchAll = async () => {
       
-      if (!session || hasAutoSearched.current) return;
+      // 1. WAIT for session. If no session yet, do nothing (but don't mark as done).
+      if (!session) return;
 
-      // 1. Identify items to search
+      // 2. If we have already searched, stop.
+      if (hasAutoSearched.current) return;
+
+      // 3. Identify items to search
       const ingredientsToSearch = ingredients.filter(ing => 
         (ing.ww_status === 'idle' || ing.ww_status === 'not_found') || 
         (ing.coles_status === 'idle' || ing.coles_status === 'not_found')
@@ -68,7 +72,9 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
         return;
       }
       
+      // Mark as searched so we don't loop infinitely
       hasAutoSearched.current = true;
+      
       setIsBatchSearching(true); 
       setIsLoading(true); 
       
@@ -152,7 +158,7 @@ export default function ProductLinkerStep({ ingredients, onIngredientsUpdate, th
     
     autoSearchAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
- }, []); // Dependencies kept empty to preserve your working logic
+}, [session]);
 
   const handleOpenSearch = (id: string, store: 'woolworths' | 'coles') => {
     setSearchTarget({ id, store });

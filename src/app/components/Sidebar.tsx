@@ -61,15 +61,14 @@ export const navItems = [
   { 
     icon: <BookOpen size={24} />, 
     label: 'Cook', 
-    href: '/cookbook', 
+    href: '/cookbook', // This stays as the ROOT path
     description: 'Your personal recipes',
     children: [
-      // ⭐️ CHANGED: href points to /personal to match tabs, aliases handles the root /cookbook
       { icon: <BookOpenText size={18} />, label: 'Cookbook', href: '/cookbook/personal', aliases: ['/cookbook'] },
       { icon: <Users size={18} />, label: 'Discover', href: '/cookbook/community' },
       { icon: <Heart size={18} />, label: 'Following', href: '/cookbook/following' },
     ]
-  }, 
+  },
   { 
     icon: <ShoppingCart size={24} />, 
     label: 'Save', 
@@ -204,34 +203,22 @@ export default function Sidebar({
     minimized: { width: 80, transition: { type: "spring", stiffness: 300, damping: 30 } } 
   };
 
-  // --- Helper Component for Navigation Item ---
-  const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boolean }) => {
+const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boolean }) => {
       
-      // --- MODIFIED ACTIVE CHECK ---
-      // Checks if the current URL query param matches the item's href query param
+      // A. Active State Logic (Keeps the folder open)
       const isActive = (() => {
           const [path, query] = item.href.split('?');
           
-          // 1. Check aliases for exact matches (e.g. /cookbook mapping to /cookbook/personal)
-          if (item.aliases && item.aliases.includes(pathname)) {
-            return true;
-          }
+          if (item.aliases && item.aliases.includes(pathname)) return true;
 
           if (query) {
              const params = new URLSearchParams(query);
              const targetView = params.get('view');
              const currentView = searchParams?.get('view');
-             
-             // Must match path AND the specific view param
              return pathname === path && currentView === targetView;
           }
 
-          // 2. Handle exact matches (e.g. for /cookbook root vs /cookbook/community)
-          if (item.exact) {
-             return pathname === item.href;
-          }
-
-          // 3. Default check for items without params
+          // This line ensures /cookbook/community keeps the /cookbook parent open
           return pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
       })();
 
@@ -246,7 +233,14 @@ export default function Sidebar({
                 e.preventDefault();
                 toast.error("Please complete setup first!", { id: "unlock-toast" });
               } else {
-                handleNavigate(item.href);
+                // B. SMART NAVIGATION LOGIC
+                // If clicking the Parent "Cook" button, go straight to "Personal" (First child)
+                // instead of the root folder.
+                if (!isChild && item.children && item.children.length > 0) {
+                    handleNavigate(item.children[0].href);
+                } else {
+                    handleNavigate(item.href);
+                }
               }
             }}
             className={`
@@ -264,16 +258,14 @@ export default function Sidebar({
               ${disabled ? 'opacity-50 pointer-events-none' : ''}
             `}
           >
-            {/* Icon */}
-            {React.cloneElement(item.icon, { 
+            {/* ... (Icon and Label rendering remains the same) ... */}
+             {React.cloneElement(item.icon, { 
                 size: isChild ? 18 : 20, 
                 className: isActive && !isMinimized && theme === 'light' ? 'text-emerald-600' : '' 
             })}
 
-            {/* Label */}
             {!isMinimized && <span className="flex-1 whitespace-nowrap">{item.label}</span>}
 
-            {/* Lock Icon */}
             {disabled && <Lock size={14} className={`text-gray-400 ${isMinimized ? 'absolute right-1 top-1' : ''}`} />}
           </motion.div>
         </TooltipWrapper>

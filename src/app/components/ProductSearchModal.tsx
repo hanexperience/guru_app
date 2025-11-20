@@ -40,8 +40,7 @@ export default function ProductSearchModal({ isOpen, onClose, onProductSelect, s
     }
   }, [isOpen, ingredientName]);
 
-  // This effect triggers the full search
-  useEffect(() => {
+useEffect(() => {
     if (!isOpen) return;
     if (!submittedQuery) {
       setSearchResults([]);
@@ -51,32 +50,34 @@ export default function ProductSearchModal({ isOpen, onClose, onProductSelect, s
     const fetchFullResults = async () => {
       setIsLoading(true);
       setError(null);
-      if (!session?.access_token) {
-        setError("Not authenticated.");
+      
+      // We still check for session, but we don't need the token for the URL anymore
+      if (!session) {
+        setError("Please log in to search.");
         setIsLoading(false);
         return;
       }
       
       try {
-        // --- THIS IS THE KEY ---
-        // We use 'search_type=best_match' to keep it fast
-        const params = new URLSearchParams({ 
-          query: submittedQuery, 
-          store: store, 
-          limit: '20',
-          search_type: 'best_match' // <-- Use fast search
+        // 🔴 UPDATED: Call the Edge Function (Proxy) instead of API_URL directly
+        const { data, error } = await supabase.functions.invoke('find-groceries', {
+            body: { 
+                query: submittedQuery, 
+                store: store, 
+                limit: '20',
+                search_type: 'best_match' 
+            }
         });
-        const url = `${API_URL}/search_groceries?${params.toString()}`; // Full search URL
-        const headers: HeadersInit = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` };
+
+        if (error) throw new Error(error.message);
         
-        const response = await fetch(url, { headers });
-        if (!response.ok) throw new Error(`Search failed: ${response.statusText}`);
-        
-        const data = await response.json();
-        const validResults = (data.results || []).filter(p => p.price && p.price > 0);
+        // The Edge Function returns the data directly
+        const validResults = (data.results || []).filter((p: any) => p.price && p.price > 0);
         setSearchResults(validResults);
+
       } catch (err: any) {
-        setError(err.message);
+        console.error("Search Error:", err);
+        setError("Failed to load products. Please try again.");
         setSearchResults([]);
       } finally {
         setIsLoading(false);
@@ -85,8 +86,7 @@ export default function ProductSearchModal({ isOpen, onClose, onProductSelect, s
     
     fetchFullResults();
 
-    // --- THE FIX: Remove API_URL from the dependency array ---
-  }, [isOpen, submittedQuery, store, session]); // <-- THE FIX
+  }, [isOpen, submittedQuery, store, session]);
 
   // Handle when user hits "Enter" in the search bar
   const handleSearchSubmit = (e: React.FormEvent) => {

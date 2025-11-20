@@ -2,14 +2,15 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen, Users, Heart, Book, ArrowLeft } from 'lucide-react';
+import { BookOpen, Users, Heart, Book, ArrowLeft, Plus } from 'lucide-react'; // Added Plus icon
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import CreateRecipeModal from '../components/CreateRecipeModal'; 
-import CookbookManagerModal from './components/CookbookManagerModal'; // Import the manager
+import CookbookManagerModal from './components/CookbookManagerModal';
 import { useCookbookData } from './CookbookContext'; 
+import { useSupabase } from '@/app/supabase-provider'; // Import supabase provider hook or client
 
 // --- 1. IMPORT YOUR REAL CARDS HERE ---
 import { 
@@ -18,35 +19,60 @@ import {
   FollowingUserCard, 
   RequestCard, 
   FeaturedCreatorCard 
-} from './components/CookbookCards'; // <--- Ensure this path points to your CookbookCards.tsx file
+} from './components/CookbookCards';
 
-// --- INTERFACES (Keep these for type safety) ---
+// --- INTERFACES ---
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; is_published?: boolean; author: { id: string; user_id: string; user_nickname: string; avatar_url: string; isVerified?: boolean; }; }
 interface Meal { id: string; name: string; image?: string; calories: number; protein: number; author?: { id: string; user_nickname: string; avatar_url: string; }; is_public?: boolean; }
 
-// --- HEADER COMPONENT ---
+// --- HEADER COMPONENT (UPDATED) ---
 const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; activeView: 'personal' | 'community' | 'following' | 'cookbookDetail' | 'author'; }) => {
     const { isCreator, fetchAllCookbookData, userBigIntId } = useCookbookData();
     const [isCookbookManagerOpen, setIsCookbookManagerOpen] = useState(false);
-    
+    const [isCreateRecipeOpen, setIsCreateRecipeOpen] = useState(false); // State for recipe modal
+    const { supabase } = useSupabase(); // Get Supabase client
+    const [session, setSession] = useState<any>(null); // Store session
+
     const pathname = usePathname();
-    const isDetailView = pathname.includes('/cookbook/view'); // Updated to match new URL
+    const isDetailView = pathname.includes('/cookbook/view');
     const isAuthorView = pathname.includes('/user');
     
     const router = useRouter();
     const handleBack = () => router.back(); 
 
+    // Fetch session so we can pass it to CreateRecipeModal
+    useEffect(() => {
+        const getSession = async () => {
+            const { data } = await supabase.auth.getSession();
+            setSession(data.session);
+        };
+        getSession();
+    }, [supabase]);
+
     return (
         <>
-            <motion.div key={currentTitle} initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
-                {(isDetailView || isAuthorView) && (
-                    <button onClick={handleBack} className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white mb-2">
-                        <ArrowLeft size={16} /> Back
+            <motion.div key={currentTitle} initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="flex justify-between items-end mb-1">
+                <div>
+                    {(isDetailView || isAuthorView) && (
+                        <button onClick={handleBack} className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white mb-2">
+                            <ArrowLeft size={16} /> Back
+                        </button>
+                    )}
+                    <h2 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-green-500 to-teal-500 bg-clip-text text-transparent">
+                        {currentTitle}
+                    </h2>
+                </div>
+                
+                {/* NEW: Create Recipe Button (Visible in Personal View for everyone) */}
+                {activeView === 'personal' && (
+                     <button
+                        onClick={() => setIsCreateRecipeOpen(true)}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2 shadow-lg transition-all text-sm"
+                    >
+                        <Plus size={18} />
+                        <span className="hidden sm:inline">New Recipe</span>
                     </button>
                 )}
-                <h2 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-green-500 to-teal-500 bg-clip-text text-transparent mb-1">
-                    {currentTitle}
-                </h2>
             </motion.div>
 
             {activeView !== 'cookbookDetail' && activeView !== 'author' && (
@@ -79,6 +105,7 @@ const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; ac
                 </div>
             )}
             
+            {/* Modal for Creators to manage cookbooks */}
             <AnimatePresence>
                 {isCookbookManagerOpen && (
                     <CookbookManagerModal
@@ -89,17 +116,28 @@ const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; ac
                     />
                 )}
             </AnimatePresence>
+
+            {/* NEW: Modal for Creating Recipes (For EVERYONE) */}
+            {isCreateRecipeOpen && (
+                <CreateRecipeModal 
+                    isOpen={isCreateRecipeOpen} 
+                    onClose={() => setIsCreateRecipeOpen(false)} 
+                    session={session} // Pass the session so search works!
+                    onRecipeCreated={() => {
+                        fetchAllCookbookData();
+                        setIsCreateRecipeOpen(false);
+                    }} 
+                    isCreator={isCreator} // Pass creator status logic
+                />
+            )}
         </>
     );
 };
 
-
-// --- RECIPE LIST COMPONENT ---
+// ... [Keep RecipeList and CookbookList exactly as they were] ...
 const RecipeList = ({ meals, mealRatings, onRateMeal, onShareMeal, session, onDeleteRecipe }: any) => {
     const router = useRouter();
     const { followingUsers, isFollowLoading, onAuthorClick } = useCookbookData();
-    
-    // Create a set of IDs for fast lookup
     const followingIds = new Set(followingUsers.map(u => u.user_id));
     
     if (meals.length === 0) {
@@ -116,7 +154,6 @@ const RecipeList = ({ meals, mealRatings, onRateMeal, onShareMeal, session, onDe
     return (
         <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             {meals.map((meal: Meal) => (
-                // This uses the REAL CookbookCard imported from CookbookCards.tsx
                 <CookbookCard 
                     key={meal.id} 
                     meal={meal} 
@@ -136,7 +173,6 @@ const RecipeList = ({ meals, mealRatings, onRateMeal, onShareMeal, session, onDe
     );
 };
 
-// --- COOKBOOK LIST COMPONENT ---
 const CookbookList = ({ cookbooks, showEditButton }: any) => {
     const router = useRouter();
     const { savedCookbookIds, handleSaveCookbook, handleUnsaveCookbook, onAuthorClick } = useCookbookData();
@@ -148,11 +184,10 @@ const CookbookList = ({ cookbooks, showEditButton }: any) => {
     return (
         <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             {cookbooks.map((cookbook: CookbookType) => (
-                // This uses the REAL CommunityCookbookCard imported from CookbookCards.tsx
                 <CommunityCookbookCard 
                     key={cookbook.id}
                     cookbook={cookbook} 
-                    onSelect={() => router.push(`/cookbook/view?id=${cookbook.id}`)} // Validated Link
+                    onSelect={() => router.push(`/cookbook/view?id=${cookbook.id}`)}
                     onAuthorClick={() => router.push(`/user?id=${cookbook.author.user_id || cookbook.author.id}`)} 
                     showEditButton={showEditButton}
                     isSaved={savedCookbookIds.has(cookbook.id)}
@@ -164,19 +199,15 @@ const CookbookList = ({ cookbooks, showEditButton }: any) => {
     );
 };
 
-// --- EXPORT OBJECT ---
 const Cookbook = {
     Header: CookbookHeader,
     RecipeList: RecipeList,
     CookbookList: CookbookList,
-    
-    // Re-exporting components so other files can use Cookbook.CookbookCard if needed
     CookbookCard, 
     CommunityCookbookCard,
     FollowingUserCard,
     RequestCard,
     FeaturedCreatorCard,
-    
     CreateRecipeModal, 
 };
 
