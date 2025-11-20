@@ -324,7 +324,7 @@ const CreatorCommunitySection = () => {
                         </div>
                         {/* UPDATED: Text match */}
                         <h2 className="text-5xl md:text-6xl font-black tracking-tighter text-slate-900 mb-6 leading-none">
-                            From their kitchen<br/>
+                            From their creation<br/>
                             <span className="text-orange-500">to your table.</span>
                         </h2>
                         <p className="text-xl text-slate-600 mb-8 leading-relaxed">
