@@ -67,7 +67,6 @@ export default function PersonalCookbookPage() {
     };
 
 const handleEditRecipe = (meal: Meal) => {
-        // CHANGED: Points to /recipe/edit instead of /cookbook/edit
         router.push(`/recipe/edit?id=${meal.id}`);
     };
 

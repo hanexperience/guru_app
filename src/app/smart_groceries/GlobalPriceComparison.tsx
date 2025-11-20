@@ -65,7 +65,7 @@ export type GlobalPriceComparisonViewProps = {
   analysis: AnalyzeResponse | null;
   analysisLoading: boolean;
   analysisError: string | null;
-  appliedSwaps: Record<number, { replacement_db_id: number }>;
+  appliedSwaps: Record<number, { replacement_db_id: number; name?: string; image_url?: string; price?: number }>;
   selectedAxes: Axis[];
   isTrialUser: boolean;
   recommendationCredits: number;
@@ -349,13 +349,14 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
   
   
   // --- Render function for Recommendations View ---
+// --- Render function for Recommendations View ---
   const renderRecommendationsView = () => {
     const hasRecommendations = analysis && analysis.recommendations.length > 0;
     
     return (
       <div className="space-y-6">
 
-        {/* --- THIS IS THE FIX: RESULTS MOVED TO TOP --- */}
+        {/* --- Loading State --- */}
         {analysisLoading && (
           <div className="flex flex-col items-center justify-center py-16 space-y-4">
             <CustomLoader size={48} />
@@ -363,6 +364,7 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
           </div>
         )}
         
+        {/* --- Error State --- */}
         {analysisError && (
           <div className="flex flex-col items-center justify-center py-16 space-y-3 px-4 text-center">
             <AlertTriangleIcon className="text-red-500" size={40} />
@@ -371,6 +373,7 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
           </div>
         )}
 
+        {/* --- Empty State --- */}
         {analysis && !hasRecommendations && !analysisLoading && (
           <div className="flex flex-col items-center justify-center py-16 space-y-3 px-4 text-center">
             <Check className="text-green-500" size={40} />
@@ -379,6 +382,7 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
           </div>
         )}
         
+        {/* --- Recommendations Grid --- */}
         {hasRecommendations && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -394,38 +398,61 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
             </div>
             
             <div className={`grid grid-cols-1 ${isMobile ? '' : 'md:grid-cols-2'} gap-4`}>
-            {analysis.recommendations.map((rec, index) => (
-                <CompactRecommendationCard
-                  key={`rec-main-${rec.original_item.db_id}-${index}`} 
-                  recommendation={rec}
-                  index={index}
-  
-                  onAcceptSwap={(original, alternative) => {
-                    onAcceptSwap(original, alternative, index);
-                  }}
-                  onSwapBack={(originalDbId) => {
-                    handleSwapBack(originalDbId, index);
-                  }}
-             
-                  isSwapped={!!appliedSwaps[rec.original_item.db_id]}
-                  selectedItems={selectedItems as Record<number, SelectedItem>}
-                  isDark={isDarkMode}
-                />
-              ))}
+            {analysis.recommendations.map((rec, index) => {
+                // ⭐️ FIX: Polyfill 'item_name' so the card can render correctly
+                // The backend returns 'name', but components often expect 'item_name'
+                const robustRec = {
+                    ...rec,
+                    original_item: {
+                        ...rec.original_item,
+                        item_name: rec.original_item.name, 
+                        image_url: rec.original_item.image_url || "https://placehold.co/200x200?text=No+Image"
+                    }
+                };
+
+                return (
+                    <CompactRecommendationCard
+                      key={`rec-main-${rec.original_item.db_id}-${index}`} 
+                      recommendation={robustRec as any} // Cast to allow the extra property
+                      index={index}
+      
+                      onAcceptSwap={(original, alternative) => {
+                        onAcceptSwap(original, alternative, index);
+                      }}
+                      onSwapBack={(originalDbId) => {
+                        handleSwapBack(originalDbId, index);
+                      }}
+                 
+                      // Check against appliedSwaps OR if the original item ID itself is in swaps (rare edge case)
+                      isSwapped={!!appliedSwaps[rec.original_item.db_id]}
+                      selectedItems={selectedItems as Record<number, SelectedItem>}
+                      isDark={isDarkMode}
+                    />
+                );
+              })}
             </div>
           </div>
         )}
-        {/* --- END OF MOVED RESULTS BLOCK --- */}
 
-        {/* --- "Analyzing X Items" Section (Now at the bottom) --- */}
+        {/* --- "Analyze the following" List --- */}
         <div className="space-y-3">
           <h3 className="text-lg font-semibold">
             Analyze the following: {items.length} Item{items.length !== 1 ? 's' : ''}
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {items.map((item, index) => (
-              <AnalyzedItemCard key={`${item.id}-${index}`} item={item} theme={theme} />
-            ))}
+            {items.map((item, index) => {
+                // Check for swaps and render the REPLACEMENT item
+                const swap = appliedSwaps[item.id];
+                const displayItem = swap ? {
+                    ...item,
+                    id: swap.replacement_db_id,
+                    item_name: swap.name || "Swapped Item",
+                    price: swap.price || item.price,
+                    image_url: swap.image_url || item.image_url
+                } : item;
+
+                return <AnalyzedItemCard key={`${item.id}-${index}`} item={displayItem} theme={theme} />;
+            })}
           </div>
         </div>
 

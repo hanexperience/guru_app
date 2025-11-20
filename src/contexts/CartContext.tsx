@@ -1,4 +1,3 @@
-// CartContext.tsx
 
 "use client";
 
@@ -37,6 +36,7 @@ export type Vendor = AppVendor;
 export interface PriceAnalysis {
   isPriceHigh: boolean;
   medianPrice: number;
+  predictedDate?: string;
 }
 
 // --- (Interface remains the same) ---
@@ -81,7 +81,11 @@ interface CartContextType {
     amountSaved: number, 
     sessionId?: string 
   ) => Promise<void>; 
-  adjustCurrentSessionSavings: (amount: number) => void; 
+  adjustCurrentSessionSavings: (amount: number) => void;
+  addUnavailableProductId: (productId: string) => void;
+  unavailableProductIds: Set<string>;
+  clearSuccessfulItems: (failedItems: any[], allGroceryItems: GroceryItem[]) => void;
+  handleSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -239,8 +243,6 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
   }, [dynamicProducts]);
 
 
-
-
   const analyzePrice = useCallback(async (itemId: number, currentPrice: number) => {
     if (priceAnalysis[itemId]) return; // Don't re-analyze
     console.log(`[DEBUG A] Starting analysis for item: ${itemId}`);
@@ -320,19 +322,56 @@ const allProductsForCart: GroceryItem[] = useMemo(() => {
     setGuidedItems([]);
     setCurrentGuidedItemIndex(0);
   };
+
+  // --- MODIFIED: PERSISTENCE LOGIC ---
   useEffect(() => {
     const fetchUserSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       setUserId(session?.user?.id ?? "");
     };
     fetchUserSession();
+    
+    // Load static shop products (already persisted)
     const savedShopProducts = localStorage.getItem("myApp_shopProducts");
     if (savedShopProducts) try { setShopProductsByVendor(JSON.parse(savedShopProducts)); } catch {}
+    
+    // Load selected items (cart IDs/Quantities)
     const savedCartItems = localStorage.getItem("myApp_selectedItems");
     if (savedCartItems) try { setSelectedItems(JSON.parse(savedCartItems)); } catch {}
+
+    // --- ⭐️ FIX: RESTORE DYNAMIC PRODUCTS ---
+    // This restores the product details for items found via search/recommendations
+    const savedDynamic = localStorage.getItem("myApp_dynamicProducts");
+    if (savedDynamic) {
+        try {
+            const parsed = JSON.parse(savedDynamic);
+            if (Array.isArray(parsed)) {
+                setDynamicProducts(parsed);
+            }
+        } catch (e) {
+            console.error("Failed to restore dynamic products:", e);
+        }
+    }
   }, []);
+
+  // Save state changes
   useEffect(() => { localStorage.setItem("myApp_shopProducts", JSON.stringify(shopProductsByVendor)); }, [shopProductsByVendor]);
   useEffect(() => { localStorage.setItem("myApp_selectedItems", JSON.stringify(selectedItems)); }, [selectedItems]);
+
+  // --- ⭐️ FIX: SAVE DYNAMIC PRODUCTS ---
+  // Save details ONLY for items currently in the cart to avoid bloating storage
+  useEffect(() => {
+      const cartItemIds = new Set(Object.keys(selectedItems).map(Number));
+      const productsToSave = dynamicProducts.filter(p => {
+          const id = p.db_id ?? p.id;
+          return id && cartItemIds.has(id);
+      });
+      localStorage.setItem("myApp_dynamicProducts", JSON.stringify(productsToSave));
+  }, [dynamicProducts, selectedItems]);
+
+  // --- END OF MODIFICATIONS ---
+
+
 const sendToStore = useCallback(
     async (store: Exclude<Vendor, "all">, items: { vendor_product_code: string; quantity: number, item_name?: string }[]) => {
       const capitalizedStore = store.charAt(0).toUpperCase() + store.slice(1);
@@ -533,7 +572,7 @@ const handleSwap = useCallback((originalId: number, replacementId: number, repla
 
 // In CartContext.tsx
 
-const clearSuccessfulItems = useCallback((failedItems, allGroceryItems) => {
+const clearSuccessfulItems = useCallback((failedItems: any[], allGroceryItems: GroceryItem[]) => {
     const failedItemIds = new Set(failedItems.map(item => {
         // FIX 4: Add ?. to allGroceryItems
         const found = allGroceryItems?.find(g => {
@@ -547,10 +586,11 @@ const clearSuccessfulItems = useCallback((failedItems, allGroceryItems) => {
     }).filter(Boolean));
 
     setSelectedItems(prevItems => {
-        const newSelectedItems = {};
+        const newSelectedItems: Record<number, SelectedItem> = {};
         for (const id of failedItemIds) {
-            if (prevItems[id]) {
-                newSelectedItems[id] = prevItems[id];
+            const numId = Number(id);
+            if (prevItems[numId]) {
+                newSelectedItems[numId] = prevItems[numId];
             }
         }
         return newSelectedItems;
