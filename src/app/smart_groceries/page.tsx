@@ -612,19 +612,22 @@ useEffect(() => {
       
       setInvoiceStatusByStore(statusByStore);
       
-      // --- MODIFIED: Removed URL check ---
       const invoiceCount = invoices.length;
       setTotalInvoices(invoiceCount); 
       
-      // Set default shop view based on invoice count
-      if (invoiceCount === 0) {
-        setShopView('browse'); // Default to Browse if no invoices
-        firstTimeShopView.current = true; 
-      } else {
-        setShopView('predicted'); // Default to Predicted if invoices exist
-        firstTimeShopView.current = false;
+      // ⭐️ FIX START: Only set the default view if the URL doesn't specify one
+      // This prevents the "For You" overwrite bug when navigating on mobile
+      if (!searchParams.get('view')) { 
+          if (invoiceCount === 0) {
+            setShopView('browse'); 
+            firstTimeShopView.current = true; 
+          } else {
+            setShopView('predicted'); 
+            firstTimeShopView.current = false;
+          }
       }
-
+      // ⭐️ FIX END
+      
       // 2. Process user preferences
       const userData = prefsData.data;
       if (userData) {
@@ -660,7 +663,7 @@ useEffect(() => {
 
     }).catch(err => console.error("Error checking setup:", err))
       .finally(() => setIsSetupLoading(false));
-  }, [userId]);
+  }, [userId, searchParams]);
 
   const handleShowTutorial = useCallback((view: ShopView | MainView) => {
     // RE-MAPPED to new views

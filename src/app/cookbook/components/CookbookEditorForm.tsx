@@ -5,7 +5,6 @@ import { supabase } from '@/lib/supabaseClient';
 import { useRouter } from 'next/navigation';
 import { Loader2, UploadCloud, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { v4 as uuidv4 } from 'uuidv4';
 import RecipeManager from './RecipeManager';
 import useSupabaseSession from '@/lib/useSupabaseSession';
 
@@ -103,18 +102,13 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     
-    // --- FIX 3: Add a check to ensure we have the creator ID before saving ---
-    if (!creatorId) {
-        toast.error("Creator profile not found. Cannot save.");
-        return;
-    }
     
     setIsSaving(true);
     let finalImageUrl = coverImageUrl;
 
     // 1. Handle Image Upload (if a new file was selected)
     if (coverImageFile) {
-      const fileName = `${uuidv4()}-${coverImageFile.name}`;
+      const fileName = `${crypto.randomUUID()}-${coverImageFile.name}`;
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('cookbook-covers')
         .upload(fileName, coverImageFile, {
@@ -142,7 +136,7 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
       is_published,
       cover_image_url: finalImageUrl,
       // --- FIX 4: Add the creator_id to the data being saved ---
-      creator_id: creatorId 
+      creator_id: creatorId || null
     };
     
     // 3. Upsert (Update or Insert) data
