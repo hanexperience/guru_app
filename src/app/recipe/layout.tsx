@@ -27,7 +27,7 @@ function RecipeLayoutContent({ children, theme, toggleTheme, subscriptionStatus,
     {
       emoji: "🛒",
       title: "Shop Ingredients",
-      description: "See a recipe you like? You can instantly add ingredients to your Woolworths or Coles cart right from here.",
+      description: "See a recipe you like? You can instantly push the ingredients to your cart for easy shopping!",
       targetId: "tour-recipe-cart-button" // Ensure this ID exists in your RecipeViewer!
     },
     {

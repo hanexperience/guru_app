@@ -419,7 +419,7 @@ const smartGroceriesTourSteps = useMemo(() => {
         setShopView('browse');    // <--- ⭐️ SWITCH TO BROWSE HERE
     }
   }, []);
-  
+
 
   useEffect(() => {
     const checkPendingStatus = async () => {
@@ -1853,13 +1853,18 @@ const handleChangeMainView = (newView: MainView) => {
 useEffect(() => {
     // When the mainView changes to 'compare'
     if (mainView === 'compare') {
+        
+      // ⭐️ NEW FIX: Prevent the Compare Tour from launching if the Main Tour is active.
+      // This stops it from auto-starting when the Main Tour navigates you here.
+      if (showGroceriesTour) return; 
+
       // AND we have confirmed the user has NOT seen the tour
       if (!hasSeenCompareTour) {
         // Show the tour
         setShowCompareTour(true);
       }
     }
-  }, [mainView, hasSeenCompareTour]);
+  }, [mainView, hasSeenCompareTour, showGroceriesTour]);
   
 const getStripe = async () => {
     const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;

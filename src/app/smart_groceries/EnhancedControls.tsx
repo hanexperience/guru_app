@@ -338,72 +338,111 @@ const navigationTabs = [
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -5 }}
           transition={{ duration: 0.2 }}
-        >
-            {/* --- FOR YOU (Predicted) CONTROLS --- */}
-            {activeTabId === 'predicted' && (
-                <div className={`p-4 flex flex-col gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
-                     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                        
-                         {/* Left: Store Filter */}
-                         <div className={`flex rounded-xl border overflow-hidden ${isDark ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'} w-full sm:w-auto`}>
-                              {(["all", "woolworths", "coles"] as const).map(vendor => {
-                                const isActive = predictedVendorFilter === vendor;
-                                return (
-                                  <button 
-                                    key={vendor} 
-                                    onClick={() => setPredictedVendorFilter(vendor)} 
-                                    className={`flex-1 sm:flex-none px-4 py-2 text-sm font-medium transition-colors ${
-                                      isActive 
-                                      ? 'bg-blue-500 text-white' 
-                                      : isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-50'
-                                    }`}
-                                  >
-                                    {vendor === 'all' ? 'All Stores' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}
-                                  </button>
-                                )
-                              })}
-                         </div>
-                         
-                         {/* Center: Next/Past Toggle */}
-                            <div id="prediction-view-controls" className="flex bg-gray-100 dark:bg-gray-700 rounded-xl p-1 w-full sm:w-auto">
-                            <button
-                                id="prediction-view-next-button" 
-                                onClick={() => setPredictionView('next')}
-                                // ...
-                            >
-                                Next Shop
-                            </button>
+            >
+      {/* --- FOR YOU (Predicted) CONTROLS --- */}
+    {activeTabId === 'predicted' && (
+      <div className={`p-4 flex flex-col gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
+        
+        {/* Controls Wrapper: Flex Column on Mobile (Stack), Row on Desktop */}
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
+          
+          {/* 1. Left: Store Filter (Top on Mobile) */}
+          <div className={`flex p-1 rounded-xl w-full lg:w-auto ${isDark ? 'bg-gray-700' : 'bg-gray-200/60'}`}>
+            {(["all", "woolworths", "coles"] as const).map(vendor => {
+              const isActive = predictedVendorFilter === vendor;
+              return (
+                <button 
+                  key={vendor} 
+                  onClick={() => setPredictedVendorFilter(vendor)} 
+                  className={`
+                    flex-1 lg:flex-none px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 text-center
+                    ${isActive 
+                      ? (isDark ? 'bg-gray-600 text-white shadow-sm' : 'bg-white text-blue-600 shadow-sm') 
+                      : (isDark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')
+                    }
+                  `}
+                >
+                  {vendor === 'all' ? 'All Stores' : vendor.charAt(0).toUpperCase() + vendor.slice(1)}
+                </button>
+              )
+            })}
+          </div>
+          
+          {/* 2. Center: Next/Past Toggle (Middle on Mobile - Own Line) */}
+          {/* We use 'w-full lg:w-auto' to fill width on mobile, and 'justify-center' to align the buttons internally */}
+          <div className="w-full lg:w-auto flex justify-center order-last lg:order-none"> 
+            <div id="prediction-view-controls" className={`flex p-1 rounded-xl w-full lg:w-auto ${isDark ? 'bg-gray-700' : 'bg-gray-200/60'}`}>
+              <button
+                id="prediction-view-next-button" 
+                onClick={() => setPredictionView('next')}
+                className={`
+                  flex-1 lg:flex-none px-6 py-2 text-sm font-medium rounded-lg transition-all duration-200 text-center whitespace-nowrap
+                  ${predictionView === 'next' 
+                    ? (isDark ? 'bg-gray-600 text-white shadow-sm' : 'bg-white text-blue-600 shadow-sm') 
+                    : (isDark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')
+                  }
+                `}
+              >
+                Next Shop
+              </button>
 
-                            <button
-                                onClick={() => setPredictionView('past')}
-                                className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${predictionView === 'past' ? 'bg-white dark:bg-gray-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`}
-                            >
-                                Past Orders
-                            </button>
-                         </div>
+              <button
+                onClick={() => setPredictionView('past')}
+                className={`
+                  flex-1 lg:flex-none px-6 py-2 text-sm font-medium rounded-lg transition-all duration-200 text-center whitespace-nowrap
+                  ${predictionView === 'past' 
+                    ? (isDark ? 'bg-gray-600 text-white shadow-sm' : 'bg-white text-blue-600 shadow-sm') 
+                    : (isDark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')
+                  }
+                `}
+              >
+                Past Orders
+              </button>
+            </div>
+          </div>
 
-                         {/* Right: Category Filter */}
-                         <div className="w-full sm:w-auto">
-                            <select 
-                                value={filteredCategory} 
-                                onChange={e => setFilteredCategory(e.target.value)} 
-                                className={`w-full px-3 py-2 border rounded-xl text-sm focus:ring-1 ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
-                            >
-                                {predictedCategories?.map(cat => (
-                                    <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
-                                ))}
-                            </select>
-                         </div>
-                     </div>
-                     
-                     {/* Desktop Sync Button */}
-                     {!isMobile && (
-                       <div className="flex justify-end border-t pt-3 border-gray-200 dark:border-gray-700">
-                          <SyncDropdown onStartWoolworthsSync={onStartWoolworthsSync} onStartColesSync={onStartColesSync} isDark={isDark} extensionInstalled={extensionInstalled} onShowInstallPrompt={onShowInstallPrompt} />
-                       </div>
-                     )}
-                </div>
-            )}
+          {/* 3. Right: Category Filter (Bottom on Mobile) */}
+          <div className="relative w-full lg:w-auto lg:min-w-[160px]">
+            <select 
+              value={filteredCategory} 
+              onChange={e => setFilteredCategory(e.target.value)} 
+              className={`
+                appearance-none w-full px-4 py-3 lg:py-2.5 pr-10 border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/50
+                ${isDark 
+                  ? 'bg-gray-700 border-gray-600 text-white' 
+                  : 'bg-white border-gray-200 text-gray-700 shadow-sm'
+                }
+              `}
+            >
+              {predictedCategories?.map(cat => (
+                <option key={cat} value={cat}>{cat.replace(/_/g, " ")}</option>
+              ))}
+            </select>
+            
+            {/* Custom Arrow */}
+            <div className={`pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+
+        </div>
+        
+        {/* Desktop Sync Button */}
+        {!isMobile && (
+          <div className="flex justify-end border-t pt-3 border-gray-200 dark:border-gray-700">
+            <SyncDropdown 
+              onStartWoolworthsSync={onStartWoolworthsSync} 
+              onStartColesSync={onStartColesSync} 
+              isDark={isDark} 
+              extensionInstalled={extensionInstalled} 
+              onShowInstallPrompt={onShowInstallPrompt} 
+            />
+          </div>
+        )}
+      </div>
+    )}
 
             {/* --- BROWSE CONTROLS --- */}
             {activeTabId === 'browse' && (

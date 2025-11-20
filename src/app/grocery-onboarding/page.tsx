@@ -193,7 +193,7 @@ const stepConfig: { [key: number]: any } = {
         5: { icon: ShoppingBag, gradient: 'from-cyan-500 via-blue-500 to-indigo-500', title: "Where do you usually shop?", subtitle: "Select your go-to stores from the closest options.", emoji: "🛒" },
         6: { icon: Heart, gradient: 'from-rose-500 via-pink-500 to-fuchsia-500', title: "Any dietary requirements?", subtitle: "Select requirements for each household member", emoji: "🥗" },
         7: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', title: "How important are specials?", subtitle: "Help us prioritize deals for you", emoji: "⭐" },
-        8: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', title: "Covered's 3 Pillars", subtitle: "Choose what interests you the most?", emoji: "🎯" },
+        8: { icon: Star, gradient: 'from-yellow-500 via-orange-500 to-red-500', title: "Covered's 2 Pillars", subtitle: "Choose what interests you the most?", emoji: "🎯" },
       };
     const currentStep = stepConfig[step];
 
@@ -385,7 +385,7 @@ return (
                         {[
                             { key: "Save", title: "Save", subtitle: "Grocery shopping tools to help you save" },
                             //{ key: "Cook", title: "Cook", subtitle: "Create meals based on your preferences" },
-                            { key: "Share", title: "Share", subtitle: "Follow, Learn and Share with the best cooks out there" },
+                            { key: "Share", title: "Cook", subtitle: "Follow, Learn and Share with the best cooks out there" },
                         ].map((pillar) => (
                             <button 
                                 key={pillar.key} 

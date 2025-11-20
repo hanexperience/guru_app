@@ -6,11 +6,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
 import { useIAP } from '@/contexts/IAPContext';
 import {
-  Settings, Home, Sun, Moon, LogOut, ShoppingCart, Zap,
-  LayoutGrid, ShoppingBasket, CookingPot, Award, BarChart2,
-  ListChecks, Salad, Backpack, User, BookOpenText, Crown,
-  Megaphone, Users, Heart, BookOpen, Search, TrendingUp, Sparkles,
-  ArrowRightLeft
+  Home, Sun, Moon, LogOut, ShoppingCart, Zap,
+  ListChecks, Backpack, User, Crown,
+  Users, Heart, BookOpen, ShoppingBasket,
+  Search, BarChart2, TrendingUp, CookingPot, ArrowRightLeft
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -20,7 +19,6 @@ import { API_URL } from '@/lib/config';
 import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 import { useChat } from "@/contexts/ChatContext";
 import { Browser } from '@capacitor/browser';
-import { Capacitor } from '@capacitor/core'; 
 import toast from 'react-hot-toast';
 import FeedbackPopup from './FeedbackPopup';
 import { purchasePremium, restorePurchases } from "@/services/iapService";
@@ -34,12 +32,156 @@ interface NavBarProps {
   title: string;
 }
 
+const MobileNavBar = ({ 
+  theme, 
+  listCount, 
+  isSubscriptionActive 
+}: { 
+  theme: "light" | "dark"; 
+  listCount: number; 
+  isSubscriptionActive: boolean; 
+}) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams(); // <--- Required to highlight active tab correctly
+  
+  // Determine active main section
+  const isCookSection = pathname.startsWith('/cookbook');
+  const isSaveSection = pathname.startsWith('/smart_groceries') || pathname.startsWith('/shopping-lists');
+  
+  const [activeSection, setActiveSection] = useState<'cook' | 'save'>(isCookSection ? 'cook' : 'save');
+
+  useEffect(() => {
+    if (isCookSection) setActiveSection('cook');
+    else if (isSaveSection) setActiveSection('save');
+  }, [isCookSection, isSaveSection]);
+
+  // Define items for each section
+  const cookItems = [
+    { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
+    { href: "/cookbook/community", label: "Discover", icon: Users },
+    { href: "/cookbook/following", label: "Following", icon: Heart },
+  ];
+
+  // ⭐️ FIX 1: Updated hrefs to match what page.tsx expects (?view=...)
+  // ⭐️ FIX 2: Changed 'for_you' to 'predicted' to match the page state
+  const saveItems = [
+    { href: "/smart_groceries?view=predicted", label: "For You", icon: TrendingUp }, 
+    { href: "/smart_groceries?view=browse", label: "Browse", icon: Search },
+    { href: "/smart_groceries?view=compare", label: "Compare", icon: BarChart2 },
+  ];
+
+  // Determine the "Switch" button logic
+  const switchButton = isCookSection 
+    ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
+    : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
+
+  const currentItems = activeSection === 'cook' ? cookItems : saveItems;
+  
+  // Distinct color themes for the bar
+  const barBgColor = activeSection === 'cook' 
+    ? (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)') 
+    : (theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(236, 253, 245)'); 
+
+  const activeColor = activeSection === 'cook' ? 'text-orange-500' : 'text-emerald-500';
+
+  return (
+    <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom transition-colors duration-300"
+      style={{
+        backgroundColor: barBgColor,
+        borderColor: theme === 'dark' ? 'rgb(55, 65, 81)' : 'rgb(229, 231, 235)',
+      }}
+    >
+      <div className="flex h-16 relative">
+        {/* Left Side: Main Navigation Items */}
+        <div className="flex-1 flex justify-around items-center px-2">
+          <AnimatePresence mode="wait">
+            <motion.div 
+              key={activeSection}
+              initial={{ x: activeSection === 'cook' ? -20 : 20, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: activeSection === 'cook' ? -20 : 20, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="flex w-full justify-around"
+            >
+              {currentItems.map((item) => {
+                // ⭐️ FIX 3: Better Active State Logic
+                let isActive = false;
+                
+                if (activeSection === 'cook') {
+                    isActive = pathname === item.href;
+                } else {
+                    // For Save section, check query params
+                    const currentView = searchParams.get('view');
+                    const targetView = item.href.includes('view=') ? item.href.split('view=')[1] : null;
+                    
+                    if (currentView && targetView) {
+                        isActive = currentView === targetView;
+                    } else {
+                        // Default to "For You" if no param exists and we are on the main page
+                        isActive = item.label === "For You" && pathname === "/smart_groceries" && !currentView;
+                    }
+                }
+
+                return (
+                  <button
+                    key={item.label}
+                    onClick={() => {
+                      router.push(item.href);
+                    }}
+                    className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
+                      isActive
+                        ? activeColor
+                        : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
+                    }`}
+                  >
+                    <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                    <span className="text-[10px] font-medium mt-1">{item.label}</span>
+                  </button>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Divider */}
+        <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>
+
+        {/* Right Side: Switcher Button */}
+        <button
+          onClick={() => router.push(switchButton.href)}
+          className={`w-20 flex flex-col items-center justify-center h-full transition-colors ${
+             theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-black/5'
+          }`}
+        >
+           <div className="relative">
+               {React.createElement(switchButton.icon, { 
+                 size: 24, 
+                 className: switchButton.colorClass 
+               })}
+               <div className={`absolute -top-1.5 -right-2 p-0.5 rounded-full border shadow-sm ${
+                 theme === 'dark' 
+                   ? 'bg-gray-800 border-gray-700 text-gray-300' 
+                   : 'bg-white border-gray-200 text-gray-600'
+               }`}>
+                  <ArrowRightLeft size={10} />
+               </div>
+           </div>
+
+           <span className={`text-xs font-bold mt-1 ${switchButton.colorClass}`}>
+             {switchButton.label}
+           </span>
+        </button>
+      </div>
+    </nav>
+  );
+};
+
 export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEndsAt, title }: NavBarProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const { toggleCart, selectedItems, currentSessionSavings } = useCart();
-  const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
+  const { isIOS, isAndroid } = usePlatformDetection();
   const isMobileApp = isIOS || isAndroid;
   const cartCount = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
   const [cartBounce, setCartBounce] = React.useState(false);
@@ -56,16 +198,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const isTrialing = subscriptionStatus === 'trialing';
   const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
   const isSubscriptionActive = isSubscribed || (isTrialing && !isTrialEnded);
-
-  // --- NEW LOGIC: Determine current "Main Section" ---
   const isCookSection = pathname.startsWith('/cookbook');
-  const isSaveSection = pathname.startsWith('/smart_groceries');
-  
-  // Default to 'Save' if on home/dashboard, or specific logic
-  const currentSection = isCookSection ? 'cook' : 'save';
-  
-  // For Save Section, we check the URL param to see which tab is active
-  const currentSaveView = searchParams.get('view') || 'predicted'; 
 
   const getPremiumTooltip = () => {
     if (isSubscribed) {
@@ -173,11 +306,16 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     }
   };
 
-  useEffect(() => {
+useEffect(() => {
     const handleOpenPopup = () => {
+      // This will work because setShowUpgradePopup *does* exist in this file
       setShowUpgradePopup(true);
     };
+    
+    // Add the listener
     window.addEventListener('openUpgradePopup', handleOpenPopup);
+    
+    // Return a cleanup function
     return () => {
       window.removeEventListener('openUpgradePopup', handleOpenPopup);
     };
@@ -187,13 +325,14 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       setShowUpgradePopup(true);
   };
 
-  const handleUpgradeNowClick = async () => {
+const handleUpgradeNowClick = async () => {
     setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
     setIsRedirecting(true);
 
     try {
         if (isIOS) {
+            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
             const purchaseSuccess = await purchasePremium();
             if (!purchaseSuccess) {
                 localStorage.removeItem('isCheckingPayment');
@@ -202,57 +341,8 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
             setIsShowingCheckoutLoader(false);
             setIsRedirecting(false);
 
-        } else if (isAndroid) {
-            const returnUrl = `https://enjoycovered.com/payment-return`;
-            let pageLoadedListener: any = null;
-            let finishedListener: any = null;
-            const cleanupListeners = () => {
-                if (pageLoadedListener) pageLoadedListener.remove();
-                if (finishedListener) finishedListener.remove();
-            };
-            
-            pageLoadedListener = await Browser.addListener('browserPageLoaded', (info) => {
-                if (info.url.startsWith(returnUrl)) {
-                    cleanupListeners(); 
-                    const url = new URL(info.url);
-                    if (url.searchParams.get('session_id')) { 
-                        toast.success('Purchase successful! Verifying...');
-                        localStorage.setItem('isCheckingPayment', 'true');
-                    } else {
-                        toast.error('Purchase was cancelled.');
-                        localStorage.removeItem('isCheckingPayment');
-                    }
-                    Browser.close();
-                }
-            });
-
-            finishedListener = await Browser.addListener('browserFinished', () => {
-                cleanupListeners();
-                localStorage.removeItem('isCheckingPayment');
-               setIsShowingCheckoutLoader(false);
-                setIsRedirecting(false);
-            });
-
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-            if (sessionError || !session) throw new Error("User not authenticated.");
-
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }),
-            });
-            
-            const data = await response.json();
-            if (response.ok && data.url) {
-                await Browser.open({ url: data.url });
-            } else {
-               cleanupListeners();
-                throw new Error(data.error || 'Failed to create a checkout session.');
-            }
-        
         } else {
+            // WEB FLOW
             const returnUrl = `https://enjoycovered.com/dashboard`;
             const stripe = await getStripe();
             if (!stripe) throw new Error("Payment service failed to load.");
@@ -262,7 +352,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
             const response = await fetch(`${API_URL}/create-checkout-session`, {
                method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }),
+                body: JSON.stringify({ returnUrl: returnUrl }), 
             });
             
              const data = await response.json();
@@ -281,47 +371,23 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         setIsShowingCheckoutLoader(false);
         setIsRedirecting(false);
     }
-  };
+};
 
-  const handleRestorePurchases = async () => {
-    if (!isIOS) return;
-    setIsRedirecting(true);
-    try {
-      const success = await restorePurchases();
-      if (success) {
-        setShowUpgradePopup(false);
-      }
-    } catch (error: any) {
-      console.error("Restore failed:", error);
-      toast.error(error.message || "Failed to restore purchases.");
-    } finally {
-      setIsRedirecting(false);
+const handleRestorePurchases = async () => {
+  if (!isIOS) return;
+  setIsRedirecting(true);
+  try {
+    const success = await restorePurchases();
+    if (success) {
+      setShowUpgradePopup(false);
     }
-  };
-
-  // --- DYNAMIC NAV ITEMS ---
-  
-  // Definition for Cook Section Items
-  const cookNavItems = [
-    { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
-    { href: "/cookbook/community", label: "Discover", icon: Users },
-    { href: "/cookbook/following", label: "Following", icon: Heart },
-  ];
-
-  // Definition for Save Section Items (Uses Query Params for internal state)
-  const saveNavItems = [
-    { href: "/smart_groceries?view=browse", view: "browse", label: "Browse", icon: Search },
-    { href: "/smart_groceries?view=compare", view: "compare", label: "Compare", icon: BarChart2 },
-    { href: "/smart_groceries?view=predicted", view: "predicted", label: "For You", icon: TrendingUp },
-  ];
-
-  // Determine which set to show based on current section
-  const activeNavItems = isCookSection ? cookNavItems : saveNavItems;
-
-  // Determine the "Switch" button logic
-  const switchButton = isCookSection 
-    ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
-    : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
+  } catch (error: any) {
+    console.error("Restore failed:", error);
+    toast.error(error.message || "Failed to restore purchases.");
+  } finally {
+    setIsRedirecting(false);
+  }
+};
 
   return (
     <>
@@ -341,21 +407,20 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       )}
     </AnimatePresence>
     
-      <nav 
+        <nav 
         className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding-top"
         style={{
-          // Dynamic Gradient based on section
           background: isCookSection 
-            ? 'linear-gradient(to right, rgba(251, 146, 60, 0.6), rgba(239, 68, 68, 0.6))' // Orange/Red for Cook
-            : 'linear-gradient(to right, rgba(16, 185, 129, 0.6), rgba(59, 130, 246, 0.6))', // Green/Blue for Save
+            ? 'linear-gradient(to right, rgba(251, 146, 60, 0.85), rgba(239, 68, 68, 0.85))' // Cook: Orange/Red
+            : 'linear-gradient(to right, rgba(16, 185, 129, 0.85), rgba(59, 130, 246, 0.85))', // Save: Green/Blue
           borderBottom: `1px solid rgba(255, 255, 255, 0.1)`
         }}>
         <div className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3">
-          <motion.div
+           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             className="hidden lg:block text-xl font-bold"
-            style={{ color: '#fff', textShadow: '0px 1px 2px rgba(0,0,0,0.2)' }}
+            style={{ color: '#2bff88' }}
           >
             {title || 'Dashboard'}
           </motion.div>
@@ -368,7 +433,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 className={`relative flex items-center justify-center p-2 px-3 transition-colors group rounded-full ${
                   isSubscribed 
                   ? "bg-purple-600 hover:bg-purple-700"
-                  : "bg-white/20 hover:bg-white/30 backdrop-blur-md"
+                  : "bg-emerald-500 hover:bg-emerald-600"
                 }`}
                 title={getPremiumTooltip()}
               >
@@ -413,6 +478,36 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 <User size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
+            {isMobileApp && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/20"
+                onClick={() => router.push("/journeypage")}
+              >
+                <Backpack size={20} className="text-white drop-shadow-sm" />
+              </motion.button>
+            )}
+
+            {isMobileApp && isCreator && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/20"
+                onClick={() => router.push("/creator")}
+                title="Creator Hub"
+              >
+                <Crown size={20} className="text-yellow-300 drop-shadow-sm" />
+              </motion.button>
+            )}
+
+                        {isMobileApp && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                className="p-2 rounded-full hover:bg-white/20"
+                onClick={() => router.push("/shopping-lists")}
+              >
+                <ListChecks size={20} className="text-white drop-shadow-sm" />
+              </motion.button>
+            )}
 
             <motion.button
               whileHover={{ scale: 1.05 }}
@@ -445,7 +540,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 </motion.span>
               )}
             </motion.button>
-            
+
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={handleSignOut} title="Sign Out">
               <LogOut size={20} className="text-white drop-shadow-sm" />
             </motion.button>
@@ -453,69 +548,12 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         </div>
       </nav>
 
-      {/* --- NEW DYNAMIC MOBILE BOTTOM BAR --- */}
-      <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom"
-        style={{
-          backgroundColor: theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(255, 255, 255)',
-          borderColor: theme === 'dark' ? 'rgb(55, 65, 81)' : 'rgb(229, 231, 235)',
-        }}
-      >
-        <div className="flex h-16">
-          {/* LEFT SECTION: Children Tabs (75% width) */}
-          <div className="flex-grow flex justify-around items-center border-r border-gray-200 dark:border-gray-700 pr-1">
-             {activeNavItems.map((item: any) => {
-                // Check active state: 
-                // For Cook: precise path match
-                // For Save: check query param 'view'
-                let isActive = false;
-                if (isCookSection) {
-                    isActive = pathname === item.href;
-                } else if (isSaveSection) {
-                    isActive = currentSaveView === item.view;
-                }
-
-                const isDisabled = !isSubscriptionActive && item.view !== 'browse'; // Example restriction if needed
-
-                return (
-                  <button
-                    key={item.label}
-                    onClick={() => {
-                      if (isDisabled && isSaveSection && item.view !== 'browse') { 
-                           // Relaxed restriction logic for nav, keeping specific checks for buttons
-                      }
-                      // Navigation Logic
-                      router.push(item.href);
-                    }}
-                    className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
-                      isActive
-                        ? (isCookSection ? 'text-orange-500' : 'text-emerald-500')
-                        : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
-                    } ${
-                      theme === 'dark' ? 'hover:text-white' : 'hover:text-black'
-                    }`}
-                  >
-                    <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-                    <span className="text-[0.65rem] font-medium mt-1">{item.label}</span>
-                  </button>
-                );
-             })}
-          </div>
-
-          {/* RIGHT SECTION: Switch Main Section (25% width) */}
-          <div className="w-1/4 flex items-center justify-center bg-gray-50/50 dark:bg-gray-800/50">
-              <button
-                onClick={() => router.push(switchButton.href)}
-                className={`flex flex-col items-center justify-center w-full h-full ${switchButton.colorClass} font-bold`}
-              >
-                 <div className={`p-2 rounded-full ${isCookSection ? 'bg-emerald-100 dark:bg-emerald-900/30' : 'bg-orange-100 dark:bg-orange-900/30'}`}>
-                    <switchButton.icon size={20} />
-                 </div>
-                 <span className="text-[0.65rem] mt-1">{switchButton.label}</span>
-                 <ArrowRightLeft size={10} className="mt-0.5 opacity-50" />
-              </button>
-          </div>
-        </div>
-      </nav>
+      {/* --- Use the new MobileNavBar --- */}
+      <MobileNavBar 
+        theme={theme} 
+        listCount={listCount} 
+        isSubscriptionActive={isSubscriptionActive} 
+      />
       
       <UpgradePopup
         isOpen={showUpgradePopup}
