@@ -219,15 +219,6 @@ useEffect(() => {
         />
       )}
 
-     {shouldShowChat && (
-        <>
-          {/* The Chat Window now lives here and will be hidden on the correct pages */}
-          <ChatWindow />
-
-          {/* You might also want to hide your chat toggle button */}
-          {/* <button onClick={toggleChat} ... > ... </button> */}
-        </>
-      )}
    
     </>
   );

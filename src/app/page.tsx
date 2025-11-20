@@ -219,7 +219,7 @@ const HeroSection = ({ platform }) => {
     const parallaxStyle = !platform.isNativeApp ? { y: textY } : {};
 
     return (
-        <motion.section ref={heroRef} id="home" className="relative h-[95vh] min-h-[800px] overflow-hidden rounded-b-[3rem] shadow-2xl">
+        <motion.section ref={heroRef} id="home" className="relative h-[85vh] min-h-[800px] overflow-hidden rounded-b-[3rem] shadow-2xl">
             <div
                 className="absolute inset-0 z-0"
                 style={{ background: "linear-gradient(180deg, #ff332b 0%, #f1b341 100%)" }}
@@ -230,7 +230,7 @@ const HeroSection = ({ platform }) => {
             <div className="absolute bottom-40 right-10 w-96 h-96 bg-yellow-300/20 rounded-full blur-3xl"></div>
 
             <motion.div 
-                className="relative z-20 h-full flex flex-col items-center justify-center text-center px-4"
+                className="relative z-20 h-full flex flex-col items-center justify-center text-center px-4 pb-20" 
                 style={parallaxStyle}
             >
                 <motion.div

@@ -226,7 +226,7 @@ export default function ChatWidget() {
             exit={{ opacity: 0, y: 50, scale: 0.9 }}
             transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             className="fixed inset-0 z-50 flex flex-col bg-gray-900 shadow-2xl border border-white/10
-                       md:inset-auto md:bottom-8 md:right-8 md:w-[440px] md:max-h-[70vh] md:rounded-2xl"
+                       md:inset-auto md:bottom-16 md:right-8 md:w-[440px] md:max-h-[70vh] md:rounded-2xl"
           >
             <header className="bg-black/30 p-4 flex items-center justify-between border-b border-white/10 flex-shrink-0">
               <div className="flex items-center space-x-3">
@@ -235,7 +235,7 @@ export default function ChatWidget() {
                   {view === 'chat' ? 'AI Assistant' : 'Support Center'}
                 </h3>
               </div>
-              <button onClick={toggleChat} className="text-gray-400 hover:text-white transition-colors"><X size={20} /></button>
+              <button onClick={toggleChat} className={`fixed bottom-24 right-2 z-40 md:bottom-16 md:right-8 w-14 h-14 bg-gradient-to-br from-purple-600 to-pink-600 text-white rounded-full shadow-xl flex items-center justify-center`}><X size={20} /></button>
             </header>
 
             <main className="flex-1 flex flex-col min-h-0">
