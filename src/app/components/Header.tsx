@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react"; 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
@@ -43,9 +43,8 @@ const MobileNavBar = ({
 }) => {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams(); // <--- Required to highlight active tab correctly
+  const searchParams = useSearchParams();
   
-  // Determine active main section
   const isCookSection = pathname.startsWith('/cookbook');
   const isSaveSection = pathname.startsWith('/smart_groceries') || pathname.startsWith('/shopping-lists');
   
@@ -56,29 +55,25 @@ const MobileNavBar = ({
     else if (isSaveSection) setActiveSection('save');
   }, [isCookSection, isSaveSection]);
 
-  // Define items for each section
   const cookItems = [
     { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
     { href: "/cookbook/community", label: "Discover", icon: Users },
     { href: "/cookbook/following", label: "Following", icon: Heart },
   ];
 
-  // ⭐️ FIX 1: Updated hrefs to match what page.tsx expects (?view=...)
-  // ⭐️ FIX 2: Changed 'for_you' to 'predicted' to match the page state
   const saveItems = [
     { href: "/smart_groceries?view=predicted", label: "For You", icon: TrendingUp }, 
     { href: "/smart_groceries?view=browse", label: "Browse", icon: Search },
+    { href: "/smart_groceries?view=specials", label: "Specials", icon: BarChart2 },
     { href: "/smart_groceries?view=compare", label: "Compare", icon: BarChart2 },
   ];
 
-  // Determine the "Switch" button logic
   const switchButton = isCookSection 
     ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
     : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
 
   const currentItems = activeSection === 'cook' ? cookItems : saveItems;
   
-  // Distinct color themes for the bar
   const barBgColor = activeSection === 'cook' 
     ? (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)') 
     : (theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(236, 253, 245)'); 
@@ -93,7 +88,6 @@ const MobileNavBar = ({
       }}
     >
       <div className="flex h-16 relative">
-        {/* Left Side: Main Navigation Items */}
         <div className="flex-1 flex justify-around items-center px-2">
           <AnimatePresence mode="wait">
             <motion.div 
@@ -105,20 +99,15 @@ const MobileNavBar = ({
               className="flex w-full justify-around"
             >
               {currentItems.map((item) => {
-                // ⭐️ FIX 3: Better Active State Logic
                 let isActive = false;
-                
                 if (activeSection === 'cook') {
                     isActive = pathname === item.href;
                 } else {
-                    // For Save section, check query params
                     const currentView = searchParams.get('view');
                     const targetView = item.href.includes('view=') ? item.href.split('view=')[1] : null;
-                    
                     if (currentView && targetView) {
                         isActive = currentView === targetView;
                     } else {
-                        // Default to "For You" if no param exists and we are on the main page
                         isActive = item.label === "For You" && pathname === "/smart_groceries" && !currentView;
                     }
                 }
@@ -126,13 +115,9 @@ const MobileNavBar = ({
                 return (
                   <button
                     key={item.label}
-                    onClick={() => {
-                      router.push(item.href);
-                    }}
+                    onClick={() => router.push(item.href)}
                     className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
-                      isActive
-                        ? activeColor
-                        : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
+                      isActive ? activeColor : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
                     }`}
                   >
                     <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
@@ -143,11 +128,7 @@ const MobileNavBar = ({
             </motion.div>
           </AnimatePresence>
         </div>
-
-        {/* Divider */}
         <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>
-
-        {/* Right Side: Switcher Button */}
         <button
           onClick={() => router.push(switchButton.href)}
           className={`w-20 flex flex-col items-center justify-center h-full transition-colors ${
@@ -155,19 +136,13 @@ const MobileNavBar = ({
           }`}
         >
            <div className="relative">
-               {React.createElement(switchButton.icon, { 
-                 size: 24, 
-                 className: switchButton.colorClass 
-               })}
+               {React.createElement(switchButton.icon, { size: 24, className: switchButton.colorClass })}
                <div className={`absolute -top-1.5 -right-2 p-0.5 rounded-full border shadow-sm ${
-                 theme === 'dark' 
-                   ? 'bg-gray-800 border-gray-700 text-gray-300' 
-                   : 'bg-white border-gray-200 text-gray-600'
+                 theme === 'dark' ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-white border-gray-200 text-gray-600'
                }`}>
                   <ArrowRightLeft size={10} />
                </div>
            </div>
-
            <span className={`text-xs font-bold mt-1 ${switchButton.colorClass}`}>
              {switchButton.label}
            </span>
@@ -200,44 +175,23 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const isSubscriptionActive = isSubscribed || (isTrialing && !isTrialEnded);
   const isCookSection = pathname.startsWith('/cookbook');
 
-  const getPremiumTooltip = () => {
-    if (isSubscribed) {
-      return "Premium User";
-    }
-    return "Go Premium!";
-  };
+  const getPremiumTooltip = () => isSubscribed ? "Premium User" : "Go Premium!";
   
   useEffect(() => {
     const checkCreatorStatus = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: creatorData, error } = await supabase
-          .from('creators')
-          .select('is_verified')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        if (error) {
-          console.error("Header error fetching creator status:", error.message);
-        }
-        
+        const { data: creatorData } = await supabase.from('creators').select('is_verified').eq('user_id', user.id).maybeSingle();
         setIsCreator(creatorData?.is_verified || false);
       } else {
         setIsCreator(false);
       }
     };
-
     checkCreatorStatus();
-    
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
-        checkCreatorStatus();
-      }
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') checkCreatorStatus();
     });
-
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
+    return () => { authListener.subscription.unsubscribe(); };
   }, []);
 
 
@@ -245,29 +199,15 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     const fetchListCount = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { count, error } = await supabase
-          .from('shopping_lists')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', user.id);
-
-        if (error) {
-          console.error("Error fetching list count:", error);
-        } else if (count !== null) {
-          setListCount(count);
-        }
+        const { count } = await supabase.from('shopping_lists').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
+        if (count !== null) setListCount(count);
       }
     };
-    
     fetchListCount();
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
-            fetchListCount();
-        }
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') fetchListCount();
     });
-
-    return () => {
-        authListener.subscription.unsubscribe();
-    };
+    return () => { authListener.subscription.unsubscribe(); };
   }, []);
 
   React.useEffect(() => {
@@ -291,103 +231,100 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
 
   const getStripe = async () => {
       const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-      if (!STRIPE_PUBLISHABLE_KEY) {
-        throw new Error("Stripe public key is not set.");
-      }
+      if (!STRIPE_PUBLISHABLE_KEY) throw new Error("Stripe public key is not set.");
       return await loadStripe(STRIPE_PUBLISHABLE_KEY);
     };
 
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
-    if (error) {
-      console.error("Sign out failed:", error.message);
-    } else {
-      router.replace("/auth/login");
-    }
+    if (error) console.error("Sign out failed:", error.message);
+    else router.replace("/auth/login");
   };
 
-useEffect(() => {
-    const handleOpenPopup = () => {
-      // This will work because setShowUpgradePopup *does* exist in this file
-      setShowUpgradePopup(true);
-    };
-    
-    // Add the listener
+  useEffect(() => {
+    const handleOpenPopup = () => setShowUpgradePopup(true);
     window.addEventListener('openUpgradePopup', handleOpenPopup);
-    
-    // Return a cleanup function
-    return () => {
-      window.removeEventListener('openUpgradePopup', handleOpenPopup);
-    };
+    return () => window.removeEventListener('openUpgradePopup', handleOpenPopup);
   }, []);
 
-  const handlePremiumClick = async () => {
-      setShowUpgradePopup(true);
+  const handlePremiumClick = async () => setShowUpgradePopup(true);
+
+  const handleUpgradeNowClick = async () => {
+      setIsShowingCheckoutLoader(true);
+      setShowUpgradePopup(false);
+      setIsRedirecting(true);
+
+      try {
+          if (isIOS) {
+              const purchaseSuccess = await purchasePremium();
+              if (!purchaseSuccess) {
+                  localStorage.removeItem('isCheckingPayment');
+                  throw new Error("Purchase was cancelled or failed.");
+              }
+              setIsShowingCheckoutLoader(false);
+              setIsRedirecting(false);
+          } else {
+              const returnUrl = `https://enjoycovered.com/dashboard`;
+              const stripe = await getStripe();
+              if (!stripe) throw new Error("Payment service failed to load.");
+              const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+               if (sessionError || !session) throw new Error("User not authenticated.");
+
+              const response = await fetch(`${API_URL}/create-checkout-session`, {
+                 method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                  body: JSON.stringify({ returnUrl: returnUrl }), 
+              });
+              const data = await response.json();
+             if (response.ok && data.url) window.location.href = data.url;
+             else throw new Error(data.error || 'Failed to create a checkout session.');
+           }
+      } catch (error: any) {
+          localStorage.removeItem('isCheckingPayment');
+          console.error("handleUpgradeClick Error:", error.message);
+          if (!error.message.includes("cancelled")) toast.error(`Failed to start subscription: ${error.message}`);
+          setIsShowingCheckoutLoader(false);
+          setIsRedirecting(false);
+      }
   };
 
-const handleUpgradeNowClick = async () => {
-    setIsShowingCheckoutLoader(true);
-    setShowUpgradePopup(false);
+  const handleRestorePurchases = async () => {
+    if (!isIOS) return;
     setIsRedirecting(true);
-
     try {
-        if (isIOS) {
-            // --- 1. NATIVE iOS FLOW (RevenueCat) ---
-            const purchaseSuccess = await purchasePremium();
-            if (!purchaseSuccess) {
-                localStorage.removeItem('isCheckingPayment');
-                throw new Error("Purchase was cancelled or failed.");
-            }
-            setIsShowingCheckoutLoader(false);
-            setIsRedirecting(false);
-
-        } else {
-            // WEB FLOW
-            const returnUrl = `https://enjoycovered.com/dashboard`;
-            const stripe = await getStripe();
-            if (!stripe) throw new Error("Payment service failed to load.");
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-             if (sessionError || !session) throw new Error("User not authenticated.");
-
-            const response = await fetch(`${API_URL}/create-checkout-session`, {
-               method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                body: JSON.stringify({ returnUrl: returnUrl }), 
-            });
-            
-             const data = await response.json();
-           if (response.ok && data.url) {
-                window.location.href = data.url;
-           } else {
-                throw new Error(data.error || 'Failed to create a checkout session.');
-         }
-        }
+      const success = await restorePurchases();
+      if (success) setShowUpgradePopup(false);
     } catch (error: any) {
-        localStorage.removeItem('isCheckingPayment');
-        console.error("handleUpgradeClick Error:", error.message);
-        if (!error.message.includes("cancelled")) {
-          toast.error(`Failed to start subscription: ${error.message}`);
-       }
-        setIsShowingCheckoutLoader(false);
-        setIsRedirecting(false);
+      console.error("Restore failed:", error);
+      toast.error(error.message || "Failed to restore purchases.");
+    } finally {
+      setIsRedirecting(false);
     }
-};
+  };
 
-const handleRestorePurchases = async () => {
-  if (!isIOS) return;
-  setIsRedirecting(true);
-  try {
-    const success = await restorePurchases();
-    if (success) {
-      setShowUpgradePopup(false);
-    }
-  } catch (error: any) {
-    console.error("Restore failed:", error);
-    toast.error(error.message || "Failed to restore purchases.");
-  } finally {
-    setIsRedirecting(false);
-  }
-};
+  // --- IMPROVED NAV FALLBACK ---
+  // This looks exactly like the real nav bar (just static icons)
+  // so if it flashes, the user won't notice.
+  const NavFallback = () => (
+      <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom"
+      style={{
+        backgroundColor: theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)',
+        borderColor: theme === 'dark' ? 'rgb(55, 65, 81)' : 'rgb(229, 231, 235)',
+      }}>
+      <div className="flex h-16 relative">
+        <div className="flex-1 flex justify-around items-center px-2">
+           {/* Static Placeholders */}
+           <div className="flex flex-col items-center justify-center w-full h-full text-gray-400"><BookOpen size={22} /><span className="text-[10px] font-medium mt-1">Cookbooks</span></div>
+           <div className="flex flex-col items-center justify-center w-full h-full text-gray-400"><Users size={22} /><span className="text-[10px] font-medium mt-1">Discover</span></div>
+           <div className="flex flex-col items-center justify-center w-full h-full text-gray-400"><Heart size={22} /><span className="text-[10px] font-medium mt-1">Following</span></div>
+        </div>
+        <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>
+        <div className="w-20 flex flex-col items-center justify-center h-full">
+           <CookingPot size={24} className="text-orange-500 opacity-50" />
+        </div>
+      </div>
+    </nav>
+  );
 
   return (
     <>
@@ -400,19 +337,16 @@ const handleRestorePurchases = async () => {
           exit={{ opacity: 0 }}
         >
           <CustomLoader size={64} />
-          <p className="mt-4 text-white font-semibold text-lg">
-            Connecting to secure payment...
-          </p>
+          <p className="mt-4 text-white font-semibold text-lg">Connecting to secure payment...</p>
         </motion.div>
       )}
     </AnimatePresence>
     
-        <nav 
-        className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding-top"
+        <nav className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding-top"
         style={{
           background: isCookSection 
-            ? 'linear-gradient(to right, rgba(251, 146, 60, 0.85), rgba(239, 68, 68, 0.85))' // Cook: Orange/Red
-            : 'linear-gradient(to right, rgba(16, 185, 129, 0.85), rgba(59, 130, 246, 0.85))', // Save: Green/Blue
+            ? 'linear-gradient(to right, rgba(251, 146, 60, 0.85), rgba(239, 68, 68, 0.85))' 
+            : 'linear-gradient(to right, rgba(16, 185, 129, 0.85), rgba(59, 130, 246, 0.85))', 
           borderBottom: `1px solid rgba(255, 255, 255, 0.1)`
         }}>
         <div className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 py-3">
@@ -431,9 +365,7 @@ const handleRestorePurchases = async () => {
                 whileHover={{ scale: 1.05 }}
                 onClick={handlePremiumClick}
                 className={`relative flex items-center justify-center p-2 px-3 transition-colors group rounded-full ${
-                  isSubscribed 
-                  ? "bg-purple-600 hover:bg-purple-700"
-                  : "bg-emerald-500 hover:bg-emerald-600"
+                  isSubscribed ? "bg-purple-600 hover:bg-purple-700" : "bg-emerald-500 hover:bg-emerald-600"
                 }`}
                 title={getPremiumTooltip()}
               >
@@ -453,62 +385,39 @@ const handleRestorePurchases = async () => {
                   {isSubscribed ? "Premium" : "Go Premium"}
                 </span>
               </motion.button>
-                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/dashboard")} title="Dashboard">
-                          <Home size={20} className="text-white drop-shadow-sm" />
-                      </motion.button>
-         
+              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/dashboard")} title="Dashboard">
+                  <Home size={20} className="text-white drop-shadow-sm" />
+              </motion.button>
               {!isMobileApp && (
                   <>
                       <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-white/20" title="Toggle theme">
                           {theme === "dark" ? <Sun size={20} className="text-yellow-300 drop-shadow-sm" /> : <Moon size={20} className="text-white drop-shadow-sm" />}
                       </button>
-
                       <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/profile")} title="Profile">
                           <User size={20} className="text-white drop-shadow-sm" />
                       </motion.button>
                   </>
               )}
-
             {isMobileApp && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/20"
-                onClick={() => router.push("/profile")}
-              >
+              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/profile")}>
                 <User size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
             {isMobileApp && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/20"
-                onClick={() => router.push("/journeypage")}
-              >
+              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/journeypage")}>
                 <Backpack size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
-
             {isMobileApp && isCreator && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/20"
-                onClick={() => router.push("/creator")}
-                title="Creator Hub"
-              >
+              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/creator")} title="Creator Hub">
                 <Crown size={20} className="text-yellow-300 drop-shadow-sm" />
               </motion.button>
             )}
-
-                        {isMobileApp && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                className="p-2 rounded-full hover:bg-white/20"
-                onClick={() => router.push("/shopping-lists")}
-              >
+            {isMobileApp && (
+              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/shopping-lists")}>
                 <ListChecks size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
-
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={toggleCart}
@@ -540,7 +449,6 @@ const handleRestorePurchases = async () => {
                 </motion.span>
               )}
             </motion.button>
-
             <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={handleSignOut} title="Sign Out">
               <LogOut size={20} className="text-white drop-shadow-sm" />
             </motion.button>
@@ -548,12 +456,9 @@ const handleRestorePurchases = async () => {
         </div>
       </nav>
 
-      {/* --- Use the new MobileNavBar --- */}
-      <MobileNavBar 
-        theme={theme} 
-        listCount={listCount} 
-        isSubscriptionActive={isSubscriptionActive} 
-      />
+      <Suspense fallback={<NavFallback />}>
+        <MobileNavBar theme={theme} listCount={listCount} isSubscriptionActive={isSubscriptionActive} />
+      </Suspense>
       
       <UpgradePopup
         isOpen={showUpgradePopup}
@@ -567,11 +472,7 @@ const handleRestorePurchases = async () => {
         isUserIdentified={isUserIdentified}
         isPremiumUser={isSubscribed} 
       />
-
-      <FeedbackPopup
-        isOpen={showFeedbackPopup}
-        onClose={() => setShowFeedbackPopup(false)}
-      />
+      <FeedbackPopup isOpen={showFeedbackPopup} onClose={() => setShowFeedbackPopup(false)} />
     </>
   );
 }

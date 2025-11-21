@@ -333,7 +333,7 @@ const navigationTabs = [
       <AnimatePresence mode="wait">
         <motion.div 
           key={activeTabId} // Key triggers animation when tab changes
-          className={`rounded-2xl shadow-xl border mt-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} relative overflow-hidden`}
+          className={`rounded-2xl shadow-xl border mt-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} relative`} // FIX: Removed overflow-hidden to fix search dropdown clipping
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -5 }}
@@ -606,31 +606,52 @@ const navigationTabs = [
             )}
 
              {/* --- SPECIALS CONTROLS --- */}
+{/* --- SPECIALS CONTROLS --- */}
             {activeTabId === 'specials' && (
                 <div className={`p-4 flex flex-col gap-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
-                    <div className="flex flex-col lg:flex-row gap-3 items-center">
-                         {/* Store Toggle */}
-                        <div className={`flex rounded-xl border overflow-hidden flex-shrink-0 w-full lg:w-auto ${isDark ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'}`}>
-                              {(["woolworths", "coles"] as Vendor[]).map(vendor => {
-                                const isActive = specialsStore === vendor;
-                                return (
-                                  <button 
-                                    key={vendor} 
-                                    onClick={() => setSpecialsStore(vendor)} 
-                                    className={`flex-1 px-4 py-2 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                                      isActive 
-                                      ? 'bg-orange-500 text-white' 
-                                      : isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-50'
-                                    }`}
-                                  >
-                                    {vendor === 'woolworths' ? <Image src={WoolLogo} alt="W" width={16} height={16} /> : <Image src={ColesLogo} alt="C" width={16} height={16} />}
-                                    {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
-                                  </button>
-                                )
-                              })}
+                    
+                    {/* Desktop Row 1 / Mobile Rows 1 & 2 */}
+                    <div className="flex flex-col lg:flex-row gap-4">
+                        
+                        {/* Mobile Row 1 / Desktop Column 1 (Left) - Store Toggles */}
+                        <div className="w-full lg:w-1/2"> 
+                            <div className={`flex rounded-xl border overflow-hidden flex-shrink-0 w-full ${isDark ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'}`}>
+                                {([ "woolworths", "coles"] as Vendor[]).map(vendor => {
+                                    const isActive = specialsStore === vendor;
+                                    return (
+                                        <button 
+                                            key={vendor} 
+                                            onClick={() => setSpecialsStore(vendor)} 
+                                            className={`flex-1 px-4 py-2 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+                                                isActive 
+                                                ? 'bg-orange-500 text-white' 
+                                                : isDark ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            {vendor === 'woolworths' ? <Image src={WoolLogo} alt="W" width={16} height={16} /> : <Image src={ColesLogo} alt="C" width={16} height={16} />}
+                                            {vendor.charAt(0).toUpperCase() + vendor.slice(1)}
+                                        </button>
+                                    )
+                                })}
+                            </div>
                         </div>
-                         {/* Search Bar */}
-                        <div className="flex-grow w-full">
+
+                        {/* Mobile Row 2 / Desktop Column 2 (Right) - Filter Cards (For You | All Specials) */}
+                        <div className="w-full lg:w-1/2">
+                            {/* NOTE: SpecialsFilterCards is designed to be compact and horizontally scrollable on mobile */}
+                            <SpecialsFilterCards 
+                                specialsFilter={specialsFilter as SpecialsFilterType}
+                                setSpecialsFilter={setSpecialsFilter as (filter: SpecialsFilterType) => void}
+                                isDark={isDark}
+                            />
+                        </div>
+                    </div>
+                     
+                    {/* Desktop Row 2 / Mobile Rows 3 & 4 */}
+                    <div className="flex flex-col lg:flex-row gap-4">
+                        
+                        {/* Mobile Row 3 / Desktop Column 1 (Left) - Search Bar */}
+                        <div className="w-full lg:w-1/2">
                             <GrocerySearch
                               query={specialsSearchQuery}
                               onQueryChange={onSpecialsSearchQueryChange}
@@ -642,18 +663,53 @@ const navigationTabs = [
                               categoryId={null}
                             />
                         </div>
+                        
+                        {/* Mobile Row 4 / Desktop Column 2 (Right) - Category Filters */}
+                        <div className="w-full lg:w-1/2">
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                 <select 
+                                  value={selectedSpecialsDepartmentId ?? ""} 
+                                  onChange={e => onSpecialsCategoryChange(0, e.target.value ? parseInt(e.target.value) : null)} 
+                                  className={`flex-1 p-2 border rounded-xl text-sm ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}`}
+                                >
+                                    <option value="">All Departments</option>
+                                    {specialsDepartments.map(dept => (
+                                      <option key={dept.id} value={dept.id}>{dept.name}</option>
+                                    ))}
+                                </select>
+                                
+                                {specialsCategories.length > 0 && (
+                                  <select 
+                                    value={selectedSpecialsCategoryId ?? ""} 
+                                    onChange={e => onSpecialsCategoryChange(1, e.target.value ? parseInt(e.target.value) : null)} 
+                                    className={`flex-1 p-2 border rounded-xl text-sm ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}`}
+                                  >
+                                    <option value="">All Categories</option>
+                                    {specialsCategories.map(cat => (
+                                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                    ))}
+                                  </select>
+                                )}
+                                
+                                {specialsSubCategories.length > 0 && (
+                                  <select 
+                                    value={selectedSpecialsSubCategoryId ?? ""} 
+                                    onChange={e => onSpecialsCategoryChange(2, e.target.value ? parseInt(e.target.value) : null)} 
+                                    className={`flex-1 p-2 border rounded-xl text-sm ${isDark ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300'}`}
+                                  >
+                                    <option value="">All Sub-Categories</option>
+                                    {specialsSubCategories.map(subCat => (
+                                      <option key={subCat.id} value={subCat.id}>{subCat.name}</option>
+                                    ))}
+                                  </select>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                     {/* Filter Cards */}
-                    {!isMobile && (
-                        <SpecialsFilterCards 
-                            specialsFilter={specialsFilter as SpecialsFilterType}
-                            setSpecialsFilter={setSpecialsFilter as (filter: SpecialsFilterType) => void}
-                            isDark={isDark}
-                        />
-                    )}
+
                 </div>
             )}
-
+                        
         </motion.div>
       </AnimatePresence>
     </div>

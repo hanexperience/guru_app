@@ -64,7 +64,7 @@ export const navItems = [
     href: '/cookbook', // This stays as the ROOT path
     description: 'Your personal recipes',
     children: [
-      { icon: <BookOpenText size={18} />, label: 'Cookbook', href: '/cookbook/personal', aliases: ['/cookbook'] },
+      { icon: <BookOpenText size={18} />, label: 'Cookbook', href: '/cookbook' },
       { icon: <Users size={18} />, label: 'Discover', href: '/cookbook/community' },
       { icon: <Heart size={18} />, label: 'Following', href: '/cookbook/following' },
     ]
@@ -218,8 +218,12 @@ const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boole
              return pathname === path && currentView === targetView;
           }
 
-          // This line ensures /cookbook/community keeps the /cookbook parent open
+
+          if (isChild && item.href === '/cookbook') {
+             return pathname === item.href;
+          }
           return pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+         
       })();
 
       const disabled = isFeatureLocked(item.href);

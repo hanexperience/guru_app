@@ -1,3 +1,5 @@
+// app/cookbook/components/CookbookTabs.tsx
+
 "use client";
 
 import React from 'react';
@@ -9,49 +11,42 @@ import { motion } from 'framer-motion';
 export default function CookbookTabs({ onOpenManager }: { onOpenManager: () => void }) {
   const pathname = usePathname();
 
-  // Determine the current view
-  const isPersonalPage = pathname.startsWith('/cookbook/personal');
+  // 1. CHECK: Is this the main personal page? 
+  // It is personal if it is EXACTLY '/cookbook' or ends in '/cookbook/'
+  const isPersonalPage = pathname === '/cookbook' || pathname === '/cookbook/';
+  
   const isCommunityOrFollowing = pathname.startsWith('/cookbook/community') || pathname.startsWith('/cookbook/following');
 
-  // Helper to determine the active state for styling
+  // Helper to determine active state
   const isPathActive = (path: string) => {
+    if (path === '/cookbook') return isPersonalPage;
     return pathname.startsWith(path);
   };
   
-  // Dynamically build the container classes based on the current page
   let containerClasses = "p-1 bg-gray-100 dark:bg-gray-800 rounded-2xl items-center gap-1 shadow-inner overflow-x-auto mb-6";
   
   if (isPersonalPage) {
-    // Personal Page: Always visible. Uses flex, centers the button on mobile.
     containerClasses += " flex justify-center sm:justify-start";
   } else if (isCommunityOrFollowing) {
-    // Community/Following: Hidden on mobile, visible on desktop.
     containerClasses += " hidden sm:flex";
   } else {
-    // If we're on a detail page or an unknown path, hide this component.
     return null; 
   }
 
   return (
     <div className={containerClasses}>
-      
-      {/* --- MAIN TABS ---
-        These tabs are now visible if the outer container is visible (i.e., on personal page, or on desktop).
-        We keep 'hidden sm:flex' for the Personal page only, to hide the tabs part on mobile *within* the always-visible container, ensuring only the button shows.
-      */}
       <div className="hidden sm:flex items-center gap-1">
         
-        {/* My Cookbook Tab */}
+        {/* 2. UPDATE: Link now points to /cookbook */}
         <Link 
-          href="/cookbook/personal" 
+          href="/cookbook" 
           id="tour-target-personal"
-          className={`px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${isPathActive('/cookbook/personal') ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}
+          className={`px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${isPathActive('/cookbook') ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}
         >
           <BookOpen size={16} />
           <span>My Cookbook</span>
         </Link>
         
-        {/* Discover Tab */}
         <Link 
           href="/cookbook/community" 
           id="tour-target-community"
@@ -61,7 +56,6 @@ export default function CookbookTabs({ onOpenManager }: { onOpenManager: () => v
           <span>Discover</span>
         </Link>
 
-        {/* Following Tab */}
         <Link 
           href="/cookbook/following" 
           id="tour-target-following"
@@ -72,10 +66,8 @@ export default function CookbookTabs({ onOpenManager }: { onOpenManager: () => v
         </Link>
       </div>
 
-      {/* Spacer: Only visible and growing on screens >= sm */}
       <div className="hidden sm:block flex-grow h-full min-w-[24px]"></div>
       
-      {/* --- CREATE COOKBOOKS BUTTON: Only visible on the personal page --- */}
       {isPersonalPage && (
         <motion.button
           id="tour-target-create-cookbook"

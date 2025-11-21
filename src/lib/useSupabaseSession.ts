@@ -1,17 +1,32 @@
 // Corrected useSupabaseSession hook
 import { useState, useEffect } from 'react'
-import { useRouter, usePathname } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation' 
 import { supabase } from '@/lib/supabaseClient'
-import type { Session } from '@supabase/supabase-js'
+import type { Session, AuthSubscription } from '@supabase/supabase-js' // 👈 Import AuthSubscription
 
-export default function useSupabaseSession() {
+// Accept redirectPath argument
+export default function useSupabaseSession(redirectPath?: string) { 
+  const router = useRouter(); 
+  const pathname = usePathname(); 
+  
   const [session, setSession] = useState<Session | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    
+    // 1. DEFINE LISTENER IN THE OUTER SCOPE
+    let authListener: { data: AuthSubscription } | null = null; 
+
     const handleInitialSession = async () => {
       const { data: { session: sess } } = await supabase.auth.getSession();
+      
+      if (!sess && redirectPath && pathname !== redirectPath) {
+        router.push(redirectPath);
+        setLoading(false); 
+        return; 
+      }
+
       setSession(sess);
       setUserId(sess?.user?.id ?? null);
       setLoading(false);
@@ -19,17 +34,21 @@ export default function useSupabaseSession() {
 
     handleInitialSession();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
+    // 2. ASSIGN TO THE NEW VARIABLE
+    authListener = supabase.auth.onAuthStateChange(
       (_event, sess) => {
         setSession(sess);
         setUserId(sess?.user?.id ?? null);
       }
-    );
+    ) as unknown as { data: AuthSubscription }; // Cast to handle the promise-like structure
 
     return () => {
-      listener.subscription.unsubscribe();
+      // 3. USE THE NEW VARIABLE IN CLEANUP
+      if (authListener) {
+        authListener.data.subscription.unsubscribe();
+      }
     };
-  }, []); // Empty dependency array to run only once
+  }, [redirectPath, router, pathname]);
 
   return { session, userId, loading };
 }

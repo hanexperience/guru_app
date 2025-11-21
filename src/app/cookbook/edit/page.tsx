@@ -1,17 +1,18 @@
-// /app/creator/cookbooks/edit/page.tsx
-
 "use client";
 
-import { useSearchParams, useRouter } from 'next/navigation'; // Import useRouter
+import { useSearchParams, useRouter } from 'next/navigation'; 
 import CookbookEditorForm from "@/app/cookbook/components/CookbookEditorForm";
+import { supabase } from '@/lib/supabaseClient'; 
+import toast from 'react-hot-toast'; 
+import CustomLoader from '@/app/components/CustomLoader'; 
 import { Suspense } from 'react';
-import { supabase } from '@/lib/supabaseClient'; // Import supabase
-import toast from 'react-hot-toast'; // Import toast
-import CustomLoader from '../../components/CustomLoader';
 
-function EditCookbookPageContent() {
+// 1. FORCE DYNAMIC
+export const dynamic = "force-dynamic";
+
+function EditCookbookContent() {
     const searchParams = useSearchParams();
-    const router = useRouter(); // Initialize router
+    const router = useRouter(); 
     const cookbookId = searchParams.get('id');
 
     const handleDelete = async (id: string) => {
@@ -23,7 +24,7 @@ function EditCookbookPageContent() {
                 toast.error(`Error: ${error.message}`, { id: toastId });
             } else {
                 toast.success("Cookbook deleted.", { id: toastId });
-                router.push('/cookbook'); // Navigate back to the main cookbook page
+                router.push('/cookbook'); 
             }
         }
     };
@@ -32,13 +33,12 @@ function EditCookbookPageContent() {
         return <div className="text-center p-8">Invalid cookbook ID.</div>;
     }
 
-    // Pass the new handleDelete function as the onDelete prop
     return <CookbookEditorForm cookbookId={cookbookId} onDelete={handleDelete} />;
 }
 
+// 2. STANDARD EXPORT
 export default function EditCookbookPage() {
   return (
-    // The main layout is now handled by layout.tsx
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="pb-6 border-b border-gray-200 dark:border-gray-700">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Edit Cookbook</h1>
@@ -47,8 +47,8 @@ export default function EditCookbookPage() {
         </p>
       </div>
       <div className="mt-8">
-        <Suspense fallback={<div className="flex justify-center p-8"><CustomLoader className="mr-3" size={48} speed="fast" /></div>}>
-            <EditCookbookPageContent />
+        <Suspense fallback={<div className="flex justify-center p-8"><CustomLoader size={48} /></div>}>
+            <EditCookbookContent />
         </Suspense>
       </div>
     </div>

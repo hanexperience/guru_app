@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect,  useCallback, useState } from "react";
+import React, { useEffect, useCallback, useState, Suspense } from "react"; // Import Suspense
 import { useCart } from "@/contexts/CartContext";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -11,30 +11,78 @@ import { useIsMobileApp } from "@/hooks/useIsMobileApp";
 import { GuidedSearchModal } from "@/components/GuidedSearchModal";
 import { usePathname } from 'next/navigation';
 import { API_URL } from "@/lib/config";
-// Changed relative path to aliased path to match other component imports
 import PriceHistoryModal, { PriceHistoryEntry } from "./components/PriceHistoryModal";
-
-
-// 1. Import the chat components and hook
 import ChatWindow from "@/components/ChatWindow";
 import { useChat } from "@/contexts/ChatContext";
-// 2. Import useUserData to get the theme
 import { useUserData } from "@/contexts/UserDataContext";
 import { MessageSquare } from "lucide-react";
-// 3. Import supabase client (it was used but not imported)
 import { supabase } from "@/lib/supabaseClient"; 
+
+// Helper component to wrap the carts safely
+const CartWrapper = ({ 
+  isMobileApp, 
+  cartOpen, 
+  toggleCart, 
+  selectedItems, 
+  allProductsForCart, 
+  handleQuantityChange, 
+  handleSwap, 
+  clearAll, 
+  vendorFilter, 
+  setVendorFilter, 
+  addDynamicProducts, 
+  startGuidedSearch, 
+  handleShowPriceHistory, 
+  sendToStore, 
+  sendToBoth, 
+  extensionInstalled 
+}: any) => {
+  if (isMobileApp) {
+    return (
+      <MobileSideCart
+        isOpen={cartOpen}
+        onClose={toggleCart}
+        selectedItems={selectedItems}
+        groceryItems={allProductsForCart}
+        onQuantityChange={handleQuantityChange}
+        onSwap={handleSwap} 
+        onClearAll={clearAll}
+        vendorFilter={vendorFilter}
+        setVendorFilter={setVendorFilter}
+        onAddDynamicProducts={addDynamicProducts}
+        startGuidedSearch={startGuidedSearch}
+        onShowHistory={handleShowPriceHistory}
+      />
+    );
+  }
+  return (
+    <SideCart
+      isOpen={cartOpen}
+      onClose={toggleCart}
+      selectedItems={selectedItems}
+      groceryItems={allProductsForCart}
+      onQuantityChange={handleQuantityChange}
+      onClearAll={clearAll}
+      onSwap={handleSwap} 
+      vendorFilter={vendorFilter}
+      setVendorFilter={setVendorFilter}
+      sendToStore={sendToStore}
+      sendToBoth={sendToBoth}
+      onAddDynamicProducts={addDynamicProducts}
+      startGuidedSearch={startGuidedSearch}
+      extensionInstalled={extensionInstalled}
+      onShowHistory={handleShowPriceHistory}
+    />
+  );
+};
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const isMobileApp = useIsMobileApp();
   const router = useRouter();
   const { toggleChat } = useChat();
-  // 4. Get theme, toggleTheme, and loading state from useUserData
   const { theme, toggleTheme, isLoading: isUserDataLoading } = useUserData(); 
   const cartContextValue = useCart();
-
-  // This ref is to make sure we only run this check once
   const themeCheckRef = React.useRef(false);
-
 
   const {
     loginRequest,
@@ -62,38 +110,34 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
   const chatHiddenPaths = [
-    '/', // The homepage
+    '/', 
     '/auth/login',
     '/auth/signup'
   ];
 
   const shouldShowChat = !chatHiddenPaths.includes(pathname);   
   
-useEffect(() => {
-  // The message listener is the same
-  const handleExtensionResponse = (event: MessageEvent) => {
-    if (event.source === window && event.data?.action === "extensionLoaded") {
-      setExtensionInstalled(true);
+  useEffect(() => {
+    const handleExtensionResponse = (event: MessageEvent) => {
+      if (event.source === window && event.data?.action === "extensionLoaded") {
+        setExtensionInstalled(true);
+      }
+    };
+    window.addEventListener("message", handleExtensionResponse);
+
+    if (extensionInstalled) {
+      return () => window.removeEventListener("message", handleExtensionResponse);
     }
-  };
-  window.addEventListener("message", handleExtensionResponse);
 
-  // If the extension is already found, we don't need to do anything else
-  if (extensionInstalled) {
-    return () => window.removeEventListener("message", handleExtensionResponse);
-  }
+    const pingInterval = setInterval(() => {
+      window.postMessage({ action: "pingExtension" }, "*");
+    }, 2000);
 
-  // Set up an interval to ping the extension every 2 seconds
-  const pingInterval = setInterval(() => {
-    window.postMessage({ action: "pingExtension" }, "*");
-  }, 2000);
-
-  // Cleanup function: this runs when the component unmounts OR when the effect re-runs
-  return () => {
-    window.removeEventListener("message", handleExtensionResponse);
-    clearInterval(pingInterval); // This is crucial to stop the polling
-  };
-}, [extensionInstalled]); // The effect re-runs when extensionInstalled changes
+    return () => {
+      window.removeEventListener("message", handleExtensionResponse);
+      clearInterval(pingInterval);
+    };
+  }, [extensionInstalled]);
 
   const handleShowPriceHistory = useCallback(async (productId: number, productName: string) => {
     setIsHistoryModalOpen(true);
@@ -103,7 +147,6 @@ useEffect(() => {
 
     const item = allProductsForCart.find(p => p.id === productId);
     if (!item) {
-      console.error("Could not find item in cart context for history lookup.");
       setIsHistoryLoading(false);
       return;
     }
@@ -116,7 +159,7 @@ useEffect(() => {
     try {
       const { data: productData, error: productError } = await supabase.from('grocery_products').select('id').eq('product_id', vendorProductId).eq('store', store).limit(1).single();
       if (productError) throw productError;
-      if (productData) { // Check if productData is not null
+      if (productData) { 
         finalProductId = productData.id;
       }
     } catch (error) {
@@ -143,7 +186,6 @@ useEffect(() => {
     }
   }, [allProductsForCart]);
 
-  
   useEffect(() => {
     const openLoginBrowser = async () => {
       if (loginRequest) {
@@ -156,6 +198,7 @@ useEffect(() => {
           woolworths: "https://www.woolworths.com.au/shop/secure/login",
           coles: "https://www.coles.com.au/"
         };
+        // @ts-ignore
         await Browser.open({ url: loginUrls[loginRequest.store] });
         clearLoginRequest();
       }
@@ -164,62 +207,42 @@ useEffect(() => {
   }, [loginRequest, clearLoginRequest]);
 
   const totalQty = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
-
-
   
   return (
     <>
       {children}
       
-            <PriceHistoryModal 
+      <PriceHistoryModal 
         isOpen={isHistoryModalOpen} 
         onClose={() => setIsHistoryModalOpen(false)} 
         productName={selectedProductForHistory?.name || ''} 
         history={historyData} 
         isLoading={isHistoryLoading} 
-        theme={theme || 'light'} // 5. Use the dynamic theme, fallback to 'light'
+        theme={theme || 'light'}
       />
       <GuidedSearchModal />
 
-
-
-      {isMobileApp ? (
-        <MobileSideCart
-          isOpen={cartOpen}
-          onClose={toggleCart}
+      {/* GLOBAL SUSPENSE FOR CARTS: This fixes the build errors for the whole app */}
+      <Suspense fallback={null}>
+        <CartWrapper 
+          isMobileApp={isMobileApp}
+          cartOpen={cartOpen}
+          toggleCart={toggleCart}
           selectedItems={selectedItems}
-          groceryItems={allProductsForCart}
-          onQuantityChange={handleQuantityChange}
-          onSwap={handleSwap} 
-          onClearAll={clearAll}
+          allProductsForCart={allProductsForCart}
+          handleQuantityChange={handleQuantityChange}
+          handleSwap={handleSwap}
+          clearAll={clearAll}
           vendorFilter={vendorFilter}
           setVendorFilter={setVendorFilter}
-          onAddDynamicProducts={addDynamicProducts}
+          addDynamicProducts={addDynamicProducts}
           startGuidedSearch={startGuidedSearch}
-          onShowHistory={handleShowPriceHistory}
-        />
-      ) : (
-        <SideCart
-          isOpen={cartOpen}
-          onClose={toggleCart}
-          selectedItems={selectedItems}
-          groceryItems={allProductsForCart}
-          onQuantityChange={handleQuantityChange}
-          onClearAll={clearAll}
-          onSwap={handleSwap} 
-          vendorFilter={vendorFilter}
-          setVendorFilter={setVendorFilter}
+          handleShowPriceHistory={handleShowPriceHistory}
           sendToStore={sendToStore}
           sendToBoth={sendToBoth}
-          onAddDynamicProducts={addDynamicProducts}
-          startGuidedSearch={startGuidedSearch}
           extensionInstalled={extensionInstalled}
-          onShowHistory={handleShowPriceHistory}
-
         />
-      )}
-
-   
+      </Suspense>
     </>
   );
 }

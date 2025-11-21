@@ -1,15 +1,14 @@
 // SpecialsFilterControls.tsx
 
 "use client";
-import React, { useState, useRef, useEffect } from 'react';
+import React from 'react';
 import Image from 'next/image';
 import { SpecialsFilterType } from '../app/smart_groceries/page'; // Adjust path if needed
-import { motion, AnimatePresence } from 'framer-motion';
 
 // --- Icons ---
 import { 
-  Star, Sparkles, Percent, Zap, BadgePercent, TrendingUp, 
-  Clock, Tag, Flame, Gift, RefreshCw 
+  Sparkles, BadgePercent, TrendingUp, Zap, 
+  Percent, Clock, Gift, Tag 
 } from "lucide-react";
 
 // --- Logos ---
@@ -18,16 +17,9 @@ import ColesLogo from "@/public/coles.svg";
 
 type Vendor = 'woolworths' | 'coles';
 
-
-// --- Config remains unchanged ---
+// --- Config ---
 const specialsFilterConfig = {
     for_you: { label: "For You", icon: Sparkles, gradient: "from-purple-500 to-pink-500", description: "Personalized deals" },
-    trending: { label: "Trending", icon: TrendingUp, gradient: "from-green-500 to-emerald-500", description: "Popular right now" },
-    half_price: { label: "Half Price", icon: Zap, gradient: "from-yellow-500 to-orange-500", description: "50% off deals" },
-    big_discounts: { label: "Big Savings", icon: Percent, gradient: "from-red-500 to-pink-500", description: "Massive discounts" },
-    past_orders: { label: "Past Orders", icon: Clock, gradient: "from-teal-500 to-cyan-500", description: "Deals on your items" },
-    new_deals: { label: "New Deals", icon: Gift, gradient: "from-blue-500 to-cyan-500", description: "Fresh offers" },
-    clearance: { label: "Clearance", icon: Tag, gradient: "from-orange-500 to-red-600", description: "Last chance deals" },
     all: { label: "All Specials", icon: BadgePercent, gradient: "from-yellow-500 to-orange-500", description: "Everything on sale" }
 };
 
@@ -39,19 +31,11 @@ interface SpecialsControlsProps {
   isDark: boolean;
 }
 
-// --- FIX: This component NOW ONLY shows the store selection header ---
-// --- ⭐️ MODIFIED: (Task 2) This component is restyled to match EnhancedControls ---
+// --- 1. COMPACT STORE SELECTOR ---
 export const DesktopSpecialsSection = ({
   specialsStore,
   setSpecialsStore,
-  specialsFilter,
-  setSpecialsFilter,
   isDark,
-  onStartWoolworthsSync,
-  onStartColesSync,
-  extensionInstalled,
-  onShowInstallPrompt,
-  // --- ⭐️ ADDED ---
   isForcingChoice,
   setIsForcingChoice,
 }: {
@@ -64,15 +48,13 @@ export const DesktopSpecialsSection = ({
   onStartColesSync: () => void;
   extensionInstalled: boolean;
   onShowInstallPrompt: () => void;
-  // --- ⭐️ ADDED ---
   isForcingChoice: boolean;
   setIsForcingChoice: (val: boolean) => void;
 }) => {
   return (
-    <div className={`flex flex-col lg:flex-row items-stretch lg:items-center lg:justify-center p-4 border-b gap-4 lg:gap-6 lg:relative ${isDark ? `bg-gradient-to-r from-gray-800 to-gray-750 border-gray-600` : `bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200`}`}>      
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"> 
+    <div className={`flex flex-col lg:flex-row items-stretch lg:items-center lg:justify-center p-2 border-b gap-2 lg:gap-4 lg:relative ${isDark ? `bg-gradient-to-r from-gray-800 to-gray-750 border-gray-600` : `bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200`}`}>      
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-2"> 
         <div className={`flex flex-col sm:flex-row items-stretch sm:items-center rounded-xl border overflow-hidden shadow-sm w-full sm:w-auto ${isDark ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-300'}`}>
-          {/* "Shop At" text is removed for consistency */}
           <div className="flex flex-row flex-1">
               {(['woolworths', 'coles'] as Vendor[]).map(vendor => {
                 const isActive = !isForcingChoice && specialsStore === vendor;
@@ -82,15 +64,13 @@ export const DesktopSpecialsSection = ({
                     onClick={() => { 
                       setSpecialsStore(vendor); 
                       setIsForcingChoice(false); 
-                      // The onStoreSelect logic (setShowFilterPanel) is handled 
-                      // in EnhancedControls where setSpecialsStore is passed.
                     }}
-                    // --- ⭐️ FIX: Added flex-1 and justify-center ---
-                    className={`flex-1 flex items-center justify-center gap-3 px-5 py-3 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
+                    // Compact padding (py-2 px-4)
+                    className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm border-r last:border-r-0 transition-all duration-200 focus:ring-1 focus:ring-inset focus:outline-none ${isDark ? 'border-gray-600' : 'border-gray-300'} ${
                       isActive ? 'bg-orange-500 text-white focus:ring-orange-300' : isDark ? 'text-gray-300 hover:bg-gray-700 focus:ring-orange-400' : 'text-gray-700 hover:bg-gray-50 focus:ring-orange-400'
                     }`}
                   >
-                    <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={18} height={18} />
+                    <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={16} height={16} />
                     <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
                   </button>
                 )
@@ -102,7 +82,7 @@ export const DesktopSpecialsSection = ({
   );
 };
 
-// --- NEW: This component contains ONLY the filter cards ---
+// --- 2. SPACE-EFFICIENT FILTER CARDS ---
 export const SpecialsFilterCards = ({
   specialsFilter,
   setSpecialsFilter,
@@ -112,49 +92,35 @@ export const SpecialsFilterCards = ({
   setSpecialsFilter: (filter: SpecialsFilterType) => void;
   isDark: boolean;
 }) => {
-  const primaryFilters: SpecialsFilterType[] = ['for_you', 'all'];
+  // 1. STRICTLY limit to only these two filters
+  const filtersToShow: SpecialsFilterType[] = ['for_you', 'all'];
   
   return (
-    <div className={`p-4 ${isDark ? 'bg-gray-800/50' : 'bg-gray-50/50'}`}>
-      <div className="grid grid-cols-2 lg:grid-cols-2 gap-2">
-        {primaryFilters.map(filter => {
+    // Remove padding that might cause misalignment with the neighbor column
+    <div className="w-full h-full">
+      <div className="flex flex-row gap-3 h-full"> 
+        {filtersToShow.map(filter => {
           const config = specialsFilterConfig[filter];
-          const Icon = config.icon;
+          // Note: We are NOT using config.icon or config.description anymore
           const isActive = specialsFilter === filter;
           
           return (
             <button
               key={filter}
               onClick={() => setSpecialsFilter(filter)}
-              className={`group relative p-1.5 rounded-xl border-2 transition-all duration-300 transform h-16 min-h-0 ${
-              isActive 
-                ? `border-transparent bg-gradient-to-br ${config.gradient} text-white shadow-lg scale-105` 
-                : isDark 
-                ? 'border-gray-600 bg-gray-700 hover:bg-gray-600 hover:border-gray-500 hover:scale-102' 
-                : 'border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 hover:scale-102'
-              }`}
-              style={{ height: '4.5rem' }}
+              className={`
+                flex-1 flex items-center justify-center px-4 py-3 rounded-xl border transition-all duration-200
+                text-sm font-bold tracking-wide shadow-sm
+                ${isActive 
+                  ? `border-transparent bg-gradient-to-br ${config.gradient} text-white` 
+                  : isDark 
+                    ? 'border-gray-600 bg-gray-750 text-gray-300 hover:bg-gray-700' 
+                    : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                }
+              `}
             >
-              <div className="flex flex-col items-center text-center">
-              <div className={`p-1 rounded-lg mb-0.5 transition-all ${
-                isActive 
-                ? 'bg-white/20' 
-                : isDark 
-                  ? 'bg-gray-600 group-hover:bg-gray-500' 
-                  : 'bg-gray-100 group-hover:bg-gray-200'
-              }`}>
-                <Icon size={16} className={isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
-              </div>
-              <span className={`font-semibold text-xs leading-tight ${isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                {config.label}
-              </span>
-              <span className={`text-[10px] mt-0.5 opacity-80 leading-tight ${isActive ? 'text-white/80' : isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                {config.description}
-              </span>
-              </div>
-              {isActive && (
-              <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-              )}
+              {/* Only Text - No Icon, No Description */}
+              {config.label}
             </button>
           );
         })}
@@ -163,36 +129,34 @@ export const SpecialsFilterCards = ({
   );
 };
 
-
-// --- MobileSpecialsSection remains unchanged ---
+// --- 3. OPTIMIZED MOBILE SECTION (If used independently) ---
 export const MobileSpecialsSection = ({ specialsStore, setSpecialsStore, specialsFilter, setSpecialsFilter, isDark }: SpecialsControlsProps) => {
-    // ... (code for mobile section remains unchanged)
-    const allFilters: SpecialsFilterType[] = ['for_you', 'all'];
+    const allFilters: SpecialsFilterType[] = Object.keys(specialsFilterConfig) as SpecialsFilterType[];
 
     return (
-        <div className="space-y-4">
-            {/* Store Selection */}
-            <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-3">
+            {/* Store Selection - Tighter Grid */}
+            <div className="grid grid-cols-2 gap-2">
                 {(['woolworths', 'coles'] as Vendor[]).map(vendor => (
-                    <button key={vendor} onClick={() => setSpecialsStore(vendor)} className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all ${specialsStore === vendor ? `border-orange-500 bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg` : isDark ? 'border-gray-600 bg-gray-700 hover:border-orange-300' : 'border-gray-200 bg-white hover:border-orange-300'}`}>
-                        <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={20} height={20} />
-                        <span className="font-medium">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
+                    <button key={vendor} onClick={() => setSpecialsStore(vendor)} className={`flex items-center justify-center gap-2 p-3 rounded-xl border transition-all ${specialsStore === vendor ? `border-orange-500 bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-sm` : isDark ? 'border-gray-600 bg-gray-700 hover:border-orange-300' : 'border-gray-200 bg-white hover:border-orange-300'}`}>
+                        <Image src={vendor === 'woolworths' ? WoolLogo : ColesLogo} alt={vendor} width={18} height={18} />
+                        <span className="font-medium text-sm">{vendor.charAt(0).toUpperCase() + vendor.slice(1)}</span>
                     </button>
                 ))}
             </div>
 
-            {/* Filter Categories */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {/* Filter Categories - Smaller Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {allFilters.map(filter => {
                     const config = specialsFilterConfig[filter];
                     const Icon = config.icon;
                     const isActive = specialsFilter === filter;
                     return (
-                        <button key={filter} onClick={() => setSpecialsFilter(filter)} className={`flex flex-col items-center text-center gap-2 p-4 rounded-xl border-2 transition-all ${isActive ? `border-transparent bg-gradient-to-br ${config.gradient} text-white shadow-lg` : isDark ? 'border-gray-600 bg-gray-700 hover:border-gray-500' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
-                            <div className={`p-2 rounded-lg ${isActive ? 'bg-white/20' : isDark ? 'bg-gray-600' : 'bg-gray-100'}`}>
-                                <Icon size={18} className={isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
+                        <button key={filter} onClick={() => setSpecialsFilter(filter)} className={`flex flex-col items-center text-center gap-1.5 p-3 rounded-xl border transition-all ${isActive ? `border-transparent bg-gradient-to-br ${config.gradient} text-white shadow-sm` : isDark ? 'border-gray-600 bg-gray-700 hover:border-gray-500' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
+                            <div className={`p-1.5 rounded-lg ${isActive ? 'bg-white/20' : isDark ? 'bg-gray-600' : 'bg-gray-100'}`}>
+                                <Icon size={16} className={isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-600'} />
                             </div>
-                            <span className={`font-medium text-sm ${isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>{config.label}</span>
+                            <span className={`font-medium text-xs ${isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-700'}`}>{config.label}</span>
                         </button>
                     );
                 })}
