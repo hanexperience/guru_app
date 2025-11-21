@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useCallback, useState, Suspense } from "react"; // Import Suspense
+import React, { useEffect, useCallback, useState, Suspense } from "react"; 
 import { useCart } from "@/contexts/CartContext";
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -205,24 +205,27 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     };
     openLoginBrowser();
   }, [loginRequest, clearLoginRequest]);
-
-  const totalQty = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
   
   return (
     <>
       {children}
       
-      <PriceHistoryModal 
-        isOpen={isHistoryModalOpen} 
-        onClose={() => setIsHistoryModalOpen(false)} 
-        productName={selectedProductForHistory?.name || ''} 
-        history={historyData} 
-        isLoading={isHistoryLoading} 
-        theme={theme || 'light'}
-      />
-      <GuidedSearchModal />
+      {/* 🟢 FIX: GLOBAL SUSPENSE FOR MODALS 
+          If GuidedSearchModal uses useSearchParams, it MUST be wrapped in Suspense,
+          or it will crash every page in the app.
+      */}
+      <Suspense fallback={null}>
+        <PriceHistoryModal 
+          isOpen={isHistoryModalOpen} 
+          onClose={() => setIsHistoryModalOpen(false)} 
+          productName={selectedProductForHistory?.name || ''} 
+          history={historyData} 
+          isLoading={isHistoryLoading} 
+          theme={theme || 'light'}
+        />
+        <GuidedSearchModal />
+      </Suspense>
 
-      {/* GLOBAL SUSPENSE FOR CARTS: This fixes the build errors for the whole app */}
       <Suspense fallback={null}>
         <CartWrapper 
           isMobileApp={isMobileApp}

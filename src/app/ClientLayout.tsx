@@ -2,11 +2,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
-
-
-
-// --- (Your other existing imports) ---
+import React, { useState, useEffect, Suspense } from "react"; // 1. Import Suspense
 import { useIsMobileApp } from "../hooks/useIsMobileApp";
 import SplashScreen from "../components/SplashScreen";
 import { Toaster } from 'react-hot-toast';
@@ -21,13 +17,15 @@ import dynamic from "next/dynamic";
 import CookingModal from "./components/CookingModal"; 
 import { useSession } from "@supabase/auth-helpers-react"; 
 import { useDeepLinkHandler } from '../hooks/useDeepLinkHandler';
-
+// import CustomLoader from "@/app/components/CustomLoader"; // Uncomment if you have this component
 
 const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
+  // 🛑 This hook was likely causing the crash because it wasn't suspended
+  useDeepLinkHandler(); 
+  
   const { isCookingModalOpen, cookingModalMeal, closeCookingModal } = useChat();
   const session = useSession();
-  useDeepLinkHandler();
-  
+
   const handleMealImageUpdate = (mealId: string, newImageUrl: string) => {
     console.log(`Meal ${mealId} image updated to ${newImageUrl}`);
   };
@@ -60,18 +58,19 @@ const AppLayoutContent = ({ children }: { children: React.ReactNode }) => {
 };
 
 
-// --- 3. THIS IS THE ONLY COMPONENT THAT CHANGES ---
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   return (
-    // We add the <Elements> provider here, at the top of your
-    // provider stack, which fixes the error everywhere.
       <UserDataProvider>
         <CreditsProvider>
           <ChatProvider>
             <CartProvider>
               <IAPProvider>
                 <PHProvider>
-                  <AppLayoutContent>{children}</AppLayoutContent>
+                  {/* 🟢 FIX: WRAP THE CONTENT IN SUSPENSE */}
+                  {/* This protects useDeepLinkHandler and AppShell from crashing the build */}
+                  <Suspense fallback={<div className="flex h-screen items-center justify-center"></div>}>
+                    <AppLayoutContent>{children}</AppLayoutContent>
+                  </Suspense>
                 </PHProvider>
               </IAPProvider>
             </CartProvider>
@@ -81,7 +80,6 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-// --- This component is unchanged ---
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const isMobileApp = useIsMobileApp();
   const [isLoading, setIsLoading] = useState(true);

@@ -1,9 +1,8 @@
 // components/Sidebar.tsx
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import {
-  LayoutDashboard,
   ShoppingCart,
   Lock,
   Zap,
@@ -16,8 +15,6 @@ import {
   Users,
   Heart,
   BookOpen,
-  CornerDownRight,
-  // --- NEW ICONS ---
   Search,
   Sparkles,
   Scale,
@@ -56,12 +53,11 @@ export const creatorNavItem = {
   description: 'Manage recipes & earnings'
 };
 
-// --- UPDATED NAV ITEMS WITH HIERARCHY ---
 export const navItems = [
   { 
     icon: <BookOpen size={24} />, 
     label: 'Cook', 
-    href: '/cookbook', // This stays as the ROOT path
+    href: '/cookbook', 
     description: 'Your personal recipes',
     children: [
       { icon: <BookOpenText size={18} />, label: 'Cookbook', href: '/cookbook' },
@@ -72,9 +68,8 @@ export const navItems = [
   { 
     icon: <ShoppingCart size={24} />, 
     label: 'Save', 
-    href: '/smart_groceries', 
+    href: '/smart_groceries?view=browse',
     description: 'Smart shopping lists',
-    // --- NEW CHILDREN ADDED HERE ---
     children: [
         { icon: <Sparkles size={18} />, label: 'For You', href: '/smart_groceries?view=predicted' },
         { icon: <Search size={18} />, label: 'Browse', href: '/smart_groceries?view=browse' },
@@ -82,12 +77,11 @@ export const navItems = [
         { icon: <Scale size={18} />, label: 'Compare', href: '/smart_groceries?view=compare' },
     ]
   },
-  //{ icon: <LayoutDashboard size={24} />, label: 'Dashboard', href: '/dashboard', description: 'Overview & insights' },
 ];
 
 const TooltipWrapper = ({ children, label, isMinimized }: any) => {
   if (!isMinimized) {
-    return <>{children}</>; // Don't wrap if not minimized
+    return <>{children}</>; 
   }
   return (
     <Tooltip.Provider delayDuration={100}>
@@ -120,7 +114,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams(); // --- NEW: To detect active view ---
+  const searchParams = useSearchParams(); 
   const { totalLifetimeSavings } = useCart();
 
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(propsSubscriptionStatus || null);
@@ -187,7 +181,6 @@ export default function Sidebar({
 
   const isFeatureLocked = (href: string) => {
     if (href === '/dashboard') return false; 
-    // Check base path for locks, ignore query params
     const [baseHref] = href.split('?');
     const isSubscribed = (subscriptionStatus === 'active') || (subscriptionStatus === 'trialing' && (daysLeft || 0) > 0);
     return !onboardingComplete || !isSubscribed;
@@ -205,25 +198,32 @@ export default function Sidebar({
 
 const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boolean }) => {
       
-      // A. Active State Logic (Keeps the folder open)
       const isActive = (() => {
-          const [path, query] = item.href.split('?');
+          // 1. Split URL into Path and Query Params
+          const [itemPath, itemQueryString] = item.href.split('?');
           
+          // 2. Handle Specific Aliases (if any)
           if (item.aliases && item.aliases.includes(pathname)) return true;
 
-          if (query) {
-             const params = new URLSearchParams(query);
-             const targetView = params.get('view');
+          // 3. Handle Items WITH Query Params (e.g., ?view=predicted)
+          if (itemQueryString) {
+             const itemParams = new URLSearchParams(itemQueryString);
+             const targetView = itemParams.get('view');
              const currentView = searchParams?.get('view');
-             return pathname === path && currentView === targetView;
+             
+             // Strict match: Path must be equal AND 'view' param must be equal
+             return pathname === itemPath && currentView === targetView;
           }
 
-
+          // 4. Handle Root Path Children (e.g., /cookbook)
+          // Prevents /cookbook from highlighting when you are on /cookbook/community
           if (isChild && item.href === '/cookbook') {
-             return pathname === item.href;
+             return pathname === '/cookbook';
           }
+          
+          // 5. General Fallback (Folder matching)
+          // Highlights parent folders or standard pages
           return pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
-         
       })();
 
       const disabled = isFeatureLocked(item.href);
@@ -237,14 +237,8 @@ const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boole
                 e.preventDefault();
                 toast.error("Please complete setup first!", { id: "unlock-toast" });
               } else {
-                // B. SMART NAVIGATION LOGIC
-                // If clicking the Parent "Cook" button, go straight to "Personal" (First child)
-                // instead of the root folder.
-                if (!isChild && item.children && item.children.length > 0) {
-                    handleNavigate(item.children[0].href);
-                } else {
-                    handleNavigate(item.href);
-                }
+                // Directly navigate to the clicked link
+                handleNavigate(item.href);
               }
             }}
             className={`
@@ -262,7 +256,6 @@ const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boole
               ${disabled ? 'opacity-50 pointer-events-none' : ''}
             `}
           >
-            {/* ... (Icon and Label rendering remains the same) ... */}
              {React.cloneElement(item.icon, { 
                 size: isChild ? 18 : 20, 
                 className: isActive && !isMinimized && theme === 'light' ? 'text-emerald-600' : '' 
@@ -312,7 +305,7 @@ const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boole
             </div>
          </div>
          {isMobileView && (
-            <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700"><X size={24} /></button>
+           <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700"><X size={24} /></button>
          )}
       </div>
 
@@ -326,15 +319,14 @@ const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boole
 
           <nav className="space-y-2">
             {allNavItems.map((item) => {
-                // 1. Check if this parent item is currently selected/active
+                // Parent matching logic:
+                // Active if pathname matches exactly OR starts with active path
                 const isParentActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
 
                 return (
                   <React.Fragment key={item.href}>
-                      {/* Parent Item */}
                       <NavItemRenderer item={item} />
 
-                      {/* Children Items: Only show if Parent is Active AND not minimized */}
                       {item.children && !isMinimized && isParentActive && (
                           <motion.div 
                               initial={{ opacity: 0, height: 0 }}
@@ -352,7 +344,7 @@ const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boole
             })}
           </nav>
 
-          {/* Stats (Keep existing logic) */}
+          {/* Stats */}
           {!isMinimized && pathname === '/smart_groceries' && stats && (
               <div className="mt-8 p-3">
                   <h3 className="text-lg font-semibold mb-4">Shopping Stats</h3>

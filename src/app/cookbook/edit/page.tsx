@@ -1,42 +1,19 @@
+// app/cookbook/edit/page.tsx
 "use client";
 
-import { useSearchParams, useRouter } from 'next/navigation'; 
-import CookbookEditorForm from "@/app/cookbook/components/CookbookEditorForm";
-import { supabase } from '@/lib/supabaseClient'; 
-import toast from 'react-hot-toast'; 
-import CustomLoader from '@/app/components/CustomLoader'; 
-import { Suspense } from 'react';
+import React from 'react';
+import dynamic from 'next/dynamic';
+import CustomLoader from '@/app/components/CustomLoader';
 
-// 1. FORCE DYNAMIC
-export const dynamic = "force-dynamic";
-
-function EditCookbookContent() {
-    const searchParams = useSearchParams();
-    const router = useRouter(); 
-    const cookbookId = searchParams.get('id');
-
-    const handleDelete = async (id: string) => {
-        if (confirm("Are you sure you want to permanently delete this cookbook?")) {
-            const toastId = toast.loading("Deleting cookbook...");
-            const { error } = await supabase.from('cookbooks').delete().eq('id', id);
-
-            if (error) {
-                toast.error(`Error: ${error.message}`, { id: toastId });
-            } else {
-                toast.success("Cookbook deleted.", { id: toastId });
-                router.push('/cookbook'); 
-            }
-        }
-    };
-
-    if (!cookbookId) {
-        return <div className="text-center p-8">Invalid cookbook ID.</div>;
+// 1. Dynamically import the client component with ssr: false
+const EditCookbookClient = dynamic(
+    () => import('./EditCookbookClient'), 
+    { 
+        ssr: false, // 🔴 This stops the build error 100%
+        loading: () => <div className="flex justify-center p-8"><CustomLoader size={48} /></div>
     }
+);
 
-    return <CookbookEditorForm cookbookId={cookbookId} onDelete={handleDelete} />;
-}
-
-// 2. STANDARD EXPORT
 export default function EditCookbookPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -47,9 +24,8 @@ export default function EditCookbookPage() {
         </p>
       </div>
       <div className="mt-8">
-        <Suspense fallback={<div className="flex justify-center p-8"><CustomLoader size={48} /></div>}>
-            <EditCookbookContent />
-        </Suspense>
+        {/* The dynamic import handles the Suspense/Loading automatically */}
+        <EditCookbookClient />
       </div>
     </div>
   );

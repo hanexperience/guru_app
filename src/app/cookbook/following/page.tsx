@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react'; // 1. Import Suspense
 import { supabase } from '@/lib/supabaseClient';
 import { FollowingUserCard, RequestCard, CookbookCard } from '../components/CookbookCards';
 import CustomLoader from '@/app/components/CustomLoader';
@@ -8,21 +8,19 @@ import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { useCookbookData } from '../CookbookContext';
 
+
 function FollowingContent() {
-    const router = useRouter();
-    
     const { 
-        followingUsers, 
-        pendingRequests, 
-        followingMeals, 
-        handleRelationshipAction, 
-        isLoading,
-        userId
+        followingUsers, pendingRequests, followingMeals, 
+        handleRelationshipAction, isLoading, userId,
+        fetchFollowingData 
     } = useCookbookData();
 
+    useEffect(() => {
+        fetchFollowingData();
+    }, [fetchFollowingData]);
+
     const [activeSubView, setActiveSubView] = useState<'people' | 'recipes' | 'requests'>('people');
-    
-    // Search State - This is the ONLY local fetching we keep, because search is user-initiated
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -92,6 +90,7 @@ function FollowingContent() {
     );
 }
 
+// 4. Export the suspended component
 export default function FollowingPage() {
     return (
         <Suspense fallback={<div className="flex justify-center py-10"><CustomLoader size={48} /></div>}>

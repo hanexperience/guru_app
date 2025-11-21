@@ -1,7 +1,7 @@
 // app/cookbook/page.tsx
 "use client";
 
-import React, { useState, Suspense } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
 import { CookbookCard, CommunityCookbookCard } from './components/CookbookCards';
 import type { Meal } from './components/CookbookCards';
 import CreateRecipeModal from '../components/CreateRecipeModal'; 
@@ -14,18 +14,16 @@ import { useCookbookData } from './CookbookContext'; // Import Context
 
 function CookbookRootContent() {
     const router = useRouter(); 
-    
-    // Consume data directly from Context
     const { 
-        myMeals, 
-        myCookbooks, 
-        savedCookbooks, 
-        isLoading, 
-        handleUnsaveCookbook,
-        handleDeleteRecipe,
-        session,
-        fetchAllCookbookData // Get the refresh function
+        myMeals, myCookbooks, savedCookbooks, isLoading, 
+        handleUnsaveCookbook, handleDeleteRecipe, session, 
+        fetchAllCookbookData, fetchPersonalData // 🟢 Import this
     } = useCookbookData();
+
+    // 🟢 ADD THIS EFFECT
+    useEffect(() => {
+        fetchPersonalData(); 
+    }, [fetchPersonalData]);
 
     const [recipeToEdit, setRecipeToEdit] = useState<any | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);

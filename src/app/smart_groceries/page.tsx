@@ -1,7 +1,6 @@
-
 "use client";
 import moment from "moment";
-import React, { Suspense, useState, useMemo, useEffect, useCallback, useRef } from "react";
+import React, { Suspense, useState, useMemo, useEffect, useCallback, useRef, useTransition } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight, BadgePercent } from "lucide-react";
@@ -51,7 +50,7 @@ export type GroceryItem = { id: number; db_id?: number; item_name: string; price
 export type GroceriesData = Record<string, GroceryItem[]>;
 export type SelectedItem = { quantity: number; price: number };
 
-const categoryImages = {
+const categoryImages: Record<string, string> = {
   "Fruit & Veg": "/categories/fruit-veg.jpg",
   "Baby": "/categories/baby.jpg", 
   "Bakery": "/categories/bakery.jpg",
@@ -79,7 +78,7 @@ const CategoryCard = ({ category, onSelect, theme }: { category: ApiCategory, on
   const isDark = theme === 'dark';
   return (
     <motion.button
-      onClick={() => onSelect(category.id)}
+      onClick={() => onSelect(category.id!)}
       className={`relative w-full aspect-[4/3] rounded-xl overflow-hidden shadow-md transition-all duration-300 hover:shadow-lg hover:scale-[1.03] focus:outline-none focus:ring-2 ${isDark ? 'focus:ring-emerald-500' : 'focus:ring-emerald-400'}`}
       whileTap={{ scale: 0.98 }}
     >
@@ -123,18 +122,27 @@ function SmartGroceriesClient() {
   const isMobileApp = useIsMobileApp();
   const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
-  const [mainView, setMainView] = useState<MainView>('shop');
-  const [shopView, setShopView] = useState<ShopView>('predicted');
   
-  useEffect(() => {
-    const viewParam = searchParams.get('view');
-    if (viewParam) {
-        if (viewParam === 'compare') { setMainView('compare'); } 
-        else if (viewParam === 'browse') { setMainView('shop'); setShopView('browse'); } 
-        else if (viewParam === 'predicted') { setMainView('shop'); setShopView('predicted'); } 
-        else if (viewParam === 'specials') { setMainView('shop'); setShopView('specials'); }
-    }
-  }, [searchParams]);
+  // 🟢 1. DERIVE STATE: Default to 'browse'
+  const viewParam = searchParams.get('view');
+  const mainView: MainView = viewParam === 'compare' ? 'compare' : 'shop';
+  
+  // NOTE: If 'view' is missing, we default to 'browse' so it loads instantly
+  const shopView: ShopView = (viewParam === 'browse' || viewParam === 'specials' || viewParam === 'predicted') 
+    ? viewParam 
+    : 'browse'; 
+
+  // 🟢 2. TRANSITION HOOKS
+  const [isPending, startTransition] = useTransition();
+
+  const handleMainViewChange = (newMain: MainView) => {
+      const target = newMain === 'compare' ? '?view=compare' : '?view=predicted';
+      startTransition(() => router.push(target, { scroll: false }));
+  };
+
+  const handleShopViewChange = (newShop: ShopView) => {
+      startTransition(() => router.push(`?view=${newShop}`, { scroll: false }));
+  };
 
   const { isLoading: isUserDataLoading, onboardingComplete: onboardingCompleteFromContext, theme, toggleTheme, userNickname, subscriptionStatus } = useUserData();
   const {
@@ -177,11 +185,14 @@ function SmartGroceriesClient() {
   const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
-  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('for_you');  
+  
+  // 🟢 3. STATE: Initialize Specials filter to 'all'
+  const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('all');  
+  
   const [itemsToDisplayInComparison, setItemsToDisplayInComparison] = useState<GroceryItem[]>([]);
   const [originalItemsForComparison, setOriginalItemsForComparison] = useState<GroceryItem[]>([]);
   const [productImageModal, setProductImageModal] = useState<{ isOpen: boolean, url: string, name: string }>({ isOpen: false, url: '', name: '' });
-  const [comparisonVariants, setComparisonVariants] = useState<Record<number, CatalogEntry[]>>({});
+  const [comparisonVariants, setComparisonVariants] = useState<Record<number, any[]>>({});
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [specialsSearchQuery, setSpecialsSearchQuery] = useState("");
@@ -224,7 +235,6 @@ function SmartGroceriesClient() {
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
   const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
 
-  // --- Helpers and Hooks ---
   const handleSyncSuccess = useCallback(() => {
     localStorage.setItem('invoices_processing', 'true');
     toast.success("Sync started! This may take a few minutes in the background.");
@@ -259,14 +269,13 @@ function SmartGroceriesClient() {
   ], []);
 
   const handleTourStepChange = useCallback((stepIndex: number) => {
-    if (stepIndex === 1) { setMainView('shop'); setShopView('predicted'); }
-    else if (stepIndex === 2) { setMainView('shop'); setShopView('browse'); }
-    else if (stepIndex === 3) { setMainView('shop'); setShopView('specials'); }
-    else if (stepIndex === 4) { setMainView('compare'); }
-    else if (stepIndex === 5) { setMainView('shop'); setShopView('browse'); }
+    if (stepIndex === 1) { handleMainViewChange('shop'); handleShopViewChange('predicted'); }
+    else if (stepIndex === 2) { handleMainViewChange('shop'); handleShopViewChange('browse'); }
+    else if (stepIndex === 3) { handleMainViewChange('shop'); handleShopViewChange('specials'); }
+    else if (stepIndex === 4) { handleMainViewChange('compare'); }
+    else if (stepIndex === 5) { handleMainViewChange('shop'); handleShopViewChange('browse'); }
   }, []);
 
-  // --- useEffects for Data Fetching, Sync Status, Tours ---
   useEffect(() => {
     const checkPendingStatus = async () => {
       if (!userId) return;
@@ -356,40 +365,49 @@ function SmartGroceriesClient() {
     setPageTitle(currentPage ? currentPage.label : 'Dashboard');
   }, [pathname, isCreator]);
 
-  useEffect(() => {
+  // 🟢 4. OPTIMIZED SETUP EFFECT (Run ONCE)
+useEffect(() => {
     if (!userId) return;
-    setIsSetupLoading(true);
+    
+    if (totalInvoices === 0 && isSetupLoading) setIsSetupLoading(true);
+    
     Promise.all([
       supabase.from('users').select('usual_shops, has_seen_groceries_tour, has_seen_compare_tour').eq('user_id', userId).maybeSingle(),
       supabase.from('invoices').select('source').eq('user_id', userId),
     ]).then(([prefsData, invData]) => {
       const invoices = invData.data || [];
+      const invoiceCount = invoices.length;
+      
       const statusByStore = { woolworths: false, coles: false };
       invoices.forEach(inv => { if (inv.source === 'woolworths') statusByStore.woolworths = true; if (inv.source === 'coles') statusByStore.coles = true; });
       setInvoiceStatusByStore(statusByStore);
-      const invoiceCount = invoices.length;
-      setTotalInvoices(invoiceCount); 
-      if (!searchParams.get('view')) { 
-          if (invoiceCount === 0) { setShopView('browse'); firstTimeShopView.current = true; } 
-          else { setShopView('predicted'); firstTimeShopView.current = false; }
+      setTotalInvoices(invoiceCount);
+
+      if (invoiceCount > 0) {
+          setSpecialsFilter('for_you');
+      } else {
+          setSpecialsFilter('all');
       }
+
+      const currentView = new URLSearchParams(window.location.search).get('view');
+      
+      if (!currentView) { 
+          router.replace('?view=browse', { scroll: false });
+          firstTimeShopView.current = true; 
+      }
+      
       const userData = prefsData.data;
       if (userData) { setHasSeenGroceriesTour(!!userData.has_seen_groceries_tour); setHasSeenCompareTour(!!userData.has_seen_compare_tour); }
+      
       const onlyWoolworthsSynced = statusByStore.woolworths && !statusByStore.coles;
       const onlyColesSynced = statusByStore.coles && !statusByStore.woolworths;
       if (onlyWoolworthsSynced) { setShopVendor('woolworths'); setSpecialsStore('woolworths'); setPredictedVendorFilter('woolworths'); } 
       else if (onlyColesSynced) { setShopVendor('coles'); setSpecialsStore('coles'); setPredictedVendorFilter('coles'); } 
-      else {
-        if (userData && userData.usual_shops && Array.isArray(userData.usual_shops)) {
-          const preferredShop = userData.usual_shops[0]?.toLowerCase();
-          if (userData.usual_shops.length === 1 && (preferredShop === 'coles' || preferredShop === 'woolworths')) {
-            setShopVendor(preferredShop as Vendor); setSpecialsStore(preferredShop as Vendor); setPredictedVendorFilter(preferredShop as 'coles' | 'woolworths');
-          }
-        }
-      }
-    }).catch(err => console.error("Error checking setup:", err)).finally(() => setIsSetupLoading(false));
-  }, [userId, searchParams]);
+      
+    }).catch(err => console.error("Error checking setup:", err))
+      .finally(() => setIsSetupLoading(false));
 
+  }, [userId]);
   const handleShowTutorial = useCallback((view: ShopView | MainView) => {
     const videoMap = { predicted: tutorialVideoLinks.predicted, browse: tutorialVideoLinks.shop, specials: tutorialVideoLinks.specials, shop: tutorialVideoLinks.shop, compare: tutorialVideoLinks.compare };
     let video;
@@ -495,20 +513,16 @@ function SmartGroceriesClient() {
             .map(id => getRobustItemData(id))
             .filter((item): item is GroceryItem => !!item);
         
-        // ⭐️ FIX: Prevent infinite loop by checking if data actually changed (IDs match)
         setItemsToDisplayInComparison(prev => {
             const prevIds = prev.map(i => i.id).sort().join(',');
             const newIds = resolvedItems.map(i => i.id).sort().join(',');
             
-            // If the list of IDs is identical and length is same, do not update state
-            // This breaks the cycle where getRobustItemData returns new references
             if (prevIds === newIds && prev.length === resolvedItems.length) {
                 return prev; 
             }
             return resolvedItems;
         });
         
-        // Initialize original items only once
         setOriginalItemsForComparison(prev => {
             if (prev.length === 0 && resolvedItems.length > 0) return resolvedItems;
             return prev;
@@ -577,7 +591,7 @@ function SmartGroceriesClient() {
         const results = rawData.results || []; const totalCount = rawData.total_count || 0;
         const filteredResults = results.filter((p: any) => p.price && p.price > 0);
         const standardizedData = filteredResults.map((p: any) => ({
-          id: p.id, db_id: p.id, product_name: p.product_name, vendor: p.store, price: p.price, image_url: p.image_url, was_price: p.was_price, save_amount: p.save_amount, size: p.size, category_path: p.canonical_department || p.category || 'Specials', item_name: p.product_name || 'Unnamed Special', category: p.canonical_department || p.category || 'Specials', woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined, coles_product_id: p.store === 'coles' ? p.product_id : undefined,
+          id: p.id, db_id: p.id, product_name: p.product_name, vendor: p.store, price: p.price, image_url: p.image_url, woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined, coles_product_id: p.store === 'coles' ? p.product_id : undefined,
         }));
         setSpecialsProducts(standardizedData as any); setSpecialsTotalPages(Math.ceil(totalCount / limit));
         if (standardizedData.length > 0) addDynamicProducts(standardizedData);
@@ -659,7 +673,6 @@ function SmartGroceriesClient() {
   }, [mainView, shopView, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, searchByCategoryId]);
 
 useEffect(() => {
-    // CHANGED: Use originalItemsForComparison instead of itemsToDisplayInComparison
     if (mainView !== 'compare' || originalItemsForComparison.length === 0) {
       setLoadingAlternatives(false);
       setComparisonError(null);
@@ -680,7 +693,7 @@ useEffect(() => {
           const data = await response.json(); const result = data.alternatives?.[0];
           if (result && result.original_item && result.original_item.id) {
             setComparisonVariants(prev => ({ ...prev, [result.original_item.id]: result.alternatives || [] }));
-            const alternativesForContext: GroceryItem[] = (result.alternatives || []).map((alt: CatalogEntry) => ({
+            const alternativesForContext: GroceryItem[] = (result.alternatives || []).map((alt: any) => ({
                 id: alt.id, db_id: alt.id, item_name: alt.name, price: alt.price, vendor: alt.store, image_url: alt.image_url, woolworths_product_id: alt.store === 'woolworths' ? alt.product_id : undefined, coles_product_id: alt.store === 'coles' ? alt.product_id : undefined, prices: { woolworths: [], coles: [] }, category: 'Alternatives', size: alt.size, was_price: alt.was_price
             }));
             if (alternativesForContext.length > 0) { addDynamicProducts(alternativesForContext); }
@@ -688,7 +701,6 @@ useEffect(() => {
         } catch (e: any) { console.error(`Failed to fetch alternatives for item ${item.id}:`, e.message); setComparisonVariants(prev => ({ ...prev, [item.id]: [] })); }
     };
 
-    // CHANGED: Iterate over originalItemsForComparison
     Promise.allSettled(originalItemsForComparison.map(fetchAlternativesForItem)).finally(() => { setLoadingAlternatives(false); });
   }, [mainView, originalItemsForComparison, comparisonStoreFilter]);
 
@@ -726,14 +738,13 @@ useEffect(() => {
     setSubmittedSpecialsQuery(''); setSpecialsSearchQuery(''); setActiveSpecialsCategoryId(suggestion.id); setSelectedSpecialsDepartmentId(null); setSelectedSpecialsCategoryId(null); setSelectedSpecialsSubCategoryId(null); setSpecialsCurrentPage(1);
   }, []);
 
-const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, newItem: CatalogEntry, originalPriceOfItemInCart: number, newItemPrice: number) => {
+const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, newItem: any, originalPriceOfItemInCart: number, newItemPrice: number) => {
     const newItemForContext: GroceryItem = {
         id: newItem.id, db_id: newItem.id, item_name: newItem.name, price: newItem.price, vendor: newItem.store, image_url: newItem.image_url, woolworths_product_id: newItem.store === 'woolworths' ? newItem.product_id : undefined, coles_product_id: newItem.store === 'coles' ? newItem.product_id : undefined, prices: { woolworths: [], coles: [] }, category: 'Swapped Items', size: newItem.size, was_price: newItem.was_price
     };
     
     addDynamicProducts([newItemForContext]);
     
-    // 1. Update the Cart (Global Context)
     setSelectedItems(prev => {
       const quantity = prev[currentlySelectedId]?.quantity || 1; 
       const newState = { ...prev }; 
@@ -745,15 +756,11 @@ const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, n
       return newState;
     });
 
-    // 2. Update Applied Swaps State (Critical for Recommendations View)
     setAppliedSwaps(prev => {
         const newState = { ...prev };
-        
-        // If swapping back to the original item, remove the swap entry
         if (newItem.id === originalItemId) {
             delete newState[originalItemId];
         } else {
-            // Otherwise, record the swap so Analysis knows A -> B
             newState[originalItemId] = {
                 replacement_db_id: newItem.id,
                 name: newItem.name,
@@ -854,34 +861,26 @@ const handleAnalyze = async () => {
     setAnalysisError(null);
     setAnalysis(null);
     
-    // Do NOT clear appliedSwaps here, or we lose track of the fact that A is now B.
-
     try {
         if (!session) throw new Error('You must be logged in to analyze your cart');
         
-        // Iterate over the STABLE list of slots
         const itemsForAnalysis = originalItemsForComparison.map((originalItem) => {
             if (!originalItem) return null;
             
-            // 1. Determine who currently occupies this slot (A or B?)
             let currentId = originalItem.id;
             if (appliedSwaps[originalItem.id]) {
                 currentId = appliedSwaps[originalItem.id].replacement_db_id;
             }
 
-            // 2. Fetch the FULL data for the current occupant
             const currentItem = getRobustItemData(currentId);
             if (!currentItem) return null;
 
-            // 3. Check if this current item is actually in the cart
             const quantity = selectedItems[currentId]?.quantity;
             if (!quantity || quantity <= 0) return null;
 
-            // 4. Prepare Analysis Payload using CURRENT ITEM details
             let vendorForAnalysis: 'woolworths' | 'coles' | undefined;
             let skuForAnalysis: string | undefined;
 
-            // Prioritize based on filter, but check if the CURRENT item has that ID
             if (comparisonStoreFilter === 'woolworths') {
                 if (currentItem.woolworths_product_id) { vendorForAnalysis = 'woolworths'; skuForAnalysis = currentItem.woolworths_product_id; } else { return null; }
             } else if (comparisonStoreFilter === 'coles') {
@@ -895,7 +894,7 @@ const handleAnalyze = async () => {
             if (!vendorForAnalysis || !skuForAnalysis) return null;
 
             return { 
-                db_id: currentItem.id, // Send B's ID
+                db_id: currentItem.id,
                 product_id: skuForAnalysis, 
                 vendor: vendorForAnalysis, 
                 name: currentItem.item_name, 
@@ -941,14 +940,12 @@ const handleAnalyze = async () => {
     }
   };
 
-  // 2. UPDATED: Accept Swap (Handles Reverse Lookup for Chain Swaps)
-const onAcceptSwap = async (originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis, index: number) => {
+  const onAcceptSwap = async (originalItem: OriginalItemFromAnalysis, replacementAlternative: AlternativeFromAnalysis, index: number) => {
     const originalDbId = originalItem.db_id;
     const newReplacementDbId = (replacementAlternative as any).db_id || (replacementAlternative as any).id;
 
     if (!newReplacementDbId) return;
 
-    // 1. Find current occupant
     let currentOccupantId = originalDbId;
     const previousSwap = appliedSwaps[originalDbId];
     if (previousSwap) {
@@ -961,10 +958,8 @@ const onAcceptSwap = async (originalItem: OriginalItemFromAnalysis, replacementA
       return;
     }
 
-    // 2. Perform Swap
     contextHandleSwap(currentOccupantId, newReplacementDbId, replacementAlternative.price, itemToSwapOut.quantity);
     
-    // 3. Update State (Now includes name/image/price for UI display)
     setAppliedSwaps(prev => ({ 
         ...prev, 
         [originalDbId]: { 
@@ -981,8 +976,7 @@ const onAcceptSwap = async (originalItem: OriginalItemFromAnalysis, replacementA
     addDynamicProducts([newItemForUI]); 
   };
   
-  // 3. UPDATED: Apply All (Uses same Reverse Lookup Logic)
-const onApplyAll = async () => {
+  const onApplyAll = async () => {
     if (!analysis?.recommendations) return;
     
     const newAppliedSwapsState: typeof appliedSwaps = { ...appliedSwaps };
@@ -1015,7 +1009,6 @@ const onApplyAll = async () => {
             
             contextHandleSwap(currentOccupantId, bestAlternative.db_id, bestAlternative.price, quantityToSwap);
             
-            // Store display details
             newAppliedSwapsState[originalDbId] = { 
                 replacement_db_id: bestAlternative.db_id,
                 name: bestAlternative.name,
@@ -1050,20 +1043,9 @@ const onApplyAll = async () => {
   };
 
 
+// 🟢 2. USE TRANSITION HANDLERS
 const handleChangeMainView = (newView: MainView) => {
-    if (newView === 'compare') {
-      const currentCartIds = Object.keys(selectedItems)
-            .map(k => Number(k))
-            .filter(id => selectedItems[id]?.quantity > 0); // Added ?. here to prevent crash
-
-      // Use the robust resolver
-      const itemsInCartRightNow = currentCartIds.map(id => getRobustItemData(id)).filter((item): item is GroceryItem => !!item);
-      
-      setItemsToDisplayInComparison(itemsInCartRightNow);
-      setOriginalItemsForComparison(itemsInCartRightNow); 
-      setAnalysis(null); setAppliedSwaps({}); setCompareView('price');
-    }
-    setMainView(newView);
+    handleMainViewChange(newView);
   };
   useEffect(() => {
     if (mainView === 'compare') {
@@ -1081,8 +1063,6 @@ const handleChangeMainView = (newView: MainView) => {
             const purchaseSuccess = await purchasePremium();
             if (!purchaseSuccess) { localStorage.removeItem('isCheckingPayment'); throw new Error("Purchase was cancelled or failed."); }
             setIsShowingCheckoutLoader(false); setIsRedirecting(false);
-        } else if (isAndroid) {
-            // ... (Android logic) ...
         } else {
             const returnUrl = `https://enjoycovered.com/dashboard`;
             const stripe = await getStripe();
@@ -1104,7 +1084,8 @@ const handleChangeMainView = (newView: MainView) => {
   
   useEffect(() => { if (isTrialUser && trialEndsAt) { const trialEndDate = moment(trialEndsAt); const now = moment(); setIsTrialEnded(trialEndDate.diff(now, 'days') <= 0); } }, [isTrialUser, trialEndsAt]);
   
-  const renderPredictedView = () => {
+  // 🟢 3. MEMOIZED VIEW RENDERERS
+  const predictedViewContent = useMemo(() => {
     if (hasPendingInvoices) {
       return ( <motion.div key="syncing-view" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`flex flex-col items-center justify-center text-center space-y-6 py-20 px-6 rounded-2xl mx-auto max-w-2xl overflow-hidden relative border ${ theme === 'dark' ? 'bg-gradient-to-br from-gray-800 to-gray-900 border-blue-700/50' : 'bg-gradient-to-br from-white to-gray-50 border-blue-200 shadow-lg' }`} > <div className="absolute -top-1/4 -left-1/4 w-full h-full bg-blue-400/10 blur-[120px] rounded-full animate-pulse -z-10" /> <div className={`relative flex items-center justify-center w-16 h-16 rounded-full ${theme === 'dark' ? 'bg-gray-700' : 'bg-white'}`}> <RefreshCw className={`w-8 h-8 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'} animate-spin`} style={{ animationDuration: '2s' }} /> <div className={`absolute inset-0 rounded-full border-4 ${theme === 'dark' ? 'border-blue-700/30' : 'border-blue-200/50'} animate-ping`} /> </div> <div className="space-y-2"> <h3 className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}> Syncing Your Invoices... </h3> <p className={`text-lg max-w-md ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}> This may take 1-2 minutes. </p> </div> </motion.div> );
     }
@@ -1128,18 +1109,17 @@ const handleChangeMainView = (newView: MainView) => {
         ))}
       </div>
     );
-  };
+  }, [hasPendingInvoices, predictedVendorFilter, invoiceStatusByStore, isLoadingGroceries, groupedPredictedItems, theme, selectedItems, extensionInstalled]);
 
-  const renderSpecialsView = () => {
+  const specialsViewContent = useMemo(() => {
     if (isSpecialsLoading) { return ( <SearchLoadingState text="Searching for the Best specials for you..." theme={theme} /> ); }
     if (!isSpecialsLoading && specialsProducts.length === 0) {
       return ( <div className={`text-center py-16 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}> <BadgePercent size={52} className="mx-auto mb-4 text-gray-400" /> <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-700'}`}> {submittedSpecialsQuery ? `No Specials Found for "${submittedSpecialsQuery}"` : "No Specials Found" } </h3> <p className="mt-2 text-sm">We couldn't find any products on special matching your search.</p> <p className="mt-1 text-sm">Try changing the search term or adjusting your filters.</p> </div> );
     }
     return ( <ShopProductsSection products={specialsProducts} isLoading={isSpecialsLoading} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} title="Specials" currentPage={specialsCurrentPage} totalPages={specialsTotalPages} onPageChange={setSpecialsCurrentPage} onImageClick={handleProductImageClick} /> );
-  };
+  }, [isSpecialsLoading, specialsProducts, submittedSpecialsQuery, theme, selectedItems, specialsCurrentPage, specialsTotalPages]);
 
-const renderPriceComparisonView = () => {
-    // CHANGED: Check originalItemsForComparison length
+  const compareViewContent = useMemo(() => {
     if (originalItemsForComparison.length === 0) {
       return (
         <div className={`flex flex-col items-center justify-center text-center py-20 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
@@ -1147,19 +1127,18 @@ const renderPriceComparisonView = () => {
           <h3 className={`text-2xl font-bold ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}> Your Cart is Empty </h3>
           <p className="mt-3 text-lg max-w-md mx-auto"> Add items to your cart to unlock Price Comparisons and Smart Recommendations. </p>
           <p className={`mt-2 text-sm ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}> We need items to analyze before we can find you better deals! </p>
-          <button onClick={() => { setMainView('shop'); setShopView('browse'); }} className="mt-8 px-8 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-semibold shadow-lg transition-all transform hover:scale-105" > Start Shopping </button>
+          <button onClick={() => { handleMainViewChange('shop'); handleShopViewChange('browse'); }} className="mt-8 px-8 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-semibold shadow-lg transition-all transform hover:scale-105" > Start Shopping </button>
         </div>
       );
     }
     return (
       <GlobalPriceComparisonView
-        // CHANGED: Pass originalItemsForComparison as the items prop
         items={originalItemsForComparison}
         comparisonVariants={comparisonVariants}
         onUpdateCart={handleUpdateCart}
         theme={theme}
         selectedItems={selectedItems}
-        onBack={() => setMainView('shop')}
+        onBack={() => handleMainViewChange('shop')}
         storeFilter={comparisonStoreFilter}
         isLoading={loadingAlternatives}
         compareView={compareView}
@@ -1180,27 +1159,36 @@ const renderPriceComparisonView = () => {
         isMobile={isMobile}
       />
     );
-  };
+  }, [originalItemsForComparison, theme, comparisonVariants, selectedItems, comparisonStoreFilter, loadingAlternatives, compareView, analysis, analysisLoading, analysisError, appliedSwaps, selectedAxes, isTrialUser, recommendationCredits]);
+
+  const browseViewContent = useMemo(() => {
+     if (isShopLoading) { return <SearchLoadingState text="Searching for the Best products for you..." theme={theme} />; }
+     if (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId) {
+        return <CategoryBrowseGrid departments={departments} onCategorySelect={(categoryId) => handleShopCategoryChange(0, categoryId)} theme={theme} />;
+     }
+     return <ShopProductsSection products={shopProducts} isLoading={false} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} onImageClick={handleProductImageClick} />;
+  }, [isShopLoading, submittedShopQuery, activeShopCategoryId, searchByCategoryId, departments, shopProducts, theme, selectedItems, shopCurrentPage, shopTotalPages]);
+
 
  return (
     <div className={`${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50"} min-h-screen`}>
       <GuidedTour steps={smartGroceriesTourSteps} isOpen={showGroceriesTour} onClose={handleTourComplete} onComplete={handleTourComplete} onStepChange={handleTourStepChange} />
       <GuidedTour steps={postSyncTourSteps} isOpen={showPostSyncTour} onClose={() => { setShowPostSyncTour(false); window.location.reload(); }} onComplete={() => { setShowPostSyncTour(false); window.location.reload(); }} />
       <GuidedTour steps={compareTourSteps} isOpen={showCompareTour} onClose={handleCompareTourComplete} onComplete={handleCompareTourComplete} />
-    <UpgradePopup isOpen={showUpgradePopup} onClose={() => setShowUpgradePopup(false)} onUpgradeClick={handleUpgradeNowClick} onRestoreClick={handleRestorePurchases} isTrialEnded={isTrialEnded} isRedirecting={isShowingCheckoutLoader} isIOS={isIOS} isIAPReady={true} isUserIdentified={true} />
+      <UpgradePopup isOpen={showUpgradePopup} onClose={() => setShowUpgradePopup(false)} onUpgradeClick={handleUpgradeNowClick} onRestoreClick={handleRestorePurchases} isTrialEnded={isTrialEnded} isRedirecting={isShowingCheckoutLoader} isIOS={isIOS} isIAPReady={true} isUserIdentified={true} />
       <AnimatePresence>
-  {productImageModal.isOpen && (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-white/80 flex items-center justify-center z-50 p-4" onClick={() => setProductImageModal({ isOpen: false, url: '', name: '' })} >
-      <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }} className="max-w-xl w-full bg-white dark:bg-gray-500 rounded-xl shadow-2xl p-6 relative" onClick={(e) => e.stopPropagation()} >
-        <h3 className="text-lg font-semibold mb-4 text-center dark:text-white">{productImageModal.name}</h3>
-        <div className="relative w-full h-96"> <Image src={productImageModal.url} alt={productImageModal.name} layout="fill" objectFit="contain" priority /> </div>
-        <button onClick={() => setProductImageModal({ isOpen: false, url: '', name: '' })} className="absolute top-3 right-3 p-2 rounded-full bg-gray-200/50 dark:bg-gray-700/50 hover:bg-gray-300/70 dark:hover:bg-gray-600/70 text-gray-800 dark:text-white transition-colors" aria-label="Close image zoom" > <X size={20} /> </button>
-      </motion.div>
-    </motion.div>
-  )}
-</AnimatePresence>
+        {productImageModal.isOpen && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-white/80 flex items-center justify-center z-50 p-4" onClick={() => setProductImageModal({ isOpen: false, url: '', name: '' })} >
+            <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }} className="max-w-xl w-full bg-white dark:bg-gray-500 rounded-xl shadow-2xl p-6 relative" onClick={(e) => e.stopPropagation()} >
+                <h3 className="text-lg font-semibold mb-4 text-center dark:text-white">{productImageModal.name}</h3>
+                <div className="relative w-full h-96"> <Image src={productImageModal.url} alt={productImageModal.name} layout="fill" objectFit="contain" priority /> </div>
+                <button onClick={() => setProductImageModal({ isOpen: false, url: '', name: '' })} className="absolute top-3 right-3 p-2 rounded-full bg-gray-200/50 dark:bg-gray-700/50 hover:bg-gray-300/70 dark:hover:bg-gray-600/70 text-gray-800 dark:text-white transition-colors" aria-label="Close image zoom" > <X size={20} /> </button>
+            </motion.div>
+            </motion.div>
+        )}
+      </AnimatePresence>
 
-<NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
+    <NavBar theme={theme} toggleTheme={toggleTheme} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} title={pageTitle} />
       <PriceHistoryModal isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productName={selectedProductForHistory?.name || ''} history={historyData} isLoading={isHistoryLoading} theme={theme} />
       <VideoTutorialModal isOpen={tutorialVideo.isOpen} onClose={closeTutorial} title={tutorialVideo.title} videoSrc={tutorialVideo.src} theme={theme} />
       <AnimatePresence>
@@ -1221,13 +1209,13 @@ const renderPriceComparisonView = () => {
           <main className="flex-1 overflow-y-auto px-4 main-content-padding">
               <div className="max-w-7xl mx-auto">
               <div id="enhanced-controls-section" className="relative z-20">
-              <EnhancedControls mainView={mainView} onMainViewChange={handleChangeMainView} shopView={shopView} onShopViewChange={setShopView} cartItemCount={sidebarStats.totalItems} theme={theme} filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory} predictedCategories={allAvailableCategories} handleSelectAll={handleSelectAll} handleSelectNone={() => setSelectedItems({})} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} predictionView={predictionView} setPredictionView={handlePredictionViewChange} shopVendor={shopVendor} setShopVendor={setShopVendor} departments={departments} categories={categories} subCategories={subCategories} selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId} selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange} activeShopCategoryId={activeShopCategoryId} onSearchSubmit={handleSearchSubmit} shopSearchQuery={shopSearchQuery} onShopSearchQueryChange={setShopSearchQuery} onCategorySelect={handleCategorySelect} specialsStore={specialsStore} setSpecialsStore={setSpecialsStore} specialsFilter={specialsFilter} setSpecialsFilter={setSpecialsFilter} specialsDepartments={specialsDepartments} specialsCategories={specialsCategories} specialsSubCategories={specialsSubCategories} selectedSpecialsDepartmentId={selectedSpecialsDepartmentId} selectedSpecialsCategoryId={selectedSpecialsCategoryId} selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId} onSpecialsCategoryChange={handleSpecialsCategoryChange} specialsSearchQuery={specialsSearchQuery} onSpecialsSearchQueryChange={setSpecialsSearchQuery} onSpecialsSearchSubmit={handleSpecialsSearchSubmit} onSpecialsCategorySelect={handleSpecialsCategorySelect} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} onStartWoolworthsSync={startWoolworthsSync} onStartColesSync={startColesSync} specialsSubFilter={specialsSubFilter} onSpecialsSubFilterChange={setSpecialsSubFilter} pastOrderProductIds={pastOrderProductIds} loadingPastOrders={loadingPastOrders} userId={userId as string} extensionInstalled={extensionInstalled} onShowInstallPrompt={() => setShowUploadPrompt(true)} onShowTutorial={handleShowTutorial} compareView={compareView} setCompareView={setCompareView} analysis={analysis} analysisLoading={analysisLoading} analysisError={analysisError} selectedAxes={selectedAxes} isTrialUser={isTrialUser} recommendationCredits={recommendationCredits} handleAnalyze={handleAnalyze} toggleAxis={toggleAxis} onShowUpgradePopup={() => setShowUpgradePopup(true)} />
+              <EnhancedControls mainView={mainView} onMainViewChange={handleMainViewChange} shopView={shopView} onShopViewChange={handleShopViewChange} cartItemCount={sidebarStats.totalItems} theme={theme} filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory} predictedCategories={allAvailableCategories} handleSelectAll={handleSelectAll} handleSelectNone={() => setSelectedItems({})} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} predictionView={predictionView} setPredictionView={handlePredictionViewChange} shopVendor={shopVendor} setShopVendor={setShopVendor} departments={departments} categories={categories} subCategories={subCategories} selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId} selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange} activeShopCategoryId={activeShopCategoryId} onSearchSubmit={handleSearchSubmit} shopSearchQuery={shopSearchQuery} onShopSearchQueryChange={setShopSearchQuery} onCategorySelect={handleCategorySelect} specialsStore={specialsStore} setSpecialsStore={setSpecialsStore} specialsFilter={specialsFilter} setSpecialsFilter={setSpecialsFilter} specialsDepartments={specialsDepartments} specialsCategories={specialsCategories} specialsSubCategories={specialsSubCategories} selectedSpecialsDepartmentId={selectedSpecialsDepartmentId} selectedSpecialsCategoryId={selectedSpecialsCategoryId} selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId} onSpecialsCategoryChange={handleSpecialsCategoryChange} specialsSearchQuery={specialsSearchQuery} onSpecialsSearchQueryChange={setSpecialsSearchQuery} onSpecialsSearchSubmit={handleSpecialsSearchSubmit} onSpecialsCategorySelect={handleSpecialsCategorySelect} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} onStartWoolworthsSync={startWoolworthsSync} onStartColesSync={startColesSync} specialsSubFilter={specialsSubFilter} onSpecialsSubFilterChange={setSpecialsSubFilter} pastOrderProductIds={pastOrderProductIds} loadingPastOrders={loadingPastOrders} userId={userId as string} extensionInstalled={extensionInstalled} onShowInstallPrompt={() => setShowUploadPrompt(true)} onShowTutorial={handleShowTutorial} compareView={compareView} setCompareView={setCompareView} analysis={analysis} analysisLoading={analysisLoading} analysisError={analysisError} selectedAxes={selectedAxes} isTrialUser={isTrialUser} recommendationCredits={recommendationCredits} handleAnalyze={handleAnalyze} toggleAxis={toggleAxis} onShowUpgradePopup={() => setShowUpgradePopup(true)} onSpecialsCategorySelect={handleSpecialsCategorySelect} />
             </div>
             <div id="main-content-area" className="pb-32">
-              {mainView === 'shop' && shopView === 'predicted' && renderPredictedView()}
-              {mainView === 'shop' && shopView === 'browse' && ( isShopLoading ? ( <SearchLoadingState text="Searching for the Best products for you..." theme={theme} /> ) : (!submittedShopQuery && !activeShopCategoryId && !searchByCategoryId) ? ( <CategoryBrowseGrid departments={departments} onCategorySelect={(categoryId) => handleShopCategoryChange(0, categoryId)} theme={theme} /> ) : ( <ShopProductsSection products={shopProducts} isLoading={false} theme={theme} selectedItems={selectedItems} onQuantityChange={handleQuantityChange} onShowHistory={handleShowPriceHistory} currentPage={shopCurrentPage} totalPages={shopTotalPages} onPageChange={setShopCurrentPage} onImageClick={handleProductImageClick} /> ) )}
-              {mainView === 'shop' && shopView === 'specials' && renderSpecialsView()}
-              {mainView === 'compare' && renderPriceComparisonView()}
+              {mainView === 'shop' && shopView === 'predicted' && predictedViewContent}
+              {mainView === 'shop' && shopView === 'browse' && browseViewContent}
+              {mainView === 'shop' && shopView === 'specials' && specialsViewContent}
+              {mainView === 'compare' && compareViewContent}
             </div>
             {error && <div className="text-red-500 text-center">Error: {error}</div>}
           </div>

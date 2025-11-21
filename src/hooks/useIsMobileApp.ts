@@ -4,11 +4,14 @@ import { useState, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 
 export const useIsMobileApp = () => {
-  // Use null as the initial state to mean "undetermined"
-  const [isMobileApp, setIsMobileApp] = useState<boolean | null>(null);
+  // Initialize as false. This ensures the server (SSR) and initial client render match.
+  const [isMobileApp, setIsMobileApp] = useState(false);
 
   useEffect(() => {
-    setIsMobileApp(Capacitor.isNativePlatform());
+    // Only update this on the client side
+    if (Capacitor.isNativePlatform()) {
+      setIsMobileApp(true);
+    }
   }, []);
 
   return isMobileApp;

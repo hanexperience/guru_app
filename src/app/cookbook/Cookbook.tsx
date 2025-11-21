@@ -4,15 +4,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen, Users, Heart, Book, ArrowLeft, Plus } from 'lucide-react'; // Added Plus icon
+import { BookOpen, Users, Heart, Book, ArrowLeft, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import CreateRecipeModal from '../components/CreateRecipeModal'; 
 import CookbookManagerModal from './components/CookbookManagerModal';
 import { useCookbookData } from './CookbookContext'; 
-import { useSupabase } from '@/app/supabase-provider'; // Import supabase provider hook or client
+import { useSupabase } from '@/app/supabase-provider';
 
-// --- 1. IMPORT YOUR REAL CARDS HERE ---
 import { 
   CookbookCard, 
   CommunityCookbookCard, 
@@ -21,7 +20,6 @@ import {
   FeaturedCreatorCard 
 } from './components/CookbookCards';
 
-// --- INTERFACES ---
 interface CookbookType { id: string; name: string; description: string; cover_image_url?: string; price: number; recipe_count: number; is_published?: boolean; author: { id: string; user_id: string; user_nickname: string; avatar_url: string; isVerified?: boolean; }; }
 interface Meal { id: string; name: string; image?: string; calories: number; protein: number; author?: { id: string; user_nickname: string; avatar_url: string; }; is_public?: boolean; }
 
@@ -29,9 +27,9 @@ interface Meal { id: string; name: string; image?: string; calories: number; pro
 const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; activeView: 'personal' | 'community' | 'following' | 'cookbookDetail' | 'author'; }) => {
     const { isCreator, fetchAllCookbookData, userBigIntId } = useCookbookData();
     const [isCookbookManagerOpen, setIsCookbookManagerOpen] = useState(false);
-    const [isCreateRecipeOpen, setIsCreateRecipeOpen] = useState(false); // State for recipe modal
-    const { supabase } = useSupabase(); // Get Supabase client
-    const [session, setSession] = useState<any>(null); // Store session
+    const [isCreateRecipeOpen, setIsCreateRecipeOpen] = useState(false);
+    const { supabase } = useSupabase();
+    const [session, setSession] = useState<any>(null);
 
     const pathname = usePathname();
     const isDetailView = pathname.includes('/cookbook/view');
@@ -40,7 +38,6 @@ const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; ac
     const router = useRouter();
     const handleBack = () => router.back(); 
 
-    // Fetch session so we can pass it to CreateRecipeModal
     useEffect(() => {
         const getSession = async () => {
             const { data } = await supabase.auth.getSession();
@@ -63,7 +60,6 @@ const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; ac
                     </h2>
                 </div>
                 
-                {/* NEW: Create Recipe Button (Visible in Personal View for everyone) */}
                 {activeView === 'personal' && (
                      <button
                         onClick={() => setIsCreateRecipeOpen(true)}
@@ -77,15 +73,18 @@ const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; ac
 
             {activeView !== 'cookbookDetail' && activeView !== 'author' && (
                 <div className="p-1 bg-gray-100 dark:bg-gray-800 rounded-2xl flex items-center gap-2 shadow-inner overflow-x-auto">
-                    <Link href="/cookbook/personal" id="tour-target-personal" className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'personal' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
+                    {/* CRITICAL FIX: Added prefetch={false} to all Links.
+                        This prevents Capacitor from crashing if it can't find the prefetch JSON.
+                    */}
+                    <Link href="/cookbook/personal" prefetch={false} id="tour-target-personal" className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'personal' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
                         <BookOpen size={16} />
                         <span className="hidden sm:inline">My Cookbook</span>
                     </Link>
-                    <Link href="/cookbook/community" id="tour-target-community" className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'community' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
+                    <Link href="/cookbook/community" prefetch={false} id="tour-target-community" className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'community' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
                         <Users size={16} />
                         <span className="hidden sm:inline">Discover</span>
                     </Link>
-                    <Link href="/cookbook/following" id="tour-target-following" className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'following' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
+                    <Link href="/cookbook/following" prefetch={false} id="tour-target-following" className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${activeView === 'following' ? 'bg-white dark:bg-gray-700 shadow text-gray-800 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50 dark:hover:bg-gray-700/50'}`}>
                         <Heart size={16} />
                         <span className="hidden sm:inline">Following</span>
                     </Link>
@@ -105,7 +104,6 @@ const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; ac
                 </div>
             )}
             
-            {/* Modal for Creators to manage cookbooks */}
             <AnimatePresence>
                 {isCookbookManagerOpen && (
                     <CookbookManagerModal
@@ -117,24 +115,22 @@ const CookbookHeader = ({ currentTitle, activeView }: { currentTitle: string; ac
                 )}
             </AnimatePresence>
 
-            {/* NEW: Modal for Creating Recipes (For EVERYONE) */}
             {isCreateRecipeOpen && (
                 <CreateRecipeModal 
                     isOpen={isCreateRecipeOpen} 
                     onClose={() => setIsCreateRecipeOpen(false)} 
-                    session={session} // Pass the session so search works!
+                    session={session}
                     onRecipeCreated={() => {
                         fetchAllCookbookData();
                         setIsCreateRecipeOpen(false);
                     }} 
-                    isCreator={isCreator} // Pass creator status logic
+                    isCreator={isCreator}
                 />
             )}
         </>
     );
 };
 
-// ... [Keep RecipeList and CookbookList exactly as they were] ...
 const RecipeList = ({ meals, mealRatings, onRateMeal, onShareMeal, session, onDeleteRecipe }: any) => {
     const router = useRouter();
     const { followingUsers, isFollowLoading, onAuthorClick } = useCookbookData();

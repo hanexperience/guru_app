@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react"; 
+import React, { useState, useEffect, Suspense, useMemo, useTransition } from "react"; 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
@@ -18,12 +18,12 @@ import { loadStripe } from "@stripe/stripe-js";
 import { API_URL } from '@/lib/config';
 import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 import { useChat } from "@/contexts/ChatContext";
-import { Browser } from '@capacitor/browser';
 import toast from 'react-hot-toast';
 import FeedbackPopup from './FeedbackPopup';
 import { purchasePremium, restorePurchases } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 
+// --- INTERFACES ---
 interface NavBarProps {
   theme: "light" | "dark";
   toggleTheme: () => void;
@@ -32,6 +32,7 @@ interface NavBarProps {
   title: string;
 }
 
+// --- OPTIMIZED MOBILE NAV BAR ---
 const MobileNavBar = ({ 
   theme, 
   listCount, 
@@ -44,16 +45,11 @@ const MobileNavBar = ({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [isPending, startTransition] = useTransition();
   
+  // 1. INSTANT STATE CALCULATION (Fixes the "Refresh/Flash" issue)
   const isCookSection = pathname.startsWith('/cookbook');
-  const isSaveSection = pathname.startsWith('/smart_groceries') || pathname.startsWith('/shopping-lists');
-  
-  const [activeSection, setActiveSection] = useState<'cook' | 'save'>(isCookSection ? 'cook' : 'save');
-
-  useEffect(() => {
-    if (isCookSection) setActiveSection('cook');
-    else if (isSaveSection) setActiveSection('save');
-  }, [isCookSection, isSaveSection]);
+  const activeSection = isCookSection ? 'cook' : 'save';
 
   const cookItems = [
     { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
@@ -68,18 +64,24 @@ const MobileNavBar = ({
     { href: "/smart_groceries?view=compare", label: "Compare", icon: BarChart2 },
   ];
 
+  const currentItems = activeSection === 'cook' ? cookItems : saveItems;
+  
   const switchButton = isCookSection 
     ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
     : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
 
-  const currentItems = activeSection === 'cook' ? cookItems : saveItems;
-  
   const barBgColor = activeSection === 'cook' 
     ? (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)') 
     : (theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(236, 253, 245)'); 
 
   const activeColor = activeSection === 'cook' ? 'text-orange-500' : 'text-emerald-500';
 
+const handleNavigation = (href: string) => {
+      startTransition(() => {
+          // scroll: false prevents the page from jumping to top on tab switch
+          router.push(href, { scroll: false });
+      });
+  };
   return (
     <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom transition-colors duration-300"
       style={{
@@ -89,20 +91,25 @@ const MobileNavBar = ({
     >
       <div className="flex h-16 relative">
         <div className="flex-1 flex justify-around items-center px-2">
-          <AnimatePresence mode="wait">
-            <motion.div 
-              key={activeSection}
-              initial={{ x: activeSection === 'cook' ? -20 : 20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: activeSection === 'cook' ? -20 : 20, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="flex w-full justify-around"
-            >
+          {/* REMOVED AnimatePresence to stop the layout shift/bounce */}
+          <div className="flex w-full justify-around">
               {currentItems.map((item) => {
+                // 2. ROBUST HIGHLIGHTING LOGIC
                 let isActive = false;
+                
                 if (activeSection === 'cook') {
-                    isActive = pathname === item.href;
+                    if (item.href === '/cookbook/community') {
+                         isActive = pathname.startsWith('/cookbook/community');
+                    } else if (item.href === '/cookbook/following') {
+                         isActive = pathname.startsWith('/cookbook/following');
+                    } else {
+                         // Main "Cookbooks" tab: Active if in cookbook section, but NOT in the sub-sections
+                         isActive = pathname.startsWith('/cookbook') && 
+                                   !pathname.startsWith('/cookbook/community') && 
+                                   !pathname.startsWith('/cookbook/following');
+                    }
                 } else {
+                    // Save Section Logic
                     const currentView = searchParams.get('view');
                     const targetView = item.href.includes('view=') ? item.href.split('view=')[1] : null;
                     if (currentView && targetView) {
@@ -113,29 +120,29 @@ const MobileNavBar = ({
                 }
 
                 return (
-                  <button
+<button
                     key={item.label}
-                    onClick={() => router.push(item.href)}
+                    onClick={() => handleNavigation(item.href)}
+                    disabled={isPending}
                     className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
                       isActive ? activeColor : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
-                    }`}
+                    } ${isPending ? 'opacity-70' : ''}`}
                   >
                     <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
                     <span className="text-[10px] font-medium mt-1">{item.label}</span>
                   </button>
                 );
               })}
-            </motion.div>
-          </AnimatePresence>
+            </div>
         </div>
         <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>
         <button
-          onClick={() => router.push(switchButton.href)}
+          onClick={() => handleNavigation(switchButton.href)}
           className={`w-20 flex flex-col items-center justify-center h-full transition-colors ${
              theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-black/5'
           }`}
         >
-           <div className="relative">
+<div className="relative">
                {React.createElement(switchButton.icon, { size: 24, className: switchButton.colorClass })}
                <div className={`absolute -top-1.5 -right-2 p-0.5 rounded-full border shadow-sm ${
                  theme === 'dark' ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-white border-gray-200 text-gray-600'
@@ -157,8 +164,11 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const pathname = usePathname();
   const { toggleCart, selectedItems, currentSessionSavings } = useCart();
   const { isIOS, isAndroid } = usePlatformDetection();
-  const isMobileApp = isIOS || isAndroid;
-  const cartCount = Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0);
+  const isMobileApp = isIOS || isAndroid; 
+  
+  // Optimized: Memoize cart count to prevent unnecessary calculations on every render
+  const cartCount = useMemo(() => Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0), [selectedItems]);
+  
   const [cartBounce, setCartBounce] = React.useState(false);
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [showUpgradePopup, setShowUpgradePopup] = useState(false);
@@ -169,6 +179,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
+  
   const isSubscribed = subscriptionStatus === 'active';
   const isTrialing = subscriptionStatus === 'trialing';
   const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
@@ -177,35 +188,27 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
 
   const getPremiumTooltip = () => isSubscribed ? "Premium User" : "Go Premium!";
   
+  // --- DATA FETCHING & LISTENERS ---
   useEffect(() => {
     const checkCreatorStatus = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data: creatorData } = await supabase.from('creators').select('is_verified').eq('user_id', user.id).maybeSingle();
         setIsCreator(creatorData?.is_verified || false);
+        
+        // Fetch List Count inside the same check to reduce DB calls
+        const { count } = await supabase.from('shopping_lists').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
+        if (count !== null) setListCount(count);
       } else {
         setIsCreator(false);
+        setListCount(0);
       }
     };
     checkCreatorStatus();
+
+    // Single listener for auth changes
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') checkCreatorStatus();
-    });
-    return () => { authListener.subscription.unsubscribe(); };
-  }, []);
-
-
-  useEffect(() => {
-    const fetchListCount = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { count } = await supabase.from('shopping_lists').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
-        if (count !== null) setListCount(count);
-      }
-    };
-    fetchListCount();
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') fetchListCount();
     });
     return () => { authListener.subscription.unsubscribe(); };
   }, []);
@@ -233,7 +236,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
       if (!STRIPE_PUBLISHABLE_KEY) throw new Error("Stripe public key is not set.");
       return await loadStripe(STRIPE_PUBLISHABLE_KEY);
-    };
+  };
 
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
@@ -302,9 +305,8 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     }
   };
 
-  // --- IMPROVED NAV FALLBACK ---
-  // This looks exactly like the real nav bar (just static icons)
-  // so if it flashes, the user won't notice.
+  // --- STATIC NAV FALLBACK ---
+  // Prevents layout shift while Suspense resolves URL params
   const NavFallback = () => (
       <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom"
       style={{
@@ -313,7 +315,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       }}>
       <div className="flex h-16 relative">
         <div className="flex-1 flex justify-around items-center px-2">
-           {/* Static Placeholders */}
            <div className="flex flex-col items-center justify-center w-full h-full text-gray-400"><BookOpen size={22} /><span className="text-[10px] font-medium mt-1">Cookbooks</span></div>
            <div className="flex flex-col items-center justify-center w-full h-full text-gray-400"><Users size={22} /><span className="text-[10px] font-medium mt-1">Discover</span></div>
            <div className="flex flex-col items-center justify-center w-full h-full text-gray-400"><Heart size={22} /><span className="text-[10px] font-medium mt-1">Following</span></div>
@@ -342,7 +343,8 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
       )}
     </AnimatePresence>
     
-        <nav className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding-top"
+    {/* TOP NAVIGATION */}
+    <nav className="fixed top-0 w-full backdrop-blur-md z-40 safe-area-padding-top"
         style={{
           background: isCookSection 
             ? 'linear-gradient(to right, rgba(251, 146, 60, 0.85), rgba(239, 68, 68, 0.85))' 
@@ -385,9 +387,11 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                   {isSubscribed ? "Premium" : "Go Premium"}
                 </span>
               </motion.button>
+              
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/dashboard")} title="Dashboard">
                   <Home size={20} className="text-white drop-shadow-sm" />
               </motion.button>
+              
               {!isMobileApp && (
                   <>
                       <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-white/20" title="Toggle theme">
@@ -456,6 +460,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         </div>
       </nav>
 
+      {/* BOTTOM NAVIGATION (Wrapped in Suspense) */}
       <Suspense fallback={<NavFallback />}>
         <MobileNavBar theme={theme} listCount={listCount} isSubscriptionActive={isSubscriptionActive} />
       </Suspense>

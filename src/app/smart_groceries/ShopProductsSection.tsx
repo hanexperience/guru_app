@@ -39,6 +39,8 @@ export interface ShopProductsSectionProps {
   onImageClick: (url: string, name: string) => void;
 }
 
+const MemoizedShopProductCard = React.memo(ShopProductCard);
+
 export default function ShopProductsSection({
   products,
   isLoading,
@@ -86,7 +88,7 @@ export default function ShopProductsSection({
       </h2>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {products.map(p => (
-          <ShopProductCard
+          <MemoizedShopProductCard
             key={`${p.vendor}-${p.id}`}
             id={p.db_id}
             was_price={p.was_price ?? undefined}

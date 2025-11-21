@@ -1,7 +1,7 @@
 // EnhancedControls.tsx
 "use client";
 // --- (Imports remain the same) ---
-import React, { useState, FC, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useTransition } from "react";
 import Image from 'next/image';
 import { Settings, BarChart3 as BarChartIcon, Sparkles, PlayCircle, CheckSquare, XSquare, ShoppingCart, TrendingUp, ChevronRight, RefreshCw, ShoppingBag, Search, ChevronLeft, Clock } from "lucide-react";
 import GrocerySearch, { SearchSuggestion } from "../components/groceries/GrocerySearch";
@@ -234,10 +234,10 @@ export default function EnhancedControls({
   const [isMobileSize, setIsMobileSize] = useState(false);
   const isDark = theme === 'dark';
   const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
-  
+  const [isPending, startTransition] = useTransition();
   const isShowingSpecials = selectedDepartmentId === -1 && shopView === 'browse';
 
-  useEffect(() => {
+useEffect(() => {
     const checkSize = () => setIsMobileSize(window.innerWidth < 1024);
     checkSize();
     window.addEventListener('resize', checkSize);
@@ -246,43 +246,51 @@ export default function EnhancedControls({
 
   const isMobile = isMobileApp || isMobileSize;
 
-  // --- NEW UNIFIED TABS (Replaces the bulky Shop/Compare cards) ---
-  // Note: 'Compare' is now treated as a sibling tab.
-const navigationTabs = [
+  // 3. Wrap State Updates in startTransition
+  const handleTabChange = (targetMain: MainView, targetShop?: ShopView) => {
+      startTransition(() => {
+          onMainViewChange(targetMain);
+          if (targetShop) {
+              onShopViewChange(targetShop);
+          }
+      });
+  };
+
+  const navigationTabs = [
     { 
       id: "predicted", 
       label: "For You", 
       icon: TrendingUp, 
       activeColor: "blue",
-      onClick: () => { onMainViewChange('shop'); onShopViewChange('predicted'); }
+      // Use the wrapper
+      onClick: () => handleTabChange('shop', 'predicted')
     },
     { 
       id: "browse", 
       label: "Browse", 
       icon: Search, 
       activeColor: "emerald",
-      onClick: () => { onMainViewChange('shop'); onShopViewChange('browse'); }
+      onClick: () => handleTabChange('shop', 'browse')
     },
      { 
       id: "specials", 
       label: "Specials", 
       icon: Sparkles, 
       activeColor: "orange",
-      onClick: () => { onMainViewChange('shop'); onShopViewChange('specials'); }
+      onClick: () => handleTabChange('shop', 'specials')
     },
     { 
       id: "compare", 
       label: "Compare", 
       icon: BarChartIcon, 
       activeColor: "purple",
-      onClick: () => { onMainViewChange('compare'); }
+      onClick: () => handleTabChange('compare')
     }
   ];
   
-  // Determine active tab ID for highlighting
   const getActiveTabId = () => {
     if (mainView === 'compare') return 'compare';
-    return shopView; // 'predicted', 'browse', 'specials'
+    return shopView; 
   };
   
   const activeTabId = getActiveTabId();
@@ -290,8 +298,6 @@ const navigationTabs = [
   return (
     <div className="relative">
       
-      {/* Part 1: NEW UNIFIED NAVIGATION (Desktop Tabs) */}
-      {/* On Mobile, the navigation is handled by the Bottom Bar in Header.tsx, but we can show this on Desktop */}
       <div className="sticky top-0 z-30 mt-4">
         {!isMobile ? (
             <div className={`p-2 backdrop-blur-sm rounded-2xl shadow-lg border ${isDark ? 'bg-gray-800/95 border-gray-700' : 'bg-white/95 border-gray-200'}`}>         
@@ -300,7 +306,6 @@ const navigationTabs = [
                   const isActive = activeTabId === tab.id;
                   const Icon = tab.icon;
                   
-                  // Color Maps
                   const colors: Record<string, string> = {
                       blue: isActive ? 'bg-blue-500 text-white' : 'hover:bg-blue-50 text-gray-600 dark:text-gray-300 dark:hover:bg-gray-700',
                       emerald: isActive ? 'bg-emerald-500 text-white' : 'hover:bg-emerald-50 text-gray-600 dark:text-gray-300 dark:hover:bg-gray-700',
@@ -313,11 +318,19 @@ const navigationTabs = [
                       key={tab.id}
                       id={`tour-tab-${tab.id}`}
                       onClick={tab.onClick}
-                      className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl transition-all duration-200 font-medium text-sm ${colors[tab.activeColor]}`}
+                      // 4. Disable while pending to prevent double-clicks/spam
+                      disabled={isPending}
+                      className={`
+                         flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl transition-all duration-200 font-medium text-sm 
+                         ${colors[tab.activeColor]}
+                         ${isPending ? 'opacity-70 cursor-wait' : ''}
+                      `}
                     >
                       <Icon size={18} />
                       <span>{tab.label}</span>
-                      {tab.id === 'compare' && cartItemCount > 0 && (
+                      {/* Optional: Loading Spinner on the Tab itself */}
+                      {isPending && isActive && <RefreshCw size={14} className="animate-spin ml-2" />}
+                      {tab.id === 'compare' && cartItemCount > 0 && !isPending && (
                          <span className="ml-1 bg-white/20 px-1.5 py-0.5 rounded-full text-xs">{cartItemCount}</span>
                       )}
                     </button>
@@ -326,8 +339,8 @@ const navigationTabs = [
               </div>
             </div>
         ) : null} 
-        {/* Mobile Navigation is now in the Bottom Bar (Header.tsx) */}
       </div>
+
 
       {/* Part 2: Context-specific Filters/Controls */}
       <AnimatePresence mode="wait">
@@ -709,7 +722,7 @@ const navigationTabs = [
 
                 </div>
             )}
-                        
+
         </motion.div>
       </AnimatePresence>
     </div>

@@ -5,34 +5,45 @@ import { Capacitor } from '@capacitor/core';
 
 export const usePlatformDetection = () => {
   const [platformInfo, setPlatformInfo] = useState({
+    // STRICT NATIVE CHECKS (Keep these for your logic that needs native plugins)
     isNativeApp: false,
-    isIOS: false,
-    isAndroid: false,
-    isDesktop: true, // Default to desktop for server-side rendering
+    isIOS: false,     // True ONLY if running as a Native iOS App
+    isAndroid: false, // True ONLY if running as a Native Android App
+    
+    // DEVICE CHECKS (Safe for UI logic, like showing download buttons)
+    isOnIOSDevice: false,     // True on iPhone/iPad (App OR Browser)
+    isOnAndroidDevice: false, // True on Android (App OR Browser)
+    
+    isDesktop: true,
     isMobileBrowser: false,
   });
 
   useEffect(() => {
-    // This logic runs client-side after the component mounts
     const platform = Capacitor.getPlatform();
-
     const isNative = platform !== 'web';
-    const isIOSPlatform = platform === 'ios';
-    const isAndroidPlatform = platform === 'android';
     
-    // Fallback for web browsers
-    const userAgent = navigator.userAgent;
-    const isMobileUA = /Mobi|Android|iPhone|iPad|iPod/i.test(userAgent);
-    const isDesktopUA = !isMobileUA;
+    // User Agent Checks
+    const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera;
+    const isAndroidUA = /android/i.test(userAgent);
+    // Detect iOS (iPad, iPhone, iPod) and exclude Windows Phone edge cases
+    const isIOSUA = /iPad|iPhone|iPod/.test(userAgent) && !(window as any).MSStream;
+
+    const isMobileUA = isAndroidUA || isIOSUA;
 
     setPlatformInfo({
+      // 1. Existing Strict Logic (Preserves your app stability)
       isNativeApp: isNative,
-      isIOS: isIOSPlatform,
-      isAndroid: isAndroidPlatform,
-      isDesktop: !isNative && isDesktopUA,
+      isIOS: platform === 'ios',
+      isAndroid: platform === 'android',
+
+      // 2. New UI Logic (For Marketing Page)
+      isOnIOSDevice: platform === 'ios' || isIOSUA,
+      isOnAndroidDevice: platform === 'android' || isAndroidUA,
+
+      isDesktop: !isNative && !isMobileUA,
       isMobileBrowser: !isNative && isMobileUA,
     });
-  }, []); // Empty array ensures this runs only once on the client
+  }, []);
 
   return platformInfo;
 };
