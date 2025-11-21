@@ -10,17 +10,17 @@ import { Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { useCookbookData } from './CookbookContext'; // Import Context
+import { useCookbookData } from './CookbookContext'; 
 
 function CookbookRootContent() {
     const router = useRouter(); 
     const { 
-        myMeals, myCookbooks, savedCookbooks, isLoading, 
+        myMeals, myCookbooks, savedCookbooks, isPersonalLoading, // 🟢 USE DEDICATED LOADING STATE
         handleUnsaveCookbook, handleDeleteRecipe, session, 
-        fetchAllCookbookData, fetchPersonalData // 🟢 Import this
+        fetchAllCookbookData, fetchPersonalData
     } = useCookbookData();
 
-    // 🟢 ADD THIS EFFECT
+    // 🟢 Keep this effect
     useEffect(() => {
         fetchPersonalData(); 
     }, [fetchPersonalData]);
@@ -37,7 +37,8 @@ function CookbookRootContent() {
         setRecipeToEdit(null);
     };
     
-    if (isLoading) return <div className="flex justify-center py-10"><CustomLoader size={48} /></div>;
+    // 🟢 USE DEDICATED LOADING STATE
+    if (isPersonalLoading) return <div className="flex justify-center py-10"><CustomLoader size={48} /></div>;
 
     return (
         <div className="space-y-10">

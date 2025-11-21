@@ -1,3 +1,4 @@
+// app/cookbook/following.tsx
 "use client";
 
 import React, { useState, useEffect, Suspense } from 'react'; // 1. Import Suspense
@@ -12,7 +13,7 @@ import { useCookbookData } from '../CookbookContext';
 function FollowingContent() {
     const { 
         followingUsers, pendingRequests, followingMeals, 
-        handleRelationshipAction, isLoading, userId,
+        handleRelationshipAction, isFollowingLoading, userId, // 🟢 USE DEDICATED LOADING STATE
         fetchFollowingData 
     } = useCookbookData();
 
@@ -39,7 +40,10 @@ function FollowingContent() {
         return () => clearTimeout(timeout);
     }, [searchTerm]);
 
-    if (isLoading) return <div className="flex justify-center py-10"><CustomLoader size={48} /></div>;
+    // 🟢 USE DEDICATED LOADING STATE
+    if (isFollowingLoading && followingUsers.length === 0 && followingMeals.length === 0) { 
+        return <div className="flex justify-center py-10"><CustomLoader size={48} /></div>;
+    }
 
     return (
         <div className="space-y-8">
@@ -80,7 +84,15 @@ function FollowingContent() {
                     {activeSubView === 'recipes' && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                             {followingMeals.map((meal: any) => ( 
-                                <CookbookCard key={meal.id} meal={meal} onSelectMeal={() => router.push(`/recipe?id=${meal.id}`)} session={{ user: { id: userId } }} onAuthorClick={(a: any) => router.push(`/user?id=${a.id}`)} /> 
+                                <CookbookCard 
+                                    key={meal.id} 
+                                    meal={meal} 
+                                    onSelectMeal={() => router.push(`/recipe?id=${meal.id}`)} 
+                                    session={{ user: { id: userId } }} 
+                                    // 🟢 FIX: Use 'user_id' for navigation. The 'id' on the author object is typically the UUID.
+                                    // I've added a check for 'id' as a fallback, but 'user_id' is safer based on your context structure.
+                                    onAuthorClick={(a: any) => router.push(`/user?id=${a.user_id || a.id}`)} 
+                                /> 
                             ))}
                         </div>
                     )}

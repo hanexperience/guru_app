@@ -31,7 +31,7 @@ interface CookbookContextType {
     purchasedCookbookIds: string[];
     mealRatings: Record<string, Rating>;
     featuredCreators: User[];
-    isLoading: boolean;
+    isLoading: boolean; // This will now represent a true "initial loading" or "refetching all" state
     isCreator: boolean;
     isFollowLoading: boolean;
     userId: string | null;
@@ -55,6 +55,11 @@ interface CookbookContextType {
     handlePaymentSuccess: () => void;
     showCookbookTour: boolean;
     handleTourComplete: () => Promise<void>;
+    
+    // 🟢 NEW: Granular Loading states for pages
+    isPersonalLoading: boolean;
+    isCommunityLoading: boolean;
+    isFollowingLoading: boolean;
 }
 
 const CookbookContext = createContext<CookbookContextType | undefined>(undefined);
@@ -71,7 +76,10 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
   const { subscriptionStatus, trialEndsAt } = useUserData();
   
   // State
-  const [isLoading, setIsLoading] = useState(false); // Start false, let pages trigger it
+  const [isLoading, setIsLoading] = useState(false); // Global loader (for initial or all data fetch)
+  const [isPersonalLoading, setIsPersonalLoading] = useState(false); // 🟢 NEW
+  const [isCommunityLoading, setIsCommunityLoading] = useState(false); // 🟢 NEW
+  const [isFollowingLoading, setIsFollowingLoading] = useState(false); // 🟢 NEW
   const [myMeals, setMyMeals] = useState<Meal[]>([]);
   const [myCookbooks, setMyCookbooks] = useState<CookbookType[]>([]);
   const [communityCookbooks, setCommunityCookbooks] = useState<CookbookType[]>([]);
@@ -102,8 +110,8 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
     if (!userId) return;
     if (loadedRef.current.personal && !force) return; // Cache Hit!
 
-    // Only show loader if we have NO data
-    if (myMeals.length === 0) setIsLoading(true);
+    // 🟢 CHANGE: Use dedicated loading state
+    setIsPersonalLoading(true);
 
     try {
       const { data: profileData } = await supabase.from('users').select('id, has_seen_cookbook_tour').eq('user_id', userId).single();
@@ -139,8 +147,11 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
 
       loadedRef.current.personal = true;
     } catch (e) { console.error(e); } 
-    finally { setIsLoading(false); }
-  }, [userId, myMeals.length, hasSeenTour]);
+    finally { 
+        // 🟢 CHANGE: Use dedicated loading state
+        setIsPersonalLoading(false);
+    }
+  }, [userId, hasSeenTour]);
 
 
   // --- 2. FETCH COMMUNITY DATA (Discover) ---
@@ -148,7 +159,9 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
       if (!userId) return;
       if (loadedRef.current.community && !force) return; 
 
-      if (communityCookbooks.length === 0) setIsLoading(true);
+      // 🟢 CHANGE: Use dedicated loading state
+      setIsCommunityLoading(true);
+      
       try {
         const [communityRes, creatorsRes] = await Promise.all([
             supabase.rpc('get_community_cookbooks'),
@@ -162,12 +175,16 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
             const userIds = creatorsRes.data.map(c => c.user_id);
             const { data: usersData } = await supabase.from('users').select('user_id, user_nickname, avatar_url, is_verified').in('user_id', userIds);
             const usersMap = new Map(usersData?.map(u => [u.user_id, u]));
+            // 🟢 IMPORTANT: Ensure the user object contains user_id for navigation
             setFeaturedCreators(creatorsRes.data.map(c => ({ ...(usersMap.get(c.user_id) || {}), ...c })) as any);
         }
         loadedRef.current.community = true;
       } catch(e) { console.error(e); }
-      finally { setIsLoading(false); }
-  }, [userId, communityCookbooks.length]);
+      finally { 
+        // 🟢 CHANGE: Use dedicated loading state
+        setIsCommunityLoading(false);
+      }
+  }, [userId]);
 
 
   // --- 3. FETCH FOLLOWING DATA ---
@@ -175,7 +192,9 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
       if (!userId) return;
       if (loadedRef.current.following && !force) return;
 
-      if (followingMeals.length === 0) setIsLoading(true);
+      // 🟢 CHANGE: Use dedicated loading state
+      setIsFollowingLoading(true);
+
       try {
         const [recipesRes, foodiesRes, requestsRes] = await Promise.all([
              supabase.rpc('get_foodie_recipes'),
@@ -189,13 +208,19 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
         
         loadedRef.current.following = true;
       } catch(e) { console.error(e); }
-      finally { setIsLoading(false); }
-  }, [userId, followingMeals.length]);
+      finally { 
+        // 🟢 CHANGE: Use dedicated loading state
+        setIsFollowingLoading(false);
+      }
+  }, [userId]);
 
 
   // Legacy support
   const fetchAllCookbookData = useCallback(async () => {
+      // 🟢 CHANGE: Set global loading flag for legacy
+      setIsLoading(true);
       await Promise.all([fetchPersonalData(true), fetchCommunityData(true), fetchFollowingData(true)]);
+      setIsLoading(false);
   }, [fetchPersonalData, fetchCommunityData, fetchFollowingData]);
 
   // Handlers (Keep exactly as they were)
@@ -212,7 +237,9 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
 
   return (
     <CookbookContext.Provider value={{ 
-        myMeals, myCookbooks, communityCookbooks, followingMeals, followingUsers, pendingRequests, savedCookbooks, savedCookbookIds, purchasedCookbookIds, mealRatings, featuredCreators, isLoading, isCreator, isFollowLoading, userId, session, userBigIntId, 
+        myMeals, myCookbooks, communityCookbooks, followingMeals, followingUsers, pendingRequests, savedCookbooks, savedCookbookIds, purchasedCookbookIds, mealRatings, featuredCreators, 
+        isLoading, isPersonalLoading, isCommunityLoading, isFollowingLoading, // 🟢 EXPORT NEW LOADING STATES
+        isCreator, isFollowLoading, userId, session, userBigIntId, 
         fetchPersonalData, fetchCommunityData, fetchFollowingData, fetchAllCookbookData, 
         handleRateMeal, handleSaveCookbook, handleUnsaveCookbook, handleRelationshipAction, handleDeleteRecipe, isPurchasing, cookbookToBuy, handlePurchase, handlePaymentSuccess, showCookbookTour, handleTourComplete 
     }}>

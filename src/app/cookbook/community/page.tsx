@@ -1,3 +1,4 @@
+// app/cookbook/community.tsx
 "use client";
 
 import React, { useEffect, Suspense } from 'react';
@@ -10,7 +11,7 @@ function CommunityContent() {
     const router = useRouter();
     const { 
         communityCookbooks, featuredCreators, savedCookbookIds, 
-        handleSaveCookbook, handleUnsaveCookbook, isLoading,
+        handleSaveCookbook, handleUnsaveCookbook, isCommunityLoading, // 🟢 USE DEDICATED LOADING STATE
         fetchCommunityData 
     } = useCookbookData();
 
@@ -26,7 +27,7 @@ function CommunityContent() {
         }
     };
 
-    if (isLoading) return <div className="flex justify-center py-10"><CustomLoader size={48} /></div>;
+    if (isCommunityLoading) return <div className="flex justify-center py-10"><CustomLoader size={48} /></div>; // 🟢 USE DEDICATED LOADING STATE
 
     return (
         <div className="space-y-12">
@@ -38,7 +39,8 @@ function CommunityContent() {
                             <FeaturedCreatorCard 
                                 key={creator.id} 
                                 creator={creator} 
-                                onAuthorClick={(c: any) => router.push(`/user?id=${c.id}`)}
+                                // 🟢 FIX: Use user_id (the UUID) for navigation instead of the numeric creator 'id'
+                                onAuthorClick={(c: any) => router.push(`/user?id=${c.user_id}`)} 
                             />
                         ))}
                     </div>
@@ -56,7 +58,7 @@ function CommunityContent() {
                             onSave={handleSaveToggle}
                             onUnsave={handleSaveToggle}
                             onSelect={(cb: any) => router.push(`/cookbook/view?id=${cb.id}`)} 
-                            onAuthorClick={(author: any) => router.push(`/user?id=${author.id}`)}
+                            onAuthorClick={(author: any) => router.push(`/user?id=${author.user_id}`)}
                         />
                     ))}
                 </div>
