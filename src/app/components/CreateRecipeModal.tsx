@@ -11,6 +11,7 @@ import { v4 as uuidv4 } from 'uuid';
 import ProductLinkerStep from './ProductLinkerStep';
 import type { LinkedIngredient } from './ProductLinkerStep';
 import { Session } from '@supabase/supabase-js';
+import CategorySelector from './CategorySelector'; // Adjust path if needed (e.g., ../components/CategorySelector)
 
 export interface SimpleIngredient {
     id: string;
@@ -75,7 +76,7 @@ export default function CreateRecipeModal({
     const [isPremium, setIsPremium] = useState(false);
     const [isPublic, setIsPublic] = useState(true);
     const [linkedIngredients, setLinkedIngredients] = useState<LinkedIngredient[]>([]);
-
+    const [tags, setTags] = useState<string[]>([]);
     // --- MODAL STATE ---
     const [isSaving, setIsSaving] = useState(false);
     const [isStep2Loading, setIsStep2Loading] = useState(false); 
@@ -93,6 +94,7 @@ useEffect(() => {
             setServings(recipeToEdit.servings ? String(recipeToEdit.servings) : '');
             setDifficulty(recipeToEdit.difficulty || 'easy');
             setInstructions(recipeToEdit.instructions || ['']);
+            setTags(recipeToEdit.tags || []);
             setImagePreview(recipeToEdit.image_url || null); // Use image_url from DB
             setIsPublic(recipeToEdit.is_public !== false); 
             
@@ -151,7 +153,7 @@ useEffect(() => {
         }
     }, [recipeToEdit, isCreator]);
 
-    
+
     const resetForm = () => {
         setRecipeName('');
         setCookingTime('');
@@ -162,6 +164,7 @@ useEffect(() => {
         setImageFile(null);
         setImagePreview(null);
         setLinkedIngredients([]);
+        setTags([]);
         setStep(1);
         setIsStep2Loading(false);
         setIsPublic(true);
@@ -259,6 +262,7 @@ const handleSaveRecipe = async () => {
             is_premium: isCreator && isPremium,
             price: isCreator && isPremium ? parseFloat(price) : null,
             is_public: isPublic,
+            tags: tags,
             user_id: currentSession.user.id,
         };
 
@@ -333,6 +337,7 @@ const handleSaveRecipe = async () => {
                                                     <div><label className="text-sm font-semibold text-gray-600 flex items-center gap-1"><Users size={14}/> Servings</label><input type="number" value={servings} onChange={(e) => setServings(e.target.value)} className="mt-1 w-full p-3 border border-gray-300 rounded-lg" placeholder="4" /></div>
                                                     <div><label className="text-sm font-semibold text-gray-600 flex items-center gap-1"><ChefHat size={14}/> Difficulty</label><select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="mt-1 w-full p-3 border border-gray-300 rounded-lg"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
                                                 </div>
+                                                <CategorySelector selectedTags={tags} onChange={setTags} />
                                                 <div>
                                                     <label className="text-sm font-semibold text-gray-600">Recipe Image</label>
                                                     <div onClick={() => fileInputRef.current?.click()} className="mt-1 w-full h-48 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center text-center cursor-pointer hover:border-green-500 hover:bg-green-50 transition-colors">

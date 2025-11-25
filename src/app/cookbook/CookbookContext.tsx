@@ -126,13 +126,22 @@ export default function CookbookDataProvider({ children }: { children: React.Rea
 
       const [myMealsRes, myCookbooksRes, savedRes, ratingsRes, purchasesRes, creatorRes] = await Promise.all([
         supabase.rpc('get_my_cookbook', { p_user_id: userId }),
-        bigIntId ? supabase.from('cookbooks').select('*, users!inner(user_nickname, avatar_url, user_id)').eq('author_id', bigIntId) : { data: [] },
-        supabase.rpc('get_my_saved_cookbooks'),
+        supabase.from('cookbooks')
+            .select('*, users!inner(user_nickname, avatar_url, user_id), recipes:cookbook_recipes(count)') // 🟢 Add recipe count join
+            .eq('author_id', bigIntId),
+        supabase.rpc('get_my_saved_cookbooks'),+
+        supabase.rpc('get_my_cookbook', { p_user_id: userId }),
         supabase.from('user_meal_feedback').select('meal_id, rating').eq('user_id', userId),
         supabase.from('cookbook_purchases').select('cookbook_id').eq('user_id', userId),
         supabase.from('creators').select('id').eq('user_id', userId).eq('is_verified', true).single()
       ]);
 
+        if (myMealsRes.data) {
+            // 🟢 FILTER HERE: Only show meals that are NOT system generated
+            // (You may need to add is_system_generated to your Meal interface if Typescript complains)
+            const filteredMeals = myMealsRes.data.filter((m: any) => m.is_system_generated !== true);
+            setMyMeals(filteredMeals);
+        }
       if (myMealsRes.data) setMyMeals(myMealsRes.data);
       if (myCookbooksRes.data) setMyCookbooks(myCookbooksRes.data as any);
       if (savedRes.data) {

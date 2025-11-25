@@ -32,7 +32,7 @@ export default function CookbookLayout({
              {/* 🟢 KEEPING SUSPENSE: This protects the entire layout from 'useSearchParams' errors */}
              <Suspense fallback={<div className="flex h-full items-center justify-center"><CustomLoader size={48} /></div>}>
                  <CookbookDataProvider> 
-                    <div className="w-full h-4 lg:h-12"></div> 
+                    <div className="w-full h-2 lg:h-12"></div> 
                     
                     <div className="px-2 sm:px-4 max-w-7xl mx-auto main-content-padding pb-24">
                       

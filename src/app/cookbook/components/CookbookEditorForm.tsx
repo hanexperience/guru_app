@@ -165,7 +165,7 @@ export default function CookbookEditorForm({ cookbookId, onDelete }: CookbookEdi
         toast.error(`Failed to create: ${error.message}`);
       } else {
         toast.success("Cookbook created! Now add some recipes.");
-        router.push(`/creator/cookbooks/edit?id=${data.id}`);
+        router.push(`/cookbook/edit?id=${data.id}`);
       }
     }
     setIsSaving(false);

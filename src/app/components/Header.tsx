@@ -32,6 +32,13 @@ interface NavBarProps {
   title: string;
 }
 
+const checkIsCookSection = (path: string) => {
+  return path.startsWith('/cookbook') || 
+         path.startsWith('/user') || 
+         path.startsWith('/recipe') ||
+         path.startsWith('/creator'); // Added creator hub just in case
+};
+
 // --- OPTIMIZED MOBILE NAV BAR ---
 const MobileNavBar = ({ 
   theme, 
@@ -47,8 +54,7 @@ const MobileNavBar = ({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   
-  // 1. INSTANT STATE CALCULATION (Fixes the "Refresh/Flash" issue)
-  const isCookSection = pathname.startsWith('/cookbook');
+  const isCookSection = checkIsCookSection(pathname);
   const activeSection = isCookSection ? 'cook' : 'save';
 
   const cookItems = [
@@ -179,12 +185,11 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
-  
+  const isCookSection = checkIsCookSection(pathname);
   const isSubscribed = subscriptionStatus === 'active';
   const isTrialing = subscriptionStatus === 'trialing';
   const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
   const isSubscriptionActive = isSubscribed || (isTrialing && !isTrialEnded);
-  const isCookSection = pathname.startsWith('/cookbook');
 
   const getPremiumTooltip = () => isSubscribed ? "Premium User" : "Go Premium!";
   

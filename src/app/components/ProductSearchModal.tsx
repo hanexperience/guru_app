@@ -1,16 +1,15 @@
-// /app/components/ProductSearchModal.tsx (FIXED)
+// /app/components/ProductSearchModal.tsx
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, Search } from 'lucide-react';
 import Image from 'next/image'; 
-// --- REMOVE GrocerySearch imports ---
-// import GrocerySearch, { SearchResult, SearchSuggestion } from '@/app/components/groceries/GrocerySearch';
-import { SearchResult } from '@/app/components/groceries/GrocerySearch'; // <-- Keep SearchResult
-import { API_URL } from '@/lib/config';
+import { SearchResult } from '@/app/components/groceries/GrocerySearch'; 
 import { Session } from '@supabase/supabase-js';
 
-// Define the shape of a full product, which matches SearchResult for simplicity
+// 🟢 1. ADD THIS IMPORT
+import { useSupabase } from '@/app/supabase-provider'; 
+
 type ShopProduct = SearchResult;
 
 interface ProductSearchModalProps {
@@ -18,13 +17,15 @@ interface ProductSearchModalProps {
   onClose: () => void;
   onProductSelect: (product: ShopProduct) => void;
   store: 'woolworths' | 'coles';
-  ingredientName: string; // This will now be the *cleaned* name
+  ingredientName: string; 
   theme: 'light' | 'dark';
   session: Session | null;
 }
 
 export default function ProductSearchModal({ isOpen, onClose, onProductSelect, store, ingredientName, theme, session }: ProductSearchModalProps) {
-  // Use the cleaned ingredientName as the default search query
+  // 🟢 2. INITIALIZE SUPABASE CLIENT
+  const { supabase } = useSupabase();
+
   const [searchQuery, setSearchQuery] = useState(ingredientName);
   const [submittedQuery, setSubmittedQuery] = useState(ingredientName);
   
@@ -39,45 +40,38 @@ export default function ProductSearchModal({ isOpen, onClose, onProductSelect, s
       setSubmittedQuery(ingredientName);
     }
   }, [isOpen, ingredientName]);
-useEffect(() => {
-        if (!isOpen) return;
+  
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!submittedQuery || !submittedQuery.trim()) { setSearchResults([]); return; }
+
+    const fetchFullResults = async () => {
+      setIsLoading(true);
+      setError(null);
+      
+      // 🟢 3. ADD SUPABASE CLIENT CHECK (Optional but good safety)
+      if (!session || !supabase) { setError("Please log in."); setIsLoading(false); return; }
+      
+      try {
+        const { data, error } = await supabase.functions.invoke('find-groceries', {
+            body: { 
+                query: submittedQuery, 
+                store: store, 
+                limit: 20, 
+                search_type: 'best_match' 
+            }
+        });
+
+        if (error) throw new Error(error.message);
         
-        // FIX 1: Guard clause - Don't search if empty!
-        if (!submittedQuery || !submittedQuery.trim()) {
-          setSearchResults([]);
-          return; 
-        }
-
-        const fetchFullResults = async () => {
-          setIsLoading(true);
-          setError(null);
-          
-          if (!session) {
-            setError("Please log in to search.");
-            setIsLoading(false);
-            return;
-          }
-          
-          try {
-            // FIX 2: Ensure limit is a number, not a string '20'
-            const { data, error } = await supabase.functions.invoke('find-groceries', {
-                body: { 
-                    query: submittedQuery, 
-                    store: store, 
-                    limit: 20, // Changed from '20' to 20
-                    search_type: 'best_match' 
-                }
-            });
-    
-            if (error) throw new Error(error.message);
-
-        // The Edge Function returns the data directly
-        const validResults = (data.results || []).filter((p: any) => p.price && p.price > 0);
+        // Ensure data.results exists before filtering
+        const results = data.results || [];
+        const validResults = results.filter((p: any) => p.price && p.price > 0);
         setSearchResults(validResults);
 
       } catch (err: any) {
         console.error("Search Error:", err);
-        setError("Failed to load products. Please try again.");
+        setError("Failed to load products.");
         setSearchResults([]);
       } finally {
         setIsLoading(false);
@@ -85,10 +79,8 @@ useEffect(() => {
     };
     
     fetchFullResults();
+  }, [isOpen, submittedQuery, store, session, supabase]); // 🟢 4. ADD SUPABASE TO DEPENDENCY ARRAY
 
-  }, [isOpen, submittedQuery, store, session]);
-
-  // Handle when user hits "Enter" in the search bar
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittedQuery(searchQuery);
@@ -119,7 +111,7 @@ useEffect(() => {
               <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100"><X size={20} /></button>
             </div>
 
-            {/* --- NEW SEARCH BAR --- */}
+            {/* Search Bar */}
             <form onSubmit={handleSearchSubmit} className="p-4 border-b flex-shrink-0">
               <div className="relative">
                 <input
@@ -139,7 +131,6 @@ useEffect(() => {
                 </button>
               </div>
             </form>
-            {/* --- END NEW SEARCH BAR --- */}
             
             {/* Results */}
             <div className="flex-1 overflow-y-auto p-4 bg-gray-50">

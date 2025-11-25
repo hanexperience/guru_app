@@ -5,6 +5,7 @@ import { type Session } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { User, CheckCircle, Clock } from 'lucide-react'
+import CuratorManager from './components/CuratorManager';
 
 interface CreatorApplication {
   user_id: string; // Changed from id
@@ -921,6 +922,7 @@ export default function AdminPage() {
           <p className="mt-2 text-sm text-gray-400">Welcome, {session?.user?.email}.</p>
         </header>
         <main className="space-y-8">
+          <CuratorManager />
           <CreatorApprovalManager session={session} />
           <SocialPostManager session={session} />
           <CookbookAdminCard session={session} />

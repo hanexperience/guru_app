@@ -1,3 +1,4 @@
+// app/cookbook/components/CookbookManagerModal.tsx
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -6,7 +7,7 @@ import { X, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
-import CustomLoader from '../../components/CustomLoader'; // Adjust import path if needed
+import CustomLoader from '../../components/CustomLoader'; 
 import { useRouter } from 'next/navigation';
 
 export default function CookbookManagerModal({ isOpen, onClose, onDataRefresh }: any) {
@@ -41,7 +42,10 @@ export default function CookbookManagerModal({ isOpen, onClose, onDataRefresh }:
           toast.error(error.message);
       } else {
           toast.success(`Cookbook "${data.cookbook.name}" created!`);
-          onDataRefresh();
+          
+          // 🛑 FIX: Removed onDataRefresh() here.
+          // It was triggering window.location.reload() which cancelled the router.push below.
+          
           onClose();
           router.push(`/cookbook/edit?id=${data.cookbook.id}`);
       }
@@ -56,6 +60,7 @@ export default function CookbookManagerModal({ isOpen, onClose, onDataRefresh }:
             else {
                 toast.success(`"${cookbookName}" was deleted.`);
                 setCookbooks(prev => prev.filter(cb => cb.id !== cookbookId));
+                // We keep onDataRefresh() here because we stay on the same page
                 onDataRefresh();
             }
         }

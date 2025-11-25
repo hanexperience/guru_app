@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Flame, Heart, Trash2, Share2, ThumbsUp, ThumbsDown, BookOpen, Bookmark, Pencil, Book, DollarSign, CheckCircle } from 'lucide-react';
+import { Sparkles, Flame, Heart, Trash2, Share2, Book, ThumbsUp, ThumbsDown, BookOpen, Bookmark, Pencil, DollarSign, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 
 // --- Interfaces ---
@@ -19,6 +19,7 @@ export interface Meal {
         avatar_url: string; 
     }; 
     is_public?: boolean; 
+    is_system_generated?: boolean; 
 }
 
 export interface CookbookType { 
@@ -27,7 +28,8 @@ export interface CookbookType {
     description: string; 
     cover_image_url?: string; 
     price: number; 
-    recipe_count: number; 
+    recipe_count?: number; 
+    recipes?: any[]; // Added to handle the join logic
     is_published?: boolean; 
     author?: { 
         id: string; 
@@ -40,16 +42,29 @@ export interface CookbookType {
 
 const prepareAuthorForClick = (author: any) => {
     if (!author) return null;
-    return {
-        ...author,
-        id: author.user_id || author.id 
-    };
+    return { ...author, id: author.user_id || author.id };
+};
+
+// --- Helper to Calculate Count Logic ---
+const getRecipeCount = (cookbook: CookbookType) => {
+    // 1. Check if direct column exists
+    if (typeof cookbook.recipe_count === 'number') return cookbook.recipe_count;
+    
+    // 2. Check Supabase Aggregate style: recipes: [{ count: 5 }]
+    if (Array.isArray(cookbook.recipes) && cookbook.recipes.length > 0) {
+        if (typeof cookbook.recipes[0].count === 'number') {
+            return cookbook.recipes[0].count;
+        }
+        // 3. Check if it's just an array of recipes
+        return cookbook.recipes.length;
+    }
+    
+    return 0;
 };
 
 // --- Components ---
 
-// 1. ADD onEditMeal to the destructured props here
-export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, currentUserId, onAuthorClick, isFollowLoading, onShareMeal, onDelete, onEditMeal }: any) => {
+export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, onAuthorClick, onShareMeal, onDelete, onEditMeal }: any) => {
     
     const handleAuthorClick = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -58,159 +73,192 @@ export const CookbookCard = ({ meal, onSelectMeal, session, rating, onRateMeal, 
     };
 
     return (
-        <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelectMeal(meal)}
-            className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
-            <div className="relative h-48 overflow-hidden">
+        <motion.div 
+            layout 
+            initial={{ opacity: 0 }} 
+            animate={{ opacity: 1 }} 
+            onClick={() => onSelectMeal(meal)}
+            // 🟢 REMOVED: Fixed widths/heights. The parent container controls the width.
+            className="group relative bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden flex flex-col cursor-pointer h-full"
+        >
+            {/* Image Area */}
+            <div className="relative aspect-square w-full overflow-hidden bg-gray-100">
                 {meal.is_public === false && (
-                    <div className="absolute top-3 left-3 px-2 py-1 bg-gray-800/70 backdrop-blur-sm rounded-full text-white text-xs font-semibold z-10">
+                    <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/60 backdrop-blur-sm rounded-full text-white text-[10px] font-bold z-20">
                         Private
                     </div>
                 )}
+
+                {/* Action Buttons Overlay */}
+                <div className="absolute top-2 right-2 flex flex-col gap-1.5 z-20">
+                    {onEditMeal && (
+                         <button onClick={(e) => { e.stopPropagation(); onEditMeal(meal); }} className="p-1.5 bg-white/90 backdrop-blur rounded-full text-gray-700 shadow-sm">
+                            <Pencil size={12} />
+                        </button>
+                    )}
+                    {onDelete && (
+                         <button onClick={(e) => { e.stopPropagation(); onDelete(meal.id, meal.name); }} className="p-1.5 bg-white/90 backdrop-blur rounded-full text-red-500 shadow-sm">
+                            <Trash2 size={12} />
+                        </button>
+                    )}
+                    <button onClick={(e) => { e.stopPropagation(); onShareMeal(meal); }} className="p-1.5 bg-white/90 backdrop-blur rounded-full text-blue-500 shadow-sm">
+                        <Share2 size={12} />
+                    </button>
+                </div>
+
                 {meal.image ? (
-                    <img src={meal.image} alt={meal.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                    <img src={meal.image} alt={meal.name} className="w-full h-full object-cover" />
                 ) : (
                     <div className="w-full h-full bg-gradient-to-br from-green-400 to-teal-500 flex items-center justify-center">
-                        <Sparkles className="w-12 h-12 text-white opacity-50" />
+                        <Sparkles className="w-8 h-8 text-white opacity-50" />
                     </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 right-0 p-4"><h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg mb-1">{meal.name}</h3></div>
-            </div>
-            <div className="p-4 space-y-3 flex-grow flex flex-col">
-                {meal.author && (
-                    <div className="flex items-center justify-between border-b dark:border-gray-700 pb-3 mb-2">
-                        <div className="flex items-center gap-3 cursor-pointer group/author" onClick={handleAuthorClick}>
-                            <div className="relative">
-                                <img src={meal.author.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={meal.author.user_nickname} className="w-10 h-10 rounded-full object-cover" />
-                            </div>
-                            <div><span className="text-sm font-semibold text-gray-700 dark:text-gray-200 group-hover/author:text-purple-600 transition-colors">{meal.author.user_nickname}</span></div>
-                        </div>
-                    </div>
-                )}
-                <div className="flex justify-between items-center flex-grow text-sm text-gray-600 dark:text-gray-400">
-                    <div className="flex items-center gap-2"><Flame size={16} className="text-orange-500" /> <span className="font-semibold dark:text-gray-300">{meal.calories}</span><span className="text-xs">kcal</span></div>
-                    <div className="flex items-center gap-2"><Heart size={16} className="text-red-500" /> <span className="font-semibold dark:text-gray-300">{meal.protein}g</span><span className="text-xs">protein</span></div>
+                
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 p-2.5">
+                    <h3 className="text-white font-bold text-sm leading-tight line-clamp-2 drop-shadow-md">{meal.name}</h3>
                 </div>
-                <div className="border-t border-gray-100 dark:border-gray-700 pt-3 flex justify-end items-center gap-2">
-                    
-                    {/* --- NEW EDIT BUTTON --- */}
-                    {onEditMeal && (
-                         <motion.button 
-                            whileTap={{ scale: 0.9 }} 
-                            whileHover={{ scale: 1.1 }} 
-                            onClick={(e) => { e.stopPropagation(); onEditMeal(meal); }} 
-                            className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-amber-100 dark:hover:bg-amber-900/50 hover:text-amber-600 dark:hover:text-amber-400 transition-all"
-                            title="Edit Recipe"
-                        >
-                            <Pencil size={16} />
-                        </motion.button>
-                    )}
+            </div>
 
-                    {onDelete && (
-                         <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onDelete(meal.id, meal.name); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-red-100 dark:hover:bg-red-900/50 hover:text-red-600 dark:hover:text-red-400 transition-all"><Trash2 size={16} /></motion.button>
-                    )}
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onShareMeal(meal); }} className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:text-blue-600 dark:hover:text-blue-400 transition-all"><Share2 size={16} /></motion.button>
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'liked' ? null : 'liked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'liked' ? 'bg-green-100 dark:bg-green-900/50 text-green-600 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-green-100 dark:hover:bg-green-900/50'}`}><ThumbsUp size={16} /></motion.button>
-                    <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.1 }} onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'disliked' ? null : 'disliked'); }} disabled={!session} className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${rating === 'disliked' ? 'bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 hover:bg-red-100 dark:hover:bg-red-900/50'}`}><ThumbsDown size={16} /></motion.button>
+            {/* Info Footer - Compact */}
+            <div className="p-2.5 flex flex-col gap-2 flex-grow justify-between">
+                {meal.author && (
+                    <div className="flex items-center gap-1.5 cursor-pointer" onClick={handleAuthorClick}>
+                        <img src={meal.author.avatar_url || "https://placehold.co/40x40"} alt="author" className="w-5 h-5 rounded-full object-cover" />
+                        <span className="text-[11px] font-medium text-gray-600 dark:text-gray-300 truncate">
+                            {meal.author.user_nickname}
+                        </span>
+                    </div>
+                )}
+
+                <div className="flex justify-between items-center pt-1 border-t border-gray-50 dark:border-gray-700/50">
+                    <div className="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                        <div className="flex items-center gap-0.5"><Flame size={10} className="text-orange-500" /> {meal.calories}</div>
+                        <div className="flex items-center gap-0.5"><Heart size={10} className="text-red-500" /> {meal.protein}g</div>
+                    </div>
+
+                    <button onClick={(e) => { e.stopPropagation(); onRateMeal(meal.id, meal.name, rating === 'liked' ? null : 'liked'); }} disabled={!session} className={`transition-all ${rating === 'liked' ? 'text-green-600' : 'text-gray-300'}`}>
+                        <ThumbsUp size={14} fill={rating === 'liked' ? "currentColor" : "none"} />
+                    </button>
                 </div>
             </div>
         </motion.div>
     );
 };
 
-// ... [Keep CommunityCookbookCard, FollowingUserCard, RequestCard, FeaturedCreatorCard unchanged] ...
-export const CommunityCookbookCard = ({ cookbook, onSelect, onAuthorClick, showEditButton = false, isSaved, onSave, onUnsave }: any) => {
+export const CommunityCookbookCard = ({ cookbook, onSelect, onAuthorClick, showEditButton = false, isSaved, onSave, onUnsave, hidePrice = false }: any) => {
     const handleSaveToggle = (e: React.MouseEvent) => { e.stopPropagation(); isSaved ? onUnsave(cookbook.id) : onSave(cookbook); };
     const handleAuthorAreaClick = (e: React.MouseEvent) => { e.stopPropagation(); const safeAuthor = prepareAuthorForClick(cookbook.author); if (safeAuthor) onAuthorClick(safeAuthor); };
 
+    // 🟢 LOGIC FIX: Get correct count
+    const count = getRecipeCount(cookbook);
+
     return (
-        <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} whileHover={{ y: -8 }} onClick={() => onSelect(cookbook)}
-            className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col cursor-pointer">
-            <div className="relative h-48 overflow-hidden">
+        <motion.div 
+            layout 
+            initial={{ opacity: 0 }} 
+            animate={{ opacity: 1 }} 
+            onClick={() => onSelect(cookbook)}
+            // 🟢 REMOVED: Fixed width. Now flexible based on parent.
+            className="group relative bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden flex flex-col cursor-pointer h-full"
+        >
+            <div className="relative aspect-square w-full overflow-hidden bg-gray-100">
                 {cookbook.cover_image_url ? (
-                    <img src={cookbook.cover_image_url} alt={cookbook.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                    <img src={cookbook.cover_image_url} alt={cookbook.name} className="w-full h-full object-cover" />
                 ) : (
                     <div className="w-full h-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center">
-                        <BookOpen className="w-12 h-12 text-white opacity-50" />
+                        <BookOpen className="w-8 h-8 text-white opacity-50" />
                     </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 right-0 p-4"><h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg mb-1">{cookbook.name}</h3></div>
-                {!showEditButton && (<button onClick={handleSaveToggle} className="absolute top-3 right-3 p-2 bg-black/40 backdrop-blur-sm rounded-full text-white hover:bg-black/60 transition-colors" aria-label="Save cookbook"><Bookmark size={18} fill={isSaved ? 'currentColor' : 'none'} /></button>)}
+
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 p-2.5">
+                    <h3 className="text-white font-bold text-sm leading-tight line-clamp-2 drop-shadow-md">{cookbook.name}</h3>
+                </div>
+                
+                {!showEditButton && (
+                    <button onClick={handleSaveToggle} className="absolute top-2 right-2 p-1.5 bg-black/40 backdrop-blur rounded-full text-white hover:bg-emerald-500 transition-colors">
+                        <Bookmark size={14} fill={isSaved ? 'currentColor' : 'none'} />
+                    </button>
+                )}
+
                 {showEditButton && (
-                    <Link 
-                        href={`/cookbook/edit?id=${cookbook.id}`} 
-                        onClick={(e) => e.stopPropagation()} 
-                        className="absolute top-3 left-3 bg-white/80 backdrop-blur-sm text-gray-800 p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white" 
-                        aria-label="Edit Cookbook"
-                    >
-                        <Pencil size={16} />
+                    <Link href={`/cookbook/edit?id=${cookbook.id}`} onClick={(e) => e.stopPropagation()} className="absolute top-2 right-2 p-1.5 bg-white/90 backdrop-blur rounded-full text-gray-600 hover:text-purple-600 shadow-sm">
+                        <Pencil size={14} />
                     </Link>
                 )}           
             </div>
-            <div className="p-4 space-y-3 flex-grow flex flex-col">
+
+            <div className="p-2.5 flex flex-col gap-2 flex-grow justify-between">
                 {cookbook.author && (
-                    <div onClick={handleAuthorAreaClick} className="flex items-center gap-3 border-b dark:border-gray-700 pb-3 mb-2 cursor-pointer group/author">
-                        <img src={cookbook.author.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={cookbook.author.user_nickname} className="w-10 h-10 rounded-full object-cover" />
-                        <div><span className="text-sm font-semibold text-gray-700 dark:text-gray-200 group-hover/author:text-purple-600 transition-colors">{cookbook.author.user_nickname}</span></div>
+                    <div onClick={handleAuthorAreaClick} className="flex items-center gap-1.5 cursor-pointer group/author">
+                        <img src={cookbook.author.avatar_url || "https://placehold.co/40x40"} alt="author" className="w-5 h-5 rounded-full object-cover" />
+                        <span className="text-[11px] font-medium text-gray-600 dark:text-gray-300 truncate">
+                            {cookbook.author.user_nickname}
+                        </span>
                     </div>
                 )}
-                <div className="flex justify-between items-center text-sm text-gray-600 dark:text-gray-400 flex-grow">
-                    <div className="flex items-center gap-2"><Book size={16} className="text-purple-500" /> <span className="font-semibold dark:text-gray-300">{cookbook.recipe_count || 0}</span> Recipes</div>
-                    <div className="flex items-center gap-2"><DollarSign size={16} className="text-green-500" /> <span className="font-semibold dark:text-gray-300">{cookbook.price > 0 ? `$${cookbook.price}` : 'Free'}</span></div>
+
+                <div className="flex justify-between items-center pt-1 border-t border-gray-50 dark:border-gray-700/50 text-[11px] text-gray-500 dark:text-gray-400">
+                    <div className="flex items-center gap-1">
+                        <Book size={12} className="text-purple-500" /> 
+                        <span className="font-semibold dark:text-gray-300">{count}</span> Recipes
+                    </div>
+
+                    {!hidePrice && (
+                        <div className="flex items-center gap-0.5">
+                            {cookbook.price > 0 ? (
+                                <>
+                                    <DollarSign size={12} className="text-emerald-500" /> 
+                                    <span className="font-semibold dark:text-gray-300">${cookbook.price}</span>
+                                </>
+                            ) : (
+                                <span className="font-semibold text-emerald-600 dark:text-emerald-400">Free</span>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
         </motion.div>
     );
 };
 
+// ... Keep FollowingUserCard, RequestCard, FeaturedCreatorCard unchanged ...
 export const FollowingUserCard = ({ user, onAuthorClick }: any) => (
-    <motion.div layout initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} onClick={() => onAuthorClick(user)}
-        className="flex items-center justify-between p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-        <div className="flex items-center gap-4">
-            <img src={user.avatar_url || "https://placehold.co/40x40/cccccc/ffffff?text=U"} alt={user.user_nickname} className="w-12 h-12 rounded-full object-cover"/>
-            <div>
-                <h4 className="font-bold text-gray-800 dark:text-gray-100">{user.user_nickname}</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-1">{user.bio || 'No bio available.'}</p>
-            </div>
+    <div onClick={() => onAuthorClick(user)} className="flex flex-col items-center gap-2 min-w-[70px] cursor-pointer group">
+        <div className="relative">
+            <img src={user.avatar_url || "https://placehold.co/64x64"} className="w-14 h-14 rounded-full object-cover border-2 border-transparent group-hover:border-emerald-500 transition-all" />
         </div>
-        <span className="text-sm text-gray-400">&rarr;</span>
-    </motion.div>
+        <span className="text-[10px] font-medium text-gray-700 dark:text-gray-300 truncate w-16 text-center">{user.user_nickname}</span>
+    </div>
 );
 
 export const RequestCard = ({ request, onAction }: any) => (
-    <motion.div layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-        <div className="flex items-center gap-3">
-            <img src={request.avatar_url || 'https://placehold.co/40x40/cccccc/ffffff?text=U'} alt={request.nickname} className="w-10 h-10 rounded-full" />
-            <div>
-                <span className="font-semibold dark:text-gray-100">{request.nickname}</span>
-                <span className="text-sm text-gray-500 dark:text-gray-400"> sent you a Foodie request.</span>
+    <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
+        <div className="flex items-center gap-2">
+            <img src={request.avatar_url || 'https://placehold.co/40x40'} className="w-8 h-8 rounded-full" />
+            <div className="text-xs">
+                <span className="font-bold block dark:text-gray-100">{request.nickname}</span>
+                <span className="text-gray-500">Requesting to follow</span>
             </div>
         </div>
         <div className="flex gap-2">
-            <button onClick={() => onAction('accept', request)} className="px-3 py-1 text-sm font-semibold bg-emerald-500 text-white rounded-md hover:bg-emerald-600">Accept</button>
-            <button onClick={() => onAction('reject', request)} className="px-3 py-1 text-sm font-semibold bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300">Decline</button>
+            <button onClick={() => onAction('accept', request)} className="px-3 py-1 text-xs font-bold bg-emerald-500 text-white rounded-lg">Accept</button>
+            <button onClick={() => onAction('reject', request)} className="px-3 py-1 text-xs font-bold bg-gray-100 text-gray-600 rounded-lg">No</button>
         </div>
     </motion.div>
 );
 
 export const FeaturedCreatorCard = ({ creator, onAuthorClick }: any) => {
     return (
-        <motion.div
-            onClick={() => onAuthorClick(creator)}
-            className="flex-shrink-0 w-32 flex flex-col items-center gap-2 cursor-pointer group"
-            whileHover={{ scale: 1.05 }}
-            layout
-        >
-            <img 
-                src={creator.avatar_url || "https://placehold.co/100x100/cccccc/ffffff?text=U"}
-                alt={creator.user_nickname}
-                className="w-24 h-24 rounded-full object-cover shadow-lg transition-all duration-300 group-hover:shadow-xl"
-            />
-            <div className="text-center">
-                <h4 className="font-semibold text-sm text-gray-800 dark:text-gray-100 group-hover:text-purple-600 transition-colors truncate w-full">{creator.user_nickname}</h4>
-                {creator.is_verified && <CheckCircle size={14} className="text-blue-500 inline-block" />}
+        <motion.div onClick={() => onAuthorClick(creator)} className="w-32 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 p-3 flex flex-col items-center gap-2 cursor-pointer relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-10 bg-gradient-to-r from-emerald-100 to-teal-100" />
+            <div className="relative mt-2">
+                <img src={creator.avatar_url} className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm" />
+                {creator.is_verified && <div className="absolute bottom-0 right-0 bg-white rounded-full"><CheckCircle size={12} className="text-blue-500 fill-white" /></div>}
+            </div>
+            <div className="text-center w-full">
+                <h4 className="font-bold text-xs text-gray-800 truncate">{creator.user_nickname}</h4>
             </div>
         </motion.div>
     );
