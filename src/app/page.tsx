@@ -7,25 +7,21 @@ import {
     motion,
     useScroll,
     useTransform,
-    useInView,
 } from "framer-motion";
 import {
     Zap,
     ArrowRight,
-    Rocket,
     CheckCircle2,
-    ChefHat,
-    BookOpen,
     TrendingUp,
     History,
     Heart,
     Sparkles,
     Facebook,
     Instagram,
-    Lock,      // Added
-    Timer,     // Added
-    Calendar,  // Added
-    Star       // Added
+    ShoppingCart, // Changed ChefHat to ShoppingCart
+    Search, 
+    BarChart2,
+    ArrowRightLeft
 } from "lucide-react";
 import Link from "next/link";
 import AnimatedLogo from "../components/AnimatedLogo";
@@ -43,25 +39,8 @@ export default function Home() {
             const { data: { session } } = await supabase.auth.getSession();
             
             if (session && pathname !== '/auth/complete-profile') {
-                try {
-                    // 2. Fetch User's Pillar Choice
-                    const { data: userProfile } = await supabase
-                        .from('users')
-                        .select('pillar_choice')
-                        .eq('user_id', session.user.id)
-                        .single();
-
-                    // 3. Smart Redirect
-                    if (userProfile?.pillar_choice === 'Cook') {
-                        router.replace('/cookbook');
-                    } else {
-                        // Default to Save (smart_groceries) for 'save' or null
-                        router.replace('/smart_groceries');
-                    }
-                } catch (error) {
-                    // Fallback if fetch fails
-                    router.replace('/smart_groceries');
-                }
+                // DIRECT REDIRECT: Focus purely on Smart Groceries
+                router.replace('/smart_groceries');
             } else {
                 // No session, show Landing Page
                 setLoading(false);
@@ -98,7 +77,9 @@ const MarketingPageContent = () => {
         <div className="min-h-screen bg-slate-50 text-gray-900 font-sans overflow-x-hidden relative selection:bg-orange-200 selection:text-orange-900">
             <Header isVisible={showNav} platform={platform} />
             <HeroSection platform={platform} />
-            <CreatorCommunitySection />
+            
+            {/* Repurposed Creator Section to Comparison Section */}
+            <ComparisonShowcaseSection /> 
 
             <SmartToolsSection />
             <PricingSection platform={platform} />
@@ -135,9 +116,9 @@ const Header = ({ isVisible, platform }: { isVisible: boolean, platform: any }) 
                     </div>
                     
                     <div className={`gap-8 text-slate-600 font-semibold text-sm ${platform.isNativeApp ? 'hidden' : 'hidden md:flex'}`}>
-                        <a href="#creators" onClick={(e) => handleScroll(e, 'creators')} className="hover:text-orange-500 transition-colors">Creators</a>
-                        <a href="#editions" onClick={(e) => handleScroll(e, 'editions')} className="hover:text-orange-500 transition-colors">Editions</a>
-                        <a href="#tools" onClick={(e) => handleScroll(e, 'tools')} className="hover:text-orange-500 transition-colors">Shopping Tools</a>
+                        {/* Removed Creators/Editions links, kept relevant ones */}
+                        <a href="#comparison" onClick={(e) => handleScroll(e, 'comparison')} className="hover:text-orange-500 transition-colors">Compare</a>
+                        <a href="#tools" onClick={(e) => handleScroll(e, 'tools')} className="hover:text-orange-500 transition-colors">Tools</a>
                         <a href="#pricing" onClick={(e) => handleScroll(e, 'pricing')} className="hover:text-orange-500 transition-colors">Pricing</a>
                     </div>
 
@@ -159,7 +140,7 @@ const Header = ({ isVisible, platform }: { isVisible: boolean, platform: any }) 
                                     whileHover={{ scale: 1.05 }} 
                                     whileTap={{ scale: 0.95 }}
                                 >
-                                    Join Free
+                                    Start Saving
                                 </motion.button>
                             </a>
                         )}
@@ -260,15 +241,16 @@ const HeroSection = ({ platform }: { platform: any }) => {
                 </motion.div>
 
                 <div className="flex flex-col items-center max-w-4xl mx-auto">
-                    {/* NEW: Small "Incoming" Badge */}
+                    {/* Small "New" Badge */}
                     <motion.a 
-                        href="#editions"
+                        href="#tools"
                         initial={{ opacity: 0, y: -20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 1, duration: 0.5 }}
                         className="mb-6 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/10 backdrop-blur-md border border-white/20 text-white text-sm font-bold hover:bg-black/20 transition-colors cursor-pointer group"
                     >
-
+                        <Sparkles className="w-4 h-4 text-yellow-300" />
+                        <span>Now with Price History Tracking</span>
                     </motion.a>
 
                     <motion.h1 
@@ -277,8 +259,8 @@ const HeroSection = ({ platform }: { platform: any }) => {
                         animate={{ opacity: 1, y: 0 }} 
                         transition={{ duration: 0.8 }}
                     >
-                        Cook with Passion.<br/>
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-orange-100">Save with Covered.</span>
+                        Stop Overpaying.<br/>
+                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-orange-100">Shop Smarter.</span>
                     </motion.h1>
                     
                     <motion.p 
@@ -287,7 +269,7 @@ const HeroSection = ({ platform }: { platform: any }) => {
                         animate={{ opacity: 1, y: 0 }} 
                         transition={{ duration: 0.8, delay: 0.2 }}
                     >
-                         Join a community of food lovers. Turn your favorite creator recipes into instant shopping lists sent directly to your online cart.
+                         Compare Coles vs Woolworths instantly. Track price history, avoid fake sales, and automate your shopping list.
                     </motion.p>
 
                     <motion.div 
@@ -314,7 +296,7 @@ const HeroSection = ({ platform }: { platform: any }) => {
                                     icon={Zap}
                                     rightIcon={ArrowRight}
                                 >
-                                    Start Cooking Free
+                                    Start Saving Free
                                 </GreenButton>
                                 <Link href="/auth/login" className="text-white font-bold hover:underline mt-4 sm:mt-0 sm:ml-4">
                                     Already a member?
@@ -329,11 +311,11 @@ const HeroSection = ({ platform }: { platform: any }) => {
     );
 };
 
-// --- Creator Community Section ---
+// --- Repurposed Section: Comparison Showcase ---
 
-const CreatorCommunitySection = () => {
+const ComparisonShowcaseSection = () => {
     return (
-        <section id="creators" className="relative z-10 py-24 overflow-hidden">
+        <section id="comparison" className="relative z-10 py-24 overflow-hidden">
             <div className="max-w-7xl mx-auto px-6">
                 <div className="grid md:grid-cols-2 gap-16 items-center">
                     
@@ -344,21 +326,21 @@ const CreatorCommunitySection = () => {
                         transition={{ duration: 0.8 }}
                     >
                         <div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-100 text-orange-700 rounded-full font-bold text-sm mb-6">
-                            <ChefHat className="w-4 h-4" /> CREATOR ECONOMY
+                            <ShoppingCart className="w-4 h-4" /> SMART SHOPPING
                         </div>
                         <h2 className="text-5xl md:text-6xl font-black tracking-tighter text-slate-900 mb-6 leading-none">
-                            From their creation<br/>
-                            <span className="text-orange-500">to your table.</span>
+                            The Supermarket<br/>
+                            <span className="text-orange-500">Duopoly, Tamed.</span>
                         </h2>
                         <p className="text-xl text-slate-600 mb-8 leading-relaxed">
-                            Follow your favorite food creators and chefs. See a recipe you love? With one click, we push the exact ingredients directly to your online cart.
+                            Don't toggle between apps. We check the prices of your entire list across Woolworths and Coles instantly, so you know exactly where to shop.
                         </p>
                         
                         <ul className="space-y-4 mb-8">
                             {[
-                                "Discover exclusive recipes from top Aussie creators.",
-                                "Support creators directly while you shop.",
-                                "One-tap integration with Woolworths & Coles."
+                                "Real-time price comparison.",
+                                "Spot 'fake' specials with Price History.",
+                                "One-tap cart transfer to Woolworths & Coles."
                             ].map((item, i) => (
                                 <li key={i} className="flex items-center gap-3 text-lg font-medium text-slate-700">
                                     <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-600">
@@ -373,44 +355,45 @@ const CreatorCommunitySection = () => {
                     <div className="relative">
                          <div className="absolute inset-0 bg-gradient-to-tr from-orange-400/20 to-purple-500/20 blur-3xl rounded-full"></div>
                          <div className="relative grid grid-cols-2 gap-4">
+                            {/* Repurposed Card 1: Woolworths Item */}
                             <motion.div 
                                 className="bg-white p-4 rounded-2xl shadow-xl border border-slate-100"
                                 initial={{ y: 40, opacity: 0 }}
                                 whileInView={{ y: 0, opacity: 1 }}
                                 transition={{ delay: 0.2 }}
                             >
-                                <div className="h-32 bg-slate-200 rounded-xl mb-3 overflow-hidden relative">
-                                    <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=500&q=80" alt="Bowl" className="object-cover w-full h-full" />
-                                    <div className="absolute top-2 right-2 bg-white/90 p-1 rounded-full"><Heart className="w-3 h-3 text-red-500 fill-red-500" /></div>
+                                <div className="h-32 bg-slate-100 rounded-xl mb-3 overflow-hidden relative flex items-center justify-center">
+                                    {/* Placeholder for Product Image */}
+                                    <ShoppingCart className="w-12 h-12 text-slate-300" />
                                 </div>
                                 <div className="flex items-center gap-2 mb-2">
-                                    <div className="w-6 h-6 rounded-full bg-orange-500"></div>
-                                    <span className="text-xs font-bold text-slate-500">Chef Sarah</span>
+                                    <div className="w-6 h-6 rounded-full bg-green-600 flex items-center justify-center text-white text-[10px] font-bold">W</div>
+                                    <span className="text-xs font-bold text-slate-500">Woolworths</span>
                                 </div>
-                                <p className="font-bold text-slate-800 leading-tight mb-3">Healthy Green Bowl</p>
-                                <button className="w-full py-2 bg-slate-900 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-2">
-                                    Add to Cart
-                                </button>
+                                <p className="font-bold text-slate-800 leading-tight mb-1">Avocados (Bag)</p>
+                                <p className="text-lg font-black text-green-600">$4.50</p>
                             </motion.div>
 
+                            {/* Repurposed Card 2: Coles Item */}
                             <motion.div 
                                 className="bg-white p-4 rounded-2xl shadow-xl border border-slate-100 mt-12"
                                 initial={{ y: 40, opacity: 0 }}
                                 whileInView={{ y: 0, opacity: 1 }}
                                 transition={{ delay: 0.4 }}
                             >
-                                <div className="h-32 bg-slate-200 rounded-xl mb-3 overflow-hidden relative">
-                                    <img src="https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=500&q=80" alt="Pizza" className="object-cover w-full h-full" />
-                                     <div className="absolute top-2 right-2 bg-white/90 p-1 rounded-full"><Heart className="w-3 h-3 text-red-500 fill-red-500" /></div>
+                                <div className="h-32 bg-slate-100 rounded-xl mb-3 overflow-hidden relative flex items-center justify-center">
+                                     {/* Placeholder for Product Image */}
+                                     <ShoppingCart className="w-12 h-12 text-slate-300" />
                                 </div>
                                 <div className="flex items-center gap-2 mb-2">
-                                    <div className="w-6 h-6 rounded-full bg-blue-500"></div>
-                                    <span className="text-xs font-bold text-slate-500">Mike Cooks</span>
+                                    <div className="w-6 h-6 rounded-full bg-red-600 flex items-center justify-center text-white text-[10px] font-bold">C</div>
+                                    <span className="text-xs font-bold text-slate-500">Coles</span>
                                 </div>
-                                <p className="font-bold text-slate-800 leading-tight mb-3">Sourdough Pizza</p>
-                                <button className="w-full py-2 bg-[#00ff9f] text-slate-900 text-xs font-bold rounded-lg flex items-center justify-center gap-2">
-                                    <CheckCircle2 className="w-3 h-3" /> Added
-                                </button>
+                                <p className="font-bold text-slate-800 leading-tight mb-1">Avocados (Bag)</p>
+                                <div className="flex items-center gap-2">
+                                    <p className="text-lg font-black text-red-500">$6.90</p>
+                                    <span className="text-xs font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">High</span>
+                                </div>
                             </motion.div>
                          </div>
                     </div>
@@ -452,7 +435,7 @@ const SmartToolsSection = () => {
 
                 <div className="grid md:grid-cols-3 gap-8">
                     <ToolCard 
-                        icon={TrendingUp} 
+                        icon={ArrowRightLeft} 
                         color="bg-blue-500"
                         title="Instant Comparison" 
                         desc="See the price at Coles vs Woolworths instantly. We highlight the cheapest option for your entire basket."
@@ -478,9 +461,9 @@ const SmartToolsSection = () => {
 // --- Pricing Section ---
 
 const PricingSection = ({ platform }: { platform: any }) => {
-    let displayPrice = "$3.99"; 
+    let displayPrice = "$2.99"; 
     if (platform.isNativeApp) {
-        if (platform.isIOS) displayPrice = "$4.99";
+        if (platform.isIOS) displayPrice = "$3.99";
         else if (platform.isAndroid) displayPrice = "$3.99";
     }
 
@@ -497,13 +480,13 @@ const PricingSection = ({ platform }: { platform: any }) => {
                     viewport={{ once: true }}
                 >
                     <div className="absolute top-0 right-0 bg-[#2bff88] text-slate-900 font-bold px-6 py-2 rounded-bl-2xl">
-                        14 Day Free Trial
+                        3 Day Free Trial
                     </div>
 
                     <h2 className="text-3xl md:text-5xl font-black tracking-tighter mb-4 text-slate-900">
-                        Unlock Everything
+                        Unlock Savings
                     </h2>
-                    <p className="text-lg text-slate-500 font-medium mb-8">Support creators & save money.</p>
+                    <p className="text-lg text-slate-500 font-medium mb-8">Save significantly more than you spend.</p>
                     
                     <div className="flex items-baseline justify-center gap-2 mb-10">
                         <span className="text-6xl md:text-7xl font-black text-slate-900 tracking-tighter">{displayPrice}</span>
@@ -511,9 +494,9 @@ const PricingSection = ({ platform }: { platform: any }) => {
                     </div>
 
                     <div className="grid md:grid-cols-2 gap-6 text-left max-w-lg mx-auto mb-10">
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Unlimited Creator Recipes</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Real-time Price Compare</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Create & Share Cookbooks</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Unlimited Price History</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Real-time Comparison</span></div>
+                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Smart Shopping Lists</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Direct-to-Cart Integration</span></div>
                     </div>
 
@@ -537,7 +520,7 @@ const PricingSection = ({ platform }: { platform: any }) => {
 const CTASection = ({ platform }: { platform: any }) => {
     return (
         <section
-            id="about"
+            id="cta"
             className={`relative px-6 text-center overflow-hidden ${platform.isNativeApp ? 'py-16' : 'py-32'}`}
         >
             <div className="absolute inset-0 bg-gradient-to-br from-[#ff332b] to-[#f1b341] z-0"></div>
@@ -550,10 +533,10 @@ const CTASection = ({ platform }: { platform: any }) => {
                     whileInView={{ opacity: 1, scale: 1 }} 
                     viewport={{ once: true }}
                 >
-                    Let's get cooking.
+                    Start Saving Today.
                 </motion.h2>
                 <motion.p className="text-xl text-white/90 font-medium mb-10 max-w-2xl">
-                    Join thousands of Aussies saving time and money while discovering their next favorite meal.
+                    Join thousands of Aussies beating inflation and shopping smarter every single week.
                 </motion.p>
                 
                 <a href="https://enjoycovered.com/auth/login">
