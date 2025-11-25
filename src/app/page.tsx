@@ -268,11 +268,7 @@ const HeroSection = ({ platform }: { platform: any }) => {
                         transition={{ delay: 1, duration: 0.5 }}
                         className="mb-6 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/10 backdrop-blur-md border border-white/20 text-white text-sm font-bold hover:bg-black/20 transition-colors cursor-pointer group"
                     >
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
-                        </span>
-                        Edition 001 Dropping Soon. <span className="group-hover:translate-x-1 transition-transform">↓</span>
+
                     </motion.a>
 
                     <motion.h1 
