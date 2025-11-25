@@ -25,7 +25,7 @@ import CustomLoader from '../components/CustomLoader';
 
 // --- INTERFACES ---
 interface NavBarProps {
-  theme: "light" | "dark"
+  theme: "light" | "dark";
   toggleTheme: () => void;
   subscriptionStatus: string | null;
   trialEndsAt: string | null;
@@ -36,7 +36,7 @@ interface NavBarProps {
 const checkIsCookSection = (path: string) => {
   return path.startsWith('/cookbook') || 
          path.startsWith('/user') || 
-         path.startsWith('/recipe') ||
+         path.startsWith('/recipe') || 
          path.startsWith('/creator'); 
 };
 
@@ -59,11 +59,10 @@ const MobileNavBar = ({
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
 
   // 3. DETERMINE ACTIVE SECTION
-  // If in Lean Mode, force 'isCookSection' to false. Otherwise, check path.
   const isCookSection = isLeanMode ? false : checkIsCookSection(pathname);
   const activeSection = isCookSection ? 'cook' : 'save';
 
-  // 4. DEFINE NAV ITEMS (Restored Cook Items)
+  // 4. DEFINE NAV ITEMS
   const cookItems = [
     { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
     { href: "/cookbook/community", label: "Discover", icon: Users },
@@ -80,12 +79,12 @@ const MobileNavBar = ({
   // 5. SELECT ITEMS BASED ON MODE
   const currentItems = activeSection === 'cook' ? cookItems : saveItems;
   
-  // 6. DEFINE SWITCH BUTTON (Restored)
+  // 6. DEFINE SWITCH BUTTON
   const switchButton = isCookSection 
     ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
     : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
 
-  // 7. DYNAMIC STYLING (Restored)
+  // 7. DYNAMIC STYLING
   const barBgColor = activeSection === 'cook' 
     ? (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)') 
     : (theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(236, 253, 245)'); 
@@ -111,7 +110,7 @@ const MobileNavBar = ({
               {currentItems.map((item) => {
                 let isActive = false;
                 
-                // 8. ROBUST HIGHLIGHTING (Restored Cook Logic)
+                // 8. ROBUST HIGHLIGHTING
                 if (activeSection === 'cook') {
                     if (item.href === '/cookbook/community') {
                          isActive = pathname.startsWith('/cookbook/community');
@@ -151,7 +150,6 @@ const MobileNavBar = ({
         </div>
         
         {/* 9. CONDITIONALLY RENDER SWITCH BUTTON */}
-        {/* Only show this button if NOT in Lean Mode */}
         {!isLeanMode && (
           <>
             <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>
@@ -187,7 +185,7 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const { isIOS, isAndroid } = usePlatformDetection();
   const isMobileApp = isIOS || isAndroid; 
   
-  // Optimized: Memoize cart count to prevent unnecessary calculations on every render
+  // Optimized: Memoize cart count
   const cartCount = useMemo(() => Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0), [selectedItems]);
   
   const [cartBounce, setCartBounce] = React.useState(false);
@@ -204,8 +202,11 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   // 10. CHECK ENVIRONMENT VARIABLE (Lean Mode Flag)
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
   
-  // 11. DETERMINE IF COOK SECTION IS ACTIVE
+  // 11. DETERMINE SECTIONS
   const isCookSection = isLeanMode ? false : checkIsCookSection(pathname);
+  
+  // --- NEW: CHECK IF SAVE SECTION IS ACTIVE ---
+  const isSaveActive = pathname.startsWith('/smart_groceries');
 
   const isSubscribed = subscriptionStatus === 'active';
   const isTrialing = subscriptionStatus === 'trialing';
@@ -222,7 +223,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
         const { data: creatorData } = await supabase.from('creators').select('is_verified').eq('user_id', user.id).maybeSingle();
         setIsCreator(creatorData?.is_verified || false);
         
-        // Fetch List Count inside the same check to reduce DB calls
         const { count } = await supabase.from('shopping_lists').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
         if (count !== null) setListCount(count);
       } else {
@@ -232,7 +232,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     };
     checkCreatorStatus();
 
-    // Single listener for auth changes
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') checkCreatorStatus();
     });
@@ -413,9 +412,25 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 </span>
               </motion.button>
               
-              <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/dashboard")} title="Dashboard">
+              <motion.button 
+                whileHover={{ scale: 1.05 }} 
+                className="p-2 rounded-full hover:bg-white/20" 
+                onClick={() => router.push("/dashboard")} 
+                title="Dashboard"
+              >
                   <Home size={20} className="text-white drop-shadow-sm" />
               </motion.button>
+              
+              {/* --- NEW SAVE BUTTON --- */}
+              <motion.button 
+                whileHover={{ scale: 1.05 }} 
+                className={`p-2 rounded-full transition-colors ${isSaveActive ? 'bg-white/20 shadow-inner' : 'hover:bg-white/20'}`} 
+                onClick={() => router.push("/smart_groceries?view=browse")} 
+                title="Save"
+              >
+                  <ShoppingBasket size={20} className={`${isSaveActive ? 'text-white' : 'text-white/90'} drop-shadow-sm`} />
+              </motion.button>
+
               
               {!isMobileApp && (
                   <>
