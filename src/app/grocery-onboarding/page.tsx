@@ -749,7 +749,7 @@ const isStepComplete = useCallback((stepNum: number): boolean => {
       
       const userId = session.user.id;
       const now = new Date();
-      const trialEndDate = new Date(now.setDate(now.getDate() + 14));
+      const trialEndDate = new Date(now.setDate(now.getDate() + 3));
       
       const allNeeds = formData.household_dietary_needs.flatMap(member => member.needs);
       const combinedDietaryNeeds = [...new Set(allNeeds)].filter(need => need !== 'None');

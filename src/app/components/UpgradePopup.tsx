@@ -40,9 +40,9 @@ export default function UpgradePopup({
 
   const subscriptionPrice = useMemo(() => {
     if (isIOS) {
-      return "$4.99/month (AUD)";
+      return "$3.99/month (AUD)";
     }
-    return "$3.99/month (AUD)";
+    return "$2.99/month (AUD)";
   }, [isIOS]);
 
   if (!isOpen) return null;
@@ -98,9 +98,7 @@ export default function UpgradePopup({
                 <div className="flex items-center text-sm sm:text-base text-gray-800 dark:text-gray-200">
                     <span className="text-green-500 mr-3 flex-shrink-0">✓</span> Unlimited Advanced Insights
                 </div>
-                <div className="flex items-center text-sm sm:text-base text-gray-800 dark:text-gray-200">
-                    <span className="text-green-500 mr-3 flex-shrink-0">✓</span> Personalized Meal Planning
-                </div>
+
                 <div className="flex items-center text-sm sm:text-base text-gray-800 dark:text-gray-200">
                     <span className="text-green-500 mr-3 flex-shrink-0">✓</span> Priority Support
                 </div>

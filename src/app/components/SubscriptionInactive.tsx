@@ -32,10 +32,10 @@ export default function SubscriptionInactive({ handleSubscribe, handleManageSubs
   const subscriptionTitle = "Covered Premium";
   const subscriptionPrice = useMemo(() => {
     if (isIOS) {
-      return "$4.99/month (AUD)";
+      return "$3.99/month (AUD)";
     }
     if (isAndroid) {
-      return "$3.99/month (AUD)";
+      return "$2.99/month (AUD)";
     }
     // Fallback for web/desktop or while platform is being detected
     // Setting Apple as default, you can change this
