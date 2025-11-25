@@ -8,11 +8,17 @@
     "copy-android": "./scripts/copy-android.sh",
     "start": "next start",
     "lint": "next lint",
+    
+    "// --- NEW MOBILE SCRIPTS ---": "",
+    "dev:mobile": "cross-env NEXT_PUBLIC_APP_MODE=lean next dev -H 0.0.0.0 -p 3000",
+    "build:mobile": "node scripts/build-mobile.js",
+    
     "prepare:extension:dev": "NODE_ENV=development node extension/prepare-extension.js",
     "prepare:extension:prod": "NODE_ENV=production node extension/prepare-extension.js",
     "build:extension": "npm run prepare:extension:prod && zip -r extension.zip extension",
     "analyze": "cross-env ANALYZE=true npm run build",
-    "cap:sync:android": "npx cap sync android && node scripts/exclude-revenuecat.js"
+    "cap:sync:android": "npx cap sync android && node scripts/exclude-revenuecat.js",
+    "cap:build": "npm run build:mobile && npx cap sync && node scripts/exclude-revenuecat.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

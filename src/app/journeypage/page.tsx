@@ -443,6 +443,7 @@ export default function JourneyPage() {
   const [isCreator, setIsCreator] = useState(false); 
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const router = useRouter(); // Already imported
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
   const [pageTitle, setPageTitle] = useState('Dashboard');
     const {
       isLoading: isUserDataLoading,
@@ -604,11 +605,13 @@ return (
         title={pageTitle} 
       />
 
+
       <div className="flex h-screen">
+        {!isLeanMode && (
         <div className="hidden lg:block">
           <Sidebar theme={theme} userName={userName} />
         </div>
-
+        )}  
         {/* 1. Cleaned up Main tag: removed 'main-content-padding', kept overflow */}
         <main className="flex-1 px-6 lg:px-10 overflow-y-auto bg-transparent">
           

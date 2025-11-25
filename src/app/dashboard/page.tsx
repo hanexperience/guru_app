@@ -128,7 +128,8 @@ export default function Dashboard() {
   const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); // ✅ ADD THIS LINE
   const setupCompleted = onboardingComplete;
   const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
-  
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
+
   const loadDashboardData = useCallback(async () => {
     if (!userId) return;
     setIsSetupLoading(true);
@@ -424,7 +425,9 @@ const isTrialActive = () => {
         title={pageTitle} 
       />
       <div className="flex h-screen">
-        <div className="hidden lg:block">
+
+        {!isLeanMode && (
+                   <div className="hidden lg:block"> 
           <Sidebar
             theme={theme}
             userName={userNickname}
@@ -438,6 +441,7 @@ const isTrialActive = () => {
             trialEndsAt={trialEndsAt}
           />
         </div>
+         )}  
         <main className="flex-1 overflow-y-auto main-content-padding">
           <AnimatePresence mode="wait">
         {!isSubscriptionActive ? (
@@ -506,7 +510,7 @@ const isTrialActive = () => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-8 items-start">
                   <div className="flex flex-col gap-6">
-                  <MyCookbookCard userId={userId} theme={theme} />
+                    
                   <WrapUpCard />
                   
                   </div>

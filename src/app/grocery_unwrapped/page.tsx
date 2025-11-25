@@ -83,7 +83,7 @@ export default function GroceryWrapUp() {
   const [pageTitle, setPageTitle] = useState('Grocery Wrapped');
   const router = useRouter();
   const pathname = usePathname();
-
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
   // --- Theme Management (from journeypage) ---
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
@@ -464,11 +464,14 @@ export default function GroceryWrapUp() {
         title={pageTitle} 
       />
 
+
+
       <div className="flex h-screen pt-16">
-        <div className="hidden lg:block">
+        {!isLeanMode && (
+                 <div className="hidden lg:block"> 
           <Sidebar theme={theme} userName={userName} />
         </div>
-
+        )}  
         {/* MODIFIED <main> tag:
           - We remove padding and overflow-y-auto.
           - We make it a flex container so the slide show fills it.

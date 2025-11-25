@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 import { Loader2, X, Trash2, Plus, ChefHat, Clock, Users, ArrowLeft, Eye, EyeOff, UploadCloud } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { v4 as uuidv4 } from 'uuid';
-
+import CategorySelector from '@/app/components/CategorySelector';
 import ProductLinkerStep, { LinkedIngredient } from '@/app/components/ProductLinkerStep';
 import { SearchResult } from '@/app/components/groceries/GrocerySearch';
 import { useUserData } from '@/contexts/UserDataContext';
@@ -55,7 +55,7 @@ export function RecipeEditForm({ redirectPath = '/creator?tab=recipes' }: Recipe
   
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-
+  const [tags, setTags] = useState<string[]>([]);
   const [linkedIngredients, setLinkedIngredients] = useState<LinkedIngredient[] | null>(null);
 
   // --- LOAD DATA ---
@@ -88,6 +88,7 @@ export function RecipeEditForm({ redirectPath = '/creator?tab=recipes' }: Recipe
       // Map Basic Fields
       setRecipeName(data.name || '');
       setCookingTime(data.cookingTime || null);
+      setTags(data.tags || []);
       setServings(data.servings || null);
       setDifficulty(data.difficulty || 'easy');
       setImagePreview(data.image || null);
@@ -227,6 +228,7 @@ export function RecipeEditForm({ redirectPath = '/creator?tab=recipes' }: Recipe
         instructions: instructions.filter(i => i),
         image: finalImageUrl, 
         is_public: isPublic,
+        tags: tags,
       };
 
       // 3. DIRECT UPDATE (Avoids 500 Error from Edge Function)
@@ -298,6 +300,9 @@ export function RecipeEditForm({ redirectPath = '/creator?tab=recipes' }: Recipe
                       <div className="flex items-center gap-3">{isPublic ? <Eye size={20} className="text-blue-600" /> : <EyeOff size={20} className="text-gray-500" />}<div><label className="font-semibold text-gray-700">Public</label></div></div>
                       <input type="checkbox" checked={isPublic} onChange={e => setIsPublic(e.target.checked)} className="h-5 w-5 text-blue-600 rounded" />
                   </div>
+                  <div className="pt-4 border-t border-gray-100">
+                    <CategorySelector selectedTags={tags} onChange={setTags} />
+                </div>
                 </div>
 
                 {/* Right Column: Ingredients & Instructions */}

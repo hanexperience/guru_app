@@ -385,7 +385,7 @@ return (
                         {[
                             { key: "Save", title: "Save", subtitle: "Grocery shopping tools to help you save" },
                             //{ key: "Cook", title: "Cook", subtitle: "Create meals based on your preferences" },
-                            { key: "Share", title: "Cook", subtitle: "Follow, Learn and Share with the best cooks out there" },
+                            { key: "Cook", title: "Cook", subtitle: "Follow, Learn and Share with the best cooks out there" },
                         ].map((pillar) => (
                             <button 
                                 key={pillar.key} 

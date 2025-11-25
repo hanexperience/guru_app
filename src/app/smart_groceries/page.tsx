@@ -122,6 +122,7 @@ function SmartGroceriesClient() {
   const isMobileApp = useIsMobileApp();
   const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
   
   // 🟢 1. DERIVE STATE: Default to 'browse'
   const viewParam = searchParams.get('view');
@@ -1202,9 +1203,14 @@ const handleChangeMainView = (newView: MainView) => {
         )}
       </AnimatePresence>
       <InvoiceSyncManager onSuccess={handleSyncSuccess} isSyncing={isSyncing} progress={progress} statusText={statusText} promptConfig={promptConfig} setPromptConfig={setPromptConfig} showCompletionPrompt={showCompletionPrompt} setShowCompletionPrompt={setShowCompletionPrompt} completedStore={completedStore} currentQuote={currentQuote} />
-
-      <div className="flex">
-        <div className="hidden lg:block"> <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} /> </div>        
+        <div className="flex">
+          {/* 3. Condition instead of comments */}
+        {!isLeanMode && (
+           <div className="hidden lg:block"> 
+             <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} /> 
+           </div> 
+        )}  
+        
         {isUserDataLoading ? ( <main className="flex-1 flex items-center justify-center"> <CustomLoader className="mr-3" size={48} speed="fast" /> </main> ) : (
           <main className="flex-1 overflow-y-auto px-4 main-content-padding">
               <div className="max-w-7xl mx-auto">

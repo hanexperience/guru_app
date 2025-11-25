@@ -25,18 +25,19 @@ import CustomLoader from '../components/CustomLoader';
 
 // --- INTERFACES ---
 interface NavBarProps {
-  theme: "light" | "dark";
+  theme: "light" | "dark"
   toggleTheme: () => void;
   subscriptionStatus: string | null;
   trialEndsAt: string | null;
   title: string;
 }
 
+// 1. HELPER FUNCTION (Restored)
 const checkIsCookSection = (path: string) => {
   return path.startsWith('/cookbook') || 
          path.startsWith('/user') || 
          path.startsWith('/recipe') ||
-         path.startsWith('/creator'); // Added creator hub just in case
+         path.startsWith('/creator'); 
 };
 
 // --- OPTIMIZED MOBILE NAV BAR ---
@@ -54,9 +55,15 @@ const MobileNavBar = ({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   
-  const isCookSection = checkIsCookSection(pathname);
+  // 2. CHECK ENVIRONMENT VARIABLE (Lean Mode Flag)
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
+
+  // 3. DETERMINE ACTIVE SECTION
+  // If in Lean Mode, force 'isCookSection' to false. Otherwise, check path.
+  const isCookSection = isLeanMode ? false : checkIsCookSection(pathname);
   const activeSection = isCookSection ? 'cook' : 'save';
 
+  // 4. DEFINE NAV ITEMS (Restored Cook Items)
   const cookItems = [
     { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
     { href: "/cookbook/community", label: "Discover", icon: Users },
@@ -70,24 +77,27 @@ const MobileNavBar = ({
     { href: "/smart_groceries?view=compare", label: "Compare", icon: BarChart2 },
   ];
 
+  // 5. SELECT ITEMS BASED ON MODE
   const currentItems = activeSection === 'cook' ? cookItems : saveItems;
   
+  // 6. DEFINE SWITCH BUTTON (Restored)
   const switchButton = isCookSection 
     ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
     : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
 
+  // 7. DYNAMIC STYLING (Restored)
   const barBgColor = activeSection === 'cook' 
     ? (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)') 
     : (theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(236, 253, 245)'); 
 
   const activeColor = activeSection === 'cook' ? 'text-orange-500' : 'text-emerald-500';
 
-const handleNavigation = (href: string) => {
+  const handleNavigation = (href: string) => {
       startTransition(() => {
-          // scroll: false prevents the page from jumping to top on tab switch
           router.push(href, { scroll: false });
       });
   };
+
   return (
     <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom transition-colors duration-300"
       style={{
@@ -97,19 +107,17 @@ const handleNavigation = (href: string) => {
     >
       <div className="flex h-16 relative">
         <div className="flex-1 flex justify-around items-center px-2">
-          {/* REMOVED AnimatePresence to stop the layout shift/bounce */}
           <div className="flex w-full justify-around">
               {currentItems.map((item) => {
-                // 2. ROBUST HIGHLIGHTING LOGIC
                 let isActive = false;
                 
+                // 8. ROBUST HIGHLIGHTING (Restored Cook Logic)
                 if (activeSection === 'cook') {
                     if (item.href === '/cookbook/community') {
                          isActive = pathname.startsWith('/cookbook/community');
                     } else if (item.href === '/cookbook/following') {
                          isActive = pathname.startsWith('/cookbook/following');
                     } else {
-                         // Main "Cookbooks" tab: Active if in cookbook section, but NOT in the sub-sections
                          isActive = pathname.startsWith('/cookbook') && 
                                    !pathname.startsWith('/cookbook/community') && 
                                    !pathname.startsWith('/cookbook/following');
@@ -126,7 +134,7 @@ const handleNavigation = (href: string) => {
                 }
 
                 return (
-<button
+                  <button
                     key={item.label}
                     onClick={() => handleNavigation(item.href)}
                     disabled={isPending}
@@ -141,25 +149,32 @@ const handleNavigation = (href: string) => {
               })}
             </div>
         </div>
-        <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>
-        <button
-          onClick={() => handleNavigation(switchButton.href)}
-          className={`w-20 flex flex-col items-center justify-center h-full transition-colors ${
-             theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-black/5'
-          }`}
-        >
-<div className="relative">
-               {React.createElement(switchButton.icon, { size: 24, className: switchButton.colorClass })}
-               <div className={`absolute -top-1.5 -right-2 p-0.5 rounded-full border shadow-sm ${
-                 theme === 'dark' ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-white border-gray-200 text-gray-600'
-               }`}>
-                  <ArrowRightLeft size={10} />
+        
+        {/* 9. CONDITIONALLY RENDER SWITCH BUTTON */}
+        {/* Only show this button if NOT in Lean Mode */}
+        {!isLeanMode && (
+          <>
+            <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>
+            <button
+              onClick={() => handleNavigation(switchButton.href)}
+              className={`w-20 flex flex-col items-center justify-center h-full transition-colors ${
+                theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-black/5'
+              }`}
+            >
+              <div className="relative">
+                   {React.createElement(switchButton.icon, { size: 24, className: switchButton.colorClass })}
+                   <div className={`absolute -top-1.5 -right-2 p-0.5 rounded-full border shadow-sm ${
+                     theme === 'dark' ? 'bg-gray-800 border-gray-700 text-gray-300' : 'bg-white border-gray-200 text-gray-600'
+                   }`}>
+                      <ArrowRightLeft size={10} />
+                   </div>
                </div>
-           </div>
-           <span className={`text-xs font-bold mt-1 ${switchButton.colorClass}`}>
-             {switchButton.label}
-           </span>
-        </button>
+               <span className={`text-xs font-bold mt-1 ${switchButton.colorClass}`}>
+                 {switchButton.label}
+               </span>
+            </button>
+          </>
+        )}
       </div>
     </nav>
   );
@@ -185,7 +200,13 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
-  const isCookSection = checkIsCookSection(pathname);
+
+  // 10. CHECK ENVIRONMENT VARIABLE (Lean Mode Flag)
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
+  
+  // 11. DETERMINE IF COOK SECTION IS ACTIVE
+  const isCookSection = isLeanMode ? false : checkIsCookSection(pathname);
+
   const isSubscribed = subscriptionStatus === 'active';
   const isTrialing = subscriptionStatus === 'trialing';
   const isTrialEnded = isTrialing && daysLeft !== null && daysLeft <= 0;
@@ -311,7 +332,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   };
 
   // --- STATIC NAV FALLBACK ---
-  // Prevents layout shift while Suspense resolves URL params
   const NavFallback = () => (
       <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom"
       style={{
@@ -417,11 +437,14 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 <Backpack size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
-            {isMobileApp && isCreator && (
+            
+            {/* 12. CONDITIONALLY RENDER CREATOR HUB */}
+            {isMobileApp && isCreator && !isLeanMode && (
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/creator")} title="Creator Hub">
                 <Crown size={20} className="text-yellow-300 drop-shadow-sm" />
               </motion.button>
             )}
+            
             {isMobileApp && (
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/shopping-lists")}>
                 <ListChecks size={20} className="text-white drop-shadow-sm" />

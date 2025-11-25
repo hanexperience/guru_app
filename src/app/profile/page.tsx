@@ -163,7 +163,7 @@ export default function ProfilePage() {
   const [isDeleting, setIsDeleting] = useState(false); 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [subscriptionProvider, setSubscriptionProvider] = useState<string | null>(null);
-
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
   
   useEffect(() => {
     const savedTheme = (localStorage.getItem("theme") as "light" | "dark") || "light";
@@ -370,8 +370,10 @@ if (loading) {
           trialEndsAt={trialEndsAt}
         />
 
+        const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
+ 
         <div className="flex h-screen">
-          {!isMobileApp && (
+          {!isLeanMode && (
             <div className="hidden lg:block">
               <Sidebar theme={theme} userName={formData.user_nickname || "User"} />
             </div>

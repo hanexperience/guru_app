@@ -37,7 +37,7 @@ export interface SidebarStats {
 
 interface SidebarProps {
   theme: 'dark' | 'light';
-  stats?: SidebarStats;
+  isLeanModestats?: SidebarStats;
   isMobileView?: boolean;
   onClose?: () => void;
   userName?: string;
@@ -126,6 +126,9 @@ export default function Sidebar({
   const [isCreator, setIsCreator] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
 
+  // 1. CHECK LEAN MODE
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
+
   useEffect(() => {
     const fetchUserData = async () => {
         const { data: { session } } = await supabase.auth.getSession();
@@ -181,12 +184,20 @@ export default function Sidebar({
 
   const isFeatureLocked = (href: string) => {
     if (href === '/dashboard') return false; 
-    const [baseHref] = href.split('?');
+    // const [baseHref] = href.split('?');
     const isSubscribed = (subscriptionStatus === 'active') || (subscriptionStatus === 'trialing' && (daysLeft || 0) > 0);
     return !onboardingComplete || !isSubscribed;
   };
 
-  const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
+  // 2. FILTER NAV ITEMS BASED ON LEAN MODE
+  // If Lean Mode is active: Filter out 'Cook' and do NOT add 'Creator Hub'
+  const visibleNavItems = isLeanMode 
+    ? navItems.filter(item => item.label !== 'Cook')
+    : navItems;
+
+  const allNavItems = (isCreator && !isLeanMode) 
+    ? [...visibleNavItems, creatorNavItem] 
+    : visibleNavItems;
 
   const statCardClasses = 'bg-black/30 rounded-lg p-3';
   const statLabelClasses = 'text-sm text-gray-400';
@@ -196,19 +207,13 @@ export default function Sidebar({
     minimized: { width: 80, transition: { type: "spring", stiffness: 300, damping: 30 } } 
   };
 
-const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boolean }) => {
+  const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boolean }) => {
       
-const isActive = (() => {
-          // 🟢 FIX 1: Enhanced Active State Logic
-          // This ensures the parent icon (e.g., Save) stays highlighted 
-          // even if the user is on a specific sub-view or query param (e.g., ?view=predicted).
-          
+      const isActive = (() => {
           const [itemPath, itemQueryString] = item.href.split('?');
           
-          // 1. Exact alias match
           if (item.aliases && item.aliases.includes(pathname)) return true;
 
-          // 2. Child specific match (exact path + exact query param)
           if (itemQueryString && isChild) {
              const itemParams = new URLSearchParams(itemQueryString);
              const targetView = itemParams.get('view');
@@ -216,13 +221,10 @@ const isActive = (() => {
              return pathname === itemPath && currentView === targetView;
           }
 
-          // 3. Parent General Match (If current path starts with item path)
-          // This makes "Save" active for any /smart_groceries route
           if (!isChild && pathname.startsWith(itemPath) && itemPath !== '/') {
               return true;
           }
 
-          // 4. Exact path match
           return pathname === item.href;
       })();
       
@@ -237,7 +239,6 @@ const isActive = (() => {
                 e.preventDefault();
                 toast.error("Please complete setup first!", { id: "unlock-toast" });
               } else {
-                // Directly navigate to the clicked link
                 handleNavigate(item.href);
               }
             }}
@@ -319,9 +320,12 @@ const isActive = (() => {
 
           <nav className="space-y-2">
             {allNavItems.map((item) => {
-                // Parent matching logic:
-                // Active if pathname matches exactly OR starts with active path
-                const isParentActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                // 3. FIX MENU EXPANSION BUG
+                // Split the href to ignore query params when checking active state
+                const [itemPath] = item.href.split('?');
+                
+                // Check if the current path starts with the base path (e.g. /smart_groceries)
+                const isParentActive = pathname === itemPath || (itemPath !== '/' && pathname.startsWith(itemPath));
 
                 return (
                   <React.Fragment key={item.href}>
