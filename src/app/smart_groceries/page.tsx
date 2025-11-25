@@ -73,16 +73,45 @@ const categoryImages: Record<string, string> = {
   "Snacks & Confectionery": "/categories/snacks-confectionery.jpg",
 };
 
-const CategoryCard = ({ category, onSelect, theme }: { category: ApiCategory, onSelect: (id: number) => void, theme: string }) => {
+const CategoryCard = ({ 
+  category, 
+  onSelect, 
+  theme, 
+  index // Add index prop to determine priority
+}: { 
+  category: ApiCategory, 
+  onSelect: (id: number) => void, 
+  theme: string, 
+  index: number 
+}) => {
   const imageUrl = categoryImages[category.name] || null; 
   const isDark = theme === 'dark';
+  
+  // Prioritize the first 10 images so they load instantly (LCP optimization)
+  const isPriority = index < 10; 
+
   return (
     <motion.button
       onClick={() => onSelect(category.id!)}
       className={`relative w-full aspect-[4/3] rounded-xl overflow-hidden shadow-md transition-all duration-300 hover:shadow-lg hover:scale-[1.03] focus:outline-none focus:ring-2 ${isDark ? 'focus:ring-emerald-500' : 'focus:ring-emerald-400'}`}
       whileTap={{ scale: 0.98 }}
     >
-      {imageUrl ? ( <Image src={imageUrl} alt={category.name} layout="fill" objectFit="cover" className="blur-[0px]"/> ) : ( <div className={`w-full h-full bg-gradient-to-br ${isDark ? 'from-gray-700 to-gray-800' : 'from-gray-100 to-gray-200'}`} /> )}
+      {imageUrl ? ( 
+        <Image 
+          src={imageUrl} 
+          alt={category.name} 
+          fill
+          // ⚡ PERFORMANCE FIX: 
+          // This tells the browser: "On mobile this is 50% width, on tablet 33%, on desktop 20%."
+          // Without this, Next.js downloads the FULL size image for every card.
+          sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
+          priority={isPriority} 
+          className="object-cover transition-opacity duration-300"
+        /> 
+      ) : ( 
+        <div className={`w-full h-full bg-gradient-to-br ${isDark ? 'from-gray-700 to-gray-800' : 'from-gray-100 to-gray-200'}`} /> 
+      )}
+      
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent" />
       <div className="absolute inset-0 flex items-center justify-center p-4">
         <h3 className="text-white text-xl font-black text-center drop-shadow-xl">{category.name}</h3>
