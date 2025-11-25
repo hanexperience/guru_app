@@ -198,34 +198,34 @@ export default function Sidebar({
 
 const NavItemRenderer = ({ item, isChild = false }: { item: any, isChild?: boolean }) => {
       
-      const isActive = (() => {
-          // 1. Split URL into Path and Query Params
+const isActive = (() => {
+          // 🟢 FIX 1: Enhanced Active State Logic
+          // This ensures the parent icon (e.g., Save) stays highlighted 
+          // even if the user is on a specific sub-view or query param (e.g., ?view=predicted).
+          
           const [itemPath, itemQueryString] = item.href.split('?');
           
-          // 2. Handle Specific Aliases (if any)
+          // 1. Exact alias match
           if (item.aliases && item.aliases.includes(pathname)) return true;
 
-          // 3. Handle Items WITH Query Params (e.g., ?view=predicted)
-          if (itemQueryString) {
+          // 2. Child specific match (exact path + exact query param)
+          if (itemQueryString && isChild) {
              const itemParams = new URLSearchParams(itemQueryString);
              const targetView = itemParams.get('view');
              const currentView = searchParams?.get('view');
-             
-             // Strict match: Path must be equal AND 'view' param must be equal
              return pathname === itemPath && currentView === targetView;
           }
 
-          // 4. Handle Root Path Children (e.g., /cookbook)
-          // Prevents /cookbook from highlighting when you are on /cookbook/community
-          if (isChild && item.href === '/cookbook') {
-             return pathname === '/cookbook';
+          // 3. Parent General Match (If current path starts with item path)
+          // This makes "Save" active for any /smart_groceries route
+          if (!isChild && pathname.startsWith(itemPath) && itemPath !== '/') {
+              return true;
           }
-          
-          // 5. General Fallback (Folder matching)
-          // Highlights parent folders or standard pages
-          return pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
-      })();
 
+          // 4. Exact path match
+          return pathname === item.href;
+      })();
+      
       const disabled = isFeatureLocked(item.href);
       
       return (

@@ -20,35 +20,58 @@ import {
     History,
     Heart,
     Sparkles,
-    Facebook, // Add this
-    Instagram // Add this
+    Facebook,
+    Instagram,
+    Lock,      // Added
+    Timer,     // Added
+    Calendar,  // Added
+    Star       // Added
 } from "lucide-react";
 import Link from "next/link";
 import AnimatedLogo from "../components/AnimatedLogo";
 import { usePlatformDetection } from "../hooks/usePlatformDetection"; 
 
 // --- Core Authentication and Routing Component ---
-
 export default function Home() {
     const router = useRouter();
     const pathname = usePathname();
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const checkUser = async () => {
+        const checkUserAndRedirect = async () => {
+            // 1. Check Session
             const { data: { session } } = await supabase.auth.getSession();
             
             if (session && pathname !== '/auth/complete-profile') {
-                router.replace('/smart_groceries');
+                try {
+                    // 2. Fetch User's Pillar Choice
+                    const { data: userProfile } = await supabase
+                        .from('users')
+                        .select('pillar_choice')
+                        .eq('user_id', session.user.id)
+                        .single();
+
+                    // 3. Smart Redirect
+                    if (userProfile?.pillar_choice === 'Cook') {
+                        router.replace('/cookbook');
+                    } else {
+                        // Default to Save (smart_groceries) for 'save' or null
+                        router.replace('/smart_groceries');
+                    }
+                } catch (error) {
+                    // Fallback if fetch fails
+                    router.replace('/smart_groceries');
+                }
             } else {
+                // No session, show Landing Page
                 setLoading(false);
             }
         };
-        checkUser();
+
+        checkUserAndRedirect();
     }, [router, pathname]);
 
     if (loading) {
-        // UPDATED: Cleaner loader, larger animation, no background box
         return (
             <div className="flex flex-col items-center justify-center h-screen bg-orange-50 text-slate-800">
                 <div className="w-32 h-32">
@@ -60,9 +83,6 @@ export default function Home() {
 
     return <MarketingPageContent />;
 }
-
-
-// --- Marketing Page Content ---
 
 const MarketingPageContent = () => {
     const [showNav, setShowNav] = useState(false);
@@ -79,6 +99,7 @@ const MarketingPageContent = () => {
             <Header isVisible={showNav} platform={platform} />
             <HeroSection platform={platform} />
             <CreatorCommunitySection />
+
             <SmartToolsSection />
             <PricingSection platform={platform} />
             <CTASection platform={platform} />
@@ -88,8 +109,8 @@ const MarketingPageContent = () => {
 
 // --- Components ---
 
-const Header = ({ isVisible, platform }) => {
-    const handleScroll = (e, targetId) => {
+const Header = ({ isVisible, platform }: { isVisible: boolean, platform: any }) => {
+    const handleScroll = (e: any, targetId: string) => {
         e.preventDefault();
         const targetElement = document.getElementById(targetId);
         if (targetElement) {
@@ -115,6 +136,7 @@ const Header = ({ isVisible, platform }) => {
                     
                     <div className={`gap-8 text-slate-600 font-semibold text-sm ${platform.isNativeApp ? 'hidden' : 'hidden md:flex'}`}>
                         <a href="#creators" onClick={(e) => handleScroll(e, 'creators')} className="hover:text-orange-500 transition-colors">Creators</a>
+                        <a href="#editions" onClick={(e) => handleScroll(e, 'editions')} className="hover:text-orange-500 transition-colors">Editions</a>
                         <a href="#tools" onClick={(e) => handleScroll(e, 'tools')} className="hover:text-orange-500 transition-colors">Shopping Tools</a>
                         <a href="#pricing" onClick={(e) => handleScroll(e, 'pricing')} className="hover:text-orange-500 transition-colors">Pricing</a>
                     </div>
@@ -148,7 +170,7 @@ const Header = ({ isVisible, platform }) => {
     );
 };
 
-const GreenButton = ({ href, children, icon: Icon, rightIcon: RightIcon, className = "" }) => {
+const GreenButton = ({ href, children, icon: Icon, rightIcon: RightIcon, className = "" }: any) => {
     const MotionButton = (
         <motion.button
             className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-slate-900 bg-[#2bff88] rounded-2xl shadow-xl shadow-emerald-500/20 hover:shadow-emerald-500/40 w-full transition-all border-2 border-[#2bff88] hover:bg-[#1eff80]"
@@ -175,7 +197,6 @@ const GreenButton = ({ href, children, icon: Icon, rightIcon: RightIcon, classNa
 const AppStoreButtons = ({ platform }: { platform: any }) => (
     <div className="w-full flex flex-col items-center justify-center gap-4 mt-8 max-w-sm">
         
-        {/* 🟢 SAFE FIX: Use the new 'Device' flags */}
         {platform.isOnAndroidDevice && (
             <GreenButton 
                 href="https://play.google.com/store/apps/details?id=com.covered.app&hl=en"
@@ -185,7 +206,6 @@ const AppStoreButtons = ({ platform }: { platform: any }) => (
             </GreenButton>
         )}
 
-        {/* 🟢 SAFE FIX: Use the new 'Device' flags */}
         {platform.isOnIOSDevice && (
              <GreenButton 
                 href="https://apps.apple.com/us/app/enjoy-covered/id6754002136"
@@ -209,12 +229,11 @@ const AppStoreButtons = ({ platform }: { platform: any }) => (
 
 // --- Hero Section ---
 
-const HeroSection = ({ platform }) => {
+const HeroSection = ({ platform }: { platform: any }) => {
     const heroRef = useRef(null);
     const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
     const textY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
     
-    // Disable parallax on native app to improve performance/feel
     const parallaxStyle = !platform.isNativeApp ? { y: textY } : {};
 
     return (
@@ -224,7 +243,6 @@ const HeroSection = ({ platform }) => {
                 style={{ background: "linear-gradient(180deg, #ff332b 0%, #f1b341 100%)" }}
             ></div>
             
-            {/* Decorative circles */}
             <div className="absolute top-20 left-20 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
             <div className="absolute bottom-40 right-10 w-96 h-96 bg-yellow-300/20 rounded-full blur-3xl"></div>
 
@@ -242,6 +260,21 @@ const HeroSection = ({ platform }) => {
                 </motion.div>
 
                 <div className="flex flex-col items-center max-w-4xl mx-auto">
+                    {/* NEW: Small "Incoming" Badge */}
+                    <motion.a 
+                        href="#editions"
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 1, duration: 0.5 }}
+                        className="mb-6 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/10 backdrop-blur-md border border-white/20 text-white text-sm font-bold hover:bg-black/20 transition-colors cursor-pointer group"
+                    >
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
+                        </span>
+                        Edition 001 Dropping Soon. <span className="group-hover:translate-x-1 transition-transform">↓</span>
+                    </motion.a>
+
                     <motion.h1 
                         className="text-6xl md:text-8xl font-black tracking-tighter leading-[0.9] text-white mb-6 drop-shadow-sm"
                         initial={{ opacity: 0, y: 30 }} 
@@ -267,7 +300,6 @@ const HeroSection = ({ platform }) => {
                         transition={{ duration: 0.8, delay: 0.4 }}
                         className="w-full flex flex-col items-center gap-4"
                     >
-                        {/* 1. NATIVE APP: Show Only Login/Sign Up (No store buttons) */}
                         {platform.isNativeApp ? (
                             <div className="w-full flex flex-col items-center justify-center gap-4 mt-4 max-w-sm">
                                 <Link href="/auth/login" className="w-full">
@@ -277,13 +309,8 @@ const HeroSection = ({ platform }) => {
                                     <GreenButton>Sign Up</GreenButton>
                                 </Link>
                             </div>
-
-                        // 2. MOBILE WEB/TABLET: Show Store Buttons + Secondary Login/Sign Up
-                        // This logic checks if it's NOT desktop and NOT the native app.
                         ) : !platform.isDesktop ? (
                             <AppStoreButtons platform={platform} />
-
-                        // 3. DESKTOP: Standard Desktop CTA
                         ) : (
                             <div className="flex flex-col sm:flex-row items-center gap-4">
                                 <GreenButton 
@@ -323,7 +350,6 @@ const CreatorCommunitySection = () => {
                         <div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-100 text-orange-700 rounded-full font-bold text-sm mb-6">
                             <ChefHat className="w-4 h-4" /> CREATOR ECONOMY
                         </div>
-                        {/* UPDATED: Text match */}
                         <h2 className="text-5xl md:text-6xl font-black tracking-tighter text-slate-900 mb-6 leading-none">
                             From their creation<br/>
                             <span className="text-orange-500">to your table.</span>
@@ -348,11 +374,9 @@ const CreatorCommunitySection = () => {
                         </ul>
                     </motion.div>
 
-                    {/* Visual Representation of Creator Cards */}
                     <div className="relative">
                          <div className="absolute inset-0 bg-gradient-to-tr from-orange-400/20 to-purple-500/20 blur-3xl rounded-full"></div>
                          <div className="relative grid grid-cols-2 gap-4">
-                            {/* Mock Card 1 */}
                             <motion.div 
                                 className="bg-white p-4 rounded-2xl shadow-xl border border-slate-100"
                                 initial={{ y: 40, opacity: 0 }}
@@ -373,7 +397,6 @@ const CreatorCommunitySection = () => {
                                 </button>
                             </motion.div>
 
-                            {/* Mock Card 2 (Offset) */}
                             <motion.div 
                                 className="bg-white p-4 rounded-2xl shadow-xl border border-slate-100 mt-12"
                                 initial={{ y: 40, opacity: 0 }}
@@ -401,9 +424,10 @@ const CreatorCommunitySection = () => {
     );
 };
 
+
 // --- Smart Tools Section ---
 
-const ToolCard = ({ icon: Icon, title, desc, color }) => (
+const ToolCard = ({ icon: Icon, title, desc, color }: any) => (
     <motion.div 
         className="bg-white p-8 rounded-3xl shadow-lg border border-slate-100 hover:shadow-xl transition-shadow"
         whileHover={{ y: -5 }}
@@ -430,7 +454,6 @@ const SmartToolsSection = () => {
                     </p>
                 </div>
 
-                {/* UPDATED: Cards based on request */}
                 <div className="grid md:grid-cols-3 gap-8">
                     <ToolCard 
                         icon={TrendingUp} 
@@ -458,7 +481,7 @@ const SmartToolsSection = () => {
 
 // --- Pricing Section ---
 
-const PricingSection = ({ platform }) => {
+const PricingSection = ({ platform }: { platform: any }) => {
     let displayPrice = "$3.99"; 
     if (platform.isNativeApp) {
         if (platform.isIOS) displayPrice = "$4.99";
@@ -467,7 +490,6 @@ const PricingSection = ({ platform }) => {
 
     return (
         <section id="pricing" className={`relative px-6 ${platform.isNativeApp ? 'py-16' : 'py-24'}`}>
-             {/* Background Gradient Blob */}
              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[80%] bg-gradient-to-b from-orange-100/50 to-transparent rounded-full blur-3xl -z-10"></div>
 
             <div className="max-w-4xl mx-auto text-center">
@@ -478,7 +500,6 @@ const PricingSection = ({ platform }) => {
                     transition={{ duration: 0.8 }} 
                     viewport={{ once: true }}
                 >
-                    {/* Badge */}
                     <div className="absolute top-0 right-0 bg-[#2bff88] text-slate-900 font-bold px-6 py-2 rounded-bl-2xl">
                         14 Day Free Trial
                     </div>
@@ -496,7 +517,6 @@ const PricingSection = ({ platform }) => {
                     <div className="grid md:grid-cols-2 gap-6 text-left max-w-lg mx-auto mb-10">
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Unlimited Creator Recipes</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Real-time Price Compare</span></div>
-                        {/* UPDATED: Household Syncing removed, Create Cookbooks added */}
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Create & Share Cookbooks</span></div>
                         <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Direct-to-Cart Integration</span></div>
                     </div>
@@ -518,7 +538,7 @@ const PricingSection = ({ platform }) => {
 };
 
 
-const CTASection = ({ platform }) => {
+const CTASection = ({ platform }: { platform: any }) => {
     return (
         <section
             id="about"
@@ -549,8 +569,6 @@ const CTASection = ({ platform }) => {
                        Get Covered Now
                     </motion.button>
                 </a>
-
-                {/* UPDATED: Removed Woolworths/Coles Text */}
                 
                 <motion.div className="mt-16 text-white/60" initial={{ opacity: 0 }} whileInView={{ opacity: 1 }}>
                     <Link href="/privacy" className="text-sm hover:text-white transition-colors">Privacy Policy</Link>
