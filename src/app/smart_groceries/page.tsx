@@ -580,23 +580,93 @@ useEffect(() => {
   useEffect(() => {
     if (mainView !== 'shop' || shopView !== 'specials') return;
     if (specialsFilter === 'past_orders' && loadingPastOrders) return;
-    const fetchSpecials = async () => {
-      setIsSpecialsLoading(true); setError(null);
+const fetchSpecials = async () => {
+      setIsSpecialsLoading(true); 
+      setError(null);
       try {
-        const limit = 20; let rpcPromise; const categoryFilter = activeSpecialsCategoryId; const searchQuery = submittedSpecialsQuery.trim() || null;
-        if (specialsFilter === 'for_you') { rpcPromise = supabase.rpc('get_personalized_specials', { store_vendor_input: specialsStore, user_id_input: userId, category_id_input: categoryFilter, p_search_query: searchQuery, p_page: specialsCurrentPage, p_limit: limit }); } 
-        else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') { rpcPromise = supabase.rpc('get_filtered_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_search_query: searchQuery, p_page: specialsCurrentPage, p_limit: limit }); } 
-        else { rpcPromise = supabase.rpc('get_general_specials', { store_vendor_input: specialsStore, filter_type: specialsFilter, category_id_input: categoryFilter, p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null, p_page: specialsCurrentPage, p_limit: limit, p_search_query: searchQuery }); }
+        const limit = 20; 
+        let rpcPromise; 
+        const categoryFilter = activeSpecialsCategoryId; 
+        const searchQuery = submittedSpecialsQuery.trim() || null;
+
+        // --- 1. Restore the assignments for ALL filter types ---
+        if (specialsFilter === 'for_you') { 
+            // This block was likely missing or empty causing the crash
+            rpcPromise = supabase.rpc('get_personalized_specials', { 
+                store_vendor_input: specialsStore, 
+                user_id_input: userId, 
+                category_id_input: categoryFilter, 
+                p_search_query: searchQuery, 
+                p_page: specialsCurrentPage, 
+                p_limit: limit 
+            }); 
+        } 
+        else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') { 
+            rpcPromise = supabase.rpc('get_filtered_specials', { 
+                store_vendor_input: specialsStore, 
+                filter_type: specialsFilter, 
+                category_id_input: categoryFilter, 
+                p_search_query: searchQuery, 
+                p_page: specialsCurrentPage, 
+                p_limit: limit 
+            }); 
+        } 
+        else { 
+            rpcPromise = supabase.rpc('get_general_specials', { 
+                store_vendor_input: specialsStore, 
+                filter_type: specialsFilter, 
+                category_id_input: categoryFilter, 
+                p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null, 
+                p_page: specialsCurrentPage, 
+                p_limit: limit, 
+                p_search_query: searchQuery 
+            }); 
+        }
+
+        // Safety check to ensure rpcPromise exists
+        if (!rpcPromise) throw new Error("Internal Error: RPC Promise not initialized");
+
         const { data: rawData, error } = await rpcPromise;
         if (error) throw error;
-        const results = rawData.results || []; const totalCount = rawData.total_count || 0;
-        const filteredResults = results.filter((p: any) => p.price && p.price > 0);
+        
+        const results = rawData.results || []; 
+        const totalCount = rawData.total_count || 0;
+
+        // --- 2. Filter Results (Ensure they are actually specials) ---
+        const filteredResults = results.filter((p: any) => 
+            p.price && 
+            p.price > 0 && 
+            (p.was_price > p.price || (p.save_amount && p.save_amount > 0))
+        );
+
+        // --- 3. Map Data (Include Category, Was Price, etc.) ---
         const standardizedData = filteredResults.map((p: any) => ({
-          id: p.id, db_id: p.id, product_name: p.product_name, vendor: p.store, price: p.price, image_url: p.image_url, woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined, coles_product_id: p.store === 'coles' ? p.product_id : undefined,
+          id: p.id, 
+          db_id: p.id, 
+          product_name: p.product_name, 
+          vendor: p.store, 
+          price: p.price, 
+          image_url: p.image_url, 
+          category_path: p.category_path || p.department_name || "Specials",
+          was_price: p.was_price,
+          save_amount: p.save_amount,
+          woolworths_product_id: p.store === 'woolworths' ? p.product_id : undefined, 
+          coles_product_id: p.store === 'coles' ? p.product_id : undefined,
+          size: p.size 
         }));
-        setSpecialsProducts(standardizedData as any); setSpecialsTotalPages(Math.ceil(totalCount / limit));
+
+        setSpecialsProducts(standardizedData as any); 
+        setSpecialsTotalPages(Math.ceil(totalCount / limit));
+        
         if (standardizedData.length > 0) addDynamicProducts(standardizedData);
-      } catch (err: any) { setError(err.message); setSpecialsProducts([]); } finally { setIsSpecialsLoading(false); }
+
+      } catch (err: any) { 
+          console.error("Fetch Specials Error:", err);
+          setError(err.message); 
+          setSpecialsProducts([]); 
+      } finally { 
+          setIsSpecialsLoading(false); 
+      }
     };
     fetchSpecials();
   }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage]); 

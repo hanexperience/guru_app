@@ -1,11 +1,10 @@
 // ImageUploadButton.tsx
 "use client";
 
-import React from 'react';
-// 🎨 CHANGE: Import Capacitor and the Camera plugin
+import React, { useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera'; // Renamed to avoid name conflict
-import { Camera } from 'lucide-react'; // Your icon
+import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Camera } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabaseClient';
@@ -20,90 +19,35 @@ interface ImageUploadButtonProps {
 }
 
 export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, setIsLoading, variant = 'card' }: ImageUploadButtonProps) {
-  
-  // 🎨 CHANGE: All the file input logic has been removed.
-  // We will now call the native plugin directly.
+  // Ref for the standard HTML file input (for Desktop/Web)
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleNativePhotoUpload = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-
-    // 1. Check if the plugin is available (good practice)
-    if (!Capacitor.isPluginAvailable('Camera')) {
-      toast.error('Camera not available on this device.');
-      return;
-    }
-    
-    // 2. Request permissions (this will use your Info.plist strings)
-    try {
-      // We request both, but the plugin is smart.
-      // If the user selects "Take Photo", it only needs camera.
-      // If they select "Choose", it only needs photos.
-      const permissions = await CapCamera.requestPermissions();
-      if (permissions.camera === 'denied' || permissions.photos === 'denied') {
-        toast.error('Permissions are required to add a photo.');
-        return;
-      }
-    } catch (error) {
-      console.error("Error requesting permissions", error);
-      toast.error('Error checking permissions.');
-      return;
-    }
-
-    // 3. Get the photo (this opens the native UI)
-    let image;
-    try {
-      image = await CapCamera.getPhoto({
-        quality: 90,
-        allowEditing: false, // You can set this to true if you want
-        resultType: CameraResultType.Uri, // Gets a file URI, best for performance
-        source: CameraSource.Prompt, // LETS THE USER CHOOSE "Take Photo" or "Choose from Library"
-      });
-    } catch (error: any) {
-      // This catches if the user cancels the photo selection
-      if (error.message && error.message.includes('User cancelled')) {
-        console.log('User cancelled photo selection.');
-        return; // Don't show an error
-      }
-      console.error('Error taking photo', error);
-      toast.error('Error getting photo.');
-      return;
-    }
-
-    if (!image || !image.webPath) {
-      toast.error('Could not get photo.');
-      return;
-    }
-
-    // 4. Start the upload process (same as your old logic, but with the new image)
+  // --- SHARED UPLOAD LOGIC ---
+  const uploadToSupabase = async (blob: Blob, fileExt: string = 'jpeg') => {
     setIsLoading(true);
     const toastId = toast.loading('Uploading image...');
 
     try {
-      // 5. Convert the image URI to a file (Blob)
-      const response = await fetch(image.webPath);
-      const blob = await response.blob();
-
-      const fileType = blob.type.split('/')[1] || 'jpeg';
-      const fileName = `meal_${mealId}_${Date.now()}.${fileType}`;
+      const fileName = `meal_${mealId}_${Date.now()}.${fileExt}`;
       const filePath = `meal_photos/${mealId}/${fileName}`;
 
-      // 6. Upload the file to Supabase (your existing logic)
-      const { data: uploadData, error: uploadError } = await supabase.storage
+      // 1. Upload
+      const { error: uploadError } = await supabase.storage
         .from('meal-images')
         .upload(filePath, blob, {
-          contentType: blob.type
+          contentType: blob.type,
+          upsert: true
         });
 
       if (uploadError) throw uploadError;
 
-      // 7. Get the public URL (your existing logic)
+      // 2. Get Public URL
       const { data: publicUrlData } = supabase.storage
         .from('meal-images')
         .getPublicUrl(filePath);
-        
-      const publicUrl = publicUrlData.publicUrl;
 
-      // 8. Success (your existing logic)
+      const publicUrl = `${publicUrlData.publicUrl}?t=${Date.now()}`; // Cache bust
+
       onUploadSuccess(publicUrl);
       toast.success('Image uploaded successfully!', { id: toastId });
 
@@ -115,7 +59,70 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
     }
   };
 
-  // --- Your styling logic remains the same ---
+  // --- PATH A: NATIVE MOBILE (Capacitor) ---
+  const handleNativePhotoUpload = async () => {
+    try {
+      // 1. Permissions (Native only)
+      const permissions = await CapCamera.requestPermissions();
+      if (permissions.camera === 'denied' || permissions.photos === 'denied') {
+        toast.error('Permissions are required to add a photo.');
+        return;
+      }
+
+      // 2. Get Photo
+      const image = await CapCamera.getPhoto({
+        quality: 90,
+        allowEditing: false,
+        resultType: CameraResultType.Uri,
+        source: CameraSource.Prompt,
+      });
+
+      if (!image.webPath) return;
+
+      // 3. Convert WebPath to Blob
+      const response = await fetch(image.webPath);
+      const blob = await response.blob();
+      const format = image.format;
+
+      // 4. Upload
+      await uploadToSupabase(blob, format);
+
+    } catch (error: any) {
+      // Ignore user cancellation
+      if (!error.message?.includes('User cancelled')) {
+        console.error('Native Camera Error:', error);
+        toast.error('Could not access camera.');
+      }
+    }
+  };
+
+  // --- PATH B: STANDARD WEB (Desktop) ---
+  const handleWebFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.files || event.target.files.length === 0) return;
+    
+    const file = event.target.files[0];
+    const fileExt = file.name.split('.').pop();
+    
+    await uploadToSupabase(file, fileExt);
+    
+    // Reset input so same file can be selected again if needed
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  // --- MAIN CLICK HANDLER ---
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    if (Capacitor.isNativePlatform()) {
+      // If iOS or Android App -> Use Native Plugin
+      handleNativePhotoUpload();
+    } else {
+      // If Browser/Desktop -> Click the hidden input
+      fileInputRef.current?.click();
+    }
+  };
+
+  // --- STYLES ---
   const buttonStyles = {
     card: {
       buttonClasses: 'p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-all shadow-md',
@@ -130,11 +137,18 @@ export default function ImageUploadButton({ mealId, onUploadSuccess, isLoading, 
 
   return (
     <motion.div>
-      {/* 🎨 CHANGE: The hidden file input is GONE */}
+      {/* Hidden Web Input */}
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleWebFileChange} 
+        accept="image/*" 
+        className="hidden" 
+        style={{ display: 'none' }}
+      />
 
       <motion.button
-        // 🎨 CHANGE: Click handler is now the new native function
-        onClick={handleNativePhotoUpload}
+        onClick={handleClick}
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.9 }}
         disabled={isLoading}

@@ -9,7 +9,7 @@ import {
   Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   ListChecks, Backpack, User, Crown,
   Users, Heart, BookOpen, ShoppingBasket,
-  Search, BarChart2, TrendingUp, CookingPot, ArrowRightLeft
+  Search, BarChart2, TrendingUp, CookingPot, ArrowRightLeft, Calendar, ChefHat, List
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -55,15 +55,21 @@ const MobileNavBar = ({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   
-  // 2. CHECK ENVIRONMENT VARIABLE (Lean Mode Flag)
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
 
-  // 3. DETERMINE ACTIVE SECTION
-  const isCookSection = isLeanMode ? false : checkIsCookSection(pathname);
-  const activeSection = isCookSection ? 'cook' : 'save';
+  // 1. DETERMINE ACTIVE SECTIONS
+  // UPDATED: Use startsWith to handle trailing slashes or potential sub-routes safely
+  const isDashboard = pathname === '/' || pathname.startsWith('/nutrition_dashboard'); 
+  const isRecipeSection = isLeanMode ? false : checkIsCookSection(pathname);
+  
+  // 2. DEFINE ITEM GROUPS
+  const dashboardItems = [
+    { href: "/nutrition_dashboard?view=plan", label: "Meal Plan", icon: Calendar, viewId: 'plan' },
+    { href: "/nutrition_dashboard?view=shopping", label: "Shopping", icon: List, viewId: 'shopping' },
+    { href: "/nutrition_dashboard?view=pantry", label: "Pantry", icon: ChefHat, viewId: 'pantry' },
+  ];
 
-  // 4. DEFINE NAV ITEMS
-  const cookItems = [
+  const recipeItems = [
     { href: "/cookbook", label: "Cookbooks", icon: BookOpen },
     { href: "/cookbook/community", label: "Discover", icon: Users },
     { href: "/cookbook/following", label: "Following", icon: Heart },
@@ -76,24 +82,34 @@ const MobileNavBar = ({
     { href: "/smart_groceries?view=compare", label: "Compare", icon: BarChart2 },
   ];
 
-  // 5. SELECT ITEMS BASED ON MODE
-  const currentItems = activeSection === 'cook' ? cookItems : saveItems;
+  // 3. SELECT ITEMS BASED ON ACTIVE SECTION
+  let currentItems;
+  let activeSectionColor = 'text-emerald-500';
+  let barBgColor = (theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(236, 253, 245)'); 
+
+  if (isDashboard) {
+    currentItems = dashboardItems;
+    activeSectionColor = 'text-orange-500';
+    barBgColor = (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)');
+  } else if (isRecipeSection) {
+    currentItems = recipeItems;
+    activeSectionColor = 'text-orange-500';
+    barBgColor = (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)');
+  } else {
+    currentItems = saveItems;
+  }
   
-  // 6. DEFINE SWITCH BUTTON
-  const switchButton = isCookSection 
-    ? { href: "/smart_groceries", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" }
-    : { href: "/cookbook", label: "Cook", icon: CookingPot, colorClass: "text-orange-500" };
-
-  // 7. DYNAMIC STYLING
-  const barBgColor = activeSection === 'cook' 
-    ? (theme === 'dark' ? 'rgb(31, 41, 55)' : 'rgba(250, 245, 239, 1)') 
-    : (theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(236, 253, 245)'); 
-
-  const activeColor = activeSection === 'cook' ? 'text-orange-500' : 'text-emerald-500';
+  // 4. CONFIGURE SWITCH BUTTON
+  // Logic: If we are in "Cook" (Dashboard or Recipes), switch to "Save".
+  const isCookContext = isDashboard || isRecipeSection;
+  
+  const switchButton = isCookContext
+    ? { href: "/smart_groceries?view=browse", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" } // Added ?view=browse for consistency
+    : { href: "/nutrition_dashboard", label: "Cook", icon: ChefHat, colorClass: "text-orange-500" };
 
   const handleNavigation = (href: string) => {
       startTransition(() => {
-          router.push(href, { scroll: false });
+          router.push(href);
       });
   };
 
@@ -110,26 +126,21 @@ const MobileNavBar = ({
               {currentItems.map((item) => {
                 let isActive = false;
                 
-                // 8. ROBUST HIGHLIGHTING
-                if (activeSection === 'cook') {
-                    if (item.href === '/cookbook/community') {
-                         isActive = pathname.startsWith('/cookbook/community');
-                    } else if (item.href === '/cookbook/following') {
-                         isActive = pathname.startsWith('/cookbook/following');
-                    } else {
-                         isActive = pathname.startsWith('/cookbook') && 
-                                   !pathname.startsWith('/cookbook/community') && 
-                                   !pathname.startsWith('/cookbook/following');
-                    }
+                if (isDashboard) {
+                   // Dashboard highlighting logic
+                   const currentView = searchParams.get('view') || 'plan';
+                   const targetView = (item as any).viewId;
+                   isActive = currentView === targetView;
+                } else if (isRecipeSection) {
+                   // Recipe highlighting logic
+                   if (item.href === '/cookbook/community') isActive = pathname.startsWith('/cookbook/community');
+                   else if (item.href === '/cookbook/following') isActive = pathname.startsWith('/cookbook/following');
+                   else isActive = pathname.startsWith('/cookbook') && !pathname.includes('community') && !pathname.includes('following');
                 } else {
-                    // Save Section Logic
-                    const currentView = searchParams.get('view');
-                    const targetView = item.href.includes('view=') ? item.href.split('view=')[1] : null;
-                    if (currentView && targetView) {
-                        isActive = currentView === targetView;
-                    } else {
-                        isActive = item.label === "For You" && pathname === "/smart_groceries" && !currentView;
-                    }
+                   // Save highlighting logic
+                   const currentView = searchParams.get('view');
+                   const targetView = item.href.includes('view=') ? item.href.split('view=')[1] : null;
+                   isActive = (currentView === targetView) || (item.label === "For You" && !currentView);
                 }
 
                 return (
@@ -138,7 +149,7 @@ const MobileNavBar = ({
                     onClick={() => handleNavigation(item.href)}
                     disabled={isPending}
                     className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
-                      isActive ? activeColor : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
+                      isActive ? activeSectionColor : (theme === 'dark' ? 'text-gray-400' : 'text-gray-600')
                     } ${isPending ? 'opacity-70' : ''}`}
                   >
                     <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
@@ -149,7 +160,6 @@ const MobileNavBar = ({
             </div>
         </div>
         
-        {/* 9. CONDITIONALLY RENDER SWITCH BUTTON */}
         {!isLeanMode && (
           <>
             <div className="w-px bg-gray-300 dark:bg-gray-600 my-3"></div>

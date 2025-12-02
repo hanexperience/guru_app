@@ -3,6 +3,7 @@
 "use client";
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import PantryManager from '../components/PantryManager';
 import EnhancedMealCard from './EnhancedMealCard';
 import {
@@ -17,7 +18,7 @@ import ShopProductCard from '../components/ShopProductCard';
 import Image from 'next/image';
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
-import CookingModal from '../components/CookingModal';
+import CookingModal from '../components/CookingModalPlan';
 import { useCredits } from '@/contexts/CreditsContext';
 import CreditsDisplay from '../components/CreditsDisplay';
 import { supabase } from '@/lib/supabaseClient';
@@ -835,6 +836,10 @@ const MemoizedShoppingListTab = React.memo(ShoppingListTab);
 // =================================================================
 export default function PantryAndMealPlanner(props: Props) {  
   const [activeTab, setActiveTab] = useState('Meal Plan');
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  
   const [isClient, setIsClient] = useState(false);
   const [shoppingList, setShoppingList] = useState<ShopProduct[]>([]);
   const [preferredStore, setPreferredStore] = useState<'woolworths' | 'coles'>('woolworths');
@@ -865,7 +870,30 @@ const getStripe = async () => {
     return await loadStripe(STRIPE_PUBLISHABLE_KEY);
   };
 
-
+useEffect(() => {
+    const viewParam = searchParams.get('view');
+    
+    if (viewParam === 'plan') {
+      setActiveTab('Meal Plan');
+    } else if (viewParam === 'shopping') {
+      setActiveTab('Meal Ingredients');
+    } else if (viewParam === 'pantry') {
+      setActiveTab('Pantry Manager');
+    } else {
+      // Default state if no param (optional: set param to default)
+      setActiveTab('Meal Plan');
+    }
+  }, [searchParams]);
+  
+const handleTabChange = (newTab: string) => {
+    setActiveTab(newTab);
+    let viewParam = 'plan';
+    if (newTab === 'Meal Ingredients') viewParam = 'shopping';
+    if (newTab === 'Pantry Manager') viewParam = 'pantry';
+    
+    // Update URL without full reload
+    router.replace(`${pathname}?view=${viewParam}`, { scroll: false });
+  };  
 const handleUpgradeNowClick = async () => {
     setIsShowingCheckoutLoader(true);
     setShowUpgradePopup(false);
@@ -1110,26 +1138,8 @@ if (neededItemNames.length === 0) {
 
 const MobileLayout = () => (
   <div className="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
-    <div className="p-2 bg-white/50 backdrop-blur-sm sticky top-0 z-10 shadow-sm mt-4">              <div className="flex justify-around rounded-lg bg-gray-200/50 p-1">
-              {mobileTabs.map(tab => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                      <button
-                          key={tab.id}
-                          onClick={() => setActiveTab(tab.id)}
-                                id={tab.id === 'Meal Plan' ? 'tour-target-meal-plan' : tab.id === 'Meal Ingredients' ? 'tour-target-shopping' : tab.id === 'Pantry Manager' ? 'tour-target-pantry' : undefined}                              className={`w-full flex items-center justify-center gap-2 rounded-md p-2 text-sm font-medium transition-all ${
-                              isActive ? 'bg-white text-blue-600 shadow' : 'text-gray-500 hover:bg-white/50'
-                          }`}
-                      >
-                          <Icon size={16} strokeWidth={isActive ? 2.5 : 2} />
-                          <span>{tab.label}</span>
-                      </button>
-                  );
-              })}
-          </div>
-      </div>
-
+      
+      {/* 1. CREDITS DISPLAY (Kept this) */}
       {isCreditsLoading ? (
           <div className="text-center text-xs text-gray-400 p-2">Checking credits...</div>
       ) : (
@@ -1145,7 +1155,9 @@ const MobileLayout = () => (
           )
       )}
 
+      {/* 2. MAIN CONTENT (Tabs are controlled by URL now) */}
       <div className="pt-4">
+          {/* Meal Plan View */}
           <div style={{ display: activeTab === 'Meal Plan' ? 'block' : 'none' }}>
               <MemoizedMealPlanTab 
                 isMobileApp={true}
@@ -1168,21 +1180,34 @@ const MobileLayout = () => (
                 preferredStore={preferredStore}
               />               
           </div>
+
+          {/* Shopping List View */}
           <div style={{ display: activeTab === 'Meal Ingredients' ? 'block' : 'none' }}>
-              <div className="p-4"><MemoizedShoppingListTab shoppingList={shoppingList} isLoading={isFindingProducts} onShowHistory={props.onShowHistory} /></div>
+              <div className="p-4">
+                <MemoizedShoppingListTab 
+                    shoppingList={shoppingList} 
+                    isLoading={isFindingProducts} 
+                    onShowHistory={props.onShowHistory} 
+                />
+              </div>
           </div>
+
+          {/* Pantry Manager View */}
           <div style={{ display: activeTab === 'Pantry Manager' ? 'block' : 'none' }}>
-              <div className="p-4"><PantryManager isActive={activeTab === 'Pantry Manager'} /></div>
+              <div className="p-4">
+                <PantryManager isActive={activeTab === 'Pantry Manager'} />
+              </div>
           </div>
       </div>
   </div>
-   );
+);
+
 
 const DesktopLayout = () => (
   <div className='bg-gray-50 text-gray-900 px-0 sm:px-4 py-6 max-w-7xl mx-auto'>
       <div className="flex gap-3 justify-center mb-8">
           {desktopTabs.map(tab => (
-              <motion.button key={tab} onClick={() => setActiveTab(tab)} 
+              <motion.button key={tab} onClick={() => handleTabChange(tab)}
               id={tab === 'Meal Plan' ? 'tour-target-meal-plan' : tab === 'Meal Ingredients' ? 'tour-target-shopping' : tab === 'Pantry Manager' ? 'tour-target-pantry' : undefined}
               className={`px-6 py-2 rounded-xl transition-all flex items-center gap-2 ${activeTab === tab ? 'bg-gradient-to-r from-green-400 to-teal-400 text-white shadow' : 'bg-white text-gray-700 border border-gray-200 hover:shadow-sm'}`}>
                   {tab === 'Pantry Manager' ? <ShoppingBag size={16} /> : 

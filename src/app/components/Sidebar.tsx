@@ -10,15 +10,15 @@ import {
   X,
   ChevronRight,
   ChevronLeft,
-  BookOpenText,
   Crown,
-  Users,
-  Heart,
-  BookOpen,
   Search,
   Sparkles,
   Scale,
-  BadgePercent
+  BadgePercent,
+  // NEW ICONS
+  Calendar,
+  List,
+  ChefHat
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
@@ -53,18 +53,21 @@ export const creatorNavItem = {
   description: 'Manage recipes & earnings'
 };
 
+// --- UPDATED NAV ITEMS (Only Cook & Save) ---
 export const navItems = [
-  { 
-    icon: <BookOpen size={24} />, 
-    label: 'Cook', 
-    href: '/cookbook', 
-    description: 'Your personal recipes',
+  // 1. COOK SECTION (Nutrition Dashboard)
+  {
+    icon: <ChefHat size={24} />,
+    label: 'Cook',
+    href: '/nutrition_dashboard',
+    description: 'Meal planning & Pantry',
     children: [
-      { icon: <BookOpenText size={18} />, label: 'Cookbook', href: '/cookbook' },
-      { icon: <Users size={18} />, label: 'Discover', href: '/cookbook/community' },
-      { icon: <Heart size={18} />, label: 'Following', href: '/cookbook/following' },
+      { icon: <Calendar size={18} />, label: 'Meal Plan', href: '/nutrition_dashboard?view=plan' },
+      { icon: <List size={18} />, label: 'Shopping List', href: '/nutrition_dashboard?view=shopping' },
+      { icon: <ChefHat size={18} />, label: 'Pantry Manager', href: '/nutrition_dashboard?view=pantry' },
     ]
   },
+  // 2. SAVE SECTION (Smart Groceries)
   { 
     icon: <ShoppingCart size={24} />, 
     label: 'Save', 
@@ -183,17 +186,15 @@ export default function Sidebar({
   };
 
   const isFeatureLocked = (href: string) => {
-    if (href === '/dashboard') return false; 
-    // const [baseHref] = href.split('?');
+    if (href === '/nutrition_dashboard') return false; 
     const isSubscribed = (subscriptionStatus === 'active') || (subscriptionStatus === 'trialing' && (daysLeft || 0) > 0);
     return !onboardingComplete || !isSubscribed;
   };
 
   // 2. FILTER NAV ITEMS BASED ON LEAN MODE
-  // If Lean Mode is active: Filter out 'Cook' and do NOT add 'Creator Hub'
-  const visibleNavItems = isLeanMode 
-    ? navItems.filter(item => item.label !== 'Cook')
-    : navItems;
+  // We removed the 'Recipe' section from navItems, so we don't need to filter 'Cook' out anymore.
+  // Unless you want to hide the NEW cook dashboard in lean mode, you can just use navItems directly.
+  const visibleNavItems = navItems;
 
   const allNavItems = (isCreator && !isLeanMode) 
     ? [...visibleNavItems, creatorNavItem] 
@@ -320,11 +321,8 @@ export default function Sidebar({
 
           <nav className="space-y-2">
             {allNavItems.map((item) => {
-                // 3. FIX MENU EXPANSION BUG
-                // Split the href to ignore query params when checking active state
                 const [itemPath] = item.href.split('?');
                 
-                // Check if the current path starts with the base path (e.g. /smart_groceries)
                 const isParentActive = pathname === itemPath || (itemPath !== '/' && pathname.startsWith(itemPath));
 
                 return (
