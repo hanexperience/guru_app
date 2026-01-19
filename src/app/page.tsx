@@ -1,558 +1,477 @@
 "use client";
-
-import React, { useRef, useState, useEffect } from "react";
-import { useRouter, usePathname } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient';
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useRouter, usePathname } from "next/navigation";
 import {
-    motion,
-    useScroll,
-    useTransform,
-} from "framer-motion";
-import {
-    Zap,
-    ArrowRight,
-    CheckCircle2,
-    TrendingUp,
-    History,
-    Heart,
-    Sparkles,
-    Facebook,
-    Instagram,
-    ShoppingCart, // Changed ChefHat to ShoppingCart
-    Search, 
-    BarChart2,
-    ArrowRightLeft
+  Award, ShoppingBasket, CookingPot, Zap, ArrowRight, LayoutDashboard
 } from "lucide-react";
-import Link from "next/link";
-import AnimatedLogo from "../components/AnimatedLogo";
-import { usePlatformDetection } from "../hooks/usePlatformDetection"; 
+import Sidebar, { navItems, creatorNavItem } from "./components/Sidebar";
+import NavBar from "./components/Header";
+import PriceAlerts, { type PriceAlert } from "./components/PriceAlerts";
+import { useCart } from "@/contexts/CartContext";
+import StatsSection from "./components/dashboard/StatsSection";
+import type { GroceryItem } from "@/components/types";
+import SocialPromo from "./components/SocialPromo";
+import useSupabaseSession from "@/lib/useSupabaseSession";
+import { supabase } from "@/lib/supabaseClient";
+import WrapUpCard from "./components/WrapUpCard";
+import moment from "moment";
+import { useIsMobileApp } from "@/hooks/useIsMobileApp";
+import GuidedTour, { type TourStep } from "./components/GuidedTour";
+import MyCookbookCard from "./components/MyCookbookCard";
+import { toast } from "react-hot-toast";
+import { useUserData } from "@/contexts/UserDataContext";
+import { API_URL } from '@/lib/config';
+import { loadStripe } from "@stripe/stripe-js";
+import CustomLoader from './components/CustomLoader'; 
+import { purchasePremium } from "@/services/iapService";
+import { useIAP } from "@/contexts/IAPContext";
+import { Browser } from '@capacitor/browser';
+import SubscriptionInactive from "./components/SubscriptionInactive";
+import Link from 'next/link'; 
 
-// --- Core Authentication and Routing Component ---
-export default function Home() {
-    const router = useRouter();
-    const pathname = usePathname();
-    const [loading, setLoading] = useState(true);
+const dashboardTourSteps: TourStep[] = [
+   { emoji: "👋", title: "Welcome to Your Dashboard!", description: "This is a place where we summarise everything, give us a follow on socials!" },
+];
 
-    useEffect(() => {
-        const checkUserAndRedirect = async () => {
-            // 1. Check Session
-            const { data: { session } } = await supabase.auth.getSession();
-            
-            if (session && pathname !== '/auth/complete-profile') {
-                // DIRECT REDIRECT: Focus purely on Smart Groceries
-                router.replace('/smart_groceries');
-            } else {
-                // No session, show Landing Page
-                setLoading(false);
+export default function Dashboard() {
+  const router = useRouter();
+  const isMobileApp = useIsMobileApp();
+  const { session, userId, loading: sessionLoading } = useSupabaseSession();
+  const { isIAPReady, isUserIdentified } = useIAP();
+  const {
+    isLoading: isUserDataLoading,
+    userNickname,
+    onboardingComplete: initialOnboardingComplete,
+    subscriptionStatus,
+    trialEndsAt,
+    theme,
+    toggleTheme
+  } = useUserData();
+
+  // --- GUEST LOGIC ---
+  const isGuest = !sessionLoading && !userId;
+
+  // --- REDIRECT LOGIC ---
+  useEffect(() => {
+    // Wait for auth check to finish
+    if (sessionLoading || isUserDataLoading) return;
+
+    // 1. If GUEST -> Instant Redirect to The Product (Smart Groceries)
+    if (isGuest) {
+      router.replace('/smart_groceries?view=browse');
+      return;
+    }
+
+    // 2. If REGISTERED USER but hasn't finished onboarding -> Redirect to Onboarding
+    if (userId && !initialOnboardingComplete) {
+      router.replace('/grocery-onboarding');
+      return;
+    }
+    
+    // 3. Otherwise -> Stay here (Load Dashboard)
+  }, [sessionLoading, isUserDataLoading, userId, isGuest, initialOnboardingComplete, router]);
+
+
+  const [isSetupLoading, setIsSetupLoading] = useState(true);
+  const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete);
+  const [totalGroceryItems, setTotalGroceryItems] = useState(0);
+  const [totalInvoices, setTotalInvoices] = useState(0);
+  const [extensionInstalled, setExtensionInstalled] = useState(false);
+  const [rewardPoints, setRewardPoints] = useState(null);
+  const [loadingPoints, setLoadingPoints] = useState(true);
+  const trialActivatedRef = useRef(false);
+  const pathname = usePathname();
+  const [experiences, setExperiences] = useState([]);
+  const [showGuidedTour, setShowGuidedTour] = useState(false);
+  const [hasSeenTour, setHasSeenTour] = useState(false);
+  const [userLocation, setUserLocation] = useState(null);
+  const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
+  const [pageTitle, setPageTitle] = useState('Dashboard');
+  const [isCreator, setIsCreator] = useState(false);
+  const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); 
+  const setupCompleted = onboardingComplete;
+  const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
+  const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
+
+  const loadDashboardData = useCallback(async () => {
+    if (!userId || isGuest) return; // Skip for guests (they are redirecting anyway)
+    setIsSetupLoading(true);
+    try {
+      const [userDataRes, invoicesRes, rewardsRes, groceryCountRes, experiencesRes] = await Promise.all([
+        supabase.from("users").select("has_seen_tour, location, onboarding_complete, skipped_post_onboarding").eq("user_id", userId).single(),
+        supabase.rpc('get_invoices_with_details', { p_user_id: userId }),
+        supabase.from("rewards").select("*").eq("user_id", userId),
+        supabase.from("grocery_items").select("id", { count: "exact", head: true }).eq("user_id", userId),
+        supabase.from('experiences').select('*')
+      ]);
+
+      if (userDataRes.data) {
+        setHasSeenTour(userDataRes.data.has_seen_tour || false);
+        setUserLocation(userDataRes.data.location);
+        setOnboardingComplete(userDataRes.data.onboarding_complete || false);
+        setPostOnboardingSkipped(userDataRes.data.skipped_post_onboarding || false);
+      }
+      if (invoicesRes.data) { setTotalInvoices(invoicesRes.data.length); }
+      if (rewardsRes.data) { setRewardPoints(rewardsRes.data.reduce((sum, r) => sum + r.points, 0)); }
+      if (groceryCountRes.count !== null) { setTotalGroceryItems(groceryCountRes.count); }
+      if (experiencesRes.data) { setExperiences(experiencesRes.data); }
+
+    } catch (err) {
+      console.error("Failed to load dashboard data:", err);
+    } finally {
+      setLoadingPoints(false);
+      setIsSetupLoading(false);
+    }
+  }, [userId, isGuest]);
+
+
+  const handleSetupSkipped = async () => {
+    if (!userId) return;
+    const toastId = "skipping-toast";
+    toast.loading("Saving your preference...", { id: toastId });
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ skipped_post_onboarding: true })
+        .eq('user_id', userId);
+      if (error) throw error;
+      
+      toast.success("Preference saved!", { id: toastId, duration: 2000 });
+      
+      await loadDashboardData();
+    } catch (error: any) {
+      toast.error(`Error: ${error.message}`, { id: toastId });
+      console.error("Error skipping setup:", error);
+    }
+  };
+
+
+  useEffect(() => {
+    if (sessionLoading) return;
+    
+    // Stop loading if guest (redirect happens separately)
+    if (isGuest) {
+        setIsSetupLoading(false);
+        return;
+    }
+
+    if (!userId) {
+      setIsSetupLoading(true);
+      return;
+    }
+    loadDashboardData();
+  }, [userId, sessionLoading, loadDashboardData, isGuest]);
+
+ 
+
+  useEffect(() => {
+    if (setupCompleted && !hasSeenTour && !isSetupLoading && !isGuest) {
+        setShowGuidedTour(true);
+    }
+  }, [setupCompleted, hasSeenTour, isSetupLoading, isGuest]);
+
+  const handleTourComplete = useCallback(async () => {
+    setShowGuidedTour(false);
+    setHasSeenTour(true);
+    if (!userId) return;
+    try {
+      await supabase.from('users').update({ has_seen_tour: true }).eq('user_id', userId);
+    } catch (error) {
+      console.error('An error occurred while saving the tour completion status:', error);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (isSetupLoading || !userId || !session?.user?.email || isGuest) return;
+    
+    const hasEverHadSubscription = subscriptionStatus !== null && subscriptionStatus !== undefined;
+
+    if (setupCompleted && !hasEverHadSubscription && !trialActivatedRef.current) {
+        trialActivatedRef.current = true;
+        const activateTrial = async () => {
+            try {
+                const { data: { session: currentSession } } = await supabase.auth.getSession();
+                if (!currentSession) throw new Error("User session not found.");
+                await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/activate-free-trial`, {
+                    method: "POST",
+                    headers: { 'Authorization': `Bearer ${currentSession.access_token}` },
+                });
+            } catch (error) {
+                console.error("Error activating free trial:", error);
             }
         };
-
-        checkUserAndRedirect();
-    }, [router, pathname]);
-
-    if (loading) {
-        return (
-            <div className="flex flex-col items-center justify-center h-screen bg-orange-50 text-slate-800">
-                <div className="w-32 h-32">
-                    <AnimatedLogo />
-                </div>
-            </div>
-        );
+        activateTrial();
     }
+  }, [isSetupLoading, userId, session, setupCompleted, subscriptionStatus, isGuest]);
 
-    return <MarketingPageContent />;
-}
-
-const MarketingPageContent = () => {
-    const [showNav, setShowNav] = useState(false);
-    const platform = usePlatformDetection(); 
-
-    useEffect(() => {
-        const handleScroll = () => { setShowNav(window.scrollY > 100); };
-        window.addEventListener("scroll", handleScroll);
-        return () => window.removeEventListener("scroll", handleScroll);
-    }, []);
-
-    return (
-        <div className="min-h-screen bg-slate-50 text-gray-900 font-sans overflow-x-hidden relative selection:bg-orange-200 selection:text-orange-900">
-            <Header isVisible={showNav} platform={platform} />
-            <HeroSection platform={platform} />
-            
-            {/* Repurposed Creator Section to Comparison Section */}
-            <ComparisonShowcaseSection /> 
-
-            <SmartToolsSection />
-            <PricingSection platform={platform} />
-            <CTASection platform={platform} />
-        </div>
-    );
-};
-
-// --- Components ---
-
-const Header = ({ isVisible, platform }: { isVisible: boolean, platform: any }) => {
-    const handleScroll = (e: any, targetId: string) => {
-        e.preventDefault();
-        const targetElement = document.getElementById(targetId);
-        if (targetElement) {
-            const headerHeight = 80;
-            const offsetTop = targetElement.getBoundingClientRect().top + window.scrollY - headerHeight;
-            window.scrollTo({ top: offsetTop, behavior: 'smooth' });
-        }
+  useEffect(() => {
+    const checkCreatorStatus = async () => {
+      if (userId) {
+        const { data } = await supabase
+          .from('creators')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .single();
+        setIsCreator(data?.is_verified || false);
+      }
     };
+    checkCreatorStatus();
+  }, [userId]);
 
-    return (
-        <motion.header
-            className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md border-b border-orange-100/50 shadow-sm"
-            initial={{ y: -100, opacity: 0 }}
-            animate={isVisible ? { y: 0, opacity: 1 } : { y: -100, opacity: 0 }}
-            transition={{ duration: 0.4, ease: "easeOut" }}
-        >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex justify-between items-center h-20"> 
-                    <div className="flex items-center gap-2 cursor-pointer" onClick={(e) => handleScroll(e, 'home')}>
-                        <div className="w-10 h-10"><AnimatedLogo /></div>
-                        <span className="font-black text-xl tracking-tight text-slate-900">Covered</span>
-                    </div>
-                    
-                    <div className={`gap-8 text-slate-600 font-semibold text-sm ${platform.isNativeApp ? 'hidden' : 'hidden md:flex'}`}>
-                        {/* Removed Creators/Editions links, kept relevant ones */}
-                        <a href="#comparison" onClick={(e) => handleScroll(e, 'comparison')} className="hover:text-orange-500 transition-colors">Compare</a>
-                        <a href="#tools" onClick={(e) => handleScroll(e, 'tools')} className="hover:text-orange-500 transition-colors">Tools</a>
-                        <a href="#pricing" onClick={(e) => handleScroll(e, 'pricing')} className="hover:text-orange-500 transition-colors">Pricing</a>
-                    </div>
+  useEffect(() => {
+    const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
+    const currentPage = allNavItems.find(item => pathname.startsWith(item.href));
+    setPageTitle(currentPage ? currentPage.label : 'Dashboard');
+  }, [pathname, isCreator]);
 
-                    <div className="flex items-center gap-6">
-                        {/* Social Links */}
-                        <div className="flex items-center gap-4 text-slate-500">
-                           <a href="https://www.facebook.com/people/Enjoy-Covered/61577642515594/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="hover:text-orange-500 transition-colors transform hover:scale-110">
-                               <Facebook className="w-5 h-5" />
-                           </a>
-                           <a href="https://www.instagram.com/enjoycovered/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="hover:text-orange-500 transition-colors transform hover:scale-110">
-                               <Instagram className="w-5 h-5" />
-                           </a>
-                        </div>
+  useEffect(() => {
+    if (isMobileApp) {
+      setExtensionInstalled(true);
+      return;
+    }
+    function handleExtensionMessage(e) {
+      if (e.source === window && e.data?.action === "extensionLoaded") {
+        setExtensionInstalled(true);
+      }
+    }
+    window.addEventListener("message", handleExtensionMessage);
+    window.postMessage({ action: "pingExtension" }, "*");
+    return () => window.removeEventListener("message", handleExtensionMessage);
+  }, [isMobileApp]);
 
-                        {platform.isDesktop && (
-                             <a href="https://enjoycovered.com/auth/signup">
-                                <motion.button 
-                                    className="px-5 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-red-500 rounded-full shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50" 
-                                    whileHover={{ scale: 1.05 }} 
-                                    whileTap={{ scale: 0.95 }}
-                                >
-                                    Start Saving
-                                </motion.button>
-                            </a>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </motion.header>
-    );
-};
+  const getStripe = async () => {
+    const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    if (!STRIPE_PUBLISHABLE_KEY) {
+      throw new Error("Stripe public key is not set.");
+    }
+    return await loadStripe(STRIPE_PUBLISHABLE_KEY);
+  };
 
-const GreenButton = ({ href, children, icon: Icon, rightIcon: RightIcon, className = "" }: any) => {
-    const MotionButton = (
-        <motion.button
-            className="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-black text-slate-900 bg-[#2bff88] rounded-2xl shadow-xl shadow-emerald-500/20 hover:shadow-emerald-500/40 w-full transition-all border-2 border-[#2bff88] hover:bg-[#1eff80]"
-            whileHover={{ scale: 1.02, y: -2 }}
-            whileTap={{ scale: 0.98 }}
-        >
-            <span className="relative flex items-center justify-center gap-3">
-                {Icon && <Icon className="w-5 h-5" />}
-                {children}
-                {RightIcon && <RightIcon className="w-5 h-5" />}
-            </span>
-        </motion.button>
-    );
+  const handleSubscribe = () => {
+    window.dispatchEvent(new Event('openUpgradePopup'));
+  };
 
-    if (href) {
-        return <a href={href} className={`w-full max-w-sm sm:w-auto ${className}`}>{MotionButton}</a>;
+ 
+  const handleManageSubscription = async () => {
+    if (!userId) {
+      toast.error("You must be logged in.");
+      return;
     }
 
-    return <div className={`w-full max-w-sm sm:w-auto ${className}`}>{MotionButton}</div>;
-};
-
-// --- Helper Component for Mobile Web ---
-
-const AppStoreButtons = ({ platform }: { platform: any }) => (
-    <div className="w-full flex flex-col items-center justify-center gap-4 mt-8 max-w-sm">
-        
-        {platform.isOnAndroidDevice && (
-            <GreenButton 
-                href="https://play.google.com/store/apps/details?id=com.covered.app&hl=en"
-                icon={() => <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 2v20l18-10L3 2z"/></svg>}
-            >
-                Get it on Google Play
-            </GreenButton>
-        )}
-
-        {platform.isOnIOSDevice && (
-             <GreenButton 
-                href="https://apps.apple.com/us/app/enjoy-covered/id6754002136"
-                icon={() => <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.01 18.23c-.76 0-1.5-.2-2.19-.61-.68-.42-1.22-.98-1.59-1.66-.37-.69-.56-1.46-.56-2.31 0-.84.2-1.6.59-2.28.39-.68.93-1.22 1.6-1.61.69-.39 1.45-.59 2.28-.59.2 0 .4.01.6.04.18.02.36.05.52.1.17.05.32.11.47.19.14.08.28.17.42.28.12.1.24.21.36.33-.14.11-.28.23-.42.36-.14.11-.28.23-.42.36-.14.13-.28.27-.42.42-.14.15-.28.3-.42.45-.14.15-.27.3-.4.43-.15.15-.28.29-.4.42-.13.13-.24.26-.35.39-.11.13-.2.26-.29.39-.09.13-.17.26-.23.38-.07.13-.12.26-.16.39-.04.13-.07.26-.09.39-.02.13-.03.26-.03.39 0 .15.02.3.05.45.03.15.08.3.14.45.06.15.14.3.23.44.09.14.2.28.32.41.12.13.26.25.42.36.16.11.33.21.52.29.19.08.39.15.61.19.22.04.45.07.69.07.76 0 1.5-.2 2.19-.61.68-.42 1.22-.98 1.59-1.66.37-.69.56-1.46.56-2.31 0-.04 0-.09-.01-.13-.01-.04-.01-.09-.02-.13-.01-.04-.02-.09-.04-.13-.02-.04-.04-.09-.06-.13-.18-1.2-.56-2.22-1.14-3.08-.58-.86-1.32-1.52-2.2-1.99-.44-.23-.9-.4-1.38-.51-.48-.11-.98-.16-1.48-.16-.92 0-1.78.16-2.58.48-.8.32-1.49.79-2.07 1.41-.58.62-1.03 1.36-1.33 2.21-.3.85-.45 1.77-.45 2.76 0 1.13.25 2.16.74 3.08.49.92 1.16 1.7 2 2.33.84.63 1.8 1.1 2.86 1.4.29.08.58.15.88.19.3.04.6.06.9.06.26 0 .52-.02.78-.05.26-.03.51-.08.75-.14.24-.06.48-.14.7.22.23-.08.44.18-.65.29-.21-.11-.4-.24.58-.38-.18-.14-.35-.29-.5-.45-.15-.16-.28-.33-.4-.51-.12-.18-.22-.37.31-.57-.09-.2-.16-.4-.21-.61-.05-.21-.08-.42-.08-.63 0-.32.05-.62.14-.91.09-.29.23-.56.4-.81.17-.25.38-.47.61-.67.23-.2.48-.38.75-.52.27-.14.56-.25.86-.33.3-.08.6-.14.92-.17.32-.03.63-.05.95-.05.78 0 1.5.19 2.16.56.66.37 1.2.9 1.62 1.57.42.67.63 1.45.63 2.34 0 .8-.19 1.54-.56 2.22-.37.68-.9 1.23-1.58 1.64-.68.41-1.44.61-2.28.61zM14.9 4.31c.02.09.04.18.04.28 0 .46-.16.88-.47 1.25-.31.37-.7.56-1.15.56-.09 0-.18-.01-.28-.04-.42-.11-.77-.32-1.05-.64-.28-.32-.42-.7-.42-1.15 0-.44.16-.84.48-1.21.32-.37.7-.56 1.15-.56.09 0 .18.01.28.04.1.02.19.05.28.09.1.04.18.08.26.14.08.06.15.12.21.19.06.07.11.14.16.22z"/></svg>}
-            >
-                Download on the App Store
-            </GreenButton>
-        )}
-        
-        <div className="flex gap-2 mt-2 w-full">
-             <Link href="/auth/login" className="w-1/2">
-                 <motion.button className="w-full py-3 rounded-xl bg-white/20 backdrop-blur-md border border-white/40 text-white font-bold text-sm" whileTap={{scale:0.95}}>Login</motion.button>
-             </Link>
-             <Link href="/auth/signup" className="w-1/2">
-                 <motion.button className="w-full py-3 rounded-xl bg-white text-orange-600 font-bold text-sm" whileTap={{scale:0.95}}>Sign Up</motion.button>
-             </Link>
-        </div>
-    </div>
-);
-
-
-// --- Hero Section ---
-
-const HeroSection = ({ platform }: { platform: any }) => {
-    const heroRef = useRef(null);
-    const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-    const textY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
+    const toastId = toast.loading("Checking subscription...");
     
-    const parallaxStyle = !platform.isNativeApp ? { y: textY } : {};
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('subscription_provider')
+      .eq('user_id', userId)
+      .single();
 
-    return (
-        <motion.section ref={heroRef} id="home" className="relative h-[85vh] min-h-[800px] overflow-hidden rounded-b-[3rem] shadow-2xl">
-            <div
-                className="absolute inset-0 z-0"
-                style={{ background: "linear-gradient(180deg, #ff332b 0%, #f1b341 100%)" }}
-            ></div>
-            
-            <div className="absolute top-20 left-20 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-            <div className="absolute bottom-40 right-10 w-96 h-96 bg-yellow-300/20 rounded-full blur-3xl"></div>
-
-            <motion.div 
-                className="relative z-20 h-full flex flex-col items-center justify-center text-center px-4 pb-20" 
-                style={parallaxStyle}
-            >
-                <motion.div
-                    className="w-40 h-40 mb-10 flex items-center justify-center"
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.8, type: "spring" }}
-                >
-                    <AnimatedLogo className="w-full h-full" />
-                </motion.div>
-
-                <div className="flex flex-col items-center max-w-4xl mx-auto">
-                    {/* Small "New" Badge */}
-                    <motion.a 
-                        href="#tools"
-                        initial={{ opacity: 0, y: -20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 1, duration: 0.5 }}
-                        className="mb-6 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/10 backdrop-blur-md border border-white/20 text-white text-sm font-bold hover:bg-black/20 transition-colors cursor-pointer group"
-                    >
-                        <Sparkles className="w-4 h-4 text-yellow-300" />
-                        <span>Now with Price History Tracking</span>
-                    </motion.a>
-
-                    <motion.h1 
-                        className="text-6xl md:text-8xl font-black tracking-tighter leading-[0.9] text-white mb-6 drop-shadow-sm"
-                        initial={{ opacity: 0, y: 30 }} 
-                        animate={{ opacity: 1, y: 0 }} 
-                        transition={{ duration: 0.8 }}
-                    >
-                        Stop Overpaying.<br/>
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-orange-100">Shop Smarter.</span>
-                    </motion.h1>
-                    
-                    <motion.p 
-                        className="max-w-xl text-lg md:text-2xl font-medium text-orange-50 mb-12 leading-relaxed"
-                        initial={{ opacity: 0, y: 30 }} 
-                        animate={{ opacity: 1, y: 0 }} 
-                        transition={{ duration: 0.8, delay: 0.2 }}
-                    >
-                         Compare Coles vs Woolworths instantly. Track price history, avoid fake sales, and automate your shopping list.
-                    </motion.p>
-
-                    <motion.div 
-                        initial={{ opacity: 0, y: 30 }} 
-                        animate={{ opacity: 1, y: 0 }} 
-                        transition={{ duration: 0.8, delay: 0.4 }}
-                        className="w-full flex flex-col items-center gap-4"
-                    >
-                        {platform.isNativeApp ? (
-                            <div className="w-full flex flex-col items-center justify-center gap-4 mt-4 max-w-sm">
-                                <Link href="/auth/login" className="w-full">
-                                    <GreenButton>Log In</GreenButton>
-                                </Link>
-                                <Link href="/auth/signup" className="w-full">
-                                    <GreenButton>Sign Up</GreenButton>
-                                </Link>
-                            </div>
-                        ) : !platform.isDesktop ? (
-                            <AppStoreButtons platform={platform} />
-                        ) : (
-                            <div className="flex flex-col sm:flex-row items-center gap-4">
-                                <GreenButton 
-                                    href="https://enjoycovered.com/auth/signup"
-                                    icon={Zap}
-                                    rightIcon={ArrowRight}
-                                >
-                                    Start Saving Free
-                                </GreenButton>
-                                <Link href="/auth/login" className="text-white font-bold hover:underline mt-4 sm:mt-0 sm:ml-4">
-                                    Already a member?
-                                </Link>
-                            </div>
-                        )}
-                    </motion.div>
-                    
-                </div>
-            </motion.div>
-        </motion.section>
-    );
-};
-
-// --- Repurposed Section: Comparison Showcase ---
-
-const ComparisonShowcaseSection = () => {
-    return (
-        <section id="comparison" className="relative z-10 py-24 overflow-hidden">
-            <div className="max-w-7xl mx-auto px-6">
-                <div className="grid md:grid-cols-2 gap-16 items-center">
-                    
-                    <motion.div 
-                        initial={{ opacity: 0, x: -50 }} 
-                        whileInView={{ opacity: 1, x: 0 }} 
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.8 }}
-                    >
-                        <div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-100 text-orange-700 rounded-full font-bold text-sm mb-6">
-                            <ShoppingCart className="w-4 h-4" /> SMART SHOPPING
-                        </div>
-                        <h2 className="text-5xl md:text-6xl font-black tracking-tighter text-slate-900 mb-6 leading-none">
-                            The Supermarket<br/>
-                            <span className="text-orange-500">Duopoly, Tamed.</span>
-                        </h2>
-                        <p className="text-xl text-slate-600 mb-8 leading-relaxed">
-                            Don't toggle between apps. We check the prices of your entire list across Woolworths and Coles instantly, so you know exactly where to shop.
-                        </p>
-                        
-                        <ul className="space-y-4 mb-8">
-                            {[
-                                "Real-time price comparison.",
-                                "Spot 'fake' specials with Price History.",
-                                "One-tap cart transfer to Woolworths & Coles."
-                            ].map((item, i) => (
-                                <li key={i} className="flex items-center gap-3 text-lg font-medium text-slate-700">
-                                    <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-600">
-                                        <CheckCircle2 className="w-5 h-5" />
-                                    </div>
-                                    {item}
-                                </li>
-                            ))}
-                        </ul>
-                    </motion.div>
-
-                    <div className="relative">
-                         <div className="absolute inset-0 bg-gradient-to-tr from-orange-400/20 to-purple-500/20 blur-3xl rounded-full"></div>
-                         <div className="relative grid grid-cols-2 gap-4">
-                            {/* Repurposed Card 1: Woolworths Item */}
-                            <motion.div 
-                                className="bg-white p-4 rounded-2xl shadow-xl border border-slate-100"
-                                initial={{ y: 40, opacity: 0 }}
-                                whileInView={{ y: 0, opacity: 1 }}
-                                transition={{ delay: 0.2 }}
-                            >
-                                <div className="h-32 bg-slate-100 rounded-xl mb-3 overflow-hidden relative flex items-center justify-center">
-                                    {/* Placeholder for Product Image */}
-                                    <ShoppingCart className="w-12 h-12 text-slate-300" />
-                                </div>
-                                <div className="flex items-center gap-2 mb-2">
-                                    <div className="w-6 h-6 rounded-full bg-green-600 flex items-center justify-center text-white text-[10px] font-bold">W</div>
-                                    <span className="text-xs font-bold text-slate-500">Woolworths</span>
-                                </div>
-                                <p className="font-bold text-slate-800 leading-tight mb-1">Avocados (Bag)</p>
-                                <p className="text-lg font-black text-green-600">$4.50</p>
-                            </motion.div>
-
-                            {/* Repurposed Card 2: Coles Item */}
-                            <motion.div 
-                                className="bg-white p-4 rounded-2xl shadow-xl border border-slate-100 mt-12"
-                                initial={{ y: 40, opacity: 0 }}
-                                whileInView={{ y: 0, opacity: 1 }}
-                                transition={{ delay: 0.4 }}
-                            >
-                                <div className="h-32 bg-slate-100 rounded-xl mb-3 overflow-hidden relative flex items-center justify-center">
-                                     {/* Placeholder for Product Image */}
-                                     <ShoppingCart className="w-12 h-12 text-slate-300" />
-                                </div>
-                                <div className="flex items-center gap-2 mb-2">
-                                    <div className="w-6 h-6 rounded-full bg-red-600 flex items-center justify-center text-white text-[10px] font-bold">C</div>
-                                    <span className="text-xs font-bold text-slate-500">Coles</span>
-                                </div>
-                                <p className="font-bold text-slate-800 leading-tight mb-1">Avocados (Bag)</p>
-                                <div className="flex items-center gap-2">
-                                    <p className="text-lg font-black text-red-500">$6.90</p>
-                                    <span className="text-xs font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">High</span>
-                                </div>
-                            </motion.div>
-                         </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    );
-};
-
-
-// --- Smart Tools Section ---
-
-const ToolCard = ({ icon: Icon, title, desc, color }: any) => (
-    <motion.div 
-        className="bg-white p-8 rounded-3xl shadow-lg border border-slate-100 hover:shadow-xl transition-shadow"
-        whileHover={{ y: -5 }}
-    >
-        <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center mb-6`}>
-            <Icon className="w-7 h-7 text-white" />
-        </div>
-        <h3 className="text-2xl font-bold text-slate-900 mb-3">{title}</h3>
-        <p className="text-slate-600 leading-relaxed font-medium">{desc}</p>
-    </motion.div>
-);
-
-const SmartToolsSection = () => {
-    return (
-        <section id="tools" className="py-24 bg-slate-50">
-            <div className="max-w-7xl mx-auto px-6">
-                <div className="text-center max-w-3xl mx-auto mb-16">
-                    <h2 className="text-4xl md:text-6xl font-black tracking-tighter text-slate-900 mb-6">
-                        Shopping tools that <br/>
-                        <span className="text-[#00b871]">pay for themselves.</span>
-                    </h2>
-                    <p className="text-xl text-slate-600">
-                        We don't just manage lists. We actively help you reduce your grocery bill every single week.
-                    </p>
-                </div>
-
-                <div className="grid md:grid-cols-3 gap-8">
-                    <ToolCard 
-                        icon={ArrowRightLeft} 
-                        color="bg-blue-500"
-                        title="Instant Comparison" 
-                        desc="See the price at Coles vs Woolworths instantly. We highlight the cheapest option for your entire basket."
-                    />
-                    <ToolCard 
-                        icon={Sparkles} 
-                        color="bg-purple-500"
-                        title="Smart Predictions" 
-                        desc="We provide custom recommendations based on your past shops, so you never forget the essentials."
-                    />
-                    <ToolCard 
-                        icon={History} 
-                        color="bg-orange-500"
-                        title="Price History" 
-                        desc="We keep track of actual prices so you know if it's actually a 'down down' moment or just marketing."
-                    />
-                </div>
-            </div>
-        </section>
-    );
-};
-
-// --- Pricing Section ---
-
-const PricingSection = ({ platform }: { platform: any }) => {
-    let displayPrice = "$2.99"; 
-    if (platform.isNativeApp) {
-        if (platform.isIOS) displayPrice = "$3.99";
-        else if (platform.isAndroid) displayPrice = "$3.99";
+    if (userError || !userData) {
+      toast.error("Could not find your subscription data. Please try again.", { id: toastId });
+      return;
     }
 
+    const provider = userData.subscription_provider; 
+
+    if (provider === 'apple') {
+      toast.success("Opening App Store subscription settings...", { id: toastId });
+      await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
+      
+      } else if (provider === 'stripe') {
+      toast.loading("Opening billing portal...", { id: toastId });
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error("User not authenticated.");
+
+        const returnUrl = `https://enjoycovered.com/dashboard`;
+
+        const response = await fetch(`${API_URL}/create-customer-portal-session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+          body: JSON.stringify({ return_url: returnUrl }),
+        });
+        const data = await response.json();
+        if (response.ok && data.url) {
+          toast.dismiss(toastId);
+          if (isMobileApp) {
+            await Browser.open({ url: data.url });
+          } else {
+            window.location.href = data.url;
+          }
+        } else {
+          throw new Error(data.error || 'Failed to open the billing page.');
+        }
+      } catch (error: any) {
+        toast.error(error.message, { id: toastId });
+      }
+    } else {
+      toast.error("No active subscription found to manage.", { id: toastId });
+    }
+  };
+
+
+  const handleAlertsLoaded = useCallback((alerts) => {
+      const newProducts = alerts.map(alert => {
+        const priceNum = parseFloat(alert.price);
+        return {
+            id: alert.id,
+            item_name: alert.product_name,
+            price: priceNum,
+            vendor: alert.vendor,
+            image_url: alert.image_url,
+            woolworths_product_id: alert.vendor === 'woolworths' ? alert.product_id : undefined,
+            coles_product_id: alert.vendor === 'coles' ? alert.product_id : undefined,
+            prices: {
+                woolworths: alert.vendor === 'woolworths' ? [{ price: priceNum, source: 'woolworths' }] : [],
+                coles: alert.vendor === 'coles' ? [{ price: priceNum, source: 'coles' }] : [],
+            },
+            category: 'Specials',
+        };
+    });
+    if (newProducts.length > 0) addDynamicProducts(newProducts);
+  }, [addDynamicProducts]);
+
+  const isTrialActive = () => {
+    if (subscriptionStatus === 'trialing' && trialEndsAt) {
+      return moment(trialEndsAt).isAfter(moment());
+    }
+    return false;
+  };
+  const isSubscriptionActive = subscriptionStatus === 'active' || isTrialActive();
+
+
+  // --- Render Loading / Redirecting State ---
+  // If user is a Guest, we show a loading screen while the useEffect above redirects them.
+  if (sessionLoading || isSetupLoading || isUserDataLoading || isGuest) {
     return (
-        <section id="pricing" className={`relative px-6 ${platform.isNativeApp ? 'py-16' : 'py-24'}`}>
-             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[80%] bg-gradient-to-b from-orange-100/50 to-transparent rounded-full blur-3xl -z-10"></div>
-
-            <div className="max-w-4xl mx-auto text-center">
-                <motion.div 
-                    className="bg-white/80 backdrop-blur-xl rounded-[2.5rem] p-8 md:p-16 border border-white shadow-2xl relative overflow-hidden"
-                    initial={{ opacity: 0, y: 50 }} 
-                    whileInView={{ opacity: 1, y: 0 }} 
-                    transition={{ duration: 0.8 }} 
-                    viewport={{ once: true }}
-                >
-                    <div className="absolute top-0 right-0 bg-[#2bff88] text-slate-900 font-bold px-6 py-2 rounded-bl-2xl">
-                        3 Day Free Trial
-                    </div>
-
-                    <h2 className="text-3xl md:text-5xl font-black tracking-tighter mb-4 text-slate-900">
-                        Unlock Savings
-                    </h2>
-                    <p className="text-lg text-slate-500 font-medium mb-8">Save significantly more than you spend.</p>
-                    
-                    <div className="flex items-baseline justify-center gap-2 mb-10">
-                        <span className="text-6xl md:text-7xl font-black text-slate-900 tracking-tighter">{displayPrice}</span>
-                        <span className="text-xl text-slate-500 font-bold">/month</span>
-                    </div>
-
-                    <div className="grid md:grid-cols-2 gap-6 text-left max-w-lg mx-auto mb-10">
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Unlimited Price History</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Real-time Comparison</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Smart Shopping Lists</span></div>
-                        <div className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" /><span className="font-medium text-slate-700">Direct-to-Cart Integration</span></div>
-                    </div>
-
-                    <a href="https://enjoycovered.com/auth/signup">
-                        <motion.button 
-                            className="w-full md:w-auto bg-slate-900 text-white px-12 py-4 text-lg font-bold rounded-2xl shadow-xl shadow-slate-900/20 hover:shadow-slate-900/40" 
-                            whileHover={{ scale: 1.02 }} 
-                            whileTap={{ scale: 0.98 }}
-                        >
-                            Start Free Trial
-                        </motion.button>
-                    </a>
-                    <p className="mt-4 text-sm text-slate-400">Cancel anytime. No lock-in contracts.</p>
-                </motion.div>
-            </div>
-        </section>
+      <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
+        <div className="flex flex-col items-center">
+            <CustomLoader className="mr-3" size={48} speed="fast" />
+            {isGuest && <p className="mt-4 text-gray-500 font-medium">Taking you to the store...</p>}
+        </div>
+      </div>
     );
-};
+  }
 
 
-const CTASection = ({ platform }: { platform: any }) => {
-    return (
-        <section
-            id="cta"
-            className={`relative px-6 text-center overflow-hidden ${platform.isNativeApp ? 'py-16' : 'py-32'}`}
+  return (
+  <>
+    <GuidedTour
+      steps={dashboardTourSteps}
+      isOpen={showGuidedTour}
+      onClose={handleTourComplete}
+      onComplete={handleTourComplete}
+    />
+    <AnimatePresence>
+      {isRedirectingToCheckout && (
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex flex-col items-center justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
         >
-            <div className="absolute inset-0 bg-gradient-to-br from-[#ff332b] to-[#f1b341] z-0"></div>
-            <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-20 z-0"></div>
+          <CustomLoader size={64} />
+          <p className="mt-4 text-white font-semibold text-lg">
+            Connecting to secure payment...
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    <div className={`min-h-screen ${theme === "dark" ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
+      <NavBar
+        theme={theme}
+        toggleTheme={toggleTheme}
+        subscriptionStatus={subscriptionStatus}
+        trialEndsAt={trialEndsAt}
+        title={pageTitle} 
+      />
+      <div className="flex h-screen">
 
-            <div className="relative z-10 max-w-4xl mx-auto flex flex-col items-center">
-                <motion.h2 
-                    className="text-5xl md:text-7xl font-black tracking-tighter mb-8 text-white" 
-                    initial={{ opacity: 0, scale: 0.9 }} 
-                    whileInView={{ opacity: 1, scale: 1 }} 
-                    viewport={{ once: true }}
-                >
-                    Start Saving Today.
-                </motion.h2>
-                <motion.p className="text-xl text-white/90 font-medium mb-10 max-w-2xl">
-                    Join thousands of Aussies beating inflation and shopping smarter every single week.
-                </motion.p>
-                
-                <a href="https://enjoycovered.com/auth/login">
-                    <motion.button 
-                        className="bg-white text-orange-600 px-12 py-5 text-xl font-black rounded-full shadow-2xl shadow-orange-900/20 hover:bg-orange-50 transition-colors" 
-                        whileHover={{ scale: 1.05 }} 
-                        whileTap={{ scale: 0.95 }} 
-                    >
-                       Get Covered Now
-                    </motion.button>
-                </a>
-                
-                <motion.div className="mt-16 text-white/60" initial={{ opacity: 0 }} whileInView={{ opacity: 1 }}>
-                    <Link href="/privacy" className="text-sm hover:text-white transition-colors">Privacy Policy</Link>
-                </motion.div>
+        {!isLeanMode && (
+           <div className="hidden lg:block"> 
+              <Sidebar
+                theme={theme}
+                userName={userNickname}
+                onboardingComplete={onboardingComplete}
+                stats={{
+                  totalItems: allProductsForCart.length,
+                  totalPrice: 0,
+                  predictedSavings: 0,
+                  currentSessionSavings: 0, 
+                  totalLifetimeSavings: 0
+                }}
+                subscriptionStatus={subscriptionStatus}
+                trialEndsAt={trialEndsAt}
+              />
             </div>
-        </section>
-    );
-};
+         )}  
+        <main className="flex-1 overflow-y-auto main-content-padding">
+          <AnimatePresence mode="wait">
+            {!isSubscriptionActive ? (
+              <motion.div
+                key="inactive"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="max-w-4xl mx-auto p-4 sm:p-6 h-full"
+              >
+                <SubscriptionInactive
+                  handleSubscribe={handleSubscribe}
+                  handleManageSubscription={handleManageSubscription}
+                  theme={theme}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="dashboard"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="max-w-5xl mx-auto p-4 sm:p-6"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
+                  <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: "#2bff88" }}>
+                    Welcome back, {userNickname || "Explorer"}!
+                  </h1>
+                  <div className={`flex items-center justify-end sm:justify-start gap-2 px-3 py-1 rounded-md ${theme === 'dark' ? 'bg-gray-800' : 'bg-gray-200'}`}>
+                      <Zap size={16} className={`hidden md:block ${theme === 'dark' ? 'text-purple-400' : 'text-purple-600'}`} />
+                      <span className={`text-sm font-medium ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>
+                        {isTrialActive() ? `Trial ends ${moment(trialEndsAt).format("MMM D")}` : "Premium"}
+                      </span>
+                      <motion.button
+                        onClick={handleManageSubscription}
+                        className="text-xs bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-2 py-1 rounded shadow"
+                      >
+                        Manage
+                      </motion.button>
+                  </div>
+                </div>
+                <div id="stats-section">
+                  <StatsSection totalInvoices={totalInvoices} totalGroceryItems={totalGroceryItems} />
+                </div>
+                <div className="my-8">
+                  <PriceAlerts
+                    theme={theme}
+                    onAlertsLoaded={handleAlertsLoaded}
+                    selectedItems={selectedItems}
+                    onQuantityChange={handleQuantityChange}
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-8 items-start">
+                  <div className="flex flex-col gap-6">
+                    <WrapUpCard />
+                  </div>
+                  <div>
+                    <SocialPromo userId={userId} followLinkTwitter="https://twitter.com/wideawakebeets" shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" followLinkInstagram="https://www.instagram.com/enjoycovered/" followPointsTwitter={50} followPointsInstagram={75} sharePointsFacebook={60} sharePointsTwitterShare={70} />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
+    </div>
+  </>
+);
+}
