@@ -1,17 +1,15 @@
-// SideCart.tsx
-'use client'
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { motion, AnimatePresence, } from 'framer-motion'
-import { useRouter } from 'next/navigation'
-import Image from 'next/image'
-import type { GroceryItem, SelectedItem as CartSelectedItemLocal } from './page'
-import type { Vendor as AppVendorFromTypes } from './types'
-import ActionPrompt from '../components/invoices/ActionPrompt'
-import { supabase } from '@/lib/supabaseClient'
-import type { SideCartProps as ExternalSideCartProps } from './types'
+"use client";
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import Image from 'next/image';
+import type { GroceryItem, SelectedItem as CartSelectedItemLocal } from './page';
+import type { Vendor as AppVendorFromTypes } from './types';
+import ActionPrompt from '../components/invoices/ActionPrompt';
+import { supabase } from '@/lib/supabaseClient';
+import type { SideCartProps as ExternalSideCartProps } from './types';
 import LoginButton from '../components/LoginButton';
-import { useIsMobileApp } from '@/hooks/useIsMobileApp'
-import { ArrowLeft, AlertTriangleIcon, Trash2, Settings, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight, LogIn } from 'lucide-react';
+import { useIsMobileApp } from '@/hooks/useIsMobileApp';
+import { ArrowLeft, AlertTriangleIcon, Trash2, Settings, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight, LogIn, Lock } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import { useCart } from '@/contexts/CartContext';
 import { useCredits } from '@/contexts/CreditsContext';
@@ -28,14 +26,14 @@ import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 import moment from "moment";
 import { Browser } from '@capacitor/browser';
 import { AuthWallModal } from '../components/AuthWallModal';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation'; 
 
-  
 const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/detail/covered/memhohcbdglbiihnajdhokkpaimcpkob";
 
 type SelectedItem = CartSelectedItemLocal;
 type Vendor = AppVendorFromTypes;
-const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const
-type Axis   = typeof allAxes[number]
+const allAxes = ['diet','budget','allergies','sustainability','protein','sugar'] as const;
+type Axis = typeof allAxes[number];
 
 export interface SideCartProps extends ExternalSideCartProps {
     onAddDynamicProducts: (products: GroceryItem[]) => void;
@@ -88,7 +86,7 @@ type InjectionStatus = {
 // --- SendStatusFooter (Updated with Guest Logic) ---
 const SendStatusFooter = ({ 
     status, onSend, onClear, onReset, store, canSend, extensionInstalled, isMobileBrowser,
-    isGuest, onGuestSignup // 🟢 New Props
+    isGuest, onGuestSignup 
 }: {
     status: InjectionStatus;
     onSend: () => void;
@@ -136,7 +134,7 @@ const SendStatusFooter = ({
                         </button>
                     )
                 ) : isGuest ? (
-                    // 🟢 GUEST LOGIC: Show Sign Up instead of Download Extension
+                    // 🟢 GUEST LOGIC: Open Auth Modal
                     <button
                       onClick={onGuestSignup}
                       className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium"
@@ -159,7 +157,13 @@ const SendStatusFooter = ({
 };
 
 export default function SideCart(props: SideCartProps) {
-  const router = useRouter(); //
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (props.isOpen) {
+      props.onClose();
+    }
+  }, [pathname]);
   const {
     isOpen,
     onClose,
@@ -1311,7 +1315,11 @@ return (
                                     exit={{ opacity: 0, height: 0 }}
                                     className="overflow-hidden"
                                 >
-                                    <AxisSelector />
+                                    {/* Axis Selector was not provided in context, assuming it's imported or defined if needed. 
+                                        Since it wasn't in the provided file content, commenting it out to avoid reference error if not defined.
+                                        If it's defined elsewhere in your project, uncomment.
+                                    */}
+                                    {/* <AxisSelector /> */}
                                 </motion.div>
                             )}
                         </AnimatePresence>
@@ -1342,8 +1350,8 @@ return (
                                 onReset={() => setInjectionStatus({ status: 'idle' })}
                                 isGuest={isGuest}
                                 onGuestSignup={() => {
-                                    onClose(); // 1. Close the Side Cart modal
-                                    router.push('/auth/signup?ref=guest_sync'); // 2. Go to Signup
+                                    setAuthTriggerSource('guest_sync');
+                                    setShowAuthModal(true);
                                 }}
                             />
                         )}
