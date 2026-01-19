@@ -9,7 +9,8 @@ import {
   Home, Sun, Moon, LogOut, ShoppingCart, Zap,
   ListChecks, Backpack, User, Crown,
   Users, Heart, BookOpen, ShoppingBasket,
-  Search, BarChart2, TrendingUp, CookingPot, ArrowRightLeft, Calendar, ChefHat, List
+  Search, BarChart2, TrendingUp, CookingPot, ArrowRightLeft, Calendar, ChefHat, List,
+  LogIn // --- 🟢 ADDED: LogIn Icon
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import moment from "moment";
@@ -32,7 +33,7 @@ interface NavBarProps {
   title: string;
 }
 
-// 1. HELPER FUNCTION (Restored)
+// 1. HELPER FUNCTION
 const checkIsCookSection = (path: string) => {
   return path.startsWith('/cookbook') || 
          path.startsWith('/user') || 
@@ -58,7 +59,6 @@ const MobileNavBar = ({
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
 
   // 1. DETERMINE ACTIVE SECTIONS
-  // UPDATED: Use startsWith to handle trailing slashes or potential sub-routes safely
   const isDashboard = pathname === '/' || pathname.startsWith('/nutrition_dashboard'); 
   const isRecipeSection = isLeanMode ? false : checkIsCookSection(pathname);
   
@@ -99,12 +99,10 @@ const MobileNavBar = ({
     currentItems = saveItems;
   }
   
-  // 4. CONFIGURE SWITCH BUTTON
-  // Logic: If we are in "Cook" (Dashboard or Recipes), switch to "Save".
   const isCookContext = isDashboard || isRecipeSection;
   
   const switchButton = isCookContext
-    ? { href: "/smart_groceries?view=browse", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" } // Added ?view=browse for consistency
+    ? { href: "/smart_groceries?view=browse", label: "Save", icon: ShoppingBasket, colorClass: "text-emerald-500" } 
     : { href: "/nutrition_dashboard", label: "Cook", icon: ChefHat, colorClass: "text-orange-500" };
 
   const handleNavigation = (href: string) => {
@@ -127,17 +125,14 @@ const MobileNavBar = ({
                 let isActive = false;
                 
                 if (isDashboard) {
-                   // Dashboard highlighting logic
                    const currentView = searchParams.get('view') || 'plan';
                    const targetView = (item as any).viewId;
                    isActive = currentView === targetView;
                 } else if (isRecipeSection) {
-                   // Recipe highlighting logic
                    if (item.href === '/cookbook/community') isActive = pathname.startsWith('/cookbook/community');
                    else if (item.href === '/cookbook/following') isActive = pathname.startsWith('/cookbook/following');
                    else isActive = pathname.startsWith('/cookbook') && !pathname.includes('community') && !pathname.includes('following');
                 } else {
-                   // Save highlighting logic
                    const currentView = searchParams.get('view');
                    const targetView = item.href.includes('view=') ? item.href.split('view=')[1] : null;
                    isActive = (currentView === targetView) || (item.label === "For You" && !currentView);
@@ -195,7 +190,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const { isIOS, isAndroid } = usePlatformDetection();
   const isMobileApp = isIOS || isAndroid; 
   
-  // Optimized: Memoize cart count
   const cartCount = useMemo(() => Object.values(selectedItems).reduce((sum, i) => sum + i.quantity, 0), [selectedItems]);
   
   const [cartBounce, setCartBounce] = React.useState(false);
@@ -208,14 +202,14 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false);
   const [showFeedbackPopup, setShowFeedbackPopup] = useState(false);
   const { isIAPReady, isUserIdentified } = useIAP();
+  
+  // --- 🟢 ADDED: Guest State ---
+  const [isGuest, setIsGuest] = useState(false);
 
-  // 10. CHECK ENVIRONMENT VARIABLE (Lean Mode Flag)
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
   
-  // 11. DETERMINE SECTIONS
   const isCookSection = isLeanMode ? false : checkIsCookSection(pathname);
   
-  // --- NEW: CHECK IF SAVE SECTION IS ACTIVE ---
   const isSaveActive = pathname.startsWith('/smart_groceries');
 
   const isSubscribed = subscriptionStatus === 'active';
@@ -227,23 +221,30 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
   
   // --- DATA FETCHING & LISTENERS ---
   useEffect(() => {
-    const checkCreatorStatus = async () => {
+    const checkUserStatus = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: creatorData } = await supabase.from('creators').select('is_verified').eq('user_id', user.id).maybeSingle();
-        setIsCreator(creatorData?.is_verified || false);
-        
-        const { count } = await supabase.from('shopping_lists').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
-        if (count !== null) setListCount(count);
-      } else {
-        setIsCreator(false);
-        setListCount(0);
+      
+      // --- 🟢 CHECK GUEST ---
+      if (!user) {
+          setIsGuest(true);
+          setIsCreator(false);
+          setListCount(0);
+          return;
       }
+      setIsGuest(false);
+      // ---------------------
+
+      const { data: creatorData } = await supabase.from('creators').select('is_verified').eq('user_id', user.id).maybeSingle();
+      setIsCreator(creatorData?.is_verified || false);
+      
+      const { count } = await supabase.from('shopping_lists').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
+      if (count !== null) setListCount(count);
     };
-    checkCreatorStatus();
+    
+    checkUserStatus();
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') checkCreatorStatus();
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') checkUserStatus();
     });
     return () => { authListener.subscription.unsubscribe(); };
   }, []);
@@ -340,7 +341,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
     }
   };
 
-  // --- STATIC NAV FALLBACK ---
   const NavFallback = () => (
       <nav className="lg:hidden fixed bottom-0 w-full border-t z-40 safe-area-padding-bottom"
       style={{
@@ -431,7 +431,6 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                   <Home size={20} className="text-white drop-shadow-sm" />
               </motion.button>
               
-              {/* --- NEW SAVE BUTTON --- */}
               <motion.button 
                 whileHover={{ scale: 1.05 }} 
                 className={`p-2 rounded-full transition-colors ${isSaveActive ? 'bg-white/20 shadow-inner' : 'hover:bg-white/20'}`} 
@@ -447,34 +446,43 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                       <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-white/20" title="Toggle theme">
                           {theme === "dark" ? <Sun size={20} className="text-yellow-300 drop-shadow-sm" /> : <Moon size={20} className="text-white drop-shadow-sm" />}
                       </button>
-                      <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/profile")} title="Profile">
-                          <User size={20} className="text-white drop-shadow-sm" />
-                      </motion.button>
+                      
+                      {/* 🟢 HIDE PROFILE FOR GUESTS */}
+                      {!isGuest && (
+                        <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/profile")} title="Profile">
+                            <User size={20} className="text-white drop-shadow-sm" />
+                        </motion.button>
+                      )}
                   </>
               )}
-            {isMobileApp && (
+            
+            {/* 🟢 HIDE PROFILE FOR GUESTS ON MOBILE */}
+            {isMobileApp && !isGuest && (
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/profile")}>
                 <User size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
-            {isMobileApp && (
+            
+            {/* 🟢 HIDE JOURNEY FOR GUESTS ON MOBILE */}
+            {isMobileApp && !isGuest && (
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/journeypage")}>
                 <Backpack size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
             
-            {/* 12. CONDITIONALLY RENDER CREATOR HUB */}
-            {isMobileApp && isCreator && !isLeanMode && (
+            {isMobileApp && isCreator && !isLeanMode && !isGuest && (
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/creator")} title="Creator Hub">
                 <Crown size={20} className="text-yellow-300 drop-shadow-sm" />
               </motion.button>
             )}
             
-            {isMobileApp && (
+            {/* 🟢 HIDE LISTS FOR GUESTS ON MOBILE */}
+            {isMobileApp && !isGuest && (
               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={() => router.push("/shopping-lists")}>
                 <ListChecks size={20} className="text-white drop-shadow-sm" />
               </motion.button>
             )}
+
             <motion.button
               whileHover={{ scale: 1.05 }}
               onClick={toggleCart}
@@ -506,9 +514,24 @@ export default function NavBar({ theme, toggleTheme, subscriptionStatus, trialEn
                 </motion.span>
               )}
             </motion.button>
-            <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={handleSignOut} title="Sign Out">
-              <LogOut size={20} className="text-white drop-shadow-sm" />
-            </motion.button>
+            
+            {/* 🟢 GUEST LOGIC FOR LOGOUT/LOGIN */}
+            {isGuest ? (
+               <motion.button 
+                  whileHover={{ scale: 1.05 }} 
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-full transition-colors" 
+                  onClick={() => router.push("/auth/login")} 
+                  title="Sign In"
+               >
+                  <LogIn size={16} className="text-white drop-shadow-sm" />
+                  <span className="text-L font-bold text-white hidden sm:inline">Sign In/ Sign Up</span>
+               </motion.button>
+            ) : (
+               <motion.button whileHover={{ scale: 1.05 }} className="p-2 rounded-full hover:bg-white/20" onClick={handleSignOut} title="Sign Out">
+                  <LogOut size={20} className="text-white drop-shadow-sm" />
+               </motion.button>
+            )}
+
           </div>
         </div>
       </nav>

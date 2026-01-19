@@ -15,10 +15,10 @@ import {
   Sparkles,
   Scale,
   BadgePercent,
-  // NEW ICONS
   Calendar,
   List,
-  ChefHat
+  ChefHat,
+  UserCircle // Added for Guest Icon
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import moment from 'moment';
@@ -53,7 +53,6 @@ export const creatorNavItem = {
   description: 'Manage recipes & earnings'
 };
 
-// --- UPDATED NAV ITEMS (Only Cook & Save) ---
 export const navItems = [
   // 1. COOK SECTION (Nutrition Dashboard)
   {
@@ -128,6 +127,7 @@ export default function Sidebar({
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete || false);
   const [isCreator, setIsCreator] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [isGuest, setIsGuest] = useState(false); // --- 🟢 ADDED: Guest State
 
   // 1. CHECK LEAN MODE
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
@@ -135,7 +135,14 @@ export default function Sidebar({
   useEffect(() => {
     const fetchUserData = async () => {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
+        
+        // --- 🟢 ADDED: Guest Check ---
+        if (!session) {
+            setIsGuest(true);
+            return;
+        }
+        setIsGuest(false);
+        // -----------------------------
 
         const userId = session.user.id;
 
@@ -171,12 +178,19 @@ export default function Sidebar({
   }, [subscriptionStatus, trialEndsAt]);
 
   const getUserStatusText = () => {
+    // --- 🟢 ADDED: Guest Status ---
+    if (isGuest) {
+        return <span className="flex items-center text-gray-500 font-medium text-sm"><UserCircle size={14} className="mr-1" /> Guest Mode</span>;
+    }
+    // ------------------------------
+
     if (subscriptionStatus === 'active') {
       return <span className="flex items-center text-emerald-400 dark:text-emerald-300 font-medium text-sm"><Zap size={14} className="mr-1" /> Premium User</span>;
     } else if (subscriptionStatus === 'trialing' && daysLeft !== null) {
         return <span className={`flex items-center font-medium text-sm ${daysLeft > 0 ? 'text-yellow-400' : 'text-red-400'}`}><Clock size={14} className="mr-1" /> {daysLeft > 0 ? `Trial: ${daysLeft} day(s)` : 'Trial Ended'}</span>;
     } else {
-      return <span className="flex items-center text-blue-400 dark:text-blue-300 font-medium text-sm"><Zap size={14} className="mr-1" /> Trial User</span>;
+      // Note: "Trial User" here implies "Free Tier" or "Expired Trial"
+      return <span className="flex items-center text-blue-400 dark:text-blue-300 font-medium text-sm"><Zap size={14} className="mr-1" /> Free Plan</span>;
     }
   };
 
@@ -185,15 +199,24 @@ export default function Sidebar({
     if (onClose) onClose();
   };
 
+  // --- 🟢 UPDATED: Unlocking Logic ---
   const isFeatureLocked = (href: string) => {
-    if (href === '/nutrition_dashboard') return false; 
-    const isSubscribed = (subscriptionStatus === 'active') || (subscriptionStatus === 'trialing' && (daysLeft || 0) > 0);
-    return !onboardingComplete || !isSubscribed;
+    // 1. Allow Guests to access the main dashboards (Cook & Save)
+    if (isGuest) {
+        if (href.startsWith('/nutrition_dashboard') || href.startsWith('/smart_groceries')) {
+            return false; // Unlocked for guests
+        }
+        return true; // Lock everything else (like creator hub)
+    }
+
+    // 2. Allow Registered Users to access everything IF they completed onboarding
+    // We removed the subscription check here because the individual pages now handle 
+    // the "Freemium" gating (e.g., Auth Walls on features).
+    if (!onboardingComplete) return true;
+
+    return false;
   };
 
-  // 2. FILTER NAV ITEMS BASED ON LEAN MODE
-  // We removed the 'Recipe' section from navItems, so we don't need to filter 'Cook' out anymore.
-  // Unless you want to hide the NEW cook dashboard in lean mode, you can just use navItems directly.
   const visibleNavItems = navItems;
 
   const allNavItems = (isCreator && !isLeanMode) 
