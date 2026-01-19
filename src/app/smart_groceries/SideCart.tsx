@@ -1,7 +1,8 @@
 // SideCart.tsx
 'use client'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, } from 'framer-motion'
+import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import type { GroceryItem, SelectedItem as CartSelectedItemLocal } from './page'
 import type { Vendor as AppVendorFromTypes } from './types'
@@ -10,23 +11,21 @@ import { supabase } from '@/lib/supabaseClient'
 import type { SideCartProps as ExternalSideCartProps } from './types'
 import LoginButton from '../components/LoginButton';
 import { useIsMobileApp } from '@/hooks/useIsMobileApp'
-import { ArrowLeft, AlertTriangleIcon, Trash2, Settings, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight   } from 'lucide-react';
+import { ArrowLeft, AlertTriangleIcon, Trash2, Settings, CheckCircle, RefreshCw, ShoppingCart, Download, AlertTriangle, Replace, ExternalLink, ArrowRight, LogIn } from 'lucide-react';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 import { useCart } from '@/contexts/CartContext';
 import { useCredits } from '@/contexts/CreditsContext';
 import toast from 'react-hot-toast';
 import CreditsDisplay from '../components/CreditsDisplay';
 import { API_URL } from '@/lib/config';
-import { FailedItemsOverlay } from '../components/FailedItemsOverlay'; // Adjust path if needed
-import UpgradePopup from '../components/UpgradePopup'; // Import the popup
+import { FailedItemsOverlay } from '../components/FailedItemsOverlay'; 
+import UpgradePopup from '../components/UpgradePopup'; 
 import { loadStripe } from "@stripe/stripe-js";
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { purchasePremium, restorePurchases } from "@/services/iapService";
 import CustomLoader from '../components/CustomLoader'; 
 import { usePlatformDetection } from "@/hooks/usePlatformDetection";
-// --- ADDED: moment for trial check ---
 import moment from "moment";
-// --- ADDED: Browser for native checkout ---
 import { Browser } from '@capacitor/browser';
 import { AuthWallModal } from '../components/AuthWallModal';
 
@@ -45,7 +44,6 @@ export interface SideCartProps extends ExternalSideCartProps {
     onShowHistory: (id: number, name: string) => void;
 }
 
-// --- Types for the recommendation flow ---
 interface OriginalItemFromAnalysis {
   db_id: number;
   product_id: string;
@@ -80,62 +78,6 @@ interface AnalyzeResponse {
   recommendations: RecommendationFromAnalysis[];
 }
 
-// --- This is the OLD component, it is unused but kept as requested ---
-const FailedItemManager = ({ recommendation, onSwap, selectedItems }: {
-    recommendation: RecommendationFromAnalysis;
-    onSwap: (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => void;
-    selectedItems: Record<number, SelectedItem>;
-}) => {
-    const originalItem = recommendation.original_item;
-    const bestAlternative = recommendation.alternatives[0];
-    const originalQuantity = selectedItems[originalItem.db_id]?.quantity || 0;
-
-const handleSwap = () => {
-    const originalQuantity = recommendation.original_item.quantity;
-    const bestAlternative = recommendation.alternatives[0];
-
-    console.log('%c--- SWAP DEBUG: Inside handleSwap ---', 'color: orange; font-weight: bold;');
-    console.log('Value of bestAlternative:', bestAlternative);
-    console.log('Value of originalQuantity (from recommendation):', originalQuantity);
-
-    if (bestAlternative && originalQuantity > 0) {
-        console.log('Condition PASSED. Calling onSwap...');
-        onSwap(originalItem.db_id, bestAlternative.db_id, bestAlternative.price, originalQuantity);
-        toast.success(`${originalItem.name} swapped!`);
-    } else {
-        console.error('Swap condition FAILED.');
-        if (!bestAlternative) {
-            console.error("Reason: No 'bestAlternative' was found.");
-        }
-        if (originalQuantity <= 0) {
-             console.error("Reason: The original item's quantity is 0, even in the recommendation data.");
-        }
-        toast.error("Could not swap item.");
-    }
-};
-
-return (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 rounded-r-lg space-y-2">
-            <div>
-                <p className="font-semibold text-sm text-red-800 dark:text-red-200 line-through">{originalItem.name}</p>
-                <p className="text-xs text-red-600 dark:text-red-400">Unavailable in store</p>
-            </div>
-            <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                    <Replace size={16} className="text-green-600 dark:text-green-400 flex-shrink-0" />
-                    <p className="font-semibold text-sm text-green-800 dark:text-green-300">{bestAlternative.name} (${bestAlternative.price.toFixed(2)})</p>
-                </div>
-                <button 
-                    onClick={handleSwap}
-                      className="relative z-10 bg-green-500 hover:bg-green-600 text-white text-xs font-bold px-3 py-1 rounded-full transition-colors flex-shrink-0"
-                >
-                    Swap
-                </button>
-            </div>
-        </div>
-    );
-};
-
 type InjectionStatus = {
   status: 'idle' | 'sending' | 'complete' | 'partial';
   successCount?: number;
@@ -143,8 +85,11 @@ type InjectionStatus = {
   store?: 'woolworths' | 'coles';
 };
 
-// --- This is the SendStatusFooter component to be used ---
-const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, extensionInstalled, isMobileBrowser }: {
+// --- SendStatusFooter (Updated with Guest Logic) ---
+const SendStatusFooter = ({ 
+    status, onSend, onClear, onReset, store, canSend, extensionInstalled, isMobileBrowser,
+    isGuest, onGuestSignup // 🟢 New Props
+}: {
     status: InjectionStatus;
     onSend: () => void;
     onClear: () => void;
@@ -153,6 +98,8 @@ const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, ex
     canSend: boolean;
     extensionInstalled: boolean;
     isMobileBrowser: boolean;
+    isGuest: boolean;
+    onGuestSignup: () => void;
 }) => {
     const STORE_URLS = {
         woolworths: { name: 'Woolworths', cartUrl: 'https://www.woolworths.com.au/shop/cart' },
@@ -188,6 +135,15 @@ const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, ex
                           <span>Select a Store</span>
                         </button>
                     )
+                ) : isGuest ? (
+                    // 🟢 GUEST LOGIC: Show Sign Up instead of Download Extension
+                    <button
+                      onClick={onGuestSignup}
+                      className="flex items-center space-x-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium"
+                    >
+                      <LogIn size={16} />
+                      <span>Sign Up to Sync</span>
+                    </button>
                 ) : (
                     <button
                       onClick={() => window.open(CHROME_EXTENSION_URL, '_blank')}
@@ -203,6 +159,7 @@ const SendStatusFooter = ({ status, onSend, onClear, onReset, store, canSend, ex
 };
 
 export default function SideCart(props: SideCartProps) {
+  const router = useRouter(); //
   const {
     isOpen,
     onClose,
@@ -242,8 +199,6 @@ export default function SideCart(props: SideCartProps) {
     priceAnalysis,
   } = useCart(); 
     
-  console.log('[DEBUG 6] SideCart component received priceAnalysis state:', priceAnalysis);
-
   const [injectionStatus, setInjectionStatus] = useState<InjectionStatus>({ status: 'idle' });
   const { isNativeApp, isMobileBrowser } = useDeviceType();
   const [isAnalysisOptionsVisible, setIsAnalysisOptionsVisible] = useState(false);
@@ -253,11 +208,14 @@ export default function SideCart(props: SideCartProps) {
   const [isTrialEnded, setIsTrialEnded] = useState(false);
   const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
 
-  // --- ADDED: State for failed items ---
   const [failedItemRecommendations, setFailedItemRecommendations] = useState<RecommendationFromAnalysis[]>([]);
   const [isFindingReplacements, setIsFindingReplacements] = useState(false);
   const [isFailedItemsOverlayVisible, setIsFailedItemsOverlayVisible] = useState(false);
   const [searchingForReplacementIds, setSearchingForReplacementIds] = useState<Set<number>>(new Set());
+  
+  // 🟢 GUEST STATE
+  const [isGuest, setIsGuest] = useState(false);
+
   useEffect(() => {
     if (isTrialUser && trialEndsAt) {
       const trialEndDate = moment(trialEndsAt);
@@ -267,26 +225,21 @@ export default function SideCart(props: SideCartProps) {
     }
   }, [isTrialUser, trialEndsAt]);
 
+  // 🟢 CHECK GUEST ON MOUNT
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setIsGuest(!session);
+    });
+  }, []);
+
 
 const getItemData = useCallback((target_db_id: number): any => {
-    const componentName = 'SideCart';
-    console.log(`[${componentName} > getItemData] Looking for ID: ${target_db_id}`);
-
-    // 1. Check main grocery list
     const foundInGrocery = groceryItems?.find(item => item && typeof (item.db_id ?? item.id) === 'number' && (item.db_id ?? item.id) === target_db_id);
-    if (foundInGrocery) {
-        console.log(`[${componentName} > getItemData] Found ID ${target_db_id} in groceryItems:`, foundInGrocery);
-        return foundInGrocery;
-    }
+    if (foundInGrocery) return foundInGrocery;
 
-    // 2. Check items added dynamically
     const foundInDynamic = dynamicProducts?.find(item => item && typeof (item.db_id ?? item.id) === 'number' && (item.db_id ?? item.id) === target_db_id);
-    if (foundInDynamic) {
-        console.log(`[${componentName} > getItemData] Found ID ${target_db_id} in dynamicProducts:`, foundInDynamic);
-        return foundInDynamic;
-    }
+    if (foundInDynamic) return foundInDynamic;
     
-    // 3. Check analysis results (for swapped-in items)
     if (analysis) {
         for (const rec of analysis.recommendations) {
             if (rec.original_item.db_id === target_db_id) {
@@ -306,7 +259,6 @@ const getItemData = useCallback((target_db_id: number): any => {
         }
     }
     
-    // 4. Check failed item recommendations (for newly found alternatives)
     if (failedItemRecommendations) {
          for (const rec of failedItemRecommendations) {
             if (rec.original_item.db_id === target_db_id) {
@@ -326,9 +278,8 @@ const getItemData = useCallback((target_db_id: number): any => {
         }
     }
     
-    console.warn(`[${componentName} > getItemData] Item NOT FOUND for ID: ${target_db_id}`);
     return undefined;
-}, [groceryItems, analysis, dynamicProducts, failedItemRecommendations]); // <-- ADDED failedItemRecommendations
+}, [groceryItems, analysis, dynamicProducts, failedItemRecommendations]);
 
   const cartEntries = useMemo(() =>
     Object.entries(selectedItems)
@@ -377,7 +328,6 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
 
                   if (itemVendorCode && failedVendorCodes.has(itemVendorCode)) {
                       return {
-                          // --- ⭐️ USE itemData.id (which is the db_id) ---
                           id: itemData.id,
                           name: itemData.item_name,
                           woolworths_product_id: itemData.woolworths_product_id,
@@ -402,14 +352,10 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
               })
               .filter((item): item is NonNullable<typeof item> => item !== null);
 
-          // --- ⭐️ ADD THIS BLOCK ---
-          // Set the IDs of items we are actively searching for
           if (itemsForApi.length > 0) {
             const idsToSearch = new Set(itemsForApi.map(item => item.id));
             setSearchingForReplacementIds(idsToSearch);
           }
-          // --- ⭐️ END OF BLOCK ---
-
 
           if (itemsForApi.length === 0) {
               toast.error("Could not find failed items in the cart.");
@@ -417,8 +363,6 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
               return;
           }
           
-          console.log('%c[SideCart] Sending this payload to /find_alternatives:', 'color: blue; font-weight: bold;', { items: itemsForApi, storeFilter: vendorFilter });
-
           const res = await fetch(`${API_URL}/find_alternatives`, {
               method: 'POST',
               headers: { 
@@ -471,12 +415,11 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
           toast.error(error.message || "Could not fetch replacements.");
       } finally {
           setIsFindingReplacements(false);
-          setSearchingForReplacementIds(new Set()); // <-- ⭐️ CLEAR STATE HERE
+          setSearchingForReplacementIds(new Set()); 
       }
 }, [vendorFilter, onAddDynamicProducts, cartEntries, getItemData, unavailableProductIds, supabase]);
 
 
-  // --- ADDED: useEffect to listen to extension messages ---
   useEffect(() => {
     const handleExtensionMessages = (event: MessageEvent) => {
         const { action, ...data } = event.data;
@@ -484,23 +427,18 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
 
         if (action === 'reportFailedItems') {
             const failedItems = data.items || [];
-            console.log("[SideCart] Handling 'reportFailedItems' message with items:", failedItems);
             if (failedItems.length > 0) {
-                // Add failed IDs to the 'unavailable' list
                 failedItems.forEach(item => {
                     if(item.vendor_product_code) {
                         addUnavailableProductId(item.vendor_product_code);
                     }
                 });
-                // Find alternatives for the failed items
                 findAlternativesForItems(failedItems);
-                // Clear the *successful* items from the cart
                 clearSuccessfulItems(failedItems, groceryItems);
             }
         }
         
         if (action === 'injectionStatusUpdate') {
-            console.log("[SideCart] Handling 'injectionStatusUpdate' message:", data);
             setInjectionStatus({
                 status: data.status,
                 successCount: data.successCount,
@@ -508,7 +446,6 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
                 store: data.store,
             });
 
-            // If the send was 100% successful (not partial), clear the cart.
             if (data.status === 'complete') {
                 onClearAll();
             }
@@ -517,10 +454,9 @@ const findAlternativesForItems = useCallback(async (failedItems: any[]) => {
 
     window.addEventListener('message', handleExtensionMessages);
     return () => window.removeEventListener('message', handleExtensionMessages);
-  }, [addUnavailableProductId, findAlternativesForItems, clearSuccessfulItems, onClearAll, groceryItems]); // Added groceryItems
+  }, [addUnavailableProductId, findAlternativesForItems, clearSuccessfulItems, onClearAll, groceryItems]); 
   
 
-  // --- ADDED: handleSwapAndClear function ---
   const handleSwapAndClear = (originalId: number, replacementId: number, replacementPrice: number, quantity: number) => {
     onSwap(originalId, replacementId, replacementPrice, quantity);
     
@@ -668,7 +604,6 @@ const handleUpgradeClick = async () => {
             }
         
         } else {
-            // WEB FLOW
             const returnUrl = `https://enjoycovered.com/dashboard`;
             const stripe = await getStripe();
             if (!stripe) throw new Error("Payment service failed to load.");
@@ -699,37 +634,29 @@ const handleUpgradeClick = async () => {
     }
 };
 
-// --- FIX 2: Add this new handler function ---
 const handleRestorePurchases = async () => {
-  // Only run this on iOS
   if (!isIOS) return;
-
-  // Use isRedirecting to disable buttons and prevent double-clicks
   setIsRedirecting(true);
   try {
     const success = await restorePurchases();
     if (success) {
-      // The iapService shows a success toast
-      // We can also close the popup
       setShowUpgradePopup(false);
     }
-    // The iapService already shows an error toast if it fails
   } catch (error: any) {
     console.error("Restore failed:", error);
     toast.error(error.message || "Failed to restore purchases.");
   } finally {
-    // Re-enable buttons
     setIsRedirecting(false);
   }
 };
 
 async function handleAnalyze() {
   const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-          setAuthTriggerSource("analyze_cart");
-          setShowAuthModal(true);
-          return;
-      }
+    if (!session) {
+        setAuthTriggerSource("analyze_cart");
+        setShowAuthModal(true);
+        return;
+    }
     if (isTrialUser && recommendationCredits < 1) {
         toast.error("You are out of recommendation credits for today.");
         return;
@@ -819,8 +746,6 @@ const closeRecommendations = () => {
   };
 
 const handleSend = async (store: Exclude<Vendor, "all">) => {
-    
-    // Now 'await' will work correctly
     const { data: { session } } = await supabase.auth.getSession();
     
     if (!session) {
@@ -828,14 +753,13 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
         setShowAuthModal(true);
         return;
     }
- (async () => { // Fire-and-forget async function
+ (async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return; // Not logged in, can't save
+        if (!user) return; 
 
         const itemsToLog = filteredCartEntries
           .filter(({ db_id }) => {
-            // Ensure item is valid for the selected store
             const item = getItemData(db_id);
             if (!item) return false;
             if (store === 'woolworths') return !!item.woolworths_product_id;
@@ -848,7 +772,6 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
                 ? itemData?.woolworths_product_id 
                 : itemData?.coles_product_id;
             
-            // Match sanitization logic for Coles from this file's send logic
             if (store === 'coles' && vendor_product_code && vendor_product_code.includes('_')) {
                 vendor_product_code = vendor_product_code.split('_')[0];
             }
@@ -866,7 +789,6 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
           const total_price = itemsToLog.reduce((sum, item) => sum + (item.price * item.quantity), 0);
           const item_count = itemsToLog.length;
 
-          // Insert into DB. We don't block the UI on this.
           const { error } = await supabase.from('checkout').insert({
             user_id: user.id,
             store: store,
@@ -882,8 +804,7 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
       } catch (error) {
         console.error('Error logging checkout:', error);
       }
-    })(); // <-- Immediately invoke
-    // --- END: LOGGING LOGIC ---
+    })(); 
   
     if (isMobileBrowser) {
         const itemsForUrl = filteredCartEntries.map(({ db_id, quantity }) => {
@@ -893,13 +814,11 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
             const code = store === 'woolworths' ? item.woolworths_product_id : item.coles_product_id;
             if (!code) return null;
 
-            // --- FIX FOR COLES MOBILE ID ---
             let sanitizedCode = code;
             if (store === 'coles' && code.includes('_')) {
                 sanitizedCode = code.split('_')[0];
             }
             return `${sanitizedCode}_${quantity}`;
-            // --- END FIX ---
 
         }).filter(Boolean) as string[];
 
@@ -908,22 +827,18 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
             return;
         }
 
-        // --- FIX FOR COLES MOBILE URL ---
         const cartUrl = store === 'woolworths'
             ? `https://www.woolworths.com.au/shop/add-items-to-cart?items=${itemsForUrl.join(',')}`
-            : `https://www.coles.com.au/ext-cart?product_ids=${itemsForUrl.join(',')}`; // Corrected format
-        // --- END OF FIX ---
+            : `https://www.coles.com.au/ext-cart?product_ids=${itemsForUrl.join(',')}`;
         
         toast.success(`Opening ${store} cart...`);
         window.open(cartUrl, '_blank');
         return;
     }
 
-    // --- THIS IS THE CORRECTED DESKTOP/EXTENSION LOGIC ---
     const itemsToSend = filteredCartEntries.map(({ db_id, quantity }) => {
         const item = getItemData(db_id);
         
-        // We must have an item and a name to search for
         if (!item || !item.item_name) {
             console.warn("Skipping item in handleSend, no item data or name:", db_id);
             return null;
@@ -931,28 +846,22 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
 
         let code: string | undefined | null = null;
         
-        // Try to get the store-specific code from the item data
         if (store === 'woolworths') {
             code = item.woolworths_product_id;
         } else if (store === 'coles') {
             code = item.coles_product_id;
         }
 
-        // Sanitize the code *if it exists*
         let sanitizedCode: string | undefined | null = code;
         if (typeof sanitizedCode === 'string' && sanitizedCode.trim().length > 0) {
              sanitizedCode = sanitizedCode.trim();
-             // Sanitize Coles codes
              if (store === 'coles' && sanitizedCode.includes('_')) {
                  sanitizedCode = sanitizedCode.split('_')[0];
              }
         } else {
-            // If code is empty, null, or undefined, set it to null.
-            // This explicitly tells the extension to search by name.
             sanitizedCode = null;
         }
 
-        // Return the object for the extension/native app
         return { 
             vendor_product_code: sanitizedCode, 
             quantity: quantity, 
@@ -960,7 +869,6 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
         };
 
     }).filter((x): x is { vendor_product_code: string | null; quantity: number; item_name: string } => x !== null);
-    // --- END OF CORRECTED LOGIC ---
 
 
     if (itemsToSend.length === 0) {
@@ -969,17 +877,13 @@ const handleSend = async (store: Exclude<Vendor, "all">) => {
     }
 
     if (isNativeApp) {
-        // Native app behavior
         startGuidedSearch(store, itemsToSend);
     } else {
-
-        // --- THIS IS THE MODIFIED PROMPT ---
         setPromptConfig({
             title: `Send to ${store.charAt(0).toUpperCase() + store.slice(1)}`,
             message: (
               <>
                 <p>Sending <strong>{itemsToSend.length}</strong> items to {store.charAt(0).toUpperCase() + store.slice(1)}.</p>
-                {/* This is the new warning text */}
                 <p className="text-sm text-yellow-500 dark:text-yellow-400 mt-3 font-semibold">
                   ⚠️ Please make sure you're logged in to the {store.charAt(0).toUpperCase() + store.slice(1)} site in another tab first.
                 </p>
@@ -1053,7 +957,6 @@ const handleClearAndReset = () => {
     if (!replacementCartItem) return;
     const quantityToSwap = replacementCartItem.quantity;
     
-    // --- FIX: Use contextHandleSwap (the prop is onSwap) ---
     onSwap(replacement_db_id, originalItemDbId, original_item.price, quantityToSwap);
     
     if (replacementCartItem.price < original_item.price && quantityToSwap > 0) {
@@ -1086,7 +989,6 @@ async function onApplyAll() {
         if (originalCartItem && originalCartItem.quantity > 0) {
           const quantityToSwap = originalCartItem.quantity;
           
-          // --- FIX: Use contextHandleSwap (the prop is onSwap) ---
           onSwap(originalDbId, bestAlternative.db_id, bestAlternative.price, quantityToSwap);
           
           const swapDetail = { replacement_db_id: bestAlternative.db_id, price: bestAlternative.price, replacement_vendor_sku: bestAlternative.product_id || bestAlternative.vendor_product_code };
@@ -1138,7 +1040,7 @@ const ProductCard = ({ id: db_id_str, sel, onShowHistory, isFindingReplacement }
     id: string, 
     sel: SelectedItem, 
     onShowHistory: (id: number, name: string) => void,
-    isFindingReplacement?: boolean // <-- The new prop
+    isFindingReplacement?: boolean 
   }) => {
     const numericId = Number(db_id_str);
     const item = getItemData(numericId);
@@ -1164,7 +1066,6 @@ const ProductCard = ({ id: db_id_str, sel, onShowHistory, isFindingReplacement }
     return (
       
       <>
-        {/* --- THIS IS THE NEW BANNER --- */}
         {isFindingReplacement && (
           <motion.div
             layout
@@ -1188,7 +1089,6 @@ const ProductCard = ({ id: db_id_str, sel, onShowHistory, isFindingReplacement }
           initial={{ opacity: 0, y: 20 }} 
           animate={{ opacity: 1, y: 0 }} 
           exit={{ opacity: 0, y: -20 }} 
-          // --- THIS CLASSNAME IS MODIFIED ---
           className={`p-4 border shadow-sm hover:shadow-md transition-all duration-200 ${
             isDark 
               ? 'bg-gray-800 border-gray-700' 
@@ -1276,7 +1176,6 @@ return (
       )}
     </AnimatePresence>
     
-      {/* --- ADDED: FailedItemsOverlay for Mobile --- */}
       {isMobileApp && (
         <FailedItemsOverlay
             show={isFailedItemsOverlayVisible}
@@ -1288,7 +1187,6 @@ return (
       )}
 
 
-    {/* --- REMOVED: Old SendStatusFooter --- */}
       <AuthWallModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} triggerSource={authTriggerSource} />
       <UpgradePopup
         isOpen={showUpgradePopup}
@@ -1297,10 +1195,9 @@ return (
         onRestoreClick={handleRestorePurchases}
         isTrialEnded={isTrialEnded}
         isRedirecting={isRedirecting}
-        // --- ADDED: Props for mobile IAP ---
         isIOS={isIOS}
-        isIAPReady={true} // Placeholder
-        isUserIdentified={true} // Placeholder
+        isIAPReady={true} 
+        isUserIdentified={true} 
       />
 
       <AnimatePresence>
@@ -1319,7 +1216,6 @@ return (
               initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             >
-              {/* --- ADDED: FailedItemsOverlay for Desktop --- */}
               {!isMobileApp && (
                 <FailedItemsOverlay
                   show={isFailedItemsOverlayVisible}
@@ -1332,7 +1228,6 @@ return (
               )}
               
               
-              {/* --- Main Cart Panel --- */}
               <motion.div className={`${isMobileBrowser ? 'w-full max-w-md' : 'w-96'} flex flex-col overflow-hidden shadow-2xl ${isDark ? 'bg-gray-900' : 'bg-slate-50'}`}>
                 <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4">
                       <div className="flex items-center justify-between">
@@ -1390,14 +1285,13 @@ return (
                   <AnimatePresence>
                     {visibleEntries.map(({ db_id, ...selData }) => {
                       if (typeof db_id !== 'number') return null;
-                      // --- ⭐️ ADD THIS LINE ---
                       const isSearching = searchingForReplacementIds.has(db_id);
                       return (<ProductCard 
                                 key={`cart-item-${db_id}`} 
                                 id={String(db_id)} 
                                 sel={selData as SelectedItem} 
                                 onShowHistory={onShowHistory}
-                                isFindingReplacement={isSearching} // <-- ⭐️ PASS PROP
+                                isFindingReplacement={isSearching}
                              />);
                     })}
                   </AnimatePresence>
@@ -1405,7 +1299,6 @@ return (
                   )}
                 </div>
                 
-                {/* --- Footer Area --- */}
                 <div className="mt-auto">
                     <div className="p-4 border-t space-y-3 bg-white dark:bg-gray-850 dark:border-gray-700">
                         
@@ -1423,7 +1316,6 @@ return (
                             )}
                         </AnimatePresence>
 
-                        {/* --- DEVICE-SPECIFIC SEND BUTTONS --- */}
                         {isMobileBrowser ? (
                             <div className="flex flex-col gap-2">
                                 {canSendToWoolworths && (
@@ -1438,6 +1330,7 @@ return (
                                 )}
                             </div>
                         ) : (
+                            // 🟢 UPDATED SendStatusFooter
                             <SendStatusFooter
                                 status={injectionStatus}
                                 store={vendorFilter}
@@ -1447,6 +1340,11 @@ return (
                                 onSend={() => handleSend(vendorFilter as Exclude<Vendor, 'all'>)}
                                 onClear={handleClearAndReset}
                                 onReset={() => setInjectionStatus({ status: 'idle' })}
+                                isGuest={isGuest}
+                                onGuestSignup={() => {
+                                    onClose(); // 1. Close the Side Cart modal
+                                    router.push('/auth/signup?ref=guest_sync'); // 2. Go to Signup
+                                }}
                             />
                         )}
                     </div>

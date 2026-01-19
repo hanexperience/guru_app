@@ -67,12 +67,23 @@ export const AuthWallModal = ({ isOpen, onClose, title = "Unlock Smart Features"
             </ul>
 
             <div className="space-y-3">
-              <Link href={`/auth/signup?ref=${triggerSource || 'auth_wall'}`} className="block w-full">
+              {/* 🟢 ADDED onClick={onClose} HERE */}
+              <Link 
+                href={`/auth/signup?ref=${triggerSource || 'auth_wall'}`} 
+                className="block w-full"
+                onClick={onClose} 
+              >
                   <button className="w-full py-3.5 bg-green-500 hover:bg-green-600 text-white rounded-xl font-bold text-lg shadow-lg shadow-green-500/30 transition-all transform hover:scale-[1.02]">
                       Create Free Account
                   </button>
               </Link>
-              <Link href={`/auth/login?ref=${triggerSource || 'auth_wall'}`} className="block w-full">
+              
+              {/* 🟢 ADDED onClick={onClose} HERE */}
+              <Link 
+                href={`/auth/login?ref=${triggerSource || 'auth_wall'}`} 
+                className="block w-full"
+                onClick={onClose}
+              >
                   <button className="w-full py-3.5 bg-white border-2 border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl font-bold text-lg transition-all">
                       Log In
                   </button>
