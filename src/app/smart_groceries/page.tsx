@@ -3,7 +3,7 @@ import moment from "moment";
 import React, { Suspense, useState, useMemo, useEffect, useCallback, useRef, useTransition } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight, BadgePercent } from "lucide-react";
+import { Inbox, Scale, RefreshCw, X, ShoppingCart, PlayCircle, ChevronRight, BadgePercent, Sparkles, Lock } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { useCart } from "@/contexts/CartContext";
 import useSupabaseSession from '@/lib/useSupabaseSession';
@@ -38,6 +38,7 @@ import { purchasePremium, restorePurchases } from "@/services/iapService";
 import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 import type { RecommendationFromAnalysis, AnalyzeResponse, OriginalItemFromAnalysis, AlternativeFromAnalysis, Axis } from './types';
 import VideoTutorialModal from '../components/VideoTutorialModal';
+import { AuthWallModal } from '../components/AuthWallModal';
 
 export const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
 
@@ -119,21 +120,22 @@ function SmartGroceriesClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
+  
+  // --- GUEST STATE ---
+  const isGuest = !sessionLoading && !session;
+  
   const isMobileApp = useIsMobileApp();
   const [isMobile, setIsMobile] = useState(false);
   const firstTimeShopView = useRef(true);
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
   
-  // 🟢 1. DERIVE STATE: Default to 'browse'
   const viewParam = searchParams.get('view');
   const mainView: MainView = viewParam === 'compare' ? 'compare' : 'shop';
   
-  // NOTE: If 'view' is missing, we default to 'browse' so it loads instantly
   const shopView: ShopView = (viewParam === 'browse' || viewParam === 'specials' || viewParam === 'predicted') 
     ? viewParam 
     : 'browse'; 
 
-  // 🟢 2. TRANSITION HOOKS
   const [isPending, startTransition] = useTransition();
 
   const handleMainViewChange = (newMain: MainView) => {
@@ -187,7 +189,6 @@ function SmartGroceriesClient() {
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
   
-  // 🟢 3. STATE: Initialize Specials filter to 'all'
   const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('all');  
   
   const [itemsToDisplayInComparison, setItemsToDisplayInComparison] = useState<GroceryItem[]>([]);
@@ -235,6 +236,28 @@ function SmartGroceriesClient() {
   const [hasSeenCompareTour, setHasSeenCompareTour] = useState(true);
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
   const { isIOS, isAndroid, isDesktop } = usePlatformDetection();
+
+  // --- AUTH WALL STATE ---
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authTriggerSource, setAuthTriggerSource] = useState("feature_lock");
+
+  // Helper to trigger auth
+  const triggerAuth = (source: string) => {
+    setAuthTriggerSource(source);
+    setShowAuthModal(true);
+  };
+
+  // Helper for Headers (Bearer or Anon)
+  const getHeaders = useCallback(() => {
+    if (session?.access_token) {
+        return { 'Authorization': `Bearer ${session.access_token}` };
+    }
+    // Fallback for guests using Anon Key
+    return { 
+        'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`, 
+        'Content-Type': 'application/json' 
+    };
+  }, [session]);
 
   const handleSyncSuccess = useCallback(() => {
     localStorage.setItem('invoices_processing', 'true');
@@ -366,8 +389,18 @@ function SmartGroceriesClient() {
     setPageTitle(currentPage ? currentPage.label : 'Dashboard');
   }, [pathname, isCreator]);
 
-  // 🟢 4. OPTIMIZED SETUP EFFECT (Run ONCE)
-useEffect(() => {
+  // --- 🟢 MODIFIED: SETUP EFFECT (Handle Guest) ---
+  useEffect(() => {
+    if (sessionLoading) return;
+
+    // GUEST LOGIC
+    if (isGuest) {
+        setIsSetupLoading(false);
+        setShopVendor('woolworths'); 
+        setSpecialsFilter('all'); 
+        return;
+    }
+
     if (!userId) return;
     
     if (totalInvoices === 0 && isSetupLoading) setIsSetupLoading(true);
@@ -408,7 +441,8 @@ useEffect(() => {
     }).catch(err => console.error("Error checking setup:", err))
       .finally(() => setIsSetupLoading(false));
 
-  }, [userId]);
+  }, [userId, sessionLoading, isGuest]);
+
   const handleShowTutorial = useCallback((view: ShopView | MainView) => {
     const videoMap = { predicted: tutorialVideoLinks.predicted, browse: tutorialVideoLinks.shop, specials: tutorialVideoLinks.specials, shop: tutorialVideoLinks.shop, compare: tutorialVideoLinks.compare };
     let video;
@@ -416,18 +450,41 @@ useEffect(() => {
     if (video) { setTutorialVideo({ isOpen: true, ...video }); }
   }, [shopView]); 
 
+  // --- 🟢 MODIFIED: TOUR TRIGGER LOGIC (Handle Guest) ---
   useEffect(() => {
-    if (onboardingCompleteFromContext && !hasSeenGroceriesTour && !isSetupLoading) { setShowGroceriesTour(true); }
-  }, [onboardingCompleteFromContext, hasSeenGroceriesTour, isSetupLoading]);
+    // 1. GUEST: Check Local Storage
+    if (isGuest && !isSetupLoading) {
+        const seen = localStorage.getItem('has_seen_guest_tour');
+        if (!seen) {
+            setShowGroceriesTour(true);
+        }
+        return;
+    }
+
+    // 2. USER: Check DB Context
+    if (onboardingCompleteFromContext && !hasSeenGroceriesTour && !isSetupLoading) { 
+        setShowGroceriesTour(true); 
+    }
+  }, [onboardingCompleteFromContext, hasSeenGroceriesTour, isSetupLoading, isGuest]);
 
   const closeTutorial = useCallback(() => { setTutorialVideo({ isOpen: false, src: '', title: '' }); }, []);
 
   const handleTourComplete = useCallback(async () => {
-    setShowGroceriesTour(false); setHasSeenGroceriesTour(true);
+    setShowGroceriesTour(false); 
+    
+    // GUEST LOGIC
+    if (isGuest) {
+        localStorage.setItem('has_seen_guest_tour', 'true');
+        if (firstTimeShopView.current) { handleShowTutorial('browse'); }
+        return;
+    }
+
+    // USER LOGIC
+    setHasSeenGroceriesTour(true);
     if (firstTimeShopView.current) { handleShowTutorial('browse'); } else { handleShowTutorial('predicted'); }
     if (!userId) return;
     try { await supabase.from('users').update({ has_seen_groceries_tour: true }).eq('user_id', userId); } catch (error) { console.error('Error saving tour completion status:', error); }
-  }, [userId, handleShowTutorial]);
+  }, [userId, handleShowTutorial, isGuest]);
 
   const compareTourSteps = useMemo((): TourStep[] => [
     { emoji: "⚖️", title: "Welcome to Compare!", description: "Save money here." },
@@ -445,7 +502,10 @@ useEffect(() => {
 
   const hasFetchedGroceries = useRef(false);
 
+  // 🟢 MODIFIED: FETCH GROCERIES - SKIP IF GUEST
   useEffect(() => {
+      if (sessionLoading || isGuest) { setIsLoadingGroceries(false); return; }
+
       if (!userId || !onboardingCompleteFromContext) { setIsLoadingGroceries(false); return; }
       if (hasFetchedGroceries.current) return;
       if (!isMobileApp && !extensionInstalled && totalInvoices === 0) { setIsLoadingGroceries(false); return; }
@@ -467,15 +527,13 @@ useEffect(() => {
         } catch (e: any) { console.error("Failed to fetch groceries:", e.message); } finally { setIsLoadingGroceries(false); }
       };
       fetchAllGroceries();
-  }, [userId, onboardingCompleteFromContext, isMobileApp, extensionInstalled, totalInvoices, session]);
+  }, [userId, onboardingCompleteFromContext, isMobileApp, extensionInstalled, totalInvoices, session, isGuest, sessionLoading]);
 
-  // --- ⭐️ ROBUST ITEM RESOLVER ⭐️ ---
+  // --- ROBUST ITEM RESOLVER ---
   const getRobustItemData = useCallback((id: number) => {
-    // 1. Try Context (allProductsForCart)
     const contextItem = allProductsForCart.find(item => item.id === id || item.db_id === id);
     if (contextItem) return contextItem;
 
-    // 2. Try Local Search Results (shopProducts)
     const shopItem = shopProducts.find(item => item.db_id === id || item.id === id);
     if (shopItem) {
         return {
@@ -483,7 +541,6 @@ useEffect(() => {
         } as GroceryItem;
     }
 
-    // 3. Try Specials List
     const specialItem = specialsProducts.find(item => item.db_id === id || item.id === id);
     if (specialItem) {
         return {
@@ -491,7 +548,6 @@ useEffect(() => {
         } as GroceryItem;
     }
 
-    // 4. Try Predicted/Ordered Lists (Flattened)
     const allPredicted = Object.values(groceries).flat();
     const predictedItem = allPredicted.find(item => item.id === id);
     if (predictedItem) return predictedItem;
@@ -503,7 +559,7 @@ useEffect(() => {
     return null;
   }, [allProductsForCart, shopProducts, specialsProducts, groceries, orderedGroceries]);
 
-  // --- ⭐️ FIX: STABILIZED Comparison Synchronization Hook ⭐️ ---
+  // --- COMPARISON SYNC HOOK ---
   useEffect(() => {
     if (mainView === 'compare') {
         const currentCartIds = Object.keys(selectedItems)
@@ -556,31 +612,31 @@ useEffect(() => {
       setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }]);
       setSpecialsCategories([]); setSpecialsSubCategories([]); return;
     }
-    if (!session?.access_token) return;
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    const headers = getHeaders();
     fetch(`${API_URL}/categories?level=0&store=${specialsStore}`, { headers }).then(res => res.ok ? res.json() : Promise.reject(res)).then(data => { if (Array.isArray(data)) setSpecialsDepartments([{ id: null, name: "All Departments", level: 0, parent_id: null }, ...data]); }).catch(err => console.error("Error fetching specials departments:", err));
-  }, [mainView, shopView, specialsStore, session]);
+  }, [mainView, shopView, specialsStore, session, getHeaders]);
 
   useEffect(() => {
     if (mainView !== 'shop' || shopView !== 'specials') return;
-    if (!selectedSpecialsDepartmentId || !session?.access_token) { setSpecialsCategories([]); return; }
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    if (!selectedSpecialsDepartmentId) { setSpecialsCategories([]); return; }
+    const headers = getHeaders();
     fetch(`${API_URL}/categories?level=1&parent_id=${selectedSpecialsDepartmentId}&store=${specialsStore}`, { headers }).then(res => res.ok ? res.json() : Promise.reject(res)).then(data => setSpecialsCategories(Array.isArray(data) ? data : [])).catch(err => console.error("Error fetching specials categories:", err));
-  }, [mainView, shopView, selectedSpecialsDepartmentId, specialsStore, session]);
+  }, [mainView, shopView, selectedSpecialsDepartmentId, specialsStore, session, getHeaders]);
 
   useEffect(() => {
     if (mainView !== 'shop' || shopView !== 'specials') return;
-    if (!selectedSpecialsCategoryId || !session?.access_token) { setSpecialsSubCategories([]); return; }
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    if (!selectedSpecialsCategoryId) { setSpecialsSubCategories([]); return; }
+    const headers = getHeaders();
     fetch(`${API_URL}/categories?parent_id=${selectedSpecialsCategoryId}&store=${specialsStore}`, { headers }).then(res => res.ok ? res.json() : Promise.reject(res)).then(data => setSpecialsSubCategories(Array.isArray(data) ? data : [])).catch(err => console.error("Error fetching specials sub-categories:", err));
-  }, [mainView, shopView, selectedSpecialsCategoryId, specialsStore, session]);
+  }, [mainView, shopView, selectedSpecialsCategoryId, specialsStore, session, getHeaders]);
 
   useEffect(() => { setActiveSpecialsCategoryId(selectedSpecialsSubCategoryId ?? selectedSpecialsCategoryId ?? selectedSpecialsDepartmentId); }, [selectedSpecialsDepartmentId, selectedSpecialsCategoryId, selectedSpecialsSubCategoryId]);
 
   useEffect(() => {
     if (mainView !== 'shop' || shopView !== 'specials') return;
     if (specialsFilter === 'past_orders' && loadingPastOrders) return;
-const fetchSpecials = async () => {
+    
+    const fetchSpecials = async () => {
       setIsSpecialsLoading(true); 
       setError(null);
       try {
@@ -589,9 +645,10 @@ const fetchSpecials = async () => {
         const categoryFilter = activeSpecialsCategoryId; 
         const searchQuery = submittedSpecialsQuery.trim() || null;
 
-        // --- 1. Restore the assignments for ALL filter types ---
-        if (specialsFilter === 'for_you') { 
-            // This block was likely missing or empty causing the crash
+        // FORCE 'all' FILTER FOR GUESTS
+        const effectiveFilter = isGuest ? 'all' : specialsFilter;
+
+        if (effectiveFilter === 'for_you') { 
             rpcPromise = supabase.rpc('get_personalized_specials', { 
                 store_vendor_input: specialsStore, 
                 user_id_input: userId, 
@@ -601,10 +658,10 @@ const fetchSpecials = async () => {
                 p_limit: limit 
             }); 
         } 
-        else if (specialsFilter === 'half_price' || specialsFilter === 'big_discounts') { 
+        else if (effectiveFilter === 'half_price' || effectiveFilter === 'big_discounts') { 
             rpcPromise = supabase.rpc('get_filtered_specials', { 
                 store_vendor_input: specialsStore, 
-                filter_type: specialsFilter, 
+                filter_type: effectiveFilter, 
                 category_id_input: categoryFilter, 
                 p_search_query: searchQuery, 
                 p_page: specialsCurrentPage, 
@@ -614,16 +671,15 @@ const fetchSpecials = async () => {
         else { 
             rpcPromise = supabase.rpc('get_general_specials', { 
                 store_vendor_input: specialsStore, 
-                filter_type: specialsFilter, 
+                filter_type: effectiveFilter, 
                 category_id_input: categoryFilter, 
-                p_past_order_ids: specialsFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null, 
+                p_past_order_ids: effectiveFilter === 'past_orders' ? Array.from(pastOrderProductIds) : null, 
                 p_page: specialsCurrentPage, 
                 p_limit: limit, 
                 p_search_query: searchQuery 
             }); 
         }
 
-        // Safety check to ensure rpcPromise exists
         if (!rpcPromise) throw new Error("Internal Error: RPC Promise not initialized");
 
         const { data: rawData, error } = await rpcPromise;
@@ -632,14 +688,12 @@ const fetchSpecials = async () => {
         const results = rawData.results || []; 
         const totalCount = rawData.total_count || 0;
 
-        // --- 2. Filter Results (Ensure they are actually specials) ---
         const filteredResults = results.filter((p: any) => 
             p.price && 
             p.price > 0 && 
             (p.was_price > p.price || (p.save_amount && p.save_amount > 0))
         );
 
-        // --- 3. Map Data (Include Category, Was Price, etc.) ---
         const standardizedData = filteredResults.map((p: any) => ({
           id: p.id, 
           db_id: p.id, 
@@ -669,30 +723,29 @@ const fetchSpecials = async () => {
       }
     };
     fetchSpecials();
-  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage]); 
+  }, [mainView, shopView, specialsStore, specialsFilter, pastOrderProductIds, loadingPastOrders, userId, activeSpecialsCategoryId, submittedSpecialsQuery, specialsCurrentPage, isGuest]); 
 
   useEffect(() => { if (mainView === 'shop' && shopView === 'specials') { setSpecialsCurrentPage(1); } }, [mainView, shopView, specialsStore, specialsFilter, activeSpecialsCategoryId, submittedSpecialsQuery]);
 
   useEffect(() => {
     if (mainView !== 'shop' || shopView !== 'browse') { setDepartments([]); setCategories([]); setSubCategories([]); return; }
-    if (!session?.access_token) return;
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    const headers = getHeaders();
     fetch(`${API_URL}/categories?level=0&store=${shopVendor}`, { headers }).then(res => { if (!res.ok) throw new Error(`Failed to fetch departments: ${res.status}`); return res.json(); }).then(data => { if (Array.isArray(data)) setDepartments(data); }).catch(err => console.error("Error fetching shop departments:", err.message));
-  }, [mainView, shopView, shopVendor, session]);
+  }, [mainView, shopView, shopVendor, session, getHeaders]);
 
   useEffect(() => {
     if (mainView !== 'shop' || shopView !== 'browse') return;
-    if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID || !session?.access_token) { setCategories([]); return; }
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    if (selectedDepartmentId === null || selectedDepartmentId === SPECIALS_DEPARTMENT_ID) { setCategories([]); return; }
+    const headers = getHeaders();
     fetch(`${API_URL}/categories?level=1&parent_id=${selectedDepartmentId}&store=${shopVendor}`, { headers }).then(res => { if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`); return res.json(); }).then(data => setCategories(Array.isArray(data) ? data : [])).catch(err => console.error("Error fetching shop categories:", err.message));
-  }, [mainView, shopView, selectedDepartmentId, shopVendor, session]);
+  }, [mainView, shopView, selectedDepartmentId, shopVendor, session, getHeaders]);
 
   useEffect(() => {
     if (mainView !== 'shop' || shopView !== 'browse') return;
-    if (selectedCategoryId === null || !session?.access_token) { setSubCategories([]); return; }
-    const headers = { 'Authorization': `Bearer ${session.access_token}` };
+    if (selectedCategoryId === null) { setSubCategories([]); return; }
+    const headers = getHeaders();
     fetch(`${API_URL}/categories?level=2&parent_id=${selectedCategoryId}&store=${shopVendor}`, { headers }).then(res => { if (!res.ok) throw new Error(`Failed to fetch sub-categories: ${res.status}`); return res.json(); }).then(data => setSubCategories(Array.isArray(data) ? data : [])).catch(err => console.error("Error fetching shop sub-categories:", err.message));
-  }, [mainView, shopView, selectedCategoryId, shopVendor, session]);
+  }, [mainView, shopView, selectedCategoryId, shopVendor, session, getHeaders]);
 
   useEffect(() => {
     let activeId = null;
@@ -701,7 +754,7 @@ const fetchSpecials = async () => {
   }, [selectedDepartmentId, selectedCategoryId, selectedSubCategoryId]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || isGuest) return;
     setLoadingPastOrders(true);
     supabase.from('grocery_items').select('woolworths_product_id, coles_product_id').eq('user_id', userId).then(({ data, error }) => {
         if (error) throw error;
@@ -709,7 +762,7 @@ const fetchSpecials = async () => {
         data?.forEach(item => { if (item.woolworths_product_id) ids.add(item.woolworths_product_id); if (item.coles_product_id) ids.add(item.coles_product_id); });
         setPastOrderProductIds(ids);
       }).catch(err => console.error("Error fetching past orders:", err)).finally(() => setLoadingPastOrders(false));
-  }, [userId]);
+  }, [userId, isGuest]);
 
   useEffect(() => {
     const filters = { departmentId: selectedDepartmentId, categoryId: selectedCategoryId, subCategoryId: selectedSubCategoryId };
@@ -727,8 +780,11 @@ const fetchSpecials = async () => {
       if (submittedShopQuery) { url += `&query=${encodeURIComponent(submittedShopQuery)}`; } 
       else if (searchByCategoryId) { url += `&category_db_id=${searchByCategoryId}`; } 
       else if (activeShopCategoryId) { url += `&category_db_id=${activeShopCategoryId}`; }
-      const headers: HeadersInit = { 'Content-Type': 'application/json' };
-      if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
+      
+      const headers: any = { 'Content-Type': 'application/json' };
+      if (session?.access_token) { headers['Authorization'] = `Bearer ${session.access_token}`; }
+      else { headers['Authorization'] = `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`; }
+
       fetch(url, { headers, signal }).then(res => { if (!res.ok) throw new Error(`Request to ${res.url} failed with status ${res.status}`); return res.json(); })
         .then(data => {
           const results = (data.results || []).filter((p: any) => (p.price ?? 0) > 0 && !String(p.availability).toLowerCase().includes('unavailable'));
@@ -743,7 +799,8 @@ const fetchSpecials = async () => {
     return () => controller.abort();
   }, [mainView, shopView, shopVendor, shopCurrentPage, activeShopCategoryId, submittedShopQuery, selectedDepartmentId, specialsSubFilter, pastOrderProductIds, loadingPastOrders, session, searchByCategoryId]);
 
-useEffect(() => {
+  // 🟢 MODIFIED: FETCH ALTERNATIVES - LIMIT TO 1 IF GUEST
+  useEffect(() => {
     if (mainView !== 'compare' || originalItemsForComparison.length === 0) {
       setLoadingAlternatives(false);
       setComparisonError(null);
@@ -771,9 +828,12 @@ useEffect(() => {
           }
         } catch (e: any) { console.error(`Failed to fetch alternatives for item ${item.id}:`, e.message); setComparisonVariants(prev => ({ ...prev, [item.id]: [] })); }
     };
-
-    Promise.allSettled(originalItemsForComparison.map(fetchAlternativesForItem)).finally(() => { setLoadingAlternatives(false); });
-  }, [mainView, originalItemsForComparison, comparisonStoreFilter]);
+    
+    // GUEST RESTRICTION: Only fetch for the first item
+    const itemsToFetch = isGuest ? originalItemsForComparison.slice(0, 1) : originalItemsForComparison;
+    
+    Promise.allSettled(itemsToFetch.map(fetchAlternativesForItem)).finally(() => { setLoadingAlternatives(false); });
+  }, [mainView, originalItemsForComparison, comparisonStoreFilter, isGuest]);
 
   const handleQuantityChange = useCallback((productId: number, delta: number, price: number, wasPrice?: number, itemName?: string) => {
       cartContextHandleQuantityChange(productId, delta, price, wasPrice, itemName);
@@ -923,7 +983,9 @@ const handleUpdateCart = (originalItemId: number, currentlySelectedId: number, n
   const toggleAxis = (axis: Axis) => setSelectedAxes(prev => prev.includes(axis) ? prev.filter(a => a !== axis) : [...prev, axis]);
   
 const handleAnalyze = async () => {
-    if (isTrialUser && recommendationCredits < 1) {
+    // 🟢 MODIFIED: Allow Guests to proceed (we'll handle display gating in the view)
+    
+    if (isTrialUser && recommendationCredits < 1 && !isGuest) {
         toast.error("You're out of recommendation credits for today.");
         return;
     }
@@ -933,7 +995,13 @@ const handleAnalyze = async () => {
     setAnalysis(null);
     
     try {
-        if (!session) throw new Error('You must be logged in to analyze your cart');
+        // GUEST: Use Anon Key if session missing
+        const headers: any = { 'Content-Type': 'application/json' };
+        if (session?.access_token) {
+            headers['Authorization'] = `Bearer ${session.access_token}`;
+        } else {
+            headers['Authorization'] = `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`;
+        }
         
         const itemsForAnalysis = originalItemsForComparison.map((originalItem) => {
             if (!originalItem) return null;
@@ -984,7 +1052,7 @@ const handleAnalyze = async () => {
         
         const res = await fetch(`${API_URL}/analyze-cart`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+            headers,
             body: JSON.stringify({ items: itemsForAnalysis, axes: selectedAxes })
         });
 
@@ -992,7 +1060,7 @@ const handleAnalyze = async () => {
         if (!res.ok) throw new Error(resultData.error || resultData.message || `HTTP ${res.status}`);
 
         setAnalysis(resultData);
-        if (isTrialUser) await decrementRecommendationCredits(1);
+        if (isTrialUser && !isGuest) await decrementRecommendationCredits(1);
         
         if (resultData.recommendations) {
             const allAlternatives = resultData.recommendations.flatMap((rec: RecommendationFromAnalysis) => rec.alternatives);
@@ -1114,16 +1182,15 @@ const handleAnalyze = async () => {
   };
 
 
-// 🟢 2. USE TRANSITION HANDLERS
 const handleChangeMainView = (newView: MainView) => {
     handleMainViewChange(newView);
   };
   useEffect(() => {
     if (mainView === 'compare') {
       if (showGroceriesTour) return; 
-      if (!hasSeenCompareTour) { setShowCompareTour(true); }
+      if (!hasSeenCompareTour && !isGuest) { setShowCompareTour(true); }
     }
-  }, [mainView, hasSeenCompareTour, showGroceriesTour]);
+  }, [mainView, hasSeenCompareTour, showGroceriesTour, isGuest]);
   
   const getStripe = async () => { const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY; if (!STRIPE_PUBLISHABLE_KEY) throw new Error("Stripe public key is not set."); return await loadStripe(STRIPE_PUBLISHABLE_KEY); };
 
@@ -1155,8 +1222,28 @@ const handleChangeMainView = (newView: MainView) => {
   
   useEffect(() => { if (isTrialUser && trialEndsAt) { const trialEndDate = moment(trialEndsAt); const now = moment(); setIsTrialEnded(trialEndDate.diff(now, 'days') <= 0); } }, [isTrialUser, trialEndsAt]);
   
-  // 🟢 3. MEMOIZED VIEW RENDERERS
   const predictedViewContent = useMemo(() => {
+    // 🟢 GUEST STATE: SHOW AUTH TRIGGER
+    if (isGuest) {
+        return (
+            <div className={`flex flex-col items-center justify-center text-center py-20 px-6 rounded-2xl mx-auto max-w-2xl border ${ theme === 'dark' ? 'bg-gray-800/50 border-gray-700' : 'bg-white border-blue-100 shadow-sm' }`}>
+                 <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mb-6">
+                    <Sparkles className="text-blue-600 w-10 h-10" />
+                 </div>
+                 <h3 className={`text-2xl font-bold mb-3 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Unlock AI Predictions</h3>
+                 <p className={`text-lg max-w-md mb-8 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
+                    Create a free account to sync your history and see what you're likely to run out of next.
+                 </p>
+                 <button 
+                    onClick={() => triggerAuth('predicted_view')} 
+                    className="bg-blue-600 text-white px-8 py-3.5 rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-600/20"
+                 >
+                    Create Free Account
+                 </button>
+            </div>
+        );
+    }
+
     if (hasPendingInvoices) {
       return ( <motion.div key="syncing-view" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`flex flex-col items-center justify-center text-center space-y-6 py-20 px-6 rounded-2xl mx-auto max-w-2xl overflow-hidden relative border ${ theme === 'dark' ? 'bg-gradient-to-br from-gray-800 to-gray-900 border-blue-700/50' : 'bg-gradient-to-br from-white to-gray-50 border-blue-200 shadow-lg' }`} > <div className="absolute -top-1/4 -left-1/4 w-full h-full bg-blue-400/10 blur-[120px] rounded-full animate-pulse -z-10" /> <div className={`relative flex items-center justify-center w-16 h-16 rounded-full ${theme === 'dark' ? 'bg-gray-700' : 'bg-white'}`}> <RefreshCw className={`w-8 h-8 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'} animate-spin`} style={{ animationDuration: '2s' }} /> <div className={`absolute inset-0 rounded-full border-4 ${theme === 'dark' ? 'border-blue-700/30' : 'border-blue-200/50'} animate-ping`} /> </div> <div className="space-y-2"> <h3 className={`text-3xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}> Syncing Your Invoices... </h3> <p className={`text-lg max-w-md ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}> This may take 1-2 minutes. </p> </div> </motion.div> );
     }
@@ -1180,7 +1267,7 @@ const handleChangeMainView = (newView: MainView) => {
         ))}
       </div>
     );
-  }, [hasPendingInvoices, predictedVendorFilter, invoiceStatusByStore, isLoadingGroceries, groupedPredictedItems, theme, selectedItems, extensionInstalled]);
+  }, [hasPendingInvoices, predictedVendorFilter, invoiceStatusByStore, isLoadingGroceries, groupedPredictedItems, theme, selectedItems, extensionInstalled, isGuest]);
 
   const specialsViewContent = useMemo(() => {
     if (isSpecialsLoading) { return ( <SearchLoadingState text="Searching for the Best specials for you..." theme={theme} /> ); }
@@ -1191,6 +1278,8 @@ const handleChangeMainView = (newView: MainView) => {
   }, [isSpecialsLoading, specialsProducts, submittedSpecialsQuery, theme, selectedItems, specialsCurrentPage, specialsTotalPages]);
 
   const compareViewContent = useMemo(() => {
+    // 🟢 GUEST STATE: REMOVED THE BLOCK, ALLOW FALLING THROUGH
+    // But we still check for empty cart
     if (originalItemsForComparison.length === 0) {
       return (
         <div className={`flex flex-col items-center justify-center text-center py-20 px-6 rounded-lg ${theme === 'dark' ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-100/50 text-gray-500'}`}>
@@ -1202,6 +1291,8 @@ const handleChangeMainView = (newView: MainView) => {
         </div>
       );
     }
+    
+    // 🟢 PASS GUEST PROPS
     return (
       <GlobalPriceComparisonView
         items={originalItemsForComparison}
@@ -1228,9 +1319,12 @@ const handleChangeMainView = (newView: MainView) => {
         toggleAxis={toggleAxis}
         onShowUpgradePopup={() => setShowUpgradePopup(true)}
         isMobile={isMobile}
+        // NEW GUEST PROPS
+        isGuest={isGuest}
+        onTriggerAuth={() => triggerAuth('compare_view_locked_item')}
       />
     );
-  }, [originalItemsForComparison, theme, comparisonVariants, selectedItems, comparisonStoreFilter, loadingAlternatives, compareView, analysis, analysisLoading, analysisError, appliedSwaps, selectedAxes, isTrialUser, recommendationCredits]);
+  }, [originalItemsForComparison, theme, comparisonVariants, selectedItems, comparisonStoreFilter, loadingAlternatives, compareView, analysis, analysisLoading, analysisError, appliedSwaps, selectedAxes, isTrialUser, recommendationCredits, isGuest]);
 
   const browseViewContent = useMemo(() => {
      if (isShopLoading) { return <SearchLoadingState text="Searching for the Best products for you..." theme={theme} />; }
@@ -1247,6 +1341,15 @@ const handleChangeMainView = (newView: MainView) => {
       <GuidedTour steps={postSyncTourSteps} isOpen={showPostSyncTour} onClose={() => { setShowPostSyncTour(false); window.location.reload(); }} onComplete={() => { setShowPostSyncTour(false); window.location.reload(); }} />
       <GuidedTour steps={compareTourSteps} isOpen={showCompareTour} onClose={handleCompareTourComplete} onComplete={handleCompareTourComplete} />
       <UpgradePopup isOpen={showUpgradePopup} onClose={() => setShowUpgradePopup(false)} onUpgradeClick={handleUpgradeNowClick} onRestoreClick={handleRestorePurchases} isTrialEnded={isTrialEnded} isRedirecting={isShowingCheckoutLoader} isIOS={isIOS} isIAPReady={true} isUserIdentified={true} />
+      
+      {/* 🟢 NEW: AUTH WALL MODAL */}
+      <AuthWallModal 
+        isOpen={showAuthModal} 
+        onClose={() => setShowAuthModal(false)} 
+        triggerSource={authTriggerSource}
+        title={authTriggerSource === 'compare_view_locked_item' ? "Unlock All Comparisons" : "Unlock Smart Features"}
+      />
+
       <AnimatePresence>
         {productImageModal.isOpen && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-white/80 flex items-center justify-center z-50 p-4" onClick={() => setProductImageModal({ isOpen: false, url: '', name: '' })} >
@@ -1274,7 +1377,6 @@ const handleChangeMainView = (newView: MainView) => {
       </AnimatePresence>
       <InvoiceSyncManager onSuccess={handleSyncSuccess} isSyncing={isSyncing} progress={progress} statusText={statusText} promptConfig={promptConfig} setPromptConfig={setPromptConfig} showCompletionPrompt={showCompletionPrompt} setShowCompletionPrompt={setShowCompletionPrompt} completedStore={completedStore} currentQuote={currentQuote} />
         <div className="flex">
-          {/* 3. Condition instead of comments */}
         {!isLeanMode && (
            <div className="hidden lg:block"> 
              <Sidebar theme={theme} userName={userNickname} stats={sidebarStats} subscriptionStatus={subscriptionStatus} trialEndsAt={trialEndsAt} onboardingComplete={onboardingCompleteFromContext} /> 
@@ -1285,7 +1387,80 @@ const handleChangeMainView = (newView: MainView) => {
           <main className="flex-1 overflow-y-auto px-4 main-content-padding">
               <div className="max-w-7xl mx-auto">
               <div id="enhanced-controls-section" className="relative z-20">
-              <EnhancedControls mainView={mainView} onMainViewChange={handleMainViewChange} shopView={shopView} onShopViewChange={handleShopViewChange} cartItemCount={sidebarStats.totalItems} theme={theme} filteredCategory={filteredCategory} setFilteredCategory={setFilteredCategory} predictedCategories={allAvailableCategories} handleSelectAll={handleSelectAll} handleSelectNone={() => setSelectedItems({})} predictedVendorFilter={predictedVendorFilter} setPredictedVendorFilter={setPredictedVendorFilter} predictionView={predictionView} setPredictionView={handlePredictionViewChange} shopVendor={shopVendor} setShopVendor={setShopVendor} departments={departments} categories={categories} subCategories={subCategories} selectedDepartmentId={selectedDepartmentId} selectedCategoryId={selectedCategoryId} selectedSubCategoryId={selectedSubCategoryId} onShopCategoryChange={handleShopCategoryChange} activeShopCategoryId={activeShopCategoryId} onSearchSubmit={handleSearchSubmit} shopSearchQuery={shopSearchQuery} onShopSearchQueryChange={setShopSearchQuery} onCategorySelect={handleCategorySelect} specialsStore={specialsStore} setSpecialsStore={setSpecialsStore} specialsFilter={specialsFilter} setSpecialsFilter={setSpecialsFilter} specialsDepartments={specialsDepartments} specialsCategories={specialsCategories} specialsSubCategories={specialsSubCategories} selectedSpecialsDepartmentId={selectedSpecialsDepartmentId} selectedSpecialsCategoryId={selectedSpecialsCategoryId} selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId} onSpecialsCategoryChange={handleSpecialsCategoryChange} specialsSearchQuery={specialsSearchQuery} onSpecialsSearchQueryChange={setSpecialsSearchQuery} onSpecialsSearchSubmit={handleSpecialsSearchSubmit} onSpecialsCategorySelect={handleSpecialsCategorySelect} comparisonStoreFilter={comparisonStoreFilter} setComparisonStoreFilter={setComparisonStoreFilter} onStartWoolworthsSync={startWoolworthsSync} onStartColesSync={startColesSync} specialsSubFilter={specialsSubFilter} onSpecialsSubFilterChange={setSpecialsSubFilter} pastOrderProductIds={pastOrderProductIds} loadingPastOrders={loadingPastOrders} userId={userId as string} extensionInstalled={extensionInstalled} onShowInstallPrompt={() => setShowUploadPrompt(true)} onShowTutorial={handleShowTutorial} compareView={compareView} setCompareView={setCompareView} analysis={analysis} analysisLoading={analysisLoading} analysisError={analysisError} selectedAxes={selectedAxes} isTrialUser={isTrialUser} recommendationCredits={recommendationCredits} handleAnalyze={handleAnalyze} toggleAxis={toggleAxis} onShowUpgradePopup={() => setShowUpgradePopup(true)} onSpecialsCategorySelect={handleSpecialsCategorySelect} />
+              <EnhancedControls 
+                mainView={mainView} 
+                onMainViewChange={handleMainViewChange} 
+                shopView={shopView} 
+                onShopViewChange={handleShopViewChange} 
+                cartItemCount={sidebarStats.totalItems} 
+                theme={theme} 
+                filteredCategory={filteredCategory} 
+                setFilteredCategory={setFilteredCategory} 
+                predictedCategories={allAvailableCategories} 
+                handleSelectAll={handleSelectAll} 
+                handleSelectNone={() => setSelectedItems({})} 
+                predictedVendorFilter={predictedVendorFilter} 
+                setPredictedVendorFilter={setPredictedVendorFilter} 
+                predictionView={predictionView} 
+                setPredictionView={handlePredictionViewChange} 
+                shopVendor={shopVendor} 
+                setShopVendor={setShopVendor} 
+                departments={departments} 
+                categories={categories} 
+                subCategories={subCategories} 
+                selectedDepartmentId={selectedDepartmentId} 
+                selectedCategoryId={selectedCategoryId} 
+                selectedSubCategoryId={selectedSubCategoryId} 
+                onShopCategoryChange={handleShopCategoryChange} 
+                activeShopCategoryId={activeShopCategoryId} 
+                onSearchSubmit={handleSearchSubmit} 
+                shopSearchQuery={shopSearchQuery} 
+                onShopSearchQueryChange={setShopSearchQuery} 
+                onCategorySelect={handleCategorySelect} 
+                specialsStore={specialsStore} 
+                setSpecialsStore={setSpecialsStore} 
+                specialsFilter={specialsFilter} 
+                setSpecialsFilter={setSpecialsFilter} 
+                specialsDepartments={specialsDepartments} 
+                specialsCategories={specialsCategories} 
+                specialsSubCategories={specialsSubCategories} 
+                selectedSpecialsDepartmentId={selectedSpecialsDepartmentId} 
+                selectedSpecialsCategoryId={selectedSpecialsCategoryId} 
+                selectedSpecialsSubCategoryId={selectedSpecialsSubCategoryId} 
+                onSpecialsCategoryChange={handleSpecialsCategoryChange} 
+                specialsSearchQuery={specialsSearchQuery} 
+                onSpecialsSearchQueryChange={setSpecialsSearchQuery} 
+                onSpecialsSearchSubmit={handleSpecialsSearchSubmit} 
+                onSpecialsCategorySelect={handleSpecialsCategorySelect} 
+                comparisonStoreFilter={comparisonStoreFilter} 
+                setComparisonStoreFilter={setComparisonStoreFilter} 
+                onStartWoolworthsSync={startWoolworthsSync} 
+                onStartColesSync={startColesSync} 
+                specialsSubFilter={specialsSubFilter} 
+                onSpecialsSubFilterChange={setSpecialsSubFilter} 
+                pastOrderProductIds={pastOrderProductIds} 
+                loadingPastOrders={loadingPastOrders} 
+                userId={userId as string} 
+                extensionInstalled={extensionInstalled} 
+                onShowInstallPrompt={() => setShowUploadPrompt(true)} 
+                onShowTutorial={handleShowTutorial} 
+                compareView={compareView} 
+                setCompareView={setCompareView} 
+                analysis={analysis} 
+                analysisLoading={analysisLoading} 
+                analysisError={analysisError} 
+                selectedAxes={selectedAxes} 
+                isTrialUser={isTrialUser} 
+                recommendationCredits={recommendationCredits} 
+                handleAnalyze={handleAnalyze} 
+                toggleAxis={toggleAxis} 
+                onShowUpgradePopup={() => setShowUpgradePopup(true)} 
+                onSpecialsCategorySelect={handleSpecialsCategorySelect} 
+                
+                // 🟢 NEW PROPS FOR AUTH HANDLING
+                isGuest={isGuest}
+                onTriggerAuth={() => triggerAuth('controls_action')}
+              />
             </div>
             <div id="main-content-area" className="pb-32">
               {mainView === 'shop' && shopView === 'predicted' && predictedViewContent}

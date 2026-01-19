@@ -29,8 +29,23 @@ const allAxes: Axis[] = ['diet', 'budget', 'allergies', 'sustainability', 'prote
 
 const comparisonFilterLabels: Record<"all" | "woolworths" | "coles", string> = { all: "Cross-Store", woolworths: "Woolworths Only", coles: "Coles Only" };
 
-// ... (SyncDropdown component remains unchanged) ...
-const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensionInstalled, onShowInstallPrompt }: { onStartWoolworthsSync: () => void; onStartColesSync: () => void; isDark: boolean; extensionInstalled: boolean; onShowInstallPrompt: () => void; }) => {
+const SyncDropdown = ({ 
+    onStartWoolworthsSync, 
+    onStartColesSync, 
+    isDark, 
+    extensionInstalled, 
+    onShowInstallPrompt, 
+    isGuest,       // <--- New Prop
+    onTriggerAuth  // <--- New Prop
+}: { 
+    onStartWoolworthsSync: () => void; 
+    onStartColesSync: () => void; 
+    isDark: boolean; 
+    extensionInstalled: boolean; 
+    onShowInstallPrompt: () => void; 
+    isGuest?: boolean;
+    onTriggerAuth?: () => void;
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -45,12 +60,32 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensi
   }, []);
 
   const handleButtonClick = () => {
-    if (extensionInstalled) {
+    // If guest, we allow opening the dropdown to show locked options
+    if (extensionInstalled || isGuest) {
       setIsOpen(!isOpen);
     } else {
       onShowInstallPrompt();
     }
   };
+
+  // This is the function you were missing
+const handleSyncClick = (action: () => void) => {
+      // If Guest, trigger auth
+      if (isGuest && onTriggerAuth) {
+          onTriggerAuth(); 
+          setIsOpen(false);
+          return;
+      }
+      
+      // If extension not installed, show prompt (existing logic)
+      if (!extensionInstalled && !isGuest) { 
+         onShowInstallPrompt(); 
+         return; 
+      }
+
+      action();
+      setIsOpen(false);
+  }
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -78,18 +113,21 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensi
           >
             <div className="p-3 space-y-1">
               <button
-                onClick={() => { onStartWoolworthsSync(); setIsOpen(false); }}
+                onClick={() => handleSyncClick(onStartWoolworthsSync)}
                 className={`w-full flex items-center gap-3 px-3 py-3 text-sm rounded-lg transition-colors duration-150 ${isDark ? "text-gray-200 hover:bg-gray-700" : "text-gray-700 hover:bg-gray-50"}`}
               >
                 <Image src={WoolLogo} alt="Woolworths" width={18} height={18} />
                 <span className="font-medium">Sync Woolworths</span>
+                {/* Optional Lock Icon for Guests */}
+                {isGuest && <span className="ml-auto text-xs">🔒</span>}
               </button>
               <button
-                onClick={() => { onStartColesSync(); setIsOpen(false); }}
+                onClick={() => handleSyncClick(onStartColesSync)}
                 className={`w-full flex items-center gap-3 px-3 py-3 text-sm rounded-lg transition-colors duration-150 ${isDark ? "text-gray-200 hover:bg-gray-700" : "text-gray-700 hover:bg-gray-50"}`}
               >
                 <Image src={ColesLogo} alt="Coles" width={18} height={18} />
                 <span className="font-medium">Sync Coles</span>
+                {isGuest && <span className="ml-auto text-xs">🔒</span>}
               </button>
             </div>
           </motion.div>
@@ -98,7 +136,6 @@ const SyncDropdown = ({ onStartWoolworthsSync, onStartColesSync, isDark, extensi
     </div>
   );
 };
-
 
 // --- Props Interface ---
 interface EnhancedControlsProps {
@@ -169,6 +206,8 @@ interface EnhancedControlsProps {
   toggleAxis: (axis: Axis) => void;
   onShowUpgradePopup: () => void;
   onSpecialsCategorySelect: (suggestion: any) => void;
+  isGuest?: boolean;
+  onTriggerAuth?: () => void;
 }
 
 // --- AxisSelector component ---
@@ -227,7 +266,7 @@ export default function EnhancedControls({
   compareView, setCompareView,
   analysis, analysisLoading, analysisError, selectedAxes,
   isTrialUser, recommendationCredits, handleAnalyze,
-  toggleAxis, onShowUpgradePopup,
+  toggleAxis, onShowUpgradePopup, isGuest, onTriggerAuth
 }: EnhancedControlsProps) {
 
   const isMobileApp = useIsMobileApp();
@@ -451,6 +490,8 @@ useEffect(() => {
               isDark={isDark} 
               extensionInstalled={extensionInstalled} 
               onShowInstallPrompt={onShowInstallPrompt} 
+              isGuest={isGuest}
+              onTriggerAuth={onTriggerAuth}
             />
           </div>
         )}
@@ -587,7 +628,7 @@ useEffect(() => {
                             <div className="flex items-center gap-2">
                               <button 
                                 id="tour-smart-recs-button"
-                                onClick={handleAnalyze} 
+                                onClick={() => { if(isGuest && onTriggerAuth) onTriggerAuth(); else handleAnalyze(); }}
                                 disabled={cartItemCount === 0 || analysisLoading} 
                                 className="w-full py-3 px-4 rounded-xl text-white font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-md"
                               >

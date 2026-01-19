@@ -28,7 +28,7 @@ import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 import moment from "moment";
 // --- ADDED: Browser for native checkout ---
 import { Browser } from '@capacitor/browser';
-
+import { AuthWallModal } from '../components/AuthWallModal';
 
   
 const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/detail/covered/memhohcbdglbiihnajdhokkpaimcpkob";
@@ -222,6 +222,8 @@ export default function SideCart(props: SideCartProps) {
   } = props;
 
   const [isShowingCheckoutLoader, setIsShowingCheckoutLoader] = useState(false); 
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authTriggerSource, setAuthTriggerSource] = useState("cart_action");
   const isDark = false;
   const { recommendationCredits, decrementRecommendationCredits, isTrialUser, trialEndsAt } = useCredits();
   const [isRecsPanelVisible, setIsRecsPanelVisible] = useState(false);
@@ -722,6 +724,12 @@ const handleRestorePurchases = async () => {
 };
 
 async function handleAnalyze() {
+  const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+          setAuthTriggerSource("analyze_cart");
+          setShowAuthModal(true);
+          return;
+      }
     if (isTrialUser && recommendationCredits < 1) {
         toast.error("You are out of recommendation credits for today.");
         return;
@@ -810,8 +818,16 @@ const closeRecommendations = () => {
     setAnalysis(null);
   };
 
-const handleSend = (store: Exclude<Vendor, "all">) => {
-
+const handleSend = async (store: Exclude<Vendor, "all">) => {
+    
+    // Now 'await' will work correctly
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    if (!session) {
+        setAuthTriggerSource(`send_${store}`);
+        setShowAuthModal(true);
+        return;
+    }
  (async () => { // Fire-and-forget async function
       try {
         const { data: { user } } = await supabase.auth.getUser();
@@ -1273,7 +1289,7 @@ return (
 
 
     {/* --- REMOVED: Old SendStatusFooter --- */}
-
+      <AuthWallModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} triggerSource={authTriggerSource} />
       <UpgradePopup
         isOpen={showUpgradePopup}
         onClose={() => setShowUpgradePopup(false)}

@@ -1,10 +1,9 @@
-// page.tsx
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
-  Award, ShoppingBasket, CookingPot, Zap
+  Award, ShoppingBasket, CookingPot, Zap, ArrowRight, LayoutDashboard
 } from "lucide-react";
 import Sidebar, { navItems, creatorNavItem } from "../components/Sidebar";
 import NavBar from "../components/Header";
@@ -29,45 +28,10 @@ import { purchasePremium } from "@/services/iapService";
 import { useIAP } from "@/contexts/IAPContext";
 import { Browser } from '@capacitor/browser';
 import SubscriptionInactive from "../components/SubscriptionInactive";
-
+import Link from 'next/link'; // Added for Guest Links
 
 const dashboardTourSteps: TourStep[] = [
    { emoji: "👋", title: "Welcome to Your Dashboard!", description: "This is a place where we summarise everything, give us a follow on socials!" },
-];
-
-const features = [
-  {
-    title: "My Grocery Hub",
-    description: "Shop smarter, compare prices, and get AI-powered predictions.",
-    icon: ShoppingBasket,
-    color: "from-blue-500 to-cyan-500",
-    action: (router, prefs) => {
-      if (!prefs) { router.push("/auth/login"); return; }
-      if (prefs.onboardingComplete && (prefs.subscriptionStatus === 'active' || prefs.subscriptionStatus === 'trialing')) {
-        router.push("/smart_groceries");
-      } else if (prefs.onboardingComplete) {
-        alert("Please subscribe to access My Grocery Hub!");
-      } else {
-        router.push("/grocery-onboarding");
-      }
-    },
-  },
-  {
-    title: "Prep & Plate",
-    description: "Plan meals, track nutrition, and discover healthy recipes.",
-    icon: CookingPot,
-    color: "from-amber-500 to-orange-500",
-    action: (router, prefs) => {
-      if (!prefs) { router.push("/auth/login"); return; }
-      if (prefs.onboardingComplete && (prefs.subscriptionStatus === 'active' || prefs.subscriptionStatus === 'trialing')) {
-        router.push("/nutrition_dashboard");
-      } else if (prefs.onboardingComplete) {
-        alert("Please subscribe to access Prep & Plate!");
-      } else {
-        router.push("/nutrition_dashboard");
-      }
-    },
-  },
 ];
 
 export default function Dashboard() {
@@ -85,7 +49,8 @@ export default function Dashboard() {
     toggleTheme
   } = useUserData();
 
-// page.tsx
+  // --- 🟢 NEW: GUEST LOGIC ---
+  const isGuest = !sessionLoading && !userId;
 
   useEffect(() => {
     // Wait for both session and user data to stop loading
@@ -93,22 +58,20 @@ export default function Dashboard() {
       return; 
     }
 
-    // --- ADD THIS BLOCK ---
-    // After loading, if there's no user ID, redirect to login.
-    if (!userId) {
-      console.log("Dashboard: No session. Redirecting to /auth/login.");
+    // --- 🟢 MODIFIED: Allow Guests ---
+    // If not guest and no user, redirect. If guest, stay.
+    if (!isGuest && !userId) {
       router.replace('/auth/login');
-      return; // Stop execution
+      return;
     }
-    // --- END OF FIX ---
 
-    // If we're here, we have a userId. Now check for onboarding.
+    // If registered user is not onboarded
     if (userId && !initialOnboardingComplete) {
-      console.log("Dashboard: User not onboarded. Redirecting to /grocery-onboarding.");
       router.replace('/grocery-onboarding');
     }
     
-  }, [sessionLoading, isUserDataLoading, userId, initialOnboardingComplete, router]);
+  }, [sessionLoading, isUserDataLoading, userId, initialOnboardingComplete, router, isGuest]);
+
   const [isSetupLoading, setIsSetupLoading] = useState(true);
   const [onboardingComplete, setOnboardingComplete] = useState(initialOnboardingComplete);
   const [totalGroceryItems, setTotalGroceryItems] = useState(0);
@@ -125,13 +88,13 @@ export default function Dashboard() {
   const [postOnboardingSkipped, setPostOnboardingSkipped] = useState(false);
   const [pageTitle, setPageTitle] = useState('Dashboard');
   const [isCreator, setIsCreator] = useState(false);
-  const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); // ✅ ADD THIS LINE
+  const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false); 
   const setupCompleted = onboardingComplete;
   const { allProductsForCart, selectedItems, handleQuantityChange, addDynamicProducts } = useCart();
   const isLeanMode = process.env.NEXT_PUBLIC_APP_MODE === 'lean';
 
   const loadDashboardData = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || isGuest) return; // 🟢 Skip for guests
     setIsSetupLoading(true);
     try {
       const [userDataRes, invoicesRes, rewardsRes, groceryCountRes, experiencesRes] = await Promise.all([
@@ -159,7 +122,7 @@ export default function Dashboard() {
       setLoadingPoints(false);
       setIsSetupLoading(false);
     }
-  }, [userId]);
+  }, [userId, isGuest]);
 
 
   const handleSetupSkipped = async () => {
@@ -184,20 +147,28 @@ export default function Dashboard() {
 
 
   useEffect(() => {
-    if (sessionLoading || !userId) {
+    if (sessionLoading) return;
+    
+    // 🟢 Guest Check
+    if (isGuest) {
+        setIsSetupLoading(false);
+        return;
+    }
+
+    if (!userId) {
       setIsSetupLoading(true);
       return;
     }
     loadDashboardData();
-  }, [userId, sessionLoading, loadDashboardData]);
+  }, [userId, sessionLoading, loadDashboardData, isGuest]);
 
  
 
   useEffect(() => {
-    if (setupCompleted && !hasSeenTour && !isSetupLoading) {
+    if (setupCompleted && !hasSeenTour && !isSetupLoading && !isGuest) {
         setShowGuidedTour(true);
     }
-  }, [setupCompleted, hasSeenTour, isSetupLoading]);
+  }, [setupCompleted, hasSeenTour, isSetupLoading, isGuest]);
 
   const handleTourComplete = useCallback(async () => {
     setShowGuidedTour(false);
@@ -211,7 +182,7 @@ export default function Dashboard() {
   }, [userId]);
 
 useEffect(() => {
-    if (isSetupLoading || !userId || !session?.user?.email) return;
+    if (isSetupLoading || !userId || !session?.user?.email || isGuest) return;
     
     const hasEverHadSubscription = subscriptionStatus !== null && subscriptionStatus !== undefined;
 
@@ -231,10 +202,9 @@ useEffect(() => {
         };
         activateTrial();
     }
-  }, [isSetupLoading, userId, session, setupCompleted, subscriptionStatus]);
+  }, [isSetupLoading, userId, session, setupCompleted, subscriptionStatus, isGuest]);
 
   useEffect(() => {
-    // This effect determines if the user is a creator to show the correct nav items
     const checkCreatorStatus = async () => {
       if (userId) {
         const { data } = await supabase
@@ -249,7 +219,6 @@ useEffect(() => {
   }, [userId]);
 
   useEffect(() => {
-    // This effect finds the current page title from the nav items
     const allNavItems = isCreator ? [...navItems, creatorNavItem] : navItems;
     const currentPage = allNavItems.find(item => pathname.startsWith(item.href));
     setPageTitle(currentPage ? currentPage.label : 'Dashboard');
@@ -284,10 +253,6 @@ const handleSubscribe = () => {
 
  
 const handleManageSubscription = async () => {
-    // Check the user's subscription provider from your database.
-    // const provider = subscription_provider; // <-- OLD (uses stale context)
-
-    // ✅ NEW: Fetch the provider on-demand to get fresh data
     if (!userId) {
       toast.error("You must be logged in.");
       return;
@@ -295,7 +260,6 @@ const handleManageSubscription = async () => {
 
     const toastId = toast.loading("Checking subscription...");
     
-    // Fetch the single column we need, right now.
     const { data: userData, error: userError } = await supabase
       .from('users')
       .select('subscription_provider')
@@ -307,29 +271,23 @@ const handleManageSubscription = async () => {
       return;
     }
 
-    const provider = userData.subscription_provider; // <-- FRESH DATA
+    const provider = userData.subscription_provider; 
 
     if (provider === 'apple') {
-      // --- APPLE SUBSCRIBER ---
       toast.success("Opening App Store subscription settings...", { id: toastId });
       await Browser.open({ url: 'https://apps.apple.com/account/subscriptions' });
       
       } else if (provider === 'stripe') {
-      // --- STRIPE SUBSCRIBER ---
       toast.loading("Opening billing portal...", { id: toastId });
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error("User not authenticated.");
 
-        // --- THIS IS THE FIX ---
-        // Use the public URL for the return_url
-        const returnUrl = `https://enjoycovered.com/payment-return`;
-        // --- END OF FIX ---
+        const returnUrl = `https://enjoycovered.com/dashboard`;
 
         const response = await fetch(`${API_URL}/create-customer-portal-session`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-          // Pass the fixed return_url
           body: JSON.stringify({ return_url: returnUrl }),
         });
         const data = await response.json();
@@ -347,7 +305,6 @@ const handleManageSubscription = async () => {
         toast.error(error.message, { id: toastId });
       }
     } else {
-      // Fallback for users with no subscription
       toast.error("No active subscription found to manage.", { id: toastId });
     }
   };
@@ -427,24 +384,25 @@ const isTrialActive = () => {
       <div className="flex h-screen">
 
         {!isLeanMode && (
-                   <div className="hidden lg:block"> 
-          <Sidebar
-            theme={theme}
-            userName={userNickname}
-            onboardingComplete={onboardingComplete}
-            stats={{
-              totalItems: allProductsForCart.length,
-              totalPrice: 0,
-              predictedSavings: 0,
-            }}
-            subscriptionStatus={subscriptionStatus}
-            trialEndsAt={trialEndsAt}
-          />
-        </div>
+           <div className="hidden lg:block"> 
+              <Sidebar
+                theme={theme}
+                userName={userNickname}
+                onboardingComplete={onboardingComplete}
+                stats={{
+                  totalItems: allProductsForCart.length,
+                  totalPrice: 0,
+                  predictedSavings: 0,
+                }}
+                subscriptionStatus={subscriptionStatus}
+                trialEndsAt={trialEndsAt}
+              />
+            </div>
          )}  
         <main className="flex-1 overflow-y-auto main-content-padding">
           <AnimatePresence mode="wait">
-        {!isSubscriptionActive ? (
+        {/* 🟢 MODIFIED: Bypass this check if Guest */}
+        {!isSubscriptionActive && !isGuest ? (
           <motion.div
             key="inactive"
             initial={{ opacity: 0, y: 20 }}
@@ -464,18 +422,16 @@ const isTrialActive = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            // CHANGED: Adjusted padding for consistency
             className="max-w-5xl mx-auto p-4 sm:p-6"
           >
                 {/* REVISED HEADER SECTION START */}
-                {/* CHANGED: Made flex layout responsive for mobile */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
-                  {/* CHANGED: Responsive text size */}
                   <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: "#2bff88" }}>
-                    Welcome back, {userNickname || "Explorer"}!
+                    Welcome back, {isGuest ? "Guest" : (userNickname || "Explorer")}!
                   </h1>
-                  {!isSubscriptionActive ? (
-                     // CHANGED: Removed ml-4 for better stacking on mobile
+                  
+                  {/* Show "Go Premium" for Guests too */}
+                  {!isSubscriptionActive || isGuest ? (
                     <motion.button onClick={handleSubscribe} className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white py-2 px-4 rounded-lg flex items-center justify-center shadow-md hover:shadow-lg transition-all duration-300">
                       <Zap size={18} className="mr-2" />
                       <span>Go Premium ( 2 weeks free trial!)</span>
@@ -497,27 +453,206 @@ const isTrialActive = () => {
                 </div>
                 {/* REVISED HEADER SECTION END */}
                 
-                <div id="stats-section">
-                  <StatsSection totalInvoices={totalInvoices} totalGroceryItems={totalGroceryItems} />
-                </div>
-                <div className="my-8">
-                  <PriceAlerts
-                    theme={theme}
-                    onAlertsLoaded={handleAlertsLoaded}
-                    selectedItems={selectedItems}
-                    onQuantityChange={handleQuantityChange}
-                  />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-8 items-start">
-                  <div className="flex flex-col gap-6">
-                    
-                  <WrapUpCard />
-                  
-                  </div>
-                  <div>
-                    <SocialPromo userId={userId} followLinkTwitter="https://twitter.com/wideawakebeets" shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" followLinkInstagram="https://www.instagram.com/enjoycovered/" followPointsTwitter={50} followPointsInstagram={75} sharePointsFacebook={60} sharePointsTwitterShare={70} />
-                  </div>
-                </div>
+                {/* 🟢 MODIFIED: GUEST VIEW vs USER VIEW */}
+{/* 🟢 MODIFIED: GUEST VIEW vs USER VIEW */}
+                {isGuest ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-8">
+                        {/* Guest Prompt Cards */}
+                        <Link href="/nutrition_dashboard" className="block group">
+                            <motion.div 
+                                whileHover={{ scale: 1.02, y: -4 }}
+                                transition={{ duration: 0.2 }}
+                                className={`relative overflow-hidden p-8 rounded-2xl border-2 transition-all ${
+                                    theme === 'dark' 
+                                        ? 'bg-gradient-to-br from-orange-900/20 via-gray-800 to-gray-800 border-orange-700/50 hover:border-orange-500' 
+                                        : 'bg-gradient-to-br from-orange-50 via-white to-white border-orange-200 hover:border-orange-400 hover:shadow-2xl'
+                                }`}
+                            >
+                                {/* Decorative Background Pattern */}
+                                <div className="absolute top-0 right-0 w-32 h-32 opacity-10">
+                                    <div className={`w-full h-full rounded-full ${theme === 'dark' ? 'bg-orange-400' : 'bg-orange-300'} blur-3xl`}></div>
+                                </div>
+                                
+                                <div className="relative">
+                                    <div className="flex items-start justify-between mb-6">
+                                        <div className={`p-4 rounded-2xl shadow-lg ${
+                                            theme === 'dark' 
+                                                ? 'bg-gradient-to-br from-orange-500 to-orange-600' 
+                                                : 'bg-gradient-to-br from-orange-400 to-orange-500'
+                                        }`}>
+                                            <CookingPot size={36} className="text-white" />
+                                        </div>
+                                        <div className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                            theme === 'dark' 
+                                                ? 'bg-orange-500/20 text-orange-300' 
+                                                : 'bg-orange-100 text-orange-700'
+                                        }`}>
+                                            FREE
+                                        </div>
+                                    </div>
+                                    
+                                    <h3 className={`text-2xl font-bold mb-2 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                                        Prep & Plate
+                                    </h3>
+                                    <p className={`text-sm mb-4 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                        Plan delicious meals, track nutrition, and cook with AI-powered recipe suggestions
+                                    </p>
+                                    
+                                    <div className="space-y-2 mb-6">
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
+                                            <span className={`text-sm ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Meal planning tools</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
+                                            <span className={`text-sm ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Nutrition tracking</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
+                                            <span className={`text-sm ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>AI recipe assistant</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex items-center justify-between pt-4 border-t border-orange-200/20">
+                                        <span className={`text-sm font-semibold ${theme === 'dark' ? 'text-orange-400' : 'text-orange-600'} group-hover:text-orange-500`}>
+                                            Start Cooking
+                                        </span>
+                                        <ArrowRight size={20} className={`${theme === 'dark' ? 'text-orange-400' : 'text-orange-600'} group-hover:translate-x-1 transition-transform`} />
+                                    </div>
+                                </div>
+                            </motion.div>
+                        </Link>
+
+                        <Link href="/smart_groceries" className="block group">
+                            <motion.div 
+                                whileHover={{ scale: 1.02, y: -4 }}
+                                transition={{ duration: 0.2 }}
+                                className={`relative overflow-hidden p-8 rounded-2xl border-2 transition-all ${
+                                    theme === 'dark' 
+                                        ? 'bg-gradient-to-br from-blue-900/20 via-gray-800 to-gray-800 border-blue-700/50 hover:border-blue-500' 
+                                        : 'bg-gradient-to-br from-blue-50 via-white to-white border-blue-200 hover:border-blue-400 hover:shadow-2xl'
+                                }`}
+                            >
+                                {/* Decorative Background Pattern */}
+                                <div className="absolute top-0 right-0 w-32 h-32 opacity-10">
+                                    <div className={`w-full h-full rounded-full ${theme === 'dark' ? 'bg-blue-400' : 'bg-blue-300'} blur-3xl`}></div>
+                                </div>
+                                
+                                <div className="relative">
+                                    <div className="flex items-start justify-between mb-6">
+                                        <div className={`p-4 rounded-2xl shadow-lg ${
+                                            theme === 'dark' 
+                                                ? 'bg-gradient-to-br from-blue-500 to-blue-600' 
+                                                : 'bg-gradient-to-br from-blue-400 to-blue-500'
+                                        }`}>
+                                            <ShoppingBasket size={36} className="text-white" />
+                                        </div>
+                                        <div className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                            theme === 'dark' 
+                                                ? 'bg-blue-500/20 text-blue-300' 
+                                                : 'bg-blue-100 text-blue-700'
+                                        }`}>
+                                            FREE
+                                        </div>
+                                    </div>
+                                    
+                                    <h3 className={`text-2xl font-bold mb-2 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                                        My Grocery Hub
+                                    </h3>
+                                    <p className={`text-sm mb-4 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                        Compare prices, find deals, and save money on your weekly grocery shopping
+                                    </p>
+                                    
+                                    <div className="space-y-2 mb-6">
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                                            <span className={`text-sm ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Price comparison</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                                            <span className={`text-sm ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Smart shopping lists</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                                            <span className={`text-sm ${theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>Deal notifications</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex items-center justify-between pt-4 border-t border-blue-200/20">
+                                        <span className={`text-sm font-semibold ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} group-hover:text-blue-500`}>
+                                            Start Saving
+                                        </span>
+                                        <ArrowRight size={20} className={`${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} group-hover:translate-x-1 transition-transform`} />
+                                    </div>
+                                </div>
+                            </motion.div>
+                        </Link>
+                        
+                        <motion.div 
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.2 }}
+                            className={`col-span-1 md:col-span-2 p-10 rounded-2xl text-center border-2 relative overflow-hidden ${
+                                theme === 'dark' 
+                                    ? 'bg-gradient-to-br from-purple-900/30 via-gray-800 to-gray-900 border-purple-700/50' 
+                                    : 'bg-gradient-to-br from-purple-50 via-white to-indigo-50 border-purple-200'
+                            }`}
+                        >
+                            {/* Animated Background */}
+                            <div className="absolute inset-0 opacity-5">
+                                <div className={`absolute top-10 left-10 w-40 h-40 rounded-full ${theme === 'dark' ? 'bg-purple-500' : 'bg-purple-400'} blur-3xl animate-pulse`}></div>
+                                <div className={`absolute bottom-10 right-10 w-40 h-40 rounded-full ${theme === 'dark' ? 'bg-indigo-500' : 'bg-indigo-400'} blur-3xl animate-pulse`} style={{ animationDelay: '1s' }}></div>
+                            </div>
+                            
+                            <div className="relative">
+                                <div className={`inline-block p-4 rounded-2xl mb-4 ${
+                                    theme === 'dark' 
+                                        ? 'bg-gradient-to-br from-purple-500 to-indigo-600' 
+                                        : 'bg-gradient-to-br from-purple-400 to-indigo-500'
+                                }`}>
+                                    <Award className="w-14 h-14 text-white" />
+                                </div>
+                                <h3 className={`text-3xl font-bold mb-3 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                                    Unlock Your Full Potential
+                                </h3>
+                                <p className={`text-base max-w-md mx-auto mb-8 ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
+                                    Create a free account to save your progress, sync across devices, and get personalized AI recommendations tailored just for you.
+                                </p>
+                                <Link href="/auth/signup">
+                                    <motion.button 
+                                        whileHover={{ scale: 1.05 }}
+                                        whileTap={{ scale: 0.95 }}
+                                        className="px-10 py-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl font-bold shadow-xl hover:shadow-2xl transition-all"
+                                    >
+                                        Create Free Account
+                                    </motion.button>
+                                </Link>
+                            </div>
+                        </motion.div>
+                    </div>                ) : (
+                    /* Existing User Content */
+                    <>
+                        <div id="stats-section">
+                          <StatsSection totalInvoices={totalInvoices} totalGroceryItems={totalGroceryItems} />
+                        </div>
+                        <div className="my-8">
+                          <PriceAlerts
+                            theme={theme}
+                            onAlertsLoaded={handleAlertsLoaded}
+                            selectedItems={selectedItems}
+                            onQuantityChange={handleQuantityChange}
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-8 items-start">
+                          <div className="flex flex-col gap-6">
+                            <WrapUpCard />
+                          </div>
+                          <div>
+                            <SocialPromo userId={userId} followLinkTwitter="https://twitter.com/wideawakebeets" shareLinkTwitter="https://x.com/WideawakeBeets/status/1881718401514471586" shareLinkFacebook="https://www.facebook.com/share/v/16R1UCVNat/" followLinkInstagram="https://www.instagram.com/enjoycovered/" followPointsTwitter={50} followPointsInstagram={75} sharePointsFacebook={60} sharePointsTwitterShare={70} />
+                          </div>
+                        </div>
+                    </>
+                )}
               </motion.div>
             )}
           </AnimatePresence>

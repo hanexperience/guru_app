@@ -1,22 +1,19 @@
-// GlobalPriceComparisonView.tsx
 "use client";
 import React, { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import {
-  Check, ChevronRight, Undo2, TrendingDown, Star, Zap, RefreshCw, ShoppingCart, Filter, Eye, Settings, AlertTriangleIcon, Sparkles, BarChart3,
+  Check, ChevronRight, Undo2, TrendingDown, Star, Zap, RefreshCw, ShoppingCart, Filter, Eye, Settings, AlertTriangleIcon, Sparkles, BarChart3, Lock
 } from "lucide-react";
 import WoolLogo from "@/public/woolworths.svg";
 import ColesLogo from "@/public/coles.svg";
 import { useCart } from '@/contexts/CartContext';
 
 
-import type { RecommendationFromAnalysis, AnalyzeResponse, OriginalItemFromAnalysis, AlternativeFromAnalysis, Axis, SelectedItem } from '../app/types';
+import type { RecommendationFromAnalysis, AnalyzeResponse, OriginalItemFromAnalysis, AlternativeFromAnalysis, Axis, SelectedItem } from './types';
 import { CompactRecommendationCard } from '../components/CompactRecommendationCard';
 
 import CustomLoader from '../components/CustomLoader';
-
-
 
 export type ComparisonGroceryItem = {
   id: number;
@@ -49,6 +46,68 @@ export type CatalogEntry = {
 
 type ComparisonVariant = ComparisonGroceryItem | CatalogEntry;
 
+// --- Locked Comparison Card (Price View) ---
+const LockedComparisonCard = ({ item, onUnlock, isDarkMode }: { item: ComparisonGroceryItem, onUnlock?: () => void, isDarkMode: boolean }) => (
+    <motion.div 
+        layout 
+        className={`relative rounded-2xl overflow-hidden shadow-lg border p-6 flex items-center justify-between ${isDarkMode ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`}
+    >
+        {/* Blur Overlay */}
+        <div className="absolute inset-0 bg-white/10 backdrop-blur-[4px] z-10 flex items-center justify-center">
+            <button 
+                onClick={onUnlock}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-full font-bold shadow-lg flex items-center gap-2 transform transition-transform hover:scale-105"
+            >
+                <Lock size={16} />
+                Unlock Price Comparison
+            </button>
+        </div>
+
+        {/* Blurred Content */}
+        <div className="flex items-center gap-4 opacity-40 filter blur-sm select-none pointer-events-none">
+             <div className="relative w-16 h-16 flex-shrink-0 bg-gray-200 rounded-lg overflow-hidden">
+                <div className="w-full h-full bg-gray-300"></div>
+             </div>
+             <div className="flex-1">
+                 <h3 className={`font-semibold text-lg ${isDarkMode ? 'text-gray-300' : 'text-gray-800'}`}>{item.item_name}</h3>
+                 <p className="text-sm text-gray-400">Loading alternatives...</p>
+             </div>
+             <div className="text-right">
+                 <p className="text-lg font-bold text-gray-400">$??.??</p>
+             </div>
+        </div>
+    </motion.div>
+);
+
+// --- Locked Recommendation Card (Analysis View) ---
+const LockedRecommendationCard = ({ onUnlock, isDarkMode }: { onUnlock?: () => void, isDarkMode: boolean }) => (
+    <div className={`relative p-6 rounded-2xl border overflow-hidden ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} min-h-[200px]`}>
+        <div className="absolute inset-0 bg-white/10 backdrop-blur-[4px] z-10 flex items-center justify-center">
+            <button 
+                onClick={onUnlock}
+                className="bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg flex items-center gap-2"
+            >
+                <Lock size={16} />
+                Unlock Recommendation
+            </button>
+        </div>
+        {/* Fake content behind blur */}
+        <div className="flex flex-col gap-4 opacity-30 filter blur-sm">
+             <div className="flex justify-between">
+                <div className="w-1/3 h-6 bg-gray-300 rounded-md"></div>
+                <div className="w-16 h-6 bg-green-200 rounded-full"></div>
+             </div>
+             <div className="flex gap-4 mt-2">
+                 <div className="w-20 h-20 bg-gray-200 rounded-lg"></div>
+                 <div className="flex-1 space-y-2">
+                     <div className="h-4 bg-gray-300 rounded w-full"></div>
+                     <div className="h-4 bg-gray-300 rounded w-2/3"></div>
+                 </div>
+             </div>
+        </div>
+    </div>
+);
+
 export type GlobalPriceComparisonViewProps = {
   items: ComparisonGroceryItem[];
   comparisonVariants: Record<number, ComparisonVariant[]>;
@@ -71,16 +130,18 @@ export type GlobalPriceComparisonViewProps = {
   recommendationCredits: number;
   handleAnalyze: () => void;
   onAcceptSwap: (original: OriginalItemFromAnalysis, alternative: AlternativeFromAnalysis, index: number) => void;
-  // --- FIX: Removed duplicate handleSwapBack ---
   handleSwapBack: (originalDbId: number, index: number) => void;
   onApplyAll: () => void;
   toggleAxis: (axis: Axis) => void;
   onShowUpgradePopup: () => void;
   isMobile: boolean;
+  
+  // --- GUEST PROPS ---
+  isGuest?: boolean;
+  onTriggerAuth?: () => void;
 };
 
 // ... (Helper functions: getImageUrl, parseSize, getUnitPrice, calculateSavings, StoreLogo, EnhancedComparisonCard, LoadingCardPlaceholder) ...
-// [Omitting for brevity - these are unchanged]
 const getImageUrl = (item: ComparisonVariant) => {
     const defaultImage = "https://placehold.co/200x200/f3f4f6/9ca3af?text=No+Image";
     if (!item || !item.image_url) return defaultImage;
@@ -166,7 +227,7 @@ const EnhancedComparisonCard = ({ originalItem, variants, onUpdateCart, theme, s
                 </div>
                 <div className="p-6 min-h-[250px] flex items-center justify-center">
                     <div className="text-center">
-                        <CustomLoader />
+                        <CustomLoader size={48} speed="fast" />
                         <p className={`mt-2 text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Searching for the best prices...</p>
                     </div>
                 </div>
@@ -324,7 +385,8 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
     items, comparisonVariants, selectedItems, onBack, theme, storeFilter, onUpdateCart, isLoading,
     compareView, setCompareView, analysis, analysisLoading, analysisError, appliedSwaps, selectedAxes,
     isTrialUser, recommendationCredits, handleAnalyze, onAcceptSwap, handleSwapBack, onApplyAll,
-    toggleAxis, onShowUpgradePopup, isMobile
+    toggleAxis, onShowUpgradePopup, isMobile,
+    isGuest, onTriggerAuth
   } = props;
   
   const originalItems = items;
@@ -348,7 +410,6 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
   }, [originalItems, comparisonVariants]);
   
   
-  // --- Render function for Recommendations View ---
 // --- Render function for Recommendations View ---
   const renderRecommendationsView = () => {
     const hasRecommendations = analysis && analysis.recommendations.length > 0;
@@ -359,7 +420,7 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
         {/* --- Loading State --- */}
         {analysisLoading && (
           <div className="flex flex-col items-center justify-center py-16 space-y-4">
-            <CustomLoader size={48} />
+            <CustomLoader size={48} speed="fast" />
             <p className={isDarkMode ? 'text-gray-400' : 'text-gray-600'}>Analyzing your cart...</p>
           </div>
         )}
@@ -399,8 +460,18 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
             
             <div className={`grid grid-cols-1 ${isMobile ? '' : 'md:grid-cols-2'} gap-4`}>
             {analysis.recommendations.map((rec, index) => {
-                // ⭐️ FIX: Polyfill 'item_name' so the card can render correctly
-                // The backend returns 'name', but components often expect 'item_name'
+                
+                // 🟢 GUEST LOGIC: Lock items after first index
+               if (isGuest && index > 0) {
+                   return (
+                       <LockedRecommendationCard 
+                           key={rec.original_item.db_id} 
+                           onUnlock={onTriggerAuth} 
+                           isDarkMode={isDarkMode} 
+                       />
+                   );
+               }
+
                 const robustRec = {
                     ...rec,
                     original_item: {
@@ -469,6 +540,19 @@ const GlobalPriceComparisonView: React.FC<GlobalPriceComparisonViewProps> = (pro
         )}
 
         {originalItems.map((cartItem, index) => {
+          
+          // 🟢 GUEST LOGIC: Lock items after first index
+          if (isGuest && index > 0) {
+              return (
+                  <LockedComparisonCard 
+                      key={cartItem.id} 
+                      item={cartItem} 
+                      onUnlock={onTriggerAuth} 
+                      isDarkMode={isDarkMode} 
+                  />
+              );
+          }
+
           const variants = comparisonVariants[cartItem.id] || [];
           const isItemLoading = isLoading && !comparisonVariants.hasOwnProperty(cartItem.id);
           

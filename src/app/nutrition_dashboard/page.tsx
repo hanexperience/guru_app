@@ -31,8 +31,8 @@ const nutritionTourSteps: TourStep[] = [
   },
   { 
     emoji: "✨", 
-    title: "Add Prompt", // <-- UPDATED TEXT
-    description: "Use this to generate a meal by typing a specific request, like 'high protein chicken' or 'quick salmon dish'.", // <-- UPDATED TEXT
+    title: "Add Prompt", 
+    description: "Use this to generate a meal by typing a specific request, like 'high protein chicken' or 'quick salmon dish'.", 
     targetId: "tour-target-ideal-btn" 
   },
   { 
@@ -46,11 +46,6 @@ const nutritionTourSteps: TourStep[] = [
     description: "The last step is to set your nutrition goals, and then you're ready to start planning!" 
   }
 ];
-// --- END OF TOUR STEPS ---
-
-// ... (Rest of page.tsx is unchanged) ...
-// ... (types, component function, state) ...
-// ... (refreshMealPlan, loadCoreData, handleTourComplete, etc.) ...
 
 // Keep types that are relevant to this page
 type UserGoals = {
@@ -61,10 +56,14 @@ type UserGoals = {
 };
 
 function HealthNutritionDashboard() {
-  const { session, userId, loading: sessionLoading } = useSupabaseSession('/auth/login');
+  const { session, userId, loading: sessionLoading } = useSupabaseSession(); // Removed redirect argument
   const { isLoading: isUserDataLoading, userNickname, onboardingComplete, subscriptionStatus, trialEndsAt, theme, toggleTheme } = useUserData();
   const { isLoading: areCreditsLoading } = useCredits();
   const pathname = usePathname();
+  
+  // --- GUEST LOGIC ---
+  const isGuest = !sessionLoading && !userId;
+
   // State for the dashboard ONLY
   const [mealPlan, setMealPlan] = useState({});
   const [isPlanLoading, setIsPlanLoading] = useState(false);
@@ -78,18 +77,24 @@ function HealthNutritionDashboard() {
   const [showNutritionTour, setShowNutritionTour] = useState(false); 
   const [hasSeenTour, setHasSeenTour] = useState(false); 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  
   const trialActive = subscriptionStatus === 'trialing' && trialEndsAt && moment(trialEndsAt).isAfter(moment());
   const isSubscriptionActive = subscriptionStatus === 'active' || trialActive;
   const accessToken = session?.access_token;
 
-const refreshMealPlan = useCallback(async () => {
-    // --- Use the stable accessToken ---
+  const refreshMealPlan = useCallback(async () => {
+    // Skip if guest (guests manage local state only)
+    if (isGuest) {
+        setIsPlanLoading(false);
+        return;
+    }
+
     if (!userId || !accessToken) return;
 
     setIsPlanLoading(true);
     try {
       const response = await fetch(`https://buzwriwmcanlaqjtdqzi.supabase.co/functions/v1/get_meal_plan`, {
-        headers: { 'Authorization': `Bearer ${accessToken}` }, // Use the token
+        headers: { 'Authorization': `Bearer ${accessToken}` }, 
         cache: 'no-store'
       });
       if (!response.ok) throw new Error('Failed to refresh meal plan');
@@ -101,13 +106,27 @@ const refreshMealPlan = useCallback(async () => {
     } finally {
       setIsPlanLoading(false);
     }
-    // --- FIX 2: Change dependency to the stable token ---
-  }, [userId, accessToken]);
+  }, [userId, accessToken, isGuest]);
 
-useEffect(() => {
-    if (sessionLoading || !userId) {
-      return; 
+  useEffect(() => {
+    if (sessionLoading) return;
+
+    // GUEST INITIALIZATION
+    if (isGuest) {
+        setIsInitialLoading(false);
+        // Set default empty profile/pantry for guest so UI doesn't crash
+        setUserProfile({ dietary_needs: [], meal_preferences: [], food_allergies: [] });
+        
+        // 🟢 NEW: Check if guest has seen the tour in LocalStorage
+        const hasSeenGuestTour = localStorage.getItem('has_seen_nutrition_guest_tour');
+        if (!hasSeenGuestTour) {
+            setShowNutritionTour(true);
+        }
+        
+        return;
     }
+
+    if (!userId) return;
 
     const loadCoreData = async () => {
       try {
@@ -135,7 +154,6 @@ useEffect(() => {
           const onboardingDone = profileRes.data.nutrition_onboarding_complete;
           const tourSeen = profileRes.data.has_seen_nutrition_tour;
 
-          // --- START MODIFIED LOGIC ---
           if (!tourSeen) {
             setShowNutritionTour(true);
             setIsInitialLoading(false); 
@@ -143,35 +161,34 @@ useEffect(() => {
             setIsGoalsModalOpen(true);
             setIsInitialLoading(false); 
           } else {
- 
             setIsInitialLoading(false); 
- 
             await refreshMealPlan(); 
           }
-
-
         } else {
-   
             setIsInitialLoading(false);
         }
         
-
-
       } catch (err) {
         toast.error("Could not load your dashboard data.");
-        setIsInitialLoading(false); // Stop loading on any error
+        setIsInitialLoading(false); 
       }
     };
 
     loadCoreData();
-  }, [userId, sessionLoading, refreshMealPlan]);
+  }, [userId, sessionLoading, refreshMealPlan, isGuest]);
   
   
   const handleTourComplete = useCallback(async () => {
     setShowNutritionTour(false);
     setHasSeenTour(true);
     
-    // 1. Save to database
+    // 🟢 NEW: Handle Guest Tour Completion (Save to Cache)
+    if (isGuest) {
+        localStorage.setItem('has_seen_nutrition_guest_tour', 'true');
+        return;
+    }
+    
+    // 1. Save to database if user
     if (userId) {
       try {
         await supabase.from('users').update({ has_seen_nutrition_tour: true }).eq('user_id', userId);
@@ -181,12 +198,12 @@ useEffect(() => {
     }
     
     // 2. Check if we need to open the goals modal *after* the tour
-    if (userProfile && !userProfile.nutrition_onboarding_complete) {
+    if (userProfile && !userProfile.nutrition_onboarding_complete && !isGuest) {
       setIsGoalsModalOpen(true);
     }
-  }, [userId, userProfile]); 
+  }, [userId, userProfile, isGuest]); 
 
-  const handleOnboardingComplete = (updatedProfile) => {
+  const handleOnboardingComplete = (updatedProfile: any) => {
       setUserProfile(updatedProfile);
       setIsGoalsModalOpen(false);
       refreshMealPlan();
@@ -213,35 +230,28 @@ useEffect(() => {
   }, [pathname, isCreator]);
 
 
-useEffect(() => {
-  if (sessionLoading || isUserDataLoading) {
-    return; // Wait for data
-  }
+  useEffect(() => {
+    if (sessionLoading || isUserDataLoading || isGuest) {
+        return; 
+    }
 
-  if (!userId) {
-    router.replace('/auth/login');
-    return;
-  }
+    if (!userId) {
+        // Redundant check given isGuest logic, but keeps typescript happy
+        return;
+    }
 
-  if (!onboardingComplete) {
-    router.replace('/grocery-onboarding'); 
-    return;
-  }
+    if (!onboardingComplete) {
+        router.replace('/grocery-onboarding'); 
+        return;
+    }
 
-  if (onboardingComplete && !isSubscriptionActive) {
-    toast.error("Your subscription is inactive.", { id: "sub-toast" });
-    router.replace('/dashboard');
-  }
-}, [
-  sessionLoading, 
-  isUserDataLoading, 
-  userId, 
-  onboardingComplete, 
-  isSubscriptionActive, 
-  router
-]);
+    if (onboardingComplete && !isSubscriptionActive) {
+        // Optional: toast.error("Your subscription is inactive.", { id: "sub-toast" });
+        // router.replace('/dashboard'); 
+    }
+  }, [sessionLoading, isUserDataLoading, userId, onboardingComplete, isSubscriptionActive, router, isGuest]);
 
-if (isInitialLoading) {
+  if (isInitialLoading) {
       return (
         <div className={`fixed inset-0 flex items-center justify-center ${theme === "dark" ? "bg-gray-900" : "bg-gray-50"}`}>
           <CustomLoader className="mr-3" size={48} speed="fast" />
@@ -266,7 +276,7 @@ if (isInitialLoading) {
         <main className="flex-1 overflow-y-auto px-4 max-w-7xl mx-auto relative main-content-padding">
           
           <PantryAndMealPlanner
-                      userId={userId}
+                      userId={userId as string}
                       session={session}
                       userProfile={userProfile}
                       mealPlan={mealPlan}
@@ -277,6 +287,7 @@ if (isInitialLoading) {
                       onPlanUpdate={refreshMealPlan}
                       onOpenGoalsModal={() => setIsGoalsModalOpen(true)}
                       onShowHistory={() => {}} 
+                      isGuest={isGuest} // <--- PASS GUEST STATE
                     />
                     
                     {(isPlanLoading && isInitialLoading) && (
@@ -297,7 +308,7 @@ if (isInitialLoading) {
         onClose={() => {
             if (userProfile && userProfile.nutrition_onboarding_complete) {
                 setIsGoalsModalOpen(false);
-            } else if (userProfile) {
+            } else if (userProfile && !isGuest) {
                 handleOnboardingComplete({ ...userProfile, nutrition_onboarding_complete: true });
             } else {
                 setIsGoalsModalOpen(false);
