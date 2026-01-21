@@ -39,6 +39,7 @@ import { usePlatformDetection } from "@/hooks/usePlatformDetection";
 import type { RecommendationFromAnalysis, AnalyzeResponse, OriginalItemFromAnalysis, AlternativeFromAnalysis, Axis } from './types';
 import VideoTutorialModal from '../components/VideoTutorialModal';
 import { AuthWallModal } from '../components/AuthWallModal';
+import PriceGougePopup from '../components/PriceGougePopup';
 
 export const allAxes = ['diet', 'budget', 'allergies', 'sustainability', 'protein', 'sugar'] as const;
 
@@ -120,7 +121,8 @@ function SmartGroceriesClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { session, userId, loading: sessionLoading } = useSupabaseSession();
-  
+  const [showGougePopup, setShowGougePopup] = useState(false);
+  const [gougeData, setGougeData] = useState<any | null>(null);
   // --- GUEST STATE ---
   const isGuest = !sessionLoading && !session;
   
@@ -188,7 +190,7 @@ function SmartGroceriesClient() {
   const [specialsProducts, setSpecialsProducts] = useState<ShopProduct[]>([]);
   const [isSpecialsLoading, setIsSpecialsLoading] = useState(false);
   const [specialsStore, setSpecialsStore] = useState<Vendor>('woolworths');
-  
+  const [isGougeRefreshing, setIsGougeRefreshing] = useState(false);
   const [specialsFilter, setSpecialsFilter] = useState<SpecialsFilterType>('all');  
   
   const [itemsToDisplayInComparison, setItemsToDisplayInComparison] = useState<GroceryItem[]>([]);
@@ -587,6 +589,52 @@ function SmartGroceriesClient() {
     }
   }, [mainView, selectedItems, getRobustItemData]);
 
+
+const fetchGougeData = useCallback(async () => {
+    setIsGougeRefreshing(true);
+    try {
+        const { data, error } = await supabase.rpc('get_daily_gouge');
+        
+        if (error) {
+            console.error("RPC Error:", error);
+            return;
+        }
+
+        if (data) {
+            const realGougeData = {
+                id: data.id,
+                name: data.name,
+                currentPrice: data.currentPrice,
+                previousLow: data.previousLow,
+                image_url: data.image_url,
+                vendor: data.vendor,
+                history: [] 
+            };
+            setGougeData(realGougeData);
+            setShowGougePopup(true);
+        }
+    } catch (err) {
+        console.error("Failed to load gouge data", err);
+    } finally {
+        setIsGougeRefreshing(false);
+    }
+}, [supabase]);
+
+useEffect(() => {
+
+    const timer = setTimeout(() => {
+        fetchGougeData();
+    }, 1000);
+
+    return () => clearTimeout(timer);
+}, [fetchGougeData])
+
+const handleCloseGougePopup = () => {
+  setShowGougePopup(false);
+  // Save today's date so we don't annoy them again today
+  const today = new Date().toISOString().split('T')[0];
+  localStorage.setItem('has_seen_gouge_popup_date', today);
+};
 
   useEffect(() => {
     const handleExtensionResponse = (event: MessageEvent) => {
@@ -1341,7 +1389,15 @@ const handleChangeMainView = (newView: MainView) => {
       <GuidedTour steps={postSyncTourSteps} isOpen={showPostSyncTour} onClose={() => { setShowPostSyncTour(false); window.location.reload(); }} onComplete={() => { setShowPostSyncTour(false); window.location.reload(); }} />
       <GuidedTour steps={compareTourSteps} isOpen={showCompareTour} onClose={handleCompareTourComplete} onComplete={handleCompareTourComplete} />
       <UpgradePopup isOpen={showUpgradePopup} onClose={() => setShowUpgradePopup(false)} onUpgradeClick={handleUpgradeNowClick} onRestoreClick={handleRestorePurchases} isTrialEnded={isTrialEnded} isRedirecting={isShowingCheckoutLoader} isIOS={isIOS} isIAPReady={true} isUserIdentified={true} />
-      
+<PriceGougePopup 
+  isOpen={showGougePopup} 
+  onClose={handleCloseGougePopup} 
+  data={gougeData}
+  // NEW PROPS:
+  onRefresh={fetchGougeData}
+  isRefreshing={isGougeRefreshing}
+/>
+
       {/* 🟢 NEW: AUTH WALL MODAL */}
       <AuthWallModal 
         isOpen={showAuthModal} 
