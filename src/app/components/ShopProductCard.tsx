@@ -117,13 +117,19 @@ function ShopProductCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
     >
-      <button
-        onClick={() => onShowHistory(id, product_name)}
-        className="absolute top-2 right-2 z-10 p-1.5 bg-gray-500/30 backdrop-blur-sm rounded-full text-white hover:bg-emerald-500/80 transition-colors"
-        aria-label="Show price history"
-      >
-        <BarChart2 size={16} />
-      </button>
+    <button
+      onClick={() => onShowHistory(id, product_name)}
+      className="absolute top-2 right-2 z-10 p-0.1 bg-gray-500/30 backdrop-blur-sm rounded-full text-white hover:bg-emerald-500/80 transition-colors"
+      aria-label="Show price history"
+    >
+      <Image 
+        src="/eye.png"
+        alt="History"
+        width={24}
+        height={24}
+        className="object-contain"
+      />
+    </button>
 
       {renderSpecialBadge()}
       

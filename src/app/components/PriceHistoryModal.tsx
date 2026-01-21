@@ -1,4 +1,3 @@
-// app/components/PriceHistoryModal.tsx
 "use client";
 import React, { useMemo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -10,13 +9,13 @@ import {
   Minus, 
   BarChart3,
   Calendar,
-  DollarSign,
-  Filter,
-  Download
+  Sparkles,
+  AlertTriangle,
+  ThumbsUp,
+  History
 } from 'lucide-react';
 import CustomLoader from '../components/CustomLoader';
 
-// ... (PriceHistoryEntry and Props interfaces remain the same)
 export type PriceHistoryEntry = {
   price: number;
   was_price: number | null;
@@ -32,32 +31,30 @@ interface Props {
   theme: 'light' | 'dark';
 }
 
-type ViewMode = 'list' | 'chart';
-type TimeFilter = 'all' | '7d' | '30d' | '90d';
-
-// --- NEW HELPER FUNCTION ---
-/**
- * Calculates the median of an array of numbers.
- * @param numbers The array of numbers.
- * @returns The median value.
- */
+// --- HELPER FUNCTIONS ---
 const calculateMedian = (numbers: number[]): number => {
     if (numbers.length === 0) return 0;
-    
-    // 1. Sort the array
     const sorted = [...numbers].sort((a, b) => a - b);
     const middle = Math.floor(sorted.length / 2);
-    
-    // 2. Check if the length is odd or even
-    if (sorted.length % 2 === 1) {
-        // Odd length: return the middle element
-        return sorted[middle];
-    } else {
-        // Even length: return the average of the two middle elements
-        return (sorted[middle - 1] + sorted[middle]) / 2;
-    }
+    if (sorted.length % 2 === 1) return sorted[middle];
+    return (sorted[middle - 1] + sorted[middle]) / 2;
 };
-// ----------------------------
+
+const getVerdict = (current: number, lowest: number, highest: number, median: number) => {
+    if (current === 0) return { label: "Unknown", color: "gray", icon: Minus, bg: "bg-gray-100" };
+    
+    // If it's the lowest price ever seen (or very close to it)
+    if (current <= lowest * 1.02) return { label: "🔥 All-Time Low!", color: "emerald", icon: Sparkles, bg: "bg-emerald-100", text: "text-emerald-700" };
+    
+    // If it's below the median
+    if (current < median) return { label: "👍 Good Deal", color: "blue", icon: ThumbsUp, bg: "bg-blue-100", text: "text-blue-700" };
+    
+    // If it's exactly median or slightly above
+    if (current <= median * 1.1) return { label: "⚖️ Fair Price", color: "yellow", icon: Minus, bg: "bg-yellow-100", text: "text-yellow-800" };
+    
+    // If it's near the highest
+    return { label: "💸 High Price", color: "red", icon: AlertTriangle, bg: "bg-red-100", text: "text-red-700" };
+};
 
 export default function PriceHistoryModal({ 
   isOpen, 
@@ -68,169 +65,43 @@ export default function PriceHistoryModal({
   theme 
 }: Props) {
   const [isClient, setIsClient] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
+  const [showDetails, setShowDetails] = useState(false); // Toggle for the boring chart
 
   useEffect(() => {
     setIsClient(true);
   }, []);
 
-  // Filter history based on time filter
-const filteredHistory = useMemo(() => {
-    // Start with a base filter to remove any invalid zero-price entries
-    const baseHistory = history ? history.filter(item => item.price > 0) : [];
-
-    if (timeFilter === 'all') return baseHistory;
-    
-    const now = new Date();
-    const filterDate = new Date();
-    
-    switch (timeFilter) {
-      case '7d':
-        filterDate.setDate(now.getDate() - 7);
-        break;
-      case '30d':
-        filterDate.setDate(now.getDate() - 30);
-        break;
-      case '90d':
-        filterDate.setDate(now.getDate() - 90);
-        break;
-      default:
-        return baseHistory;
-    }
-    
-    return baseHistory.filter(item => new Date(item.recorded_at) >= filterDate);
-}, [history, timeFilter]);
-
   // Calculate statistics
   const stats = useMemo(() => {
-    if (!filteredHistory || filteredHistory.length === 0) {
-      return {
-        average: 0,
-        median: 0, // ADDED MEDIAN
-        lowest: 0,
-        highest: 0,
-        current: 0,
-        totalSavings: 0,
-        priceChange: 0,
-        priceChangePercent: 0
-      };
+    const validHistory = history ? history.filter(item => item.price > 0) : [];
+    
+    if (validHistory.length === 0) {
+      return { average: 0, median: 0, lowest: 0, highest: 0, current: 0, verdict: { label: "No Data", color: "gray", icon: Minus, bg: "bg-gray-100", text: "text-gray-500" } };
     }
 
-    const prices = filteredHistory.map(item => item.price);
-    const average = prices.reduce((sum, price) => sum + price, 0) / prices.length;
-    const median = calculateMedian(prices); // CALCULATE MEDIAN
+    const prices = validHistory.map(item => item.price);
+    const median = calculateMedian(prices);
     const lowest = Math.min(...prices);
     const highest = Math.max(...prices);
-    const current = filteredHistory[0]?.price || 0;
-    const oldest = filteredHistory[filteredHistory.length - 1]?.price || current;
-    const totalSavings = filteredHistory.reduce((sum, item) => {
-      return item.was_price ? sum + (item.was_price - item.price) : sum;
-    }, 0);
-    const priceChange = current - oldest;
-    const priceChangePercent = oldest > 0 ? ((priceChange / oldest) * 100) : 0;
-
-    return {
-      average: Number(average.toFixed(2)),
-      median: Number(median.toFixed(2)), // RETURN MEDIAN
-      lowest,
-      highest,
-      current,
-      totalSavings,
-      priceChange,
-      priceChangePercent: Number(priceChangePercent.toFixed(1))
-    };
-  }, [filteredHistory]);
-
-  const getTrendIcon = (currentPrice: number, previousPrice: number | null) => {
-    if (previousPrice === null) return <Minus size={16} className="text-gray-500" />;
-    if (currentPrice > previousPrice) return <TrendingUp size={16} className="text-red-500" />;
-    if (currentPrice < previousPrice) return <TrendingDown size={16} className="text-green-500" />;
-    return <Minus size={16} className="text-gray-500" />;
-  };
-
-  const formatRelativeTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
+    // Sort by date desc to get current
+    const sortedByDate = [...validHistory].sort((a, b) => new Date(b.recorded_at).getTime() - new Date(a.recorded_at).getTime());
+    const current = sortedByDate[0]?.price || 0;
     
-    if (diffInHours < 24) return `${diffInHours}h ago`;
-    if (diffInHours < 168) return `${Math.floor(diffInHours / 24)}d ago`;
-    return date.toLocaleDateString();
-  };
+    const verdict = getVerdict(current, lowest, highest, median);
 
-  const exportData = () => {
-    const csvContent = [
-      'Date,Price,Was Price,Savings',
-      ...filteredHistory.map(item => 
-        `${item.recorded_at},${item.price},${item.was_price || ''},${item.was_price ? (item.was_price - item.price).toFixed(2) : '0'}`
-      )
-    ].join('\n');
-    
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${productName.replace(/[^a-zA-Z0-9]/g, '_')}_price_history.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+    return { median, lowest, highest, current, verdict, validHistory };
+  }, [history]);
 
-  // Simple chart component
-  const PriceChart = () => {
-    if (!filteredHistory || filteredHistory.length === 0) return null;
+  // Calculate Gauge Position (0 to 100%)
+  const gaugePercentage = useMemo(() => {
+    if (stats.highest === stats.lowest) return 50;
+    const percent = ((stats.current - stats.lowest) / (stats.highest - stats.lowest)) * 100;
+    return Math.min(Math.max(percent, 0), 100);
+  }, [stats]);
 
-    const maxPrice = Math.max(...filteredHistory.map(item => Math.max(item.price, item.was_price || 0)));
-    const minPrice = Math.min(...filteredHistory.map(item => item.price));
-    const priceRange = maxPrice - minPrice;
+  if (!isClient) return null;
 
-    return (
-      <div className="h-40 relative mb-4">
-        <svg viewBox="0 0 400 120" className="w-full h-full">
-          {/* Grid lines */}
-          {[0, 1, 2, 3, 4].map(i => (
-            <line
-              key={i}
-              x1="0"
-              y1={i * 30}
-              x2="400"
-              y2={i * 30}
-              stroke={theme === 'dark' ? '#374151' : '#e5e7eb'}
-              strokeWidth="1"
-            />
-          ))}
-          
-          {/* Price line */}
-          <polyline
-            fill="none"
-            stroke="#10b981"
-            strokeWidth="2"
-            points={filteredHistory.map((item, index) => {
-              const x = (index / (filteredHistory.length - 1)) * 380 + 10;
-              const y = 110 - ((item.price - minPrice) / priceRange) * 100;
-              return `${x},${y}`;
-            }).join(' ')}
-          />
-          
-          {/* Price points */}
-          {filteredHistory.map((item, index) => {
-            const x = (index / (filteredHistory.length - 1)) * 380 + 10;
-            const y = 110 - ((item.price - minPrice) / priceRange) * 100;
-            return (
-              <circle
-                key={index}
-                cx={x}
-                cy={y}
-                r="3"
-                fill="#10b981"
-                className="hover:r-5 transition-all cursor-pointer"
-              />
-            );
-          })}
-        </svg>
-      </div>
-    );
-  };
+  const VerdictIcon = stats.verdict.icon;
 
   const modalContent = (
     <AnimatePresence>
@@ -239,235 +110,156 @@ const filteredHistory = useMemo(() => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999] p-4"
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[9999] p-4"
           onClick={onClose}
         >
           <motion.div
-            initial={{ scale: 0.9, opacity: 0, y: 20 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            transition={{ type: "spring", damping: 25, stiffness: 500 }}
-            className={`relative rounded-xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl ${
-              theme === 'dark' ? 'bg-gray-800 text-gray-200' : 'bg-white text-gray-800'
+            initial={{ scale: 0.9, y: 50, opacity: 0 }}
+            animate={{ scale: 1, y: 0, opacity: 1 }}
+            exit={{ scale: 0.9, y: 50, opacity: 0 }}
+            transition={{ type: "spring", bounce: 0.4 }}
+            className={`relative rounded-3xl w-full max-w-md overflow-hidden shadow-2xl ${
+              theme === 'dark' ? 'bg-gray-800 text-gray-100' : 'bg-white text-gray-800'
             }`}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className={`p-6 border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
-              <div className="flex items-start justify-between">
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-xl font-bold mb-1 truncate">{productName}</h2>
-                  <div className="flex items-center gap-4 text-sm">
-                    <span className="text-gray-500 dark:text-gray-400">
-                      {/* UPDATED: Changed Average to Median */}
-                      Median: <span className="font-semibold text-emerald-500">${stats.median}</span> 
-                    </span>
-                    <span className="text-gray-500 dark:text-gray-400">
-                      Range: <span className="font-semibold">${stats.lowest} - ${stats.highest}</span>
-                    </span>
-                  </div>
+             {/* --- 1. FUN HEADER --- */}
+             <div className={`p-6 pb-8 ${stats.verdict.bg} transition-colors duration-300`}>
+                <div className="flex justify-between items-start">
+                    <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/30 backdrop-blur-md shadow-sm border border-white/20 ${stats.verdict.text} font-bold text-sm uppercase tracking-wide`}>
+                        <VerdictIcon size={14} />
+                        {stats.verdict.label}
+                    </div>
+                    <button onClick={onClose} className="p-2 bg-black/5 hover:bg-black/10 rounded-full transition-colors">
+                        <X size={20} className={theme === 'dark' ? 'text-gray-800' : 'text-gray-600'} />
+                    </button>
                 </div>
+                
+                <div className="mt-4 text-center">
+                    <h2 className={`text-lg font-medium opacity-80 mb-1 ${theme === 'dark' ? 'text-gray-800' : 'text-gray-600'}`}>{productName}</h2>
+                    <div className="flex items-baseline justify-center gap-1">
+                        <span className={`text-5xl font-black ${theme === 'dark' ? 'text-gray-900' : 'text-gray-900'}`}>${stats.current.toFixed(2)}</span>
+                    </div>
+                    <p className={`text-sm mt-1 font-medium ${theme === 'dark' ? 'text-gray-700' : 'text-gray-500'}`}>Current Price</p>
+                </div>
+             </div>
+
+             {/* --- 2. THE GAUGE --- */}
+             <div className="px-6 -mt-6 relative z-10">
+                <div className={`p-6 rounded-2xl shadow-lg border ${theme === 'dark' ? 'bg-gray-750 border-gray-600' : 'bg-white border-gray-100'}`}>
+                    <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 text-center">Price Thermometer</h3>
+                    
+                    {/* The Bar */}
+                    <div className="relative h-6 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden mb-2">
+                         {/* Gradient Background: Green (Left) -> Yellow -> Red (Right) */}
+                        <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 via-yellow-400 to-red-500 opacity-80" />
+                    </div>
+
+                    {/* The Indicator */}
+                    <div className="relative h-4 w-full">
+                         <motion.div 
+                            initial={{ left: '0%' }}
+                            animate={{ left: `${gaugePercentage}%` }}
+                            transition={{ delay: 0.3, type: "spring", stiffness: 60 }}
+                            className="absolute top-[-32px] -ml-3 flex flex-col items-center"
+                         >
+                            <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-gray-800 dark:border-t-white transform translate-y-1" />
+                            <div className="px-2 py-1 bg-gray-800 dark:bg-white text-white dark:text-black text-xs font-bold rounded shadow-lg whitespace-nowrap">
+                                You
+                            </div>
+                         </motion.div>
+                    </div>
+
+                    {/* Labels */}
+                    <div className="flex justify-between text-xs font-medium text-gray-500 mt-2">
+                        <div className="text-left">
+                            <span className="block text-emerald-500 font-bold">Best Ever</span>
+                            ${stats.lowest.toFixed(2)}
+                        </div>
+                        <div className="text-right">
+                            <span className="block text-red-500 font-bold">Worst Ever</span>
+                            ${stats.highest.toFixed(2)}
+                        </div>
+                    </div>
+                </div>
+             </div>
+
+             {/* --- 3. KEY STATS --- */}
+            <div className="p-6">
+                <div className="grid grid-cols-2 gap-4">
+                    <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-100'}`}>
+                        <div className="flex items-center gap-2 mb-2 text-gray-500">
+                             <TrendingUp size={16} />
+                             <span className="text-xs font-bold uppercase">Typical Price</span>
+                        </div>
+                        <span className="text-xl font-bold">${stats.median.toFixed(2)}</span>
+                    </div>
+
+                    <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-100'}`}>
+                        <div className="flex items-center gap-2 mb-2 text-gray-500">
+                             <TrendingDown size={16} />
+                             <span className="text-xs font-bold uppercase">Difference</span>
+                        </div>
+                        <span className={`text-xl font-bold ${stats.current > stats.median ? 'text-red-500' : 'text-emerald-500'}`}>
+                            {stats.current > stats.median ? '+' : ''}${(stats.current - stats.median).toFixed(2)}
+                        </span>
+                    </div>
+                </div>
+
+                {/* --- 4. DETAILS TOGGLE --- */}
                 <button 
-                  onClick={onClose} 
-                  className="ml-4 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
+                    onClick={() => setShowDetails(!showDetails)}
+                    className="w-full mt-6 py-3 flex items-center justify-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors"
                 >
-                  <X size={24} />
+                    {showDetails ? (
+                         <>Hide Boring Details <X size={14}/></>
+                    ) : (
+                         <>See Full History Log <History size={14}/></>
+                    )}
                 </button>
-              </div>
 
-              {/* Price change indicator */}
-              {stats.priceChange !== 0 && (
-                <div className={`mt-3 p-2 rounded-lg ${
-                  stats.priceChange > 0 
-                    ? 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800' 
-                    : 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800'
-                }`}>
-                  <div className="flex items-center gap-2">
-                    {stats.priceChange > 0 ? (
-                      <TrendingUp size={16} className="text-red-500" />
-                    ) : (
-                      <TrendingDown size={16} className="text-green-500" />
-                    )}
-                    <span className={`text-sm font-medium ${
-                      stats.priceChange > 0 ? 'text-red-700 dark:text-red-300' : 'text-green-700 dark:text-green-300'
-                    }`}>
-                      {stats.priceChange > 0 ? '+' : ''}${stats.priceChange.toFixed(2)} ({stats.priceChangePercent > 0 ? '+' : ''}{stats.priceChangePercent}%)
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Controls */}
-            <div className={`p-4 border-b ${theme === 'dark' ? 'border-gray-700' : 'border-gray-200'}`}>
-              <div className="flex items-center justify-between">
-                {/* View mode toggle */}
-                <div className="flex rounded-lg border overflow-hidden">
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-                      viewMode === 'list'
-                        ? 'bg-emerald-500 text-white'
-                        : theme === 'dark' ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    <Calendar size={16} className="inline mr-1" />
-                    List
-                  </button>
-                  <button
-                    onClick={() => setViewMode('chart')}
-                    className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-                      viewMode === 'chart'
-                        ? 'bg-emerald-500 text-white'
-                        : theme === 'dark' ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    <BarChart3 size={16} className="inline mr-1" />
-                    Chart
-                  </button>
-                </div>
-
-                {/* Time filter */}
-                <div className="flex items-center gap-2">
-                  <Filter size={16} className="text-gray-500" />
-                  <select
-                    value={timeFilter}
-                    onChange={(e) => setTimeFilter(e.target.value as TimeFilter)}
-                    className={`text-sm rounded border px-2 py-1 ${
-                      theme === 'dark' 
-                        ? 'bg-gray-700 border-gray-600 text-gray-200' 
-                        : 'bg-white border-gray-300 text-gray-700'
-                    }`}
-                  >
-                    <option value="all">All time</option>
-                    <option value="7d">Last 7 days</option>
-                    <option value="30d">Last 30 days</option>
-                    <option value="90d">Last 90 days</option>
-                  </select>
-                  
-                  {/* Export button */}
-                  <button
-                    onClick={exportData}
-                    disabled={!filteredHistory || filteredHistory.length === 0}
-                    className={`p-1.5 rounded transition-colors ${
-                      filteredHistory && filteredHistory.length > 0
-                        ? 'text-gray-500 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20'
-                        : 'text-gray-300 cursor-not-allowed'
-                    }`}
-                    title="Export to CSV"
-                  >
-                    <Download size={16} />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 overflow-hidden">
-              {isLoading ? (
-                <div className="flex items-center justify-center h-64">
-                  <div className="text-center">
-                    <CustomLoader className="mr-3" size={48} speed="fast" />
-                    <p className="text-sm text-gray-500">Loading price history...</p>
-                  </div>
-                </div>
-              ) : filteredHistory && filteredHistory.length > 0 ? (
-                <div className="p-6">
-                  {/* Statistics cards */}
-                  <div className="grid grid-cols-3 gap-3 mb-6">
-                    {/* UPDATED: Change Current card to Median */}
-                    <div className={`p-3 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <DollarSign size={14} className="text-emerald-500" />
-                        <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Median</span>
-                      </div>
-                      <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">${stats.median.toFixed(2)}</p>
-                    </div>
-
-                    <div className={`p-3 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <TrendingDown size={14} className="text-green-500" />
-                        <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Lowest</span>
-                      </div>
-                      <p className="text-lg font-bold text-green-600">${stats.lowest.toFixed(2)}</p>
-                    </div>
-                    <div className={`p-3 rounded-lg ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <TrendingUp size={14} className="text-red-500" />
-                        <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Highest</span>
-                      </div>
-                      <p className="text-lg font-bold text-red-600">${stats.highest.toFixed(2)}</p>
-                    </div>
-                  </div>
-                  
-                  {/* Chart or List view */}
-                  <div className="h-64 overflow-hidden">
-                    {viewMode === 'chart' ? (
-                      <PriceChart />
-                    ) : (
-                      <div className="h-full overflow-y-auto pr-2 space-y-2">
-                        {filteredHistory.map((item, index) => (
-                          <motion.li
-                            key={item.recorded_at}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            className={`flex items-center justify-between p-3 rounded-lg ${
-                              theme === 'dark' ? 'bg-gray-700/50 hover:bg-gray-700' : 'bg-gray-50 hover:bg-gray-100'
-                            } transition-colors`}
-                          >
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="text-sm font-medium">
-                                  {new Date(item.recorded_at).toLocaleDateString()}
-                                </span>
-                                <span className="text-xs text-gray-500">
-                                  {formatRelativeTime(item.recorded_at)}
-                                </span>
-                              </div>
-                              {item.was_price && (
-                                <p className="text-xs text-green-600 dark:text-green-400">
-                                  Saved ${(item.was_price - item.price).toFixed(2)}
-                                </p>
-                              )}
+                <AnimatePresence>
+                    {showDetails && (
+                        <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            className="overflow-hidden"
+                        >
+                            <div className="mt-4 max-h-48 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700">
+                                <table className="w-full text-sm text-left">
+                                    <thead className={`text-xs uppercase ${theme === 'dark' ? 'bg-gray-700 text-gray-400' : 'bg-gray-100 text-gray-500'}`}>
+                                        <tr>
+                                            <th className="px-4 py-2">Date</th>
+                                            <th className="px-4 py-2 text-right">Price</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {stats.validHistory.map((item, idx) => (
+                                            <tr key={idx} className={`border-b border-gray-100 dark:border-gray-700 last:border-0 ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}`}>
+                                                <td className="px-4 py-2 text-gray-600 dark:text-gray-300">
+                                                    {new Date(item.recorded_at).toLocaleDateString()}
+                                                </td>
+                                                <td className="px-4 py-2 text-right font-medium">
+                                                    ${item.price.toFixed(2)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
                             </div>
-                            
-                            <div className="flex items-center gap-3">
-                              {item.was_price && (
-                                <span className="text-sm text-gray-500 line-through">
-                                  ${item.was_price.toFixed(2)}
-                                </span>
-                              )}
-                              <span className="font-bold text-emerald-500 text-lg">
-                                ${item.price.toFixed(2)}
-                              </span>
-                              {getTrendIcon(item.price, filteredHistory[index + 1]?.price ?? null)}
-                            </div>
-                          </motion.li>
-                        ))}
-                      </div>
+                        </motion.div>
                     )}
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-center h-64 text-gray-500">
-                  <div className="text-center">
-                    <BarChart3 size={48} className="mx-auto mb-3 opacity-50" />
-                    <p>No price history found for this item.</p>
-                    <p className="text-sm mt-1">Check back later for updates!</p>
-                  </div>
-                </div>
-              )}
+                </AnimatePresence>
             </div>
+
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
   );
 
-  if (!isClient) {
-    return null;
-  }
+  if (!isClient) return null;
 
   return createPortal(modalContent, document.getElementById('modal-root')!);
 }
