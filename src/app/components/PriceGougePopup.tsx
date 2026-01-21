@@ -74,7 +74,7 @@ export default function PriceGougePopup({
               {/* ... (Vendor Logo Section - Same as before) ... */}
               <div className="flex flex-col items-center mb-6">
                  <span className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
-                  Proudly Presented By
+                  Proudly gouged By
                 </span>
                 <div className="bg-gray-100 px-6 py-2 rounded-full border border-gray-200 shadow-inner">
                   <Image 
